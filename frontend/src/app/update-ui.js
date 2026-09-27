@@ -86,6 +86,12 @@
     if (inList) out.push('</ul>');
     return out.join('') || '<p>Sürüm notu yok.</p>';
   }
+  function vnum(v) { return (String(v || '').match(/\d+/g) || []).slice(0, 3).map(Number); }
+  function isNewer(a, b) {                          // a, b'den yeni mi (1.2.10 > 1.2.9)
+    var x = vnum(a), y = vnum(b);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+    return false;
+  }
   function ago(t) {
     if (!t) return '';
     var s = Math.max(0, Date.now() / 1000 - t);
@@ -244,8 +250,8 @@
     U = s;
     if (loadedVersion === null) loadedVersion = s.current;
     else if (s.current !== loadedVersion && !(s.status && s.status.running)) {
-      // arka uç yeni sürümle açıldı: arayüzü de yenile (bir sonraki açılışta "neler yeni" gösterilir)
-      try { localStorage.setItem('mh_show_notes', s.current); } catch (e) {}
+      // arka uç yeni sürümle açıldı: arayüzü de yenile; sürüm YÜKSELDİYSE bir sonraki açılışta "neler yeni" gösterilir
+      try { if (isNewer(s.current, loadedVersion)) localStorage.setItem('mh_show_notes', s.current); } catch (e) {}
       setTimeout(function () { location.reload(); }, 800);
       return;
     }
@@ -258,7 +264,8 @@
     var want = null; try { want = localStorage.getItem('mh_show_notes'); } catch (e) {}
     if (want) {
       var item = N.items.find(function (n) { return n.kind === 'installed' && n.version === want; });
-      if (item) { try { localStorage.removeItem('mh_show_notes'); } catch (e) {} setTimeout(function () { openNotes(item); }, 1200); }
+      try { localStorage.removeItem('mh_show_notes'); } catch (e) {}      // bulunamasa da bir kez denenir, kalmaz
+      if (item) setTimeout(function () { openNotes(item); }, 1200);
     }
   });
   setTimeout(renderBell, 0);
