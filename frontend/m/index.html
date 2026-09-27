@@ -151,6 +151,8 @@
   .set-card .d { font-size: 14px; color: var(--text-3); margin: 4px 0 14px; }
   .set-card .btns { display: flex; gap: 10px; }
   .set-card .btns .btn { flex: 1; white-space: nowrap; padding: 12px 10px; }
+  .set-card .btns.stack { flex-direction: column; }            /* uzun yazılı düğmeler alt alta, taşmasın */
+  .set-card .btns.stack .btn { white-space: normal; padding: 13px 12px; }
   .row .chev { color: var(--text-3); flex: none; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--accent-ink); background: var(--accent);
     border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
@@ -1048,14 +1050,14 @@
     } else if (u.available) {
       h = '<div class="t">Yeni sürüm: v' + esc(L.version) + '</div><div class="d">Şu anki sürüm v' + esc(u.current) + '</div>' +
         '<div style="font-size:14px;color:var(--text-2);margin-bottom:14px">' + md(L.notes) + '</div>' +
-        '<div class="btns"><button class="btn primary" data-sw="install">Şimdi güncelle</button></div>';
+        '<div class="btns stack"><button class="btn primary" data-sw="install">Şimdi güncelle</button></div>';
     } else {
       var back = (u.backups || [])[0];
       h = '<div class="t">' + (u.error ? 'Denetlenemedi' : 'Yazılım güncel') + '</div>' +
         '<div class="d">Sürüm v' + esc(u.current) + (u.last_check ? ' · son denetim ' + ago(u.last_check) : '') + '</div>' +
         (u.error ? '<div class="hint" style="color:var(--bad);margin:-6px 0 12px">' + esc(u.error) + '</div>' : '') +
         (st.ok === false && st.message ? '<div class="hint" style="color:var(--bad);margin:-6px 0 12px">Son güncelleme: ' + esc(st.message) + '</div>' : '') +
-        '<div class="btns"><button class="btn primary" data-sw="check"' + (u.checking ? ' disabled' : '') + '>' + (u.checking ? 'Denetleniyor…' : 'Güncellemeleri denetle') + '</button>' +
+        '<div class="btns stack"><button class="btn primary" data-sw="check"' + (u.checking ? ' disabled' : '') + '>' + (u.checking ? 'Denetleniyor…' : 'Güncellemeleri denetle') + '</button>' +
         (back ? '<button class="btn" data-sw="rollback">v' + esc(back.version) + ' sürümüne dön</button>' : '') + '</div>';
     }
     $('swCard').innerHTML = h;
