@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bluetooth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --blue: #5B9BD9;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 44px 24px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(91,155,217,.25), transparent 42%),
+      radial-gradient(circle at 78% 76%, rgba(120,90,200,.18), transparent 48%),
+      linear-gradient(160deg, #141a22 0%, #121218 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+
+  .home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+  .home-btn:hover { background: rgba(255,255,255,.14); }
+  .home-btn:active { transform: scale(0.9); }
+
+  .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; }
+  .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+
+  .layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 22px; min-height: 0; margin-top: 92px; }
+
+  .card {
+    background: rgba(19,19,22,.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: flex; flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; margin-bottom: 16px; flex: none; }
+
+  /* switch */
+  .switch { position: relative; width: 40px; height: 23px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch .track { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: background .15s ease; }
+  .switch .thumb { position: absolute; top: 2.5px; left: 2.5px; width: 18px; height: 18px; border-radius: 50%; background: var(--text-3); transition: transform .15s ease, background .15s ease; }
+  .switch input:checked ~ .track { background: color-mix(in srgb, var(--blue) 45%, var(--border)); }
+  .switch input:checked ~ .thumb { transform: translateX(17px); background: var(--blue); }
+
+  /* ---- status card ---- */
+  .status-card { flex: none; width: 360px; align-items: center; text-align: center; }
+  .status-toprow { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .status-toprow .label { font-size: 14px; color: var(--text-2); }
+
+  .bt-orb { position: relative; width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+  .bt-orb .ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(91,155,217,.35); opacity: 0; }
+  .bt-orb.discoverable .ring { animation: pulseRing 2.2s ease-out infinite; }
+  .bt-orb .ring:nth-child(2) { animation-delay: .7s !important; }
+  .bt-orb .ring:nth-child(3) { animation-delay: 1.4s !important; }
+  @keyframes pulseRing { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(1.35); opacity: 0; } }
+  .bt-orb .core {
+    position: relative; width: 84px; height: 84px; border-radius: 50%;
+    background: linear-gradient(155deg, #6badea 0%, #3a6bb8 100%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 26px rgba(58,107,184,.45);
+  }
+  .screen.bt-off .bt-orb .core { background: var(--panel-2); box-shadow: none; }
+  .screen.bt-off .bt-orb .core svg { color: var(--text-4); }
+
+  .status-name { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 19px; margin-bottom: 4px; }
+  .status-detail { font-size: 13px; color: var(--text-3); margin-bottom: 14px; }
+  .nc-btn-inline {
+    display: none; align-items: center; gap: 6px; background: none; border: none;
+    color: var(--blue); font-size: 13px; cursor: pointer; padding: 4px 2px;
+  }
+  .nc-btn-inline:hover { text-decoration: underline; }
+  .status-card.has-connection .nc-btn-inline { display: inline-flex; margin-bottom: 18px; }
+
+  .device-name-row { width: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 18px; border-top: 1px solid #1A1A1D; text-align: left; }
+  .device-name-row .lbl { font-size: 11.5px; color: var(--text-3); letter-spacing: .04em; }
+  .device-name-row .val { font-size: 14px; color: var(--text); }
+
+  .discoverable-row { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 18px; border-top: 1px solid #1A1A1D; text-align: left; }
+  .discoverable-text { display: flex; flex-direction: column; gap: 2px; }
+  .discoverable-name { font-size: 13.5px; color: var(--text); }
+  .discoverable-desc { font-size: 11.5px; color: var(--text-3); }
+
+  /* ---- devices card ---- */
+  .devices-card { flex: 1; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex: none; }
+  .section-name { font-size: 12px; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .scan-btn {
+    display: flex; align-items: center; gap: 7px; background: none; border: 1px solid var(--border);
+    border-radius: 999px; padding: 6px 13px; color: var(--text-3); font-size: 12px; cursor: pointer;
+    transition: color .15s ease, border-color .15s ease;
+  }
+  .scan-btn:hover { color: var(--text); border-color: var(--text-3); }
+  .scan-btn svg { transition: transform .8s linear; }
+  .scan-btn.scanning svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .device-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+  .device-row {
+    display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--panel-2);
+  }
+  .device-icon {
+    width: 38px; height: 38px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: #1D1D21; color: var(--text-3);
+  }
+  .device-row.connected .device-icon { background: rgba(91,155,217,.15); color: var(--blue); }
+  .device-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .device-info .d-name { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .device-info .d-status { font-size: 11.5px; color: var(--text-3); }
+  .device-row.connected .device-info .d-status { color: var(--blue); }
+  .device-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+  .device-btn {
+    padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border); background: transparent;
+    color: var(--text-2); font-size: 12px; cursor: pointer; transition: background .15s ease, border-color .15s ease;
+  }
+  .device-btn:hover { background: #1F1F24; }
+  .device-btn.primary { background: var(--blue); border-color: var(--blue); color: #0B0B0D; font-weight: 500; }
+  .device-btn.primary:hover { filter: brightness(1.08); background: var(--blue); }
+  .device-btn.danger:hover { color: #E36; border-color: #E36; }
+  .icon-only-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: none; background: transparent;
+    color: var(--text-4); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .icon-only-btn:hover { background: #1F1F24; color: var(--text-2); }
+
+  .divider-gap { height: 18px; flex: none; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Bluetooth</h1>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- status card -->
+    <div class="card status-card">
+      <div class="status-toprow">
+        <span class="label">Bluetooth</span>
+        <label class="switch">
+          <input type="checkbox" id="btEnable" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
+
+      <div class="bt-orb discoverable" id="btOrb">
+        <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+        <div class="core">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+        </div>
+      </div>
+
+      <div class="status-name" id="statusName">iPhone Gürcan</div>
+      <div class="status-detail" id="statusDetail">Bağlı · ses akışı alınıyor</div>
+      <button class="nc-btn-inline" id="nowPlayingLink" style="margin-bottom:20px;">Şu An Çalıyor →</button>
+
+      <div class="device-name-row">
+        <span class="lbl mono">CİHAZ ADI</span>
+        <span class="val">DMP Stream</span>
+      </div>
+
+      <div class="discoverable-row">
+        <div class="discoverable-text">
+          <span class="discoverable-name">Keşfedilebilir</span>
+          <span class="discoverable-desc">Diğer cihazlar sizi bulabilir</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="discoverable" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- devices card -->
+    <div class="card devices-card">
+      <div class="section-head">
+        <span class="section-name">Eşleşmiş Cihazlar</span>
+      </div>
+      <div class="device-list" id="pairedList"></div>
+
+      <div class="divider-gap"></div>
+
+      <div class="section-head">
+        <span class="section-name">Kullanılabilir Cihazlar</span>
+        <button class="scan-btn" id="scanBtn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          Tara
+        </button>
+      </div>
+      <div class="device-list" id="availableList" style="flex:1;"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const screenEl = document.getElementById('screen');
+
+  const phoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+  const laptopIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>';
+  const speakerIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="15" r="3.5"/><circle cx="12" cy="7" r="1"/></svg>';
+
+  const pairedDevices = [
+    { name: 'iPhone Gürcan', icon: phoneIcon, connected: true },
+    { name: 'MacBook Pro', icon: laptopIcon, connected: false },
+    { name: 'JBL Flip 5', icon: speakerIcon, connected: false },
+  ];
+
+  let availableDevices = [];
+
+  const pairedListEl = document.getElementById('pairedList');
+  const availableListEl = document.getElementById('availableList');
+  const statusName = document.getElementById('statusName');
+  const statusDetail = document.getElementById('statusDetail');
+  const btOrb = document.getElementById('btOrb');
+
+  function renderStatus() {
+    const connected = pairedDevices.find(d => d.connected);
+    const statusCard = document.querySelector('.status-card');
+    if (connected) {
+      statusName.textContent = connected.name;
+      statusDetail.textContent = 'Bağlı · ses akışı alınıyor';
+      statusCard.classList.add('has-connection');
+    } else {
+      statusName.textContent = 'Bağlı Değil';
+      statusDetail.textContent = 'Eşleşmiş bir cihaz seçin';
+      statusCard.classList.remove('has-connection');
+    }
+  }
+
+  function renderPaired() {
+    pairedListEl.innerHTML = '';
+    pairedDevices.forEach((d, i) => {
+      const row = document.createElement('div');
+      row.className = 'device-row' + (d.connected ? ' connected' : '');
+      row.innerHTML =
+        '<div class="device-icon">' + d.icon + '</div>' +
+        '<div class="device-info"><span class="d-name">' + d.name + '</span><span class="d-status">' + (d.connected ? 'Bağlı' : 'Eşleşmiş') + '</span></div>' +
+        '<div class="device-actions">' +
+          '<button class="device-btn ' + (d.connected ? '' : 'primary') + '" data-action="toggle">' + (d.connected ? 'Kes' : 'Bağlan') + '</button>' +
+          '<button class="icon-only-btn" data-action="forget" aria-label="Unut" title="Unut">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg>' +
+          '</button>' +
+        '</div>';
+      row.querySelector('[data-action="toggle"]').addEventListener('click', () => {
+        pairedDevices.forEach((dd, j) => { if (j !== i) dd.connected = false; });
+        d.connected = !d.connected;
+        renderPaired();
+        renderStatus();
+      });
+      row.querySelector('[data-action="forget"]').addEventListener('click', () => {
+        pairedDevices.splice(i, 1);
+        renderPaired();
+        renderStatus();
+      });
+      pairedListEl.appendChild(row);
+    });
+  }
+
+  function renderAvailable() {
+    availableListEl.innerHTML = '';
+    if (availableDevices.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'text-align:center;color:var(--text-4);font-size:12.5px;padding:18px 0;';
+      empty.textContent = 'Yakında cihaz bulunamadı — Tara\'ya basın';
+      availableListEl.appendChild(empty);
+      return;
+    }
+    availableDevices.forEach((d, i) => {
+      const row = document.createElement('div');
+      row.className = 'device-row';
+      row.innerHTML =
+        '<div class="device-icon">' + d.icon + '</div>' +
+        '<div class="device-info"><span class="d-name">' + d.name + '</span><span class="d-status">Eşleştirilebilir</span></div>' +
+        '<div class="device-actions"><button class="device-btn primary" data-action="pair">Eşleştir</button></div>';
+      row.querySelector('[data-action="pair"]').addEventListener('click', () => {
+        pairedDevices.push({ name: d.name, icon: d.icon, connected: false });
+        availableDevices.splice(i, 1);
+        renderAvailable();
+        renderPaired();
+      });
+      availableListEl.appendChild(row);
+    });
+  }
+
+  document.getElementById('scanBtn').addEventListener('click', function () {
+    if (this.classList.contains('scanning')) return;
+    this.classList.add('scanning');
+    const label = this;
+    label.lastChild.textContent = ' Taranıyor…';
+    setTimeout(() => {
+      availableDevices = [
+        { name: 'Samsung Galaxy S23', icon: phoneIcon },
+        { name: 'Pixel 7', icon: phoneIcon },
+      ];
+      renderAvailable();
+      label.classList.remove('scanning');
+      label.lastChild.textContent = ' Tara';
+    }, 1600);
+  });
+
+  document.getElementById('btEnable').addEventListener('change', function () {
+    screenEl.classList.toggle('bt-off', !this.checked);
+    btOrb.classList.toggle('discoverable', this.checked && document.getElementById('discoverable').checked);
+  });
+  document.getElementById('discoverable').addEventListener('change', function () {
+    btOrb.classList.toggle('discoverable', this.checked && document.getElementById('btEnable').checked);
+  });
+
+  renderPaired();
+  renderAvailable();
+  renderStatus();
+
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+  document.getElementById('nowPlayingLink').addEventListener('click', () => {
+    window.location.href = 'bluetooth-media-player.html';
+  });
+</script>
+</body>
+</html>

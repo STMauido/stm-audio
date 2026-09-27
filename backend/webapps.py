@@ -1,0 +1,1085 @@
+"""Web uygulamaları (YouTube TV, ileride YouTube Music / Spotify): ayrı, tam ekran Chromium penceresi.
+
+- Pencere kiosk'un üstünde açılır; her uygulamanın kendi profili vardır (giriş kalıcı).
+- Açılınca radyo ve Bluetooth durur, DAC pencereye geçer; kapanınca serbest kalır.
+- Sayfaya küçük bir eklenti enjekte edilir (CDP): köşede ⌂ (ana arayüz) ve ‹ (geri) düğmeleri,
+  parmakla kaydırma -> kumanda yön tuşları (YouTube TV dokunmatik kaydırmayı desteklemez).
+  Eklenti düğmeleri backend'e CDP "binding" ile ulaşır; tuşlar gerçek klavye olayı olarak gönderilir.
+- Ana arayüze dönüş: ⌂ düğmesi, fiziksel butona orta uzunlukta basış, bekleme modu.
+"""
+import asyncio
+import json
+import logging
+import os
+import re
+import shutil
+import signal
+import urllib.request
+from pathlib import Path
+
+import websockets
+
+import hub
+from ui_sound import ui_sound
+import settings_store
+
+log = logging.getLogger("webapps")
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data" / "webapps"
+POPUP_DESIGN = ROOT / "frontend" / "src" / "views" / "volume-popup.html"
+KEYBOARD_CSS = ROOT / "frontend" / "src" / "shell" / "keyboard.css"
+CDP_PORT = 9223
+DAC_STATUS = "/proc/asound/Pro/pcm0p/sub0/status"
+TV_UA = ("Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 "
+         "(KHTML, like Gecko) Version/6.0 TV Safari/537.36")
+
+APPS = {
+    "youtube": {"name": "YouTube", "url": "https://www.youtube.com/tv?hl=tr&gl=TR", "ua": TV_UA, "remote": True,
+                "search": True},
+    # henüz eklenmedi: Ayarlar > Uygulamalar'da "Yakında" olarak görünür
+    # YouTube Music web: normal sayfa (dokunmatik kaydırma), yazı alanlarında büyük klavye; giriş Google hesabıyla
+    "ytmusic": {"name": "YouTube Music", "url": "https://music.youtube.com/?hl=tr&gl=TR", "keyboard": True,
+                "btn_offset": 300, "btn_top": 3},
+    # Spotify web oynatıcı: şifreli ses için Widevine gerekir (libwidevinecdm0). Normal sayfa: dokunmatik kaydırma
+    # çalışır (yön tuşu dönüşümü yok); yazı alanlarına dokununca büyük klavyemiz açılır.
+    "spotify": {"name": "Spotify", "url": "https://open.spotify.com/intl-tr/", "keyboard": True, "btn_offset": 480, "btn_top": 3},
+}
+# oturum (giriş) bilgisini tutan profil dosyaları: "Çıkış yap" bunları siler, önbellek ve ayarlar kalır
+SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/Cookies", "Default/Network/Cookies-journal",
+                 "Default/Local Storage", "Default/Session Storage", "Default/IndexedDB", "Default/Service Worker",
+                 "Default/Login Data", "Default/Login Data-journal", "Default/Web Data", "Default/Web Data-journal"]
+
+# Spotify / YouTube Music: kumanda medya tuşları sayfanın kendi oynatıcı düğmelerine basar (bulunamazsa sesi duraklat/sürdür)
+MEDIA_JS = r"""
+((cmd, sel) => {
+  const pick = (list) => { for (const q of list) { const el = document.querySelector(q); if (el) return el; } return null; };
+  const btn = pick(sel[cmd] || []);
+  if (btn) { btn.click(); return 'düğme'; }
+  if (cmd === 'toggle') {
+    const m = [...document.querySelectorAll('video,audio')].find(x => x.currentSrc) || document.querySelector('video,audio');
+    if (m) { m.paused ? m.play() : m.pause(); return 'medya'; }
+  }
+  return 'yok';
+})
+"""
+MEDIA_SELECTORS = {
+    "spotify": {"toggle": ['button[data-testid="control-button-playpause"]'],
+                "next": ['button[data-testid="control-button-skip-forward"]'],
+                "prev": ['button[data-testid="control-button-skip-back"]']},
+    "ytmusic": {"toggle": ["ytmusic-player-bar #play-pause-button", "#play-pause-button"],
+                "next": ["ytmusic-player-bar .next-button", ".next-button"],
+                "prev": ["ytmusic-player-bar .previous-button", ".previous-button"]},
+}
+
+KEYS = {
+    "up": ("ArrowUp", 38), "down": ("ArrowDown", 40), "left": ("ArrowLeft", 37), "right": ("ArrowRight", 39),
+    "enter": ("Enter", 13), "back": ("Escape", 27),
+    # TV arayüzü (YouTube TV) kumanda medya tuşlarını tanır
+    "playpause": ("MediaPlayPause", 179), "nexttrack": ("MediaTrackNext", 176), "prevtrack": ("MediaTrackPrevious", 177),
+}
+
+# Sayfaya enjekte edilen eklenti: köşe düğmeleri + kaydırma -> yön tuşu
+OVERLAY_JS = r"""
+(() => {
+  if (window.__mediahub) return;
+  window.__mediahub = true;
+  const send = (m) => { try { window.mediahub(m); } catch (e) {} };
+  // sağ üst köşe (profil resmi ve arama çubuğu sol üstte; logo tıklanmaz, üstüne gelmesi sorun değil)
+  const mk = (label, title, right, action) => {
+    const b = document.createElement('mediahub-btn');
+    b.textContent = label;
+    b.title = title;
+    // özel etiket + display !important: bazı sayfalar (Spotify) 'body > div' öğelerini gizliyor
+    right += window.__mediahubBtnOffset || 0;          // bazı uygulamalarda sağ üst köşe dolu (Spotify: profil)
+    const top = window.__mediahubBtnTop != null ? window.__mediahubBtnTop : 14;
+    b.style.cssText = 'display:block !important;position:fixed;top:' + top + 'px;right:' + right + 'px;z-index:2147483647;width:58px;height:58px;' +
+      'border-radius:16px;background:rgba(20,20,24,.72);border:1px solid rgba(255,255,255,.22);color:#fff;' +
+      'font:600 30px/58px system-ui,sans-serif;text-align:center;user-select:none;touch-action:none;' +
+      'box-shadow:0 6px 18px rgba(0,0,0,.4);opacity:.85;';
+    const fire = (e) => { e.preventDefault(); e.stopPropagation(); b.style.transform = 'scale(.9)';
+                          setTimeout(() => b.style.transform = '', 120);
+                          if (action === 'search') window.__mediahubSearch();
+                          else if (action === 'key:back' && !window.__mediahubSwipe) history.back();   // normal web sayfası
+                          else send(action); };
+    b.addEventListener('touchstart', fire, { passive: false, capture: true });
+    b.addEventListener('mousedown', fire, true);
+    return b;
+  };
+  const add = () => {
+    if (!document.body) return setTimeout(add, 200);
+    document.body.appendChild(mk('⌂', 'Ana arayüz', 14, 'home'));
+    document.body.appendChild(mk('‹', 'Geri', 82, 'key:back'));
+    if (window.__mediahubSearch) {                          // arama: büyük klavyemizi aç/kapat (sayfa içinde)
+      const b = mk('', 'Ara', 150, 'search');
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.style.cssText = 'width:28px;height:28px;margin-top:15px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round';
+      const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 11); c.setAttribute('cy', 11); c.setAttribute('r', 7);
+      const l = document.createElementNS(NS, 'path'); l.setAttribute('d', 'M20 20l-4-4');
+      svg.append(c, l); b.appendChild(svg);
+      document.body.appendChild(b);
+    }
+  };
+  add();
+  // kaydırma -> yön tuşu (parmak yukarı = aşağı in, sola = sağdakine geç); uzun kaydırma = birkaç adım
+  let sx = null, sy = null;
+  const ours = (e) => e.target && e.target.id === 'mediahub-kb';          // kendi klavyemize dokunuş kaydırma sayılmaz
+  addEventListener('touchstart', e => { if (ours(e)) { sx = null; return; }
+                                        const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true, capture: true });
+  addEventListener('touchend', e => {
+    if (sx === null || !window.__mediahubSwipe) return;     // sadece kumanda gibi kullanılan uygulamalar (YouTube TV)
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    sx = sy = null;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 45) return;                     // dokunma: sayfa kendisi işler
+    const dir = ax > ay ? (dx < 0 ? 'right' : 'left') : (dy < 0 ? 'down' : 'up');
+    const steps = Math.min(4, 1 + Math.floor(Math.max(ax, ay) / 220));
+    send('key:' + dir + ':' + steps);
+  }, { passive: true, capture: true });
+})();
+"""
+
+
+def _keyboard_js():
+    """Büyük ekran klavyemiz (keyboard.css tasarımı) YouTube aramasında: YouTube TV'nin küçük klavyesi yerine."""
+    try:
+        css = KEYBOARD_CSS.read_text()
+    except OSError as e:
+        log.warning("klavye tasarımı okunamadı: %s", e)
+        return ""
+    scale = settings_store.get("keyboard").get("scale", 1.0)
+    return KEYBOARD_JS.replace("__CSS__", json.dumps(css)).replace("__SCALE__", json.dumps(scale))
+
+
+# Arama: sağ üstte 🔍 düğmesi ya da YouTube'un arama ekranı açılınca klavyemiz çıkar;
+# "Ara" -> #/search?q=... (YouTube TV sonuçları doğrudan gösterir)
+KEYBOARD_JS = r"""
+(() => {
+  if (window.__mediahubKb) return;
+  window.__mediahubKb = true;
+  let policy = null;
+  try { if (window.trustedTypes) policy = trustedTypes.createPolicy('mediahub-kb', { createHTML: (x) => x }); } catch (e) {}
+  const H = (x) => policy ? policy.createHTML(x) : x;
+  const LETTERS = [
+    [['q','Q'],['w','W'],['e','E'],['r','R'],['t','T'],['y','Y'],['u','U'],['ı','I'],['o','O'],['p','P'],['ğ','Ğ'],['ü','Ü']],
+    [['a','A'],['s','S'],['d','D'],['f','F'],['g','G'],['h','H'],['j','J'],['k','K'],['l','L'],['ş','Ş'],['i','İ']],
+    [['z','Z'],['x','X'],['c','C'],['v','V'],['b','B'],['n','N'],['m','M'],['ö','Ö'],['ç','Ç']],
+  ];
+  const NUMBERS = ['1','2','3','4','5','6','7','8','9','0'];
+  const SYMBOLS = [
+    ['1','2','3','4','5','6','7','8','9','0'],
+    ['-','/',':',';','(',')','&','@','"','#'],
+    ['.',',','?','!',"'",'*','+','_'],
+  ];
+  const ICONS = {
+    shift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8h-5v7H9v-7H4z"/></svg>',
+    backspace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  };
+  let host = null, root = null, osk = null, rowsEl = null, textEl = null;
+  let text = '', mode = 'letters', shift = false, isOpen = false, dismissedHash = null;
+
+  function build() {
+    if (host && host.isConnected) return true;
+    if (!document.body) return false;
+    host = document.createElement('mediahub-ui');
+    host.id = 'mediahub-kb';
+    host.style.cssText = 'display:block !important;position:fixed;left:0;right:0;bottom:0;z-index:2147483645;pointer-events:none;';
+    root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = H('<style>' + __CSS__ +
+      '#osk{position:absolute;pointer-events:auto;--kb-scale:' + __SCALE__ + '}' +
+      '#osk:not(.open){pointer-events:none}' +
+      '.q-row{display:flex;gap:10px;align-items:center;margin-bottom:6px}' +
+      '.q-box{flex:1;display:flex;align-items:center;gap:12px;height:58px;padding:0 20px;border-radius:14px;' +
+      '  background:#23232a;border:1px solid var(--border);color:var(--text);font:500 24px "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}' +
+      '.q-box svg{width:24px;height:24px;flex:none;color:var(--text-3)}' +
+      '.q-text{white-space:pre;overflow:hidden;text-overflow:ellipsis;direction:ltr}' +
+      '.q-text.empty{color:var(--text-3);order:2}' +
+      '.q-text.empty + .q-caret{order:1;margin-left:0}' +
+      '.q-caret{width:2px;height:28px;background:var(--accent);flex:none;margin-left:-10px;animation:blink 1s steps(1) infinite}' +
+      '@keyframes blink{50%{opacity:0}}' +
+      '.q-btn{height:58px;padding:0 26px;border-radius:14px;border:1px solid var(--border);background:var(--panel-2);' +
+      '  color:var(--text);font:600 20px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
+      '.q-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}' +
+      '.q-btn svg{width:22px;height:22px}' +
+      '#osk .kb-key{height:calc(58px * var(--kb-scale));font-size:calc(22px * var(--kb-scale))}' +
+      '#osk .kb-key.dim{font-size:calc(17px * var(--kb-scale))}' +
+      '#osk .kb-key svg{width:calc(24px * var(--kb-scale));height:calc(24px * var(--kb-scale))}' +
+      '</style>' +
+      '<div id="osk"><div class="kb">' +
+      '<div class="q-row"><div class="q-box">' + ICONS.search + '<span class="q-text"></span><span class="q-caret"></span></div>' +
+      '<button class="q-btn" data-action="clear">Temizle</button>' +
+      '<button class="q-btn go" data-action="enter">' + ICONS.search + 'Ara</button>' +
+      '<button class="q-btn" data-action="close" aria-label="Kapat">' + ICONS.down + '</button></div>' +
+      '<div class="kb-rows"></div></div></div>');
+    osk = root.getElementById('osk');
+    rowsEl = root.querySelector('.kb-rows');
+    textEl = root.querySelector('.q-text');
+    // dokunuşlar YouTube'a geçmesin; tuşlar pointerdown ile anında çalışır
+    ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'pointerup'].forEach(ev =>
+      osk.addEventListener(ev, (e) => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }));
+    osk.addEventListener('pointerdown', onPress);
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => osk.addEventListener(ev, stopRepeat));
+    document.body.appendChild(host);
+    return true;
+  }
+
+  function key(label, action, cls, ch) {
+    const b = document.createElement('button');
+    b.className = 'kb-key' + (cls ? ' ' + cls : '');
+    b.innerHTML = H(ICONS[label] || label);
+    b.dataset.action = action;
+    if (ch !== undefined) b.dataset.char = ch;
+    return b;
+  }
+  function row(keys) { const r = document.createElement('div'); r.className = 'kb-row'; keys.forEach(k => r.appendChild(k)); return r; }
+  function layout() {
+    rowsEl.replaceChildren();
+    if (mode === 'letters') {
+      rowsEl.appendChild(row(NUMBERS.map(n => key(n, 'char', '', n))));
+      LETTERS.forEach((letters, ri) => {
+        const keys = letters.map(p => { const c = shift ? p[1] : p[0]; return key(c, 'char', '', c); });
+        if (ri === 2) { keys.unshift(key('shift', 'shift', 'wide shift' + (shift ? ' active' : ''))); keys.push(key('backspace', 'backspace', 'wide')); }
+        rowsEl.appendChild(row(keys));
+      });
+      rowsEl.appendChild(row([key('123', 'symbols', 'wide dim'), key('boşluk', 'space', 'space dim'), key('Ara', 'enter', 'wide accent')]));
+    } else {
+      SYMBOLS.forEach((chars, ri) => {
+        const keys = chars.map(c => key(c, 'char', '', c));
+        if (ri === 2) keys.push(key('backspace', 'backspace', 'wide'));
+        rowsEl.appendChild(row(keys));
+      });
+      rowsEl.appendChild(row([key('ABC', 'letters', 'wide dim'), key('boşluk', 'space', 'space dim'), key('Ara', 'enter', 'wide accent')]));
+    }
+  }
+  function render() {
+    textEl.textContent = text || "YouTube'da ara";
+    textEl.classList.toggle('empty', !text);
+  }
+
+  let repeatTimer = null, repeatInterval = null;
+  function stopRepeat() { clearTimeout(repeatTimer); clearInterval(repeatInterval); }
+  function backspace() { text = text.slice(0, -1); render(); }
+  function onPress(e) {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 120);
+    const a = b.dataset.action;
+    try { window.mediahub('tick'); } catch (err) {}
+    if (a === 'char') { text += b.dataset.char; if (shift) { shift = false; layout(); } }
+    else if (a === 'space') { if (text && !text.endsWith(' ')) text += ' '; }
+    else if (a === 'backspace') { backspace(); repeatTimer = setTimeout(() => { repeatInterval = setInterval(backspace, 60); }, 380); }
+    else if (a === 'clear') text = '';
+    else if (a === 'shift') { shift = !shift; layout(); }
+    else if (a === 'symbols' || a === 'letters') { mode = a; layout(); }
+    else if (a === 'enter') { search(); return; }
+    else if (a === 'close') { dismissedHash = location.hash; close(); return; }
+    render();
+  }
+
+  function currentQuery() {
+    const m = location.hash.match(/[?&]q=([^&]*)/);
+    try { return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : ''; } catch (e) { return ''; }
+  }
+  const sendMode = (m) => { try { window.mediahub('mode:' + m); } catch (e) {} };
+  function open() {
+    if (!build()) return;
+    text = currentQuery(); mode = 'letters'; shift = false;
+    layout(); render();
+    osk.classList.add('open'); isOpen = true;
+    sendMode('typing');
+  }
+  function close() { if (osk) osk.classList.remove('open'); isOpen = false; stopRepeat(); sendMode('idle'); }
+  // kumanda rakamlarıyla yazma (NAV_JS -> T9)
+  window.__mediahubKbType = (ch, replaceLast) => {
+    if (!isOpen) return;
+    if (replaceLast) text = text.slice(0, -1);
+    text += ch; render();
+  };
+  function search() {
+    const q = text.trim();
+    close();
+    if (!q) return;
+    dismissedHash = '#/search?q=' + encodeURIComponent(q);
+    location.hash = dismissedHash;
+  }
+  window.__mediahubSearch = () => { dismissedHash = null; if (isOpen) close(); else open(); };
+
+  // YouTube'un kendi arama ekranı (sorgusuz) açılınca bizim klavye otomatik çıkar
+  let lastHash = null;
+  setInterval(() => {
+    const h = location.hash;
+    if (h === lastHash) return;
+    lastHash = h;
+    if (/^#\/search/.test(h) && !/[?&]q=/.test(h)) { if (!isOpen && dismissedHash !== h) open(); }
+    else if (isOpen && !/^#\/search/.test(h)) close();
+  }, 400);
+})();
+"""
+
+
+def _field_keyboard_js():
+    """Genel yazı alanı klavyesi (Spotify vb.): sayfadaki bir alana dokununca açılır, tuşlar gerçek klavye girişi olur."""
+    try:
+        css = KEYBOARD_CSS.read_text()
+    except OSError:
+        return ""
+    scale = settings_store.get("keyboard").get("scale", 1.0)
+    autocap = bool(settings_store.get("keyboard").get("autoCap", True))
+    return (FIELD_KEYBOARD_JS.replace("__CSS__", json.dumps(css)).replace("__SCALE__", json.dumps(scale))
+            .replace("__AUTOCAP__", json.dumps(autocap)))
+
+
+# Tuşlar backend'e gider (binding "type:<metin>" / "kb:<tuş>") ve CDP ile GERÇEK klavye olayı olarak yazılır:
+# React vb. sayfalar da girişi görür, Enter formu gönderir. Klavye düğmeleri odağı alandan almaz.
+FIELD_KEYBOARD_JS = r"""
+(() => {
+  if (window.__mediahubFieldKb) return;
+  window.__mediahubFieldKb = true;
+  const send = (m) => { try { window.mediahub(m); } catch (e) {} };
+  let policy = null;
+  try { if (window.trustedTypes) policy = trustedTypes.createPolicy('mediahub-fkb', { createHTML: (x) => x }); } catch (e) {}
+  const H = (x) => policy ? policy.createHTML(x) : x;
+  const LETTERS = [
+    [['q','Q'],['w','W'],['e','E'],['r','R'],['t','T'],['y','Y'],['u','U'],['ı','I'],['o','O'],['p','P'],['ğ','Ğ'],['ü','Ü']],
+    [['a','A'],['s','S'],['d','D'],['f','F'],['g','G'],['h','H'],['j','J'],['k','K'],['l','L'],['ş','Ş'],['i','İ']],
+    [['z','Z'],['x','X'],['c','C'],['v','V'],['b','B'],['n','N'],['m','M'],['ö','Ö'],['ç','Ç']],
+  ];
+  const NUMBERS = ['1','2','3','4','5','6','7','8','9','0'];
+  const SYMBOLS = [
+    ['1','2','3','4','5','6','7','8','9','0'],
+    ['-','_','/',':',';','(',')','&','@','"'],
+    ['.',',','?','!',"'",'*','#','+','=','%'],
+  ];
+  const BS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>';
+  const SHIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8h-5v7H9v-7H4z"/></svg>';
+  const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  let host, root, osk, rowsEl, prevEl, mode = 'letters', shift = false, field = null, repeatT = null, repeatI = null;
+
+  function editable(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === 'TEXTAREA') return true;
+    return el.tagName === 'INPUT' && ['text', 'email', 'password', 'search', 'tel', 'url', 'number', ''].includes(el.type);
+  }
+  function build() {
+    if (host && host.isConnected) return true;
+    if (!document.body) return false;
+    host = document.createElement('mediahub-ui');
+    host.id = 'mediahub-kb';
+    host.style.cssText = 'display:block !important;position:fixed;left:0;right:0;bottom:0;z-index:2147483645;pointer-events:none;';
+    root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = H('<style>' + __CSS__ +
+      '#osk{position:absolute;pointer-events:auto;--kb-scale:' + __SCALE__ + '}' +
+      '#osk:not(.open){pointer-events:none}' +
+      '.p-row{display:flex;gap:10px;align-items:center;margin-bottom:6px}' +
+      '.p-box{flex:1;height:54px;padding:0 18px;border-radius:14px;background:#23232a;border:1px solid var(--border);' +
+      '  color:var(--text);font:500 22px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;overflow:hidden;white-space:pre}' +
+      '.p-box.empty{color:var(--text-3)}' +
+      '.p-btn{height:54px;padding:0 24px;border-radius:14px;border:1px solid var(--border);background:var(--panel-2);' +
+      '  color:var(--text);font:600 19px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
+      '.p-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}.p-btn svg{width:22px;height:22px}' +
+      '#osk .kb-key{height:calc(56px * var(--kb-scale));font-size:calc(22px * var(--kb-scale))}' +
+      '#osk .kb-key.dim{font-size:calc(17px * var(--kb-scale))}' +
+      '#osk .kb-key svg{width:calc(24px * var(--kb-scale));height:calc(24px * var(--kb-scale))}' +
+      '</style><div id="osk"><div class="kb"><div class="p-row"><div class="p-box"></div>' +
+      '<button class="p-btn go" data-action="enter">Tamam</button>' +
+      '<button class="p-btn" data-action="close" aria-label="Kapat">' + DOWN + '</button></div><div class="kb-rows"></div></div></div>');
+    osk = root.getElementById('osk');
+    rowsEl = root.querySelector('.kb-rows');
+    prevEl = root.querySelector('.p-box');
+    // dokunuşlar sayfaya geçmesin ve odak yazı alanında kalsın
+    ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'pointerup'].forEach(ev =>
+      osk.addEventListener(ev, (e) => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }));
+    osk.addEventListener('pointerdown', onPress);
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => osk.addEventListener(ev, stopRepeat));
+    document.body.appendChild(host);
+    return true;
+  }
+  function key(label, action, cls, ch) {
+    const b = document.createElement('button');
+    b.className = 'kb-key' + (cls ? ' ' + cls : '');
+    b.innerHTML = H(label);
+    b.dataset.action = action;
+    if (ch !== undefined) b.dataset.char = ch;
+    return b;
+  }
+  function row(keys) { const r = document.createElement('div'); r.className = 'kb-row'; keys.forEach(k => r.appendChild(k)); return r; }
+  function layout() {
+    rowsEl.replaceChildren();
+    if (mode === 'letters') {
+      rowsEl.appendChild(row(NUMBERS.map(n => key(n, 'char', '', n))));
+      LETTERS.forEach((letters, ri) => {
+        const keys = letters.map(p => { const c = shift ? p[1] : p[0]; return key(c, 'char', '', c); });
+        if (ri === 2) { keys.unshift(key(SHIFT, 'shift', 'wide shift' + (shift ? ' active' : ''))); keys.push(key(BS, 'backspace', 'wide')); }
+        rowsEl.appendChild(row(keys));
+      });
+      rowsEl.appendChild(row([key('123', 'symbols', 'wide dim'), key('@', 'char', '', '@'), key('boşluk', 'space', 'space dim'),
+        key('.', 'char', '', '.'), key('Tamam', 'enter', 'wide accent')]));
+    } else {
+      SYMBOLS.forEach((chars, ri) => {
+        const keys = chars.map(c => key(c, 'char', '', c));
+        if (ri === 2) keys.push(key(BS, 'backspace', 'wide'));
+        rowsEl.appendChild(row(keys));
+      });
+      rowsEl.appendChild(row([key('ABC', 'letters', 'wide dim'), key('boşluk', 'space', 'space dim'), key('Tamam', 'enter', 'wide accent')]));
+    }
+  }
+  // üstteki önizleme: alanın içeriği (şifre noktalı)
+  function preview() {
+    if (!prevEl) return;
+    const f = document.activeElement;
+    let v = f && editable(f) ? (f.isContentEditable ? f.textContent : f.value) || '' : '';
+    if (f && f.type === 'password') v = '•'.repeat(v.length);
+    const ph = f && (f.getAttribute('placeholder') || f.getAttribute('aria-label')) || 'Yazın…';
+    prevEl.textContent = v || ph;
+    prevEl.classList.toggle('empty', !v);
+  }
+  function stopRepeat() { clearTimeout(repeatT); clearInterval(repeatI); }
+  function onPress(e) {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const a = b.dataset.action;
+    try { window.mediahub('tick'); } catch (err) {}
+    if (a === 'char') { send('type:' + b.dataset.char); if (shift) { shift = false; layout(); } }
+    else if (a === 'space') send('type: ');
+    else if (a === 'backspace') { send('kb:Backspace'); repeatT = setTimeout(() => { repeatI = setInterval(() => send('kb:Backspace'), 70); }, 400); }
+    else if (a === 'shift') { shift = !shift; layout(); }
+    else if (a === 'symbols' || a === 'letters') { mode = a; layout(); }
+    else if (a === 'enter') { send('kb:Enter'); }
+    else if (a === 'close') { close(); if (document.activeElement) document.activeElement.blur(); return; }
+    setTimeout(preview, 80);
+  }
+  function open(f) {
+    if (!build()) return;
+    field = f; mode = 'letters';
+    // boş metin alanında ilk harf büyük (Ayarlar > Klavye > Otomatik Büyük Harf açıksa)
+    shift = __AUTOCAP__ && f.type !== 'email' && f.type !== 'password' && !(f.value || '').length;
+    layout(); preview();
+    osk.classList.add('open');
+    try { window.mediahub('mode:typing'); } catch (e) {}
+    // alan klavyenin altında kalmasın
+    setTimeout(() => { try { f.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);
+  }
+  function close() {
+    if (osk && osk.classList.contains('open')) { try { window.mediahub('mode:idle'); } catch (e) {} }
+    if (osk) osk.classList.remove('open'); field = null; stopRepeat();
+  }
+  document.addEventListener('focusin', (e) => { if (editable(e.target) && e.target !== host) open(e.target); }, true);
+  document.addEventListener('focusout', () => {
+    setTimeout(() => { const a = document.activeElement; if (!editable(a)) close(); else if (a !== field) open(a); }, 0);
+  }, true);
+  document.addEventListener('input', preview, true);
+})();
+"""
+
+
+# Kumandayla sayfa içinde gezinme (Spotify / YouTube Music) ve açık klavyede tuş gezinme + rakamla yazma (T9).
+# window.__mediahubNav(tuş), window.__mediahubT9(rakam), window.__mediahubSearchKey() — backend CDP ile çağırır.
+NAV_JS = r"""
+(() => {
+  if (window.__mediahubNavReady) return;
+  window.__mediahubNavReady = true;
+  const send = (m) => { try { window.mediahub(m); } catch (e) {} };
+  const APP = window.__mediahubApp || '';
+  // ---- odak çerçevesi (kendi gölge DOM'unda, sayfa stilinden etkilenmez)
+  let ring = null, focused = null, ringTimer = null;
+  function ringEl() {
+    if (ring && ring.isConnected) return ring;
+    if (!document.body) return null;
+    const host = document.createElement('mediahub-ui');
+    host.style.cssText = 'display:block !important;position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
+    const root = host.attachShadow({ mode: 'open' });
+    ring = document.createElement('div');
+    ring.style.cssText = 'position:fixed;border:3px solid #F2A65A;border-radius:10px;background:rgba(242,166,90,.12);' +
+      'box-sizing:border-box;display:none;transition:all .12s ease;';
+    root.appendChild(ring);
+    document.body.appendChild(host);
+    return ring;
+  }
+  function drawRing() {
+    const r = ringEl(); if (!r) return;
+    if (!focused || !focused.isConnected) { r.style.display = 'none'; return; }
+    const b = focused.getBoundingClientRect();
+    if (b.width < 2) { r.style.display = 'none'; return; }
+    Object.assign(r.style, { display: 'block', left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+  }
+  let lastPos = null;                                   // klavye yeniden çizilince odak aynı yerdeki tuşa geçsin
+  function setFocus(el) {
+    focused = el;
+    if (el) { const b = el.getBoundingClientRect(); lastPos = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }
+    if (el) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+    drawRing();
+    clearInterval(ringTimer);
+    if (el) ringTimer = setInterval(drawRing, 250);          // sayfa kayınca / değişince çerçeve takip etsin
+  }
+  addEventListener('pointerdown', (e) => { if (e.isTrusted) setFocus(null); }, true);   // dokununca çerçeve kalkar
+
+  // ---- adaylar
+  function kbRoot() {
+    const h = document.getElementById('mediahub-kb');
+    const osk = h && h.shadowRoot && h.shadowRoot.getElementById('osk');
+    return osk && osk.classList.contains('open') ? h.shadowRoot : null;
+  }
+  const SEL = 'button, a[href], [role="button"], [role="link"], [role="row"], [role="option"], [role="tab"], input, textarea, ' +
+    '[tabindex="0"], ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer';
+  function visible(el) {
+    const b = el.getBoundingClientRect();
+    if (b.width < 14 || b.height < 14 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+  }
+  function candidates() {
+    const kb = kbRoot();
+    if (kb) return [...kb.querySelectorAll('[data-action]')].filter(visible);
+    return [...document.querySelectorAll(SEL)].filter(el => !el.closest('mediahub-ui, mediahub-btn') && !el.disabled && visible(el))
+      // iç içe adaylarda (satırın içindeki düğme) en dıştaki satır yeterli değil: ikisi de kalır, yakınlık seçer
+      ;
+  }
+  function neighbour(list, from, dir) {
+    const a = from.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, bestScore = Infinity;
+    for (const el of list) {
+      if (el === from || el.contains(from) || from.contains(el)) continue;
+      const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+      const dx = bx - ax, dy = by - ay;
+      // ana eksende merkez kayması şart; mesafe kenarlar arası, yan kayma ise dikdörtgenlerin örtüşmediği kısım
+      const gapX = Math.max(0, b.left - a.right, a.left - b.right), gapY = Math.max(0, b.top - a.bottom, a.top - b.bottom);
+      let main, side, edge;
+      if (dir === 'left') { main = -dx; edge = a.left - b.right; side = gapY; }
+      else if (dir === 'right') { main = dx; edge = b.left - a.right; side = gapY; }
+      else if (dir === 'up') { main = -dy; edge = a.top - b.bottom; side = gapX; }
+      else { main = dy; edge = b.top - a.bottom; side = gapX; }
+      if (main <= 4 || edge < -Math.min(a.width, a.height) / 2) continue;
+      const off = (dir === 'left' || dir === 'right') ? Math.abs(dy) : Math.abs(dx);     // eşitlikte hizadaki kazansın
+      const score = Math.max(0, edge) + side * 3 + main * 0.1 + off * 0.3;
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    return best;
+  }
+  function scrollParent(el) {
+    for (let p = el && el.parentElement; p; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 10) return p;
+    }
+    return document.scrollingElement;
+  }
+  function press(el) {
+    const kb = kbRoot();
+    if (kb && el.dataset && el.dataset.action) {                  // klavyemizin tuşu: pointerdown ile çalışır
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+      return;
+    }
+    if (el.matches('input, textarea')) {
+      el.focus(); el.click();
+      // pencere odakta değilse focusin gelmez: klavyemiz yine açılsın
+      if (!document.hasFocus()) el.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+      return;
+    }
+    // Spotify şarkı satırı: çift tıklama çalar; YouTube Music öğesi: içindeki çal düğmesi
+    if (el.matches('[role="row"]')) { el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); return; }
+    const play = el.matches('ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer') &&
+      el.querySelector('ytmusic-play-button-renderer');
+    (play || el).click();
+  }
+  window.__mediahubNav = (key) => {
+    if (key === 'back') {                                  // klavye açıkken Geri = sil (odak yerinde kalır)
+      const kb = kbRoot(), bs = kb && kb.querySelector('[data-action="backspace"]');
+      if (bs) { bs.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        bs.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true })); }
+      return;
+    }
+    let list = candidates();
+    if (!list.length) return;
+    // seçili öğe yok olduysa (klavye yeniden çizildi / Spotify sayfayı yeniden kurdu): aynı yerdeki öğeye geç
+    if (focused && (!focused.isConnected || !list.includes(focused)) && lastPos) {
+      let best = null, bd = Infinity;
+      for (const el of list) {
+        const b = el.getBoundingClientRect(), d = Math.hypot(b.left + b.width / 2 - lastPos.x, b.top + b.height / 2 - lastPos.y);
+        if (d < bd) { bd = d; best = el; }
+      }
+      if (best && bd < 80) setFocus(best);
+    }
+    if (!focused || !focused.isConnected || !list.includes(focused)) {
+      // ilk basış yalnızca çerçeveyi gösterir (klavyede 'q' harfinden başlar)
+      const start = kbRoot() ? list.find(el => (el.dataset.char || '').toLowerCase() === 'q')
+        : list.find(el => el.getAttribute('aria-selected') === 'true' || el.classList.contains('active'));
+      setFocus(start || list[0]);
+      return;
+    }
+    if (key === 'ok') { press(focused); return; }
+    let next = neighbour(list, focused, key);
+    if (!next && !kbRoot() && (key === 'up' || key === 'down')) {
+      // görünür alanın sonu: sayfayı kaydır, sonra yeniden ara
+      const sc = scrollParent(focused);
+      sc.scrollBy({ top: (key === 'down' ? 1 : -1) * innerHeight * 0.55 });
+      setTimeout(() => { const n = neighbour(candidates(), focused, key); if (n) setFocus(n); }, 260);
+      return;
+    }
+    if (next) setFocus(next);
+  };
+
+  // ---- reklam: "Atla" düğmesi çıkınca odak oraya (Tamam'a basınca reklam geçer)
+  if (!window.__mediahubSwipe) setInterval(() => {          // YouTube TV kendi odağıyla bunu zaten yapıyor
+    const skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, ' +
+      'button[class*="skip-ad"], button[id*="skip-button"]');
+    if (skip && visible(skip) && focused !== skip) setFocus(skip);
+  }, 700);
+
+  // ---- rakamlarla yazma (eski telefon usulü): aynı tuşa 1 sn içinde tekrar basınca sıradaki harf
+  const T9 = { '1': '.,?!1', '2': 'abcç2', '3': 'def3', '4': 'ghığ4', '5': 'jkl5', '6': 'mnoö6', '7': 'pqrsş7',
+    '8': 'tuvü8', '9': 'wxyz9', '0': ' 0' };
+  const t9 = { key: null, idx: 0, at: 0 };
+  window.__mediahubT9 = (d) => {
+    const set = T9[d]; if (!set) return;
+    const now = Date.now(), again = d === t9.key && now - t9.at < 1100;
+    t9.idx = again ? (t9.idx + 1) % set.length : 0;
+    t9.key = d; t9.at = now;
+    const ch = set[t9.idx];
+    if (window.__mediahubKbType) { window.__mediahubKbType(ch, again); return; }   // YouTube arama klavyesi
+    if (again) send('kb:Backspace');
+    send('type:' + ch);
+  };
+
+  // ---- kumandanın Arama tuşu
+  window.__mediahubSearchKey = () => {
+    const kb = kbRoot();                                   // klavye açıksa: Arama tuşu kapatır
+    if (kb) {
+      const c = kb.querySelector('[data-action="close"]');
+      if (c) { c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true })); }
+      setFocus(null);
+      return;
+    }
+    if (window.__mediahubSearch) { window.__mediahubSearch(); return; }             // YouTube: kendi klavyemiz
+    const q = APP === 'spotify'
+      ? 'input[data-testid="search-input"], form[role="search"] input'
+      : 'ytmusic-search-box input#input, ytmusic-search-box input, input[type="search"]';
+    let inp = document.querySelector(q);
+    if (!inp && APP === 'ytmusic') { const box = document.querySelector('ytmusic-search-box'); if (box) box.click(); inp = document.querySelector(q); }
+    if (!inp && APP === 'spotify') { const a = document.querySelector('a[href="/search"], a[href$="/search"]'); if (a) a.click(); }
+    setTimeout(() => { const i = document.querySelector(q); if (i) { i.focus(); i.click(); setFocus(null); } }, inp ? 0 : 600);
+  };
+})();
+"""
+
+
+def _hud_js():
+    """Ses göstergesi (volume-popup.html tasarımı) uygulama sayfasında: gölge DOM içinde, sayfa stilinden bağımsız."""
+    try:
+        html = POPUP_DESIGN.read_text()
+        css = re.search(r"<style>(.*?)</style>", html, re.S).group(1).replace(":root", ":host")
+        body = html[html.index('<div class="popup-stage">'):html.index("<script>")].rstrip()
+        stage = body[:body.rindex("</div>")].rstrip()      # sondaki .screen kapanışını at
+        stage = re.sub(r'\s+id="[^"]*"', "", stage)
+    except (OSError, AttributeError, ValueError) as e:
+        log.warning("ses göstergesi tasarımı okunamadı: %s", e)
+        return ""
+    return HUD_JS.replace("__CSS__", json.dumps(css)).replace("__STAGE__", json.dumps(stage))
+
+
+# window.__mediahubVolume(durum, ayarlar): ses olayını çizer (ana arayüzdeki volume-overlay.js ile aynı mantık)
+HUD_JS = r"""
+(() => {
+  if (window.__mediahubVolume) return;
+  const RING_C = 2 * Math.PI * 80, ARC_LEN = RING_C * 270 / 360, SEG_COUNT = 12;
+  const ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
+  const ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
+  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc' };
+  let host = null, root = null, stage = null, hideTimer = null, anim = 0;
+  // YouTube "Trusted Types" ister: HTML'i kendi politikamızdan geçir
+  let policy = null;
+  try { if (window.trustedTypes) policy = trustedTypes.createPolicy('mediahub-hud', { createHTML: (x) => x }); } catch (e) {}
+  const H = (x) => policy ? policy.createHTML(x) : x;
+  function build() {
+    if (host && host.isConnected) return true;
+    if (!document.body) return false;
+    host = document.createElement('mediahub-ui');
+    host.style.cssText = 'display:block !important;position:fixed;inset:0;z-index:2147483646;pointer-events:none;opacity:0;transition:opacity .18s ease;';
+    root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = H('<style>' + __CSS__ + ':host{color:#F5F4F1;font-family:"IBM Plex Sans",system-ui,sans-serif}' +
+      '.vo-blur{position:absolute;inset:0;background:rgba(8,8,10,.55)}</style><div class="vo-blur"></div>' + __STAGE__);
+    stage = root.querySelector('.popup-stage');
+    document.body.appendChild(host);
+    return true;
+  }
+  function render(pct, muted) {
+    pct = Math.max(0, Math.min(100, pct || 0));
+    const q = (s) => stage.querySelector(s);
+    q('.vb-fill').style.width = pct + '%';
+    q('.ring-fill').style.strokeDashoffset = RING_C - pct / 100 * RING_C;
+    q('.pl-fill').style.height = pct + '%';
+    const arc = pct / 100 * ARC_LEN;
+    q('.arc-fill').setAttribute('stroke-dasharray', arc + ' ' + (RING_C - arc));
+    q('.ring-fill').style.opacity = pct > 0 ? '' : '0';
+    q('.arc-fill').style.opacity = pct > 0 ? '' : '0';
+    const stack = q('.seg-stack');
+    if (!stack.children.length)
+      for (let i = 0; i < SEG_COUNT; i++) { const b = document.createElement('div'); b.className = 'seg-block'; stack.appendChild(b); }
+    const lit = Math.round(pct / 100 * SEG_COUNT);
+    [...stack.children].forEach((b, i) => b.classList.toggle('lit', i < lit));
+    stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num').forEach(el => el.textContent = String(Math.round(pct)));
+    stage.querySelectorAll('.vb-icon,.ring-icon,.seg-icon,.pl-icon,.arc-icon').forEach(el => el.innerHTML = H(muted ? ICON_MUTED : ICON_ON));
+  }
+  function showShape(shape) {
+    Object.keys(SHAPES).forEach(k => { const el = stage.querySelector(SHAPES[k]); if (el) el.classList.toggle('show', k === shape); });
+  }
+  function hideHud() { host.style.opacity = '0'; host.style.pointerEvents = 'none'; showShape(null); }
+  let hudHooked = false;
+  function hookHud() {
+    if (hudHooked) return;
+    hudHooked = true;
+    // dokununca hemen kapan; dokunuş alttaki sayfaya geçmesin (parmak kalkana kadar tut)
+    host.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      clearTimeout(hideTimer);
+      host.style.opacity = '0'; showShape(null);
+    }, true);
+    host.addEventListener('pointerup', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      setTimeout(() => { host.style.pointerEvents = 'none'; }, 450);
+    }, true);
+    ['click', 'touchend', 'mouseup', 'touchstart'].forEach(ev => host.addEventListener(ev, (e) => {
+      if (ev !== 'touchstart') e.preventDefault(); e.stopPropagation();
+    }, true));
+  }
+  window.__mediahubVolume = (s, cfg) => {
+    if (!build()) return;
+    hookHud();
+    host.style.setProperty('--accent', cfg.popup_color);
+    cancelAnimationFrame(anim);
+    let ms = 0;
+    if (s.fade && s.fade.ms > 0) {
+      ms = s.fade.ms;
+      const t0 = performance.now(), f = s.fade;
+      const step = (now) => { const k = Math.min(1, (now - t0) / ms); render(f.from + (f.to - f.from) * k, s.muted);
+                              if (k < 1) anim = requestAnimationFrame(step); };
+      step(t0);
+    } else render(s.muted ? 0 : s.volume, s.muted);
+    showShape(cfg.popup_shape);
+    host.style.opacity = '1';
+    host.style.pointerEvents = 'auto';                   // açıkken dokunuşu yakala (sayfaya geçmesin)
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideHud, ms + cfg.popup_timeout_ms);
+  };
+})();
+"""
+
+
+class WebApps:
+    def __init__(self, radio, bt):
+        self.radio = radio
+        self.bt = bt
+        self.current = None          # açık uygulama kimliği
+        self.proc = None
+        self._ws = None
+        self._ws_task = None
+        self._msg_id = 0
+        self.typing = False              # uygulama penceresinde klavye açık (kumanda rakamları yazar)
+
+    async def cleanup_orphans(self):
+        """Backend yeniden başladıysa önceki uygulama pencereleri sahipsiz kalır (düğmeleri çalışmaz): kapat."""
+        proc = await asyncio.create_subprocess_exec("pkill", "-f", "--", f"--user-data-dir={DATA}/")
+        await proc.wait()
+
+    def state(self):
+        return {"active": self.current, "name": APPS[self.current]["name"] if self.current else None,
+                "apps": {k: v["name"] for k, v in APPS.items() if not v.get("coming")}}
+
+    # ---------------------------------------------------------------- Ayarlar > Uygulamalar
+    @staticmethod
+    def _du(path):
+        total = 0
+        for root, _dirs, files in os.walk(path):
+            for f in files:
+                try:
+                    total += os.lstat(os.path.join(root, f)).st_size
+                except OSError:
+                    pass
+        return total
+
+    async def info(self):
+        hidden = set(settings_store.get("apps").get("hidden", []))
+        apps = []
+        for key, cfg in APPS.items():
+            profile = DATA / key
+            size = await asyncio.to_thread(self._du, profile) if profile.exists() else 0
+            apps.append({"id": key, "name": cfg["name"], "available": not cfg.get("coming"),
+                         "open": self.current == key, "size": size, "has_data": size > 0,
+                         "hidden": key in hidden})
+        return {"apps": apps, "total": sum(a["size"] for a in apps)}
+
+    async def clear(self, app, mode):
+        """mode "signout": oturum bilgileri silinir (hesaptan çıkış); "all": uygulamanın tüm verisi silinir."""
+        if app not in APPS:
+            raise ValueError("Bilinmeyen uygulama")
+        if self.current == app:
+            await self.close()
+        profile = DATA / app
+        if profile.exists():
+            if mode == "all":
+                await asyncio.to_thread(shutil.rmtree, profile, True)
+            else:
+                for rel in SESSION_PATHS:
+                    p = profile / rel
+                    if p.is_dir():
+                        await asyncio.to_thread(shutil.rmtree, p, True)
+                    elif p.exists():
+                        p.unlink(missing_ok=True)
+        log.info("%s: %s", APPS[app]["name"], "tüm veriler silindi" if mode == "all" else "hesaptan çıkıldı")
+        return await self.info()
+
+    def set_hidden(self, app, hidden):
+        if app not in APPS:
+            raise ValueError("Bilinmeyen uygulama")
+        cur = set(settings_store.get("apps").get("hidden", []))
+        cur.add(app) if hidden else cur.discard(app)
+        saved = settings_store.put("apps", {"hidden": sorted(cur)})
+        hub.publish("settings", {"section": "apps", "values": saved})     # ana ekran kutucukları
+        return saved
+
+    # ---------------------------------------------------------------- aç / kapat
+    async def open(self, app):
+        if app not in APPS:
+            raise ValueError("Bilinmeyen uygulama")
+        if APPS[app].get("coming"):
+            raise ValueError(APPS[app]["name"] + " henüz eklenmedi")
+        if self.current == app and self.proc and self.proc.returncode is None:
+            return self.state()
+        await self.close()
+        cfg = APPS[app]
+        # ses: çalan her şey dursun, DAC pencereye geçsin
+        try:
+            await self.bt.release_dac(pause_phone=True)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Bluetooth bırakılamadı: %s", e)
+        try:
+            await self.radio.stop_any()
+        except Exception as e:  # noqa: BLE001
+            log.warning("radyo durdurulamadı: %s", e)
+        await self._wait_dac_free()
+
+        profile = DATA / app
+        profile.mkdir(parents=True, exist_ok=True)
+        self._prepare_profile(profile)
+        env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0")
+        args = ["chromium", "--ozone-platform=wayland", f"--user-data-dir={profile}", "--kiosk",
+                "--noerrdialogs", "--no-first-run", "--password-store=basic", "--lang=tr", "--accept-lang=tr-TR,tr",
+                "--disable-pinch", "--overscroll-history-navigation=0",
+                "--disable-features=Translate,TouchpadOverscrollHistoryNavigation",
+                "--autoplay-policy=no-user-gesture-required", "--check-for-update-interval=31536000",
+                "--remote-debugging-address=127.0.0.1", f"--remote-debugging-port={CDP_PORT}"]
+        if cfg.get("ua"):
+            args.append(f"--user-agent={cfg['ua']}")
+        args.append(cfg["url"])
+        self.proc = await asyncio.create_subprocess_exec(
+            *args, env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            start_new_session=True)
+        self.current = app
+        log.info("%s açıldı", cfg["name"])
+        asyncio.get_running_loop().create_task(self._watch_process(self.proc))
+        self._ws_task = asyncio.get_running_loop().create_task(self._attach())
+        hub.publish("app", self.state())
+        return self.state()
+
+    @staticmethod
+    def _prepare_profile(profile):
+        """Chromium profil ayarları: çeviri önerisi kapalı, dil Türkçe (bayrakla kapatma bu sürümde yetmiyor)."""
+        path = profile / "Default" / "Preferences"
+        try:
+            prefs = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except (OSError, ValueError):
+            prefs = {}
+        prefs.setdefault("translate", {})["enabled"] = False
+        prefs.setdefault("intl", {})["accept_languages"] = "tr-TR,tr"
+        prefs["intl"]["selected_languages"] = "tr-TR,tr"
+        prefs.setdefault("translate_blocked_languages", [])
+        for lang in ("en", "tr"):
+            if lang not in prefs["translate_blocked_languages"]:
+                prefs["translate_blocked_languages"].append(lang)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(prefs), encoding="utf-8")
+        except OSError as e:
+            log.warning("profil ayarları yazılamadı: %s", e)
+
+    async def close(self):
+        proc, self.proc = self.proc, None
+        was = self.current
+        self.current = None
+        if self._ws_task:
+            self._ws_task.cancel()
+            self._ws_task = None
+        if proc and proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+                await asyncio.wait_for(proc.wait(), 4)
+            except (ProcessLookupError, asyncio.TimeoutError):
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        if was:
+            log.info("%s kapatıldı", APPS[was]["name"])
+            hub.publish("app", self.state())
+        return self.state()
+
+    async def _watch_process(self, proc):
+        await proc.wait()
+        if self.proc is proc:            # pencere kendiliğinden kapandı / çöktü
+            self.proc = None
+            self.current = None
+            hub.publish("app", self.state())
+
+    @staticmethod
+    async def _wait_dac_free(timeout=3.0):
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while loop.time() < deadline:
+            try:
+                with open(DAC_STATUS) as f:
+                    if f.read().strip() == "closed":
+                        return
+            except OSError:
+                return
+            await asyncio.sleep(0.05)
+
+    # ---------------------------------------------------------------- sayfa eklentisi (CDP)
+    async def _cdp(self, method, params=None):
+        self._msg_id += 1
+        await self._ws.send(json.dumps({"id": self._msg_id, "method": method, "params": params or {}}))
+
+    async def _attach(self):
+        """Pencerenin sayfasına bağlan, eklentiyi yükle, düğme/kaydırma mesajlarını dinle."""
+        ws_url = None
+        for _ in range(60):                  # tarayıcının açılmasını bekle (en fazla ~15 sn)
+            await asyncio.sleep(0.25)
+            try:
+                tabs = json.loads(await asyncio.to_thread(
+                    lambda: urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json", timeout=1).read()))
+                ws_url = next((t["webSocketDebuggerUrl"] for t in tabs if t.get("type") == "page"
+                               and not t["url"].startswith("chrome")), None)
+                if ws_url:
+                    break
+            except Exception:  # noqa: BLE001 - henüz hazır değil
+                continue
+        if not ws_url:
+            log.warning("uygulama penceresine bağlanılamadı")
+            return
+        try:
+            async with websockets.connect(ws_url, max_size=None) as ws:
+                self._ws = ws
+                await self._cdp("Runtime.enable")
+                await self._cdp("Runtime.addBinding", {"name": "mediahub"})
+                await self._cdp("Page.enable")
+                await self._cdp("Page.setBypassCSP", {"enabled": True})     # eklentimiz sayfa kurallarına takılmasın
+                app = APPS.get(self.current) or {}
+                page_js = (("window.__mediahubSwipe = true;\n" if app.get("remote") else "")
+                           + (f"window.__mediahubBtnOffset = {app['btn_offset']};\n" if app.get("btn_offset") else "")
+                           + (f"window.__mediahubBtnTop = {app['btn_top']};\n" if app.get("btn_top") is not None else "")
+                           + (_keyboard_js() if app.get("search") else "") + (_field_keyboard_js() if app.get("keyboard") else "")
+                           + f"window.__mediahubApp = {json.dumps(self.current)};\n" + NAV_JS
+                           + OVERLAY_JS + _hud_js())
+                await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": page_js})
+                await self._cdp("Runtime.evaluate", {"expression": page_js})
+                volume_task = asyncio.get_running_loop().create_task(self._forward_volume())
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if msg.get("method") == "Runtime.bindingCalled":
+                        await self._on_page_message(msg["params"].get("payload", ""))
+                    elif msg.get("method") == "Page.loadEventFired":
+                        await self._cdp("Runtime.evaluate", {"expression": page_js})
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - pencere kapandı
+            log.info("uygulama bağlantısı kapandı: %s", e)
+        finally:
+            self._ws = None
+            if "volume_task" in locals():
+                volume_task.cancel()
+
+    async def _forward_volume(self):
+        """Encoder/buton ile ses değişince göstergeyi uygulama penceresinde de göster."""
+        queue = hub.subscribe()
+        try:
+            while True:
+                msg = await queue.get()
+                if msg["type"] != "volume" or msg["state"].get("source") not in ("encoder", "button", "remote"):
+                    continue
+                cfg = settings_store.get("volume")
+                if not cfg.get("popup_enabled", True) or not self._ws:
+                    continue
+                expr = f"window.__mediahubVolume && window.__mediahubVolume({json.dumps(msg['state'])}, {json.dumps(cfg)})"
+                try:
+                    await self._cdp("Runtime.evaluate", {"expression": expr})
+                except Exception:  # noqa: BLE001 - pencere kapanıyor
+                    return
+        finally:
+            hub.unsubscribe(queue)
+
+    async def _on_page_message(self, payload):
+        if payload == "home":
+            await self.close()
+        elif payload == "tick":
+            await ui_sound.click()                          # klavye tuş sesi
+        elif payload.startswith("mode:"):
+            self.typing = payload == "mode:typing"
+        elif payload.startswith("type:"):
+            await self._cdp("Input.insertText", {"text": payload[5:]})
+        elif payload.startswith("kb:"):
+            name = payload[3:]
+            code = {"Backspace": 8, "Enter": 13, "Tab": 9}.get(name)
+            if code:
+                for t in ("rawKeyDown", "keyUp"):
+                    await self._cdp("Input.dispatchKeyEvent", {"type": t, "key": name, "code": name,
+                                                               "windowsVirtualKeyCode": code, "nativeVirtualKeyCode": code})
+                if name == "Enter":     # bazı formlar Enter'ı "char" olayıyla bekler
+                    await self._cdp("Input.dispatchKeyEvent", {"type": "char", "text": "\r", "key": "Enter"})
+        elif payload.startswith("key:"):
+            parts = payload.split(":")
+            steps = int(parts[2]) if len(parts) > 2 else 1
+            for _ in range(max(1, min(4, steps))):
+                await self.key(parts[1])
+                await asyncio.sleep(0.09)
+
+    async def media(self, cmd):
+        """Kumanda: çalan uygulamada oynat/duraklat (toggle), sonraki (next), önceki (prev)."""
+        if not self._ws or not self.current:
+            return
+        if self.current in MEDIA_SELECTORS:
+            expr = f"{MEDIA_JS}({json.dumps(cmd)}, {json.dumps(MEDIA_SELECTORS[self.current])})"
+            await self._cdp("Runtime.evaluate", {"expression": expr, "userGesture": True})
+        else:
+            await self.key({"toggle": "playpause", "next": "nexttrack", "prev": "prevtrack"}[cmd])
+
+    async def _call_page(self, expr):
+        if self._ws:
+            await self._cdp("Runtime.evaluate", {"expression": expr, "userGesture": True})
+
+    async def nav(self, key):
+        """Kumanda yön tuşu / Tamam: sayfada (ya da açık klavyede) odak çerçevesiyle gezinme."""
+        await self._call_page(f"window.__mediahubNav && window.__mediahubNav({json.dumps(key)})")
+
+    async def t9(self, digit):
+        await self._call_page(f"window.__mediahubT9 && window.__mediahubT9({json.dumps(digit)})")
+
+    async def search(self):
+        await self._call_page("window.__mediahubSearchKey && window.__mediahubSearchKey()")
+
+    def is_remote_app(self):
+        """YouTube TV gibi kumandayla gezinilen uygulama mı (yön tuşları menüde gezinir)."""
+        return bool(self.current and APPS.get(self.current, {}).get("remote"))
+
+    async def key(self, name):
+        """Kumanda tuşu gönder (gerçek klavye olayı)."""
+        if name not in KEYS or not self._ws:
+            return
+        key, code = KEYS[name]
+        for t in ("rawKeyDown", "keyUp"):
+            await self._cdp("Input.dispatchKeyEvent", {"type": t, "key": key, "code": key,
+                                                       "windowsVirtualKeyCode": code, "nativeVirtualKeyCode": code})

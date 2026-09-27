@@ -1,0 +1,276 @@
+  // Ana sayfa: saat, uygulama kutucukları ve alttaki "şimdi çalıyor" paneli (Live 'radio').
+  const screenEl = $('screen');
+
+  // ------------------------------------------------------------ saat
+  function updateClock() {
+    const now = new Date();
+    // biçim: Ayarlar > Saat (12/24 saat) — app/clock-format.js sonradan yüklenir, o yüzden yedekli
+    if (window.ClockFmt) {
+      const p = ClockFmt.parts(now);
+      $('clock').innerHTML = p.hh + ':' + p.mm + (p.ampm ? '<span style="font-size:.4em;margin-left:.2em">' + p.ampm + '</span>' : '');
+    } else {
+      $('clock').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+  }
+  updateClock();
+  setInterval(updateClock, 5000);
+  document.addEventListener('clockfmt', updateClock);
+  Live.on('clock', updateClock);
+
+  // ------------------------------------------------------------ gezinme
+  const tileViews = {
+    tileWebRadio: 'webradio', tileMp3: 'music', tileVideo: 'video', tileFmRadio: 'fmradio', tileBluetooth: 'btmedia',
+  };
+  Object.keys(tileViews).forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('click', () => showView(tileViews[id]));
+  });
+  // Web uygulamaları: ayrı tam ekran pencerede açılır (backend webapps.py); açılana kadar kutucuk sönük
+  // ------------------------------------------------------------ kutucuklar: büyük, yeni ikonlar (/icons/home/*.svg)
+  // YouTube Music kutucuğu (tasarımda yok) YouTube'un yanına eklenir: 8 kutucuk, 4'erli iki sıra
+  (function () {
+    const yt = $('tileYoutube');
+    if (yt && !$('tileYtMusic')) {
+      const t = yt.cloneNode(true);
+      t.id = 'tileYtMusic';
+      t.querySelector('.icon-badge').className = 'icon-badge';
+      t.querySelector('.icon-badge').style.background = 'linear-gradient(155deg, #d94a4a 0%, #8c1530 100%)';
+      t.querySelector('.label').textContent = 'YouTube Music';
+      yt.after(t);
+    }
+  })();
+  const TILE_ICONS = {
+    tileWebRadio: 'STM.audio_Web_Radio.svg', tileMp3: 'icons8_Music.svg', tileVideo: 'icons8_video_file.svg',
+    tileFmRadio: 'icons8_radio.svg', tileYoutube: 'icons8_youtube.svg', tileYtMusic: 'icons8_YouTube_Music.svg',
+    tileSpotify: 'icons8_spotify.svg', tileBluetooth: 'icons8_bluetooth_2.svg',
+  };
+  Object.keys(TILE_ICONS).forEach(id => {
+    const badge = $(id) && $(id).querySelector('.icon-badge');
+    if (!badge) return;
+    fetch('/icons/home/' + TILE_ICONS[id]).then(r => r.ok ? r.text() : null).then(svg => {
+      if (!svg) return;
+      badge.innerHTML = svg.replace(/^\uFEFF?<\?xml[^>]*>\s*/, '').replace(/<title>[^<]*<\/title>/, '');
+    }).catch(() => {});
+  });
+  const tileStyle = document.createElement('style');
+  tileStyle.textContent =
+    '#view-home .app-grid { grid-template-columns: repeat(4, 1fr); max-width: 980px; gap: 30px 40px; }' +
+    '#view-home .app-tile { gap: 14px; }' +
+    '#view-home .app-tile .icon-badge { width: 140px; height: 140px; border-radius: 34px; color: #fff; }' +
+    '#view-home .app-tile .icon-badge svg { width: 74%; height: 74%; }' +
+    // üst çubuk: Wi-Fi / Bluetooth simgesi ve yazıları okunaklı olsun
+    '#view-home .clock { font-size: 50px; line-height: 1; }' +          // simgeler / yazılarla dengeli
+    '#view-home .status-icons { gap: 14px; margin-left: 14px; }' +
+    '#view-home .status-icon-btn { height: 60px; padding: 0 14px 0 10px; gap: 12px; }' +
+    '#view-home .status-icon-btn svg { width: 42px; height: 42px; stroke-width: 1.8; }' +   // iki satırlık yazıyla aynı boyda
+    '#view-home .status-text { gap: 3px; }' +
+    '#view-home .status-name { font-size: 19px; color: var(--text); }' +
+    '#view-home .status-sub { font-size: 15px; color: var(--text-2); }' +
+    // beyaz simgeler açık zeminde silik kalıyordu: tasarım renkleri ~%25 koyu
+    '#view-home .bg-webradio { background: linear-gradient(155deg, #4a8db3 0%, #33449a 100%); }' +
+    '#view-home .bg-mp3 { background: linear-gradient(155deg, #d48f4c 0%, #b35a2a 100%); }' +
+    '#view-home .bg-video { background: linear-gradient(155deg, #9163d1 0%, #5a3fad 100%); }' +
+    '#view-home .bg-fmradio { background: linear-gradient(155deg, #5aa87a 0%, #2d7a50 100%); }' +
+    '#view-home .bg-youtube { background: linear-gradient(155deg, #e03d3d 0%, #a81f1f 100%); }' +
+    '#view-home .bg-spotify { background: linear-gradient(155deg, #1fb566 0%, #11733e 100%); }' +
+    '#view-home .bg-bluetooth { background: linear-gradient(155deg, #4a88cc 0%, #264e8f 100%); }' +
+    '#view-home .app-tile .label { font-size: 20px; color: var(--text); }' +
+    // alttaki "şimdi çalıyor" paneli açıkken kutucuklar panelin üstünde kalsın
+    '#view-home .grid-wrap { transition: padding .42s cubic-bezier(.22,.61,.36,1); }' +
+    '#view-home .screen:not(.no-media) .grid-wrap { padding-bottom: 96px; }';
+  document.head.appendChild(tileStyle);
+
+  const appTiles = { tileYoutube: 'youtube', tileYtMusic: 'ytmusic', tileSpotify: 'spotify' };
+  // Ayarlar > Uygulamalar'da "ana ekranda gizli" yapılan uygulamaların kutucukları saklanır
+  const TILE_OF = { youtube: 'tileYoutube', spotify: 'tileSpotify', ytmusic: 'tileYtMusic' };
+  function applyHidden(v) {
+    const hidden = (v && v.hidden) || [];
+    Object.keys(TILE_OF).forEach(app => { const el = $(TILE_OF[app]); if (el) el.style.display = hidden.includes(app) ? 'none' : ''; });
+  }
+  fetch('/api/settings/apps').then(r => r.json()).then(applyHidden).catch(() => {});
+  Live.on('settings', s => { if (s.section === 'apps') applyHidden(s.values); });
+  Object.keys(appTiles).forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('click', () => {
+      el.style.opacity = '.45';
+      setTimeout(() => { el.style.opacity = ''; }, 5000);
+      fetch('/api/apps/' + appTiles[id] + '/open', { method: 'POST' })
+        .then(r => r.json().then(d => {
+          if (!r.ok) { el.style.opacity = ''; if (window.showToast) window.showToast(d.error || 'Açılamadı'); }
+        }))
+        .catch(() => { el.style.opacity = ''; });
+    });
+  });
+
+  $('settingsBtn').addEventListener('click', () => showView('settingsmenu'));
+  $('wifiStatusBtn').addEventListener('click', () => showView('wifi'));
+  $('btStatusBtn').addEventListener('click', () => showView('bluetooth'));
+
+  // ------------------------------------------------------------ USB bellek göstergesi (takılıyken görünür)
+  const usbBtn = document.createElement('button');
+  usbBtn.className = 'status-icon-btn';
+  usbBtn.id = 'usbStatusBtn';
+  usbBtn.setAttribute('aria-label', 'Depolama');
+  usbBtn.style.display = 'none';
+  usbBtn.innerHTML =
+    '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M12 21V4"/><path d="M9 6.5L12 3l3 3.5"/><circle cx="12" cy="19.5" r="1.8" fill="currentColor"/>' +
+    '<path d="M12 15l-5-3V9"/><circle cx="7" cy="7.8" r="1.5"/><path d="M12 13l5-2.5V8"/><rect x="15.6" y="5.6" width="2.8" height="2.8" rx=".4"/></svg>' +
+    '<span class="status-text"><span class="status-name"></span><span class="status-sub"></span></span>';
+  $('btStatusBtn').after(usbBtn);
+  usbBtn.addEventListener('click', () => showView('storage'));
+  function gb(b) { return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB'; }
+  function renderUsb(st) {
+    const usb = ((st && st.devices) || []).filter(d => d.kind === 'usb' && d.mounted);
+    usbBtn.style.display = usb.length ? '' : 'none';
+    if (!usb.length) return;
+    usbBtn.querySelector('.status-name').textContent = usb.length === 1 ? (usb[0].volume || usb[0].label || 'USB') : usb.length + ' USB bellek';
+    const free = usb.reduce((a, d) => a + (d.free || 0), 0);
+    usbBtn.querySelector('.status-sub').textContent = free ? gb(free) + ' boş' : 'Takılı';
+  }
+  function loadUsb() { fetch('/api/storage').then(r => r.json()).then(renderUsb).catch(() => {}); }
+  Live.on('storage', renderUsb);            // takıldı / çıkarıldı / bağlandı: anında
+  loadUsb();
+  setInterval(loadUsb, 60000);              // boş alan zamanla değişir
+
+  // ------------------------------------------------------------ şimdi çalıyor paneli
+  const mediaBtn = $('demoToggle');
+  const bar = __VIEW.querySelector('.now-bar');
+  const barBg = bar.querySelector('.now-bar-bg');
+  const thumb = bar.querySelector('.now-thumb');
+  const titleEl = bar.querySelector('.now-title');
+  const subEl = bar.querySelector('.now-sub');
+  const [prevBtn, playBtn, nextBtn] = bar.querySelectorAll('.now-transport .icon-btn');
+  const playIcon = playBtn.querySelector('svg');
+  const dbEl = __VIEW.querySelector('.db-level');        // saatin altında: ses seviyesi (0-100)
+  const PAUSE = '<path d="M8 5h4v14H8zM13 5h4v14h-4z"/>';
+  const PLAY = '<path d="M7 5l13 7-13 7z"/>';
+  let radio = null;
+  let bt = null;                 // Bluetooth durumu: telefon çalarken panel telefonu gösterir
+  let shownLogo;
+  let music = null;              // müzik çalar durumu: MP3 çalarken panel şarkıyı gösterir
+  function btActive() { return !!(bt && bt.streaming && bt.now); }
+  function musicActive() { return !!(music && music.active && music.song); }
+
+  mediaBtn.setAttribute('aria-label', 'Şimdi çalıyor paneli');
+  mediaBtn.title = 'Şimdi çalıyor';
+
+  // Panel açık/kapalı tercihi bu cihazda hatırlanır
+  function panelOpen() {
+    try { return localStorage.getItem('homeMediaPanel') !== '0'; } catch (e) { return true; }
+  }
+  function setPanel(open) {
+    screenEl.classList.toggle('no-media', !open);
+    try { localStorage.setItem('homeMediaPanel', open ? '1' : '0'); } catch (e) { /* yoksa sorun değil */ }
+  }
+  mediaBtn.addEventListener('click', () => setPanel(screenEl.classList.contains('no-media')));
+  setPanel(panelOpen());
+
+  function render() {
+    if (btActive()) return renderBt();
+    if (musicActive()) return renderMusic();
+    const st = radio && radio.station;
+    const on = !!(radio && radio.desired);
+    const playing = on && radio.state === 'play';
+
+    mediaBtn.classList.toggle('media-on', on);
+    bar.classList.toggle('paused', !playing);
+    playIcon.innerHTML = on ? PAUSE : PLAY;
+    playBtn.classList.toggle('active', on);
+    playBtn.setAttribute('aria-label', on ? 'Durdur' : 'Oynat');
+
+    if (!st) {
+      titleEl.textContent = 'Çalan medya yok';
+      subEl.textContent = 'Web Radyo\'yu açmak için dokunun';
+    } else {
+      const song = radio.title && radio.title.toLocaleLowerCase('tr') !== st.name.toLocaleLowerCase('tr')
+        ? (radio.artist ? radio.artist + ' - ' : '') + radio.title : null;
+      titleEl.textContent = song || st.name;
+      const status = radio.message ? '⚠ ' + radio.message
+        : !on ? 'Durduruldu' : radio.retrying ? 'Yeniden bağlanıyor…' : !playing ? 'Bağlanıyor…' : 'Web Radyo';
+      subEl.textContent = song ? st.name + ' · ' + status : status;
+    }
+    renderVolume();
+    setLogo(st && st.logo);
+  }
+
+  // Telefon (Bluetooth) çalarken: panel telefondaki şarkıyı gösterir, düğmeler telefona gider
+  function renderBt() {
+    const now = bt.now;
+    const playing = now.status === 'playing';
+    mediaBtn.classList.toggle('media-on', true);
+    bar.classList.toggle('paused', !playing);
+    playIcon.innerHTML = playing ? PAUSE : PLAY;
+    playBtn.classList.toggle('active', playing);
+    titleEl.textContent = now.title || 'Bluetooth ses';
+    subEl.textContent = (now.artist ? now.artist + ' · ' : '') + 'Bluetooth · ' + (now.device || '');
+    renderVolume();
+    setLogo(null);
+  }
+
+  // Müzik (MP3/FLAC) çalarken: şarkı, sanatçı, kapak; düğmeler müzik çalara gider
+  function renderMusic() {
+    const song = music.song;
+    const playing = music.state === 'play';
+    mediaBtn.classList.toggle('media-on', true);
+    bar.classList.toggle('paused', !playing);
+    playIcon.innerHTML = playing ? PAUSE : PLAY;
+    playBtn.classList.toggle('active', playing);
+    playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');
+    titleEl.textContent = song.title;
+    subEl.textContent = (song.artist ? song.artist + ' · ' : '') + (playing ? 'Müzik' : 'Duraklatıldı');
+    renderVolume();
+    setLogo('/api/music/cover?file=' + encodeURIComponent(song.file), true);
+  }
+
+  function setLogo(logo, cover) {
+    // logo: küçük resimde ve bulanık arka planda (değişmedikçe yeniden çizme)
+    if (shownLogo === logo) return;
+    shownLogo = logo;
+    thumb.classList.toggle('has-logo', !!logo);
+    thumb.style.background = logo ? (cover ? '#222' : '#fff') + " url('" + logo + "') center/cover no-repeat" : '';
+    barBg.style.background = logo ? "url('" + logo + "') center/cover no-repeat" : '';
+  }
+
+  function renderVolume() {
+    if (dbEl) {
+      // ses göstergesiyle aynı ölçek (0-100)
+      dbEl.textContent = !radio || radio.volume == null ? '' : radio.muted ? 'Sessiz' : 'Ses ' + radio.volume;
+    }
+  }
+
+  function command(path) {
+    fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(r => r.json()).then(s => { if (s && 'desired' in s) { radio = s; render(); } }).catch(() => {});
+  }
+  function btCommand(cmd) { fetch('/api/bt/player/' + cmd, { method: 'POST' }).catch(() => {}); }
+  function musicCommand(cmd) {
+    fetch('/api/music/' + cmd, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  }
+  prevBtn.addEventListener('click', () => btActive() ? btCommand('previous') : musicActive() ? musicCommand('prev') : command('radio/prev'));
+  nextBtn.addEventListener('click', () => btActive() ? btCommand('next') : musicActive() ? musicCommand('next') : command('radio/next'));
+  playBtn.addEventListener('click', () => {
+    if (btActive()) return btCommand(bt.now.status === 'playing' ? 'pause' : 'play');
+    if (musicActive()) return musicCommand('toggle');
+    command(radio && radio.desired ? 'radio/stop' : 'radio/play');
+  });
+  [thumb, bar.querySelector('.now-text')].forEach(el => el.addEventListener('click', () => showView(btActive() ? 'btmedia' : musicActive() ? 'music' : 'webradio')));
+
+  // Üst durum çubuğundaki Bluetooth: bağlı cihaz / açık / kapalı
+  const btName = $('btStatusBtn').querySelector('.status-name');
+  const btSub = $('btStatusBtn').querySelector('.status-sub');
+  function renderBtStatus() {
+    const dev = bt && bt.devices.find(d => d.connected);
+    if (!bt || !bt.available) { btName.textContent = 'Bluetooth'; btSub.textContent = 'Adaptör yok'; }
+    else if (!bt.powered) { btName.textContent = 'Bluetooth'; btSub.textContent = 'Kapalı'; }
+    else if (dev) { btName.textContent = dev.name; btSub.textContent = btActive() ? 'Çalıyor' : 'Bağlı'; }
+    else { btName.textContent = 'Bluetooth'; btSub.textContent = bt.discoverable ? 'Keşfedilebilir' : 'Açık'; }
+  }
+  btName.textContent = 'Bluetooth';
+  btSub.textContent = '…';
+
+  Live.on('radio', s => { radio = s; render(); });
+  Live.on('bt', s => { bt = s; render(); renderBtStatus(); });
+  Live.on('music', s => { music = s; render(); });
+  render();

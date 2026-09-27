@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bluetooth Müzik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Düzen web radyo sayfasıyla aynı (sol kapak, sağ bilgi, alt kontroller); tema Bluetooth mavisi. -->
+<style>
+  :root {
+    --accent: #5B9BD9;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 40px 16px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 26% 20%, rgba(107,173,234,.55), transparent 42%),
+      radial-gradient(circle at 78% 70%, rgba(58,107,184,.55), transparent 48%),
+      linear-gradient(160deg, #1d2636 0%, #161b27 45%, #0e0d10 100%);
+    filter: blur(80px) saturate(1.25);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.72); z-index: 0; }
+
+  .home-btn {
+    position: absolute; top: 24px; left: 24px; z-index: 20;
+    width: 54px; height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+  .home-btn svg { width: 24px; height: 24px; }
+  .home-btn:active { transform: scale(0.9); }
+
+  /* orta: sol kapak + sağ bilgi, altında kontroller (web radyo ile aynı) */
+  .center { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; position: relative; z-index: 1; }
+  .panel { display: flex; flex-direction: column; gap: 24px; width: 960px; }
+  .top-row { display: flex; gap: 56px; align-items: center; }
+
+  .art {
+    width: 300px; height: 300px; flex: none; border-radius: 20px;
+    background:
+      radial-gradient(circle at 28% 24%, rgba(107,173,234,.85), transparent 40%),
+      radial-gradient(circle at 78% 72%, rgba(58,107,184,.8), transparent 46%),
+      linear-gradient(160deg, #1d2636 0%, #161b27 45%, #100e14 100%);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; position: relative;
+  }
+  .art::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, transparent 0%, rgba(0,0,0,.25) 100%); }
+  .art svg { position: relative; z-index: 1; width: 110px; height: 110px; color: rgba(255,255,255,.75); }
+
+  .info-col { display: flex; flex-direction: column; gap: 24px; width: 560px; }
+  .info { display: flex; flex-direction: column; gap: 12px; }
+  .title { margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 48px; line-height: 1.2;
+           white-space: nowrap; overflow: hidden; }
+  /* uzun başlık kayar (app/marquee.js); kayarken sağ kenar yumuşakça solar */
+  .title.mq-overflow { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .artist { font-size: 24px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .album { font-size: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 26px; }
+  .fmt-row { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px;
+    letter-spacing: .02em; color: var(--text-3); background: var(--panel);
+  }
+
+  /* süre çubuğu (web radyodaki "CANLI" satırının yerinde) */
+  .progress-row { display: flex; align-items: center; gap: 16px; width: 100%; }
+  .progress-row .time { flex: none; font-size: 16px; color: var(--text-3); min-width: 56px; }
+  .progress-row .time.end { text-align: right; }
+  .track { flex: 1; position: relative; height: 6px; border-radius: 999px; background: rgba(255,255,255,.12); }
+  .track .fill { position: absolute; inset: 0; width: 0%; border-radius: 999px; background: var(--accent);
+                 box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); transition: width .9s linear; }
+
+  /* kontroller (web radyo ile aynı ölçüler) */
+  .controls-row { display: flex; align-items: center; justify-content: space-between; width: 960px; margin-top: 6px; }
+  .side-controls { display: flex; gap: 10px; width: 210px; }
+  .side-controls.end { justify-content: flex-end; }
+  .icon-btn {
+    width: 60px; height: 60px; border-radius: 14px; border: none; background: transparent;
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+  .icon-btn:active { transform: scale(0.90); background: rgba(255,255,255,.18); }
+  .side-controls .icon-btn svg { width: 28px; height: 28px; }
+  .transport-center { display: flex; align-items: center; gap: 40px; }
+  .transport-center .icon-btn { width: 72px; height: 72px; }
+  .transport-center .icon-btn svg { width: 40px; height: 40px; }
+  .play-big {
+    width: 86px; height: 86px; border: 2px solid rgba(255,255,255,.35); border-radius: 50%;
+    background: transparent; color: var(--text);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform .1s ease, filter .15s ease;
+  }
+  .play-big svg { width: 40px; height: 40px; }
+  .play-big:active { transform: scale(0.90); filter: brightness(.7); }
+
+  /* alt: hangi cihazdan çalıyor (web radyodaki favori şeridinin yerinde) */
+  .bottom-strip { flex: none; position: relative; z-index: 1; display: flex; justify-content: center; padding-top: 12px; }
+  .conn-pill {
+    display: inline-flex; align-items: center; gap: 12px; padding: 10px 24px 10px 12px;
+    border-radius: 999px; border: 1px solid var(--border); background: rgba(19,19,22,.75);
+    color: var(--text-2); font-size: 17px; cursor: pointer;
+  }
+  .conn-pill .dot-icon {
+    width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(155deg, #6badea 0%, #3a6bb8 100%);
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .conn-pill .dot-icon svg { width: 18px; height: 18px; }
+
+  /* bağlı cihaz yokken */
+  .no-conn { display: none; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .screen.no-connection .panel, .screen.no-connection .bottom-strip { display: none; }
+  .screen.no-connection .no-conn { display: flex; }
+  .no-conn .big-icon {
+    width: 120px; height: 120px; border-radius: 50%; background: var(--panel); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; color: var(--accent);
+  }
+  .no-conn .big-icon svg { width: 52px; height: 52px; }
+  .no-conn .nc-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 30px; }
+  .no-conn .nc-sub { font-size: 18px; color: var(--text-3); max-width: 480px; line-height: 1.45; }
+  .no-conn .nc-btn {
+    margin-top: 8px; padding: 15px 30px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text-2); font-size: 18px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+  </button>
+
+  <div class="center">
+    <div class="panel">
+      <div class="top-row">
+        <div class="art">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <div class="info-col">
+          <div class="info">
+            <h1 class="title" id="trackTitle">Weightless</h1>
+            <div class="artist" id="trackArtist">Marconi Union</div>
+            <div class="album" id="trackAlbum">Ambient Transmissions</div>
+            <div class="fmt-row">
+              <span class="chip">SBC</span>
+              <span class="chip">A2DP</span>
+            </div>
+          </div>
+          <div class="progress-row mono">
+            <span class="time" id="timeElapsed">01:12</span>
+            <div class="track"><div class="fill" id="progressFill"></div></div>
+            <span class="time end" id="timeTotal">08:10</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="side-controls">
+          <button class="icon-btn" id="btSettingsBtn" aria-label="Bluetooth ayarları">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>
+          </button>
+        </div>
+        <div class="transport-center">
+          <button class="icon-btn" id="prevBtn" aria-label="Önceki">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>
+          </button>
+          <button class="play-big" id="playBtn" aria-label="Duraklat">
+            <svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M8 5h4v14H8zM13 5h4v14h-4z"/></svg>
+          </button>
+          <button class="icon-btn" id="nextBtn" aria-label="Sonraki">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
+          </button>
+        </div>
+        <div class="side-controls end">
+          <button class="icon-btn" id="radioBtn" aria-label="Web Radyo'ya geç">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9a10 10 0 0 1 0 14.2"/><circle cx="12" cy="12" r="2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- bağlı cihaz yokken -->
+    <div class="no-conn">
+      <div class="big-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>
+      </div>
+      <div class="nc-title">Bağlı Cihaz Yok</div>
+      <div class="nc-sub">Telefonunuzdan Bluetooth ile bağlanıp müzik çalmaya başlayın, burada görünecek.</div>
+      <button class="nc-btn" id="goToBtSettings">Bluetooth Ayarları</button>
+    </div>
+  </div>
+
+  <div class="bottom-strip">
+    <button class="conn-pill" id="connPill">
+      <span class="dot-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>
+      </span>
+      <span id="connLabel">iPhone'dan çalıyor</span>
+    </button>
+  </div>
+
+</div>
+
+<script>
+  // Tasarım önizlemesi (tek başına açıldığında). Uygulamada app/views/btmedia.js kullanılır.
+  document.getElementById('playBtn').addEventListener('click', () => {
+    const icon = document.getElementById('playIcon');
+    icon.innerHTML = icon.innerHTML.includes('M7 5') ? '<path d="M8 5h4v14H8zM13 5h4v14h-4z"/>' : '<path d="M7 5l13 7-13 7z"/>';
+  });
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+</script>
+</body>
+</html>

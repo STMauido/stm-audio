@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ana Sayfa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 40px 30px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  /* ambient — only present while something is playing */
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(90,170,255,.5), transparent 42%),
+      radial-gradient(circle at 75% 30%, rgba(90,230,180,.35), transparent 44%),
+      radial-gradient(circle at 55% 75%, rgba(160,90,230,.5), transparent 46%),
+      linear-gradient(160deg, #131b28 0%, #141222 45%, #0b0a10 100%);
+    filter: blur(90px) saturate(1.4);
+    transform: scale(1.1);
+    z-index: 0;
+    opacity: 1;
+    transition: opacity .4s ease;
+    animation: ambientDrift 22s ease-in-out infinite;
+  }
+  @keyframes ambientDrift {
+    0%   { transform: scale(1.1) translate(0%, 0%) rotate(0deg); }
+    33%  { transform: scale(1.16) translate(3%, -3%) rotate(4deg); }
+    66%  { transform: scale(1.13) translate(-3%, 2%) rotate(-3deg); }
+    100% { transform: scale(1.1) translate(0%, 0%) rotate(0deg); }
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.5); z-index: 0; }
+  .screen.no-media .bg-ambient { opacity: .4; }
+
+  /* ---------- top bar ---------- */
+  .topbar { position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  .clock-group { display: flex; flex-direction: column; gap: 6px; flex: none; }
+  .clock-row { display: flex; align-items: center; gap: 12px; }
+  .clock { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 34px; }
+  .status-icons { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+  .status-icon-btn {
+    height: 46px; padding: 0 12px 0 9px; border-radius: 12px; border: none; background: transparent;
+    color: inherit; display: flex; align-items: center; gap: 9px; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .status-icon-btn:hover { background: #1C1C20; color: var(--text); }
+  .status-icon-btn:active { transform: scale(.97); }
+  .status-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+  .status-name { font-size: 12.5px; color: var(--text-2); line-height: 1.15; }
+  .status-sub { font-size: 10.5px; color: var(--text-3); line-height: 1.15; }
+  .status-icon-btn:hover .status-name { color: var(--text); }
+  .db-level { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 18px; color: var(--text-2); opacity: 1; transition: opacity .3s ease; height: 22px; }
+  .screen.no-media .db-level { opacity: 0; }
+
+  .settings-icon-btn {
+    flex: none; width: 46px; height: 46px; border-radius: 12px; border: none; background: transparent;
+    color: var(--text-3); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .settings-icon-btn:hover { color: var(--text); background: #1C1C20; }
+
+  /* ---------- main content ---------- */
+  .main-area { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; gap: 44px; min-height: 0; }
+
+  /* left transport rail — only while media is loaded */
+  .icon-btn {
+    border-radius: 12px; border: none; background: transparent;
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+  .icon-btn:hover { background: #1C1C20; }
+  .icon-btn:active { transform: scale(0.9); }
+
+  /* app grid */
+  .grid-wrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
+  .app-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 34px 26px;
+    max-width: 1040px;
+  }
+
+  .app-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    background: none; border: none; cursor: pointer; padding: 6px; color: inherit;
+  }
+  .app-tile .icon-badge {
+    width: 100px; height: 100px; border-radius: 26px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 24px rgba(0,0,0,.4);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .app-tile:hover .icon-badge { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+  .app-tile:active .icon-badge { transform: translateY(-1px) scale(.96); }
+
+  /* bottom now-playing notification bar */
+  .now-bar {
+    position: absolute; left: 24px; right: 24px; bottom: 22px; z-index: 6;
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 22px;
+    background: rgba(22,22,26,.5);
+    border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.4);
+    transform: translateY(140%);
+    transition: transform .42s cubic-bezier(.22,.61,.36,1);
+    overflow: hidden;
+  }
+  .screen:not(.no-media) .now-bar { transform: translateY(0); }
+
+  .now-bar-bg {
+    position: absolute; inset: -40px; z-index: 0;
+    background:
+      radial-gradient(circle at 22% 30%, rgba(255,210,155,.75), transparent 45%),
+      radial-gradient(circle at 75% 70%, rgba(140,65,100,.7), transparent 50%),
+      linear-gradient(160deg, #3b2f3a 0%, #23202c 45%, #100e14 100%);
+    filter: blur(28px) saturate(1.3);
+  }
+  .now-bar-scrim { position: absolute; inset: 0; z-index: 0; background: rgba(20,20,24,.72); backdrop-filter: blur(6px); }
+  .now-bar > .now-thumb,
+  .now-bar > .now-eq,
+  .now-bar > .now-text,
+  .now-bar > .now-transport { position: relative; z-index: 1; }
+
+  .now-thumb {
+    width: 60px; height: 60px; border-radius: 13px; position: relative; overflow: hidden; flex: none;
+    background:
+      radial-gradient(circle at 30% 22%, rgba(255,210,155,.9), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(140,65,100,.8), transparent 46%),
+      linear-gradient(160deg, #3b2f3a 0%, #23202c 45%, #100e14 100%);
+    border: 1px solid var(--border);
+  }
+  .now-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.3) 0%, transparent 45%); }
+  .now-thumb .window { position: absolute; top: 16%; left: 12%; width: 30%; height: 46%; background: linear-gradient(200deg, rgba(255,225,180,.55), rgba(255,225,180,.05)); border: 1.5px solid rgba(255,225,180,.35); border-radius: 3px; }
+  .now-thumb .figure { position: absolute; bottom: 0; right: 14%; width: 26%; height: 58%; background: linear-gradient(180deg, rgba(15,13,17,.92), rgba(15,13,17,.75)); border-radius: 50% 50% 8% 8% / 60% 60% 10% 10%; }
+
+  .now-eq { display: flex; align-items: flex-end; gap: 3px; height: 20px; flex: none; }
+  .now-eq span { width: 4px; background: var(--accent); border-radius: 2px; animation: eqBounce 1.1s ease-in-out infinite; transform-origin: bottom; }
+  .now-eq span:nth-child(1) { height: 40%; animation-duration: .9s; animation-delay: -.6s; }
+  .now-eq span:nth-child(2) { height: 100%; animation-duration: 1.2s; animation-delay: -.2s; }
+  .now-eq span:nth-child(3) { height: 60%; animation-duration: .8s; animation-delay: -.9s; }
+  @keyframes eqBounce { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+  .now-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+  .now-title { font-size: 19px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now-sub { font-size: 15px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .now-transport { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
+  .now-transport .icon-btn { width: 60px; height: 60px; }
+  .now-transport .icon-btn.active { color: var(--accent); }
+  /* gerçek medya: logo, duraklatılmış ekolayzer, çalarken turuncu müzik simgesi */
+  .now-thumb { cursor: pointer; }
+  .now-thumb.has-logo .window, .now-thumb.has-logo .figure, .now-thumb.has-logo::after { display: none; }
+  .now-bar.paused .now-eq span { animation-play-state: paused; height: 25% !important; opacity: .5; }
+  #demoToggle.media-on { color: var(--accent); }
+  .app-tile .label { font-size: 14px; color: var(--text-2); text-align: center; }
+
+  .bg-webradio { background: linear-gradient(155deg, #6fb6d6 0%, #4a5fc7 100%); }
+  .bg-mp3 { background: linear-gradient(155deg, #f2c185 0%, #e08a55 100%); }
+  .bg-video { background: linear-gradient(155deg, #b98bf0 0%, #7a5cd6 100%); }
+  .bg-fmradio { background: linear-gradient(155deg, #8fd6a8 0%, #4ea877 100%); }
+  .bg-youtube { background: linear-gradient(155deg, #ff5b5b 0%, #d42f2f 100%); }
+  .bg-spotify { background: linear-gradient(155deg, #3ee089 0%, #1a9e56 100%); }
+  .bg-bluetooth { background: linear-gradient(155deg, #6badea 0%, #3a6bb8 100%); }
+</style>
+</head>
+<body>
+<div class="screen no-media" id="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <!-- top bar -->
+  <div class="topbar">
+    <div class="clock-group">
+      <div class="clock-row">
+        <span class="clock" id="clock">14:46</span>
+        <div class="status-icons">
+          <button class="status-icon-btn" id="wifiStatusBtn" aria-label="Wi-Fi ayarları">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><path d="M12 19h.01"/></svg>
+            <span class="status-text">
+              <span class="status-name">Ev_Modem_5G</span>
+              <span class="status-sub mono">-52 dBm</span>
+            </span>
+          </button>
+          <button class="status-icon-btn" id="btStatusBtn" aria-label="Bluetooth ayarları">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>
+            <span class="status-text">
+              <span class="status-name">iPhone Gürcan</span>
+              <span class="status-sub">Bağlı</span>
+            </span>
+          </button>
+        </div>
+      </div>
+      <span class="db-level mono">-38.5 dB</span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button class="settings-icon-btn" id="demoToggle" aria-label="Demo: medya durumu değiştir" title="Demo: medya durumu değiştir">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+      </button>
+      <button class="settings-icon-btn" id="settingsBtn" aria-label="Settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- main -->
+  <div class="main-area">
+
+    <div class="grid-wrap">
+      <div class="app-grid">
+        <button class="app-tile" id="tileWebRadio">
+          <div class="icon-badge bg-webradio">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5a8 8 0 0 1 16 0"/><path d="M7 13.8a4.5 4.5 0 0 1 10 0"/><circle cx="12" cy="16" r="1.6" fill="#fff" stroke="none"/><path d="M9 20h6"/></svg>
+          </div>
+          <span class="label">Web Radyo</span>
+        </button>
+
+        <button class="app-tile" id="tileMp3">
+          <div class="icon-badge bg-mp3">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="#fff"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+          </div>
+          <span class="label">MP3 Çalar</span>
+        </button>
+
+        <button class="app-tile" id="tileVideo">
+          <div class="icon-badge bg-video">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z" fill="#fff" stroke="none"/></svg>
+          </div>
+          <span class="label">Video</span>
+        </button>
+
+        <button class="app-tile" id="tileFmRadio">
+          <div class="icon-badge bg-fmradio">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6"/><path d="M8 5.5l4 3.5 4-3.5"/><rect x="4" y="10" width="16" height="11" rx="2"/><circle cx="9" cy="15.5" r="2"/><path d="M14 14h3M14 17h3"/></svg>
+          </div>
+          <span class="label">FM Radyo</span>
+        </button>
+
+        <button class="app-tile" id="tileYoutube">
+          <div class="icon-badge bg-youtube">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 8.5v7l6-3.5z"/></svg>
+          </div>
+          <span class="label">YouTube</span>
+        </button>
+
+        <button class="app-tile" id="tileSpotify">
+          <div class="icon-badge bg-spotify">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>
+          </div>
+          <span class="label">Spotify</span>
+        </button>
+
+        <button class="app-tile" id="tileBluetooth">
+          <div class="icon-badge bg-bluetooth">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+          </div>
+          <span class="label">Bluetooth</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- bottom now-playing notification bar -->
+  <div class="now-bar">
+    <div class="now-bar-bg"></div>
+    <div class="now-bar-scrim"></div>
+    <div class="now-thumb"><div class="window"></div><div class="figure"></div></div>
+    <div class="now-eq"><span></span><span></span><span></span></div>
+    <div class="now-text">
+      <span class="now-title">Floating Point</span>
+      <span class="now-sub">Echo Hotel</span>
+    </div>
+    <div class="now-transport">
+      <button class="icon-btn" aria-label="Skip back">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>
+      </button>
+      <button class="icon-btn active" aria-label="Play/Pause">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5h4v14H8zM13 5h4v14h-4z"/></svg>
+      </button>
+      <button class="icon-btn" aria-label="Skip forward">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
+      </button>
+    </div>
+  </div>
+
+
+
+</div>
+
+<script>
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clock').textContent = hh + ':' + mm;
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  // Demo-only: lets you preview both states. In the real app, this class
+  // is toggled by the backend based on actual playback state.
+  const screenEl = document.getElementById('screen');
+  document.getElementById('demoToggle').addEventListener('click', () => {
+    screenEl.classList.toggle('no-media');
+  });
+
+  const tileLinks = {
+    tileWebRadio: 'webradio-player.html',
+    tileMp3: 'hifi-player.html',
+    tileVideo: 'video-player.html',
+    tileFmRadio: 'fm-radio-player.html',
+    tileBluetooth: 'bluetooth-media-player.html',
+  };
+  Object.keys(tileLinks).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => { window.location.href = tileLinks[id]; });
+  });
+
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+  document.getElementById('wifiStatusBtn').addEventListener('click', () => {
+    window.location.href = 'wifi-page.html';
+  });
+  document.getElementById('btStatusBtn').addEventListener('click', () => {
+    window.location.href = 'bluetooth-page.html';
+  });
+</script>
+</body>
+</html>

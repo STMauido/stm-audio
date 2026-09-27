@@ -1,0 +1,226 @@
+  // Ayarlar > Kumanda: IR kumanda tuşlarını öğretme (backend remote.py, /api/remote). Simgeler tasarımdan kopyalandı
+  // (remote-page.html); öğrenme gerçek alıcıdan: 'Öğren' -> kumandada tuşa bas -> kod kaydedilir, sıradakine geçilir.
+  const svgIcons = {
+    power: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>',
+    playpause: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M8 5h4v14H8zM13 5h4v14h-4z"/></svg>',
+    next: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>',
+    prev: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>',
+    up: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    down: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    left: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>',
+    right: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+    ok: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+    home: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>',
+    back: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    chup: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11l5-5 5 5"/><path d="M7 17l5-5 5 5"/></svg>',
+    chdown: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l5 5 5-5"/><path d="M7 13l5 5 5-5"/></svg>',
+    volup: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M19 9v6M16 12h6"/></svg>',
+    voldown: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 12h6"/></svg>',
+    mute: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 9l6 6M23 9l-6 6"/></svg>',
+    webradio: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5a8 8 0 0 1 16 0"/><path d="M7 13.8a4.5 4.5 0 0 1 10 0"/><circle cx="12" cy="16" r="1.6" fill="#fff" stroke="none"/><path d="M9 20h6"/></svg>',
+    fmradio: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6"/><path d="M8 5.5l4 3.5 4-3.5"/><rect x="4" y="10" width="16" height="11" rx="2"/><circle cx="9" cy="15.5" r="2"/><path d="M14 14h3M14 17h3"/></svg>',
+    mp3: '<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    bluetooth: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+    youtube: '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
+    spotify: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+    ytmusic: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff" stroke="none"/></svg>',
+  };
+  const smallIcons = {
+    power: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>',
+    playpause: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5h4v14H8zM13 5h4v14h-4z"/></svg>',
+    next: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>',
+    prev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>',
+    up: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    down: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    left: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>',
+    right: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+    ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+    home: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>',
+    back: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    chup: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11l5-5 5 5"/><path d="M7 17l5-5 5 5"/></svg>',
+    chdown: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l5 5 5-5"/><path d="M7 13l5 5 5-5"/></svg>',
+    volup: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M19 9v6M16 12h6"/></svg>',
+    voldown: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 12h6"/></svg>',
+    mute: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 9l6 6M23 9l-6 6"/></svg>',
+    webradio: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5a8 8 0 0 1 16 0"/><path d="M7 13.8a4.5 4.5 0 0 1 10 0"/><circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/><path d="M9 20h6"/></svg>',
+    fmradio: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6"/><path d="M8 5.5l4 3.5 4-3.5"/><rect x="4" y="10" width="16" height="11" rx="2"/><circle cx="9" cy="15.5" r="2"/><path d="M14 14h3M14 17h3"/></svg>',
+    mp3: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    bluetooth: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+    youtube: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
+    spotify: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+    ytmusic: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>',
+  };
+
+
+  // tasarımda simgesi olmayan tuşlar
+  Object.assign(svgIcons, {
+    search: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+    ok: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+    webradio: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M8.5 7.5a5 5 0 0 0 0 7M15.5 7.5a5 5 0 0 1 0 7M5.6 4.6a9 9 0 0 0 0 12.8M18.4 4.6a9 9 0 0 1 0 12.8M12 13v8"/></svg>',
+    fmradio: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l10-5"/><circle cx="9" cy="14" r="2.5"/><path d="M15 12h3M15 16h3"/></svg>',
+    mp3: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    sleep: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+    favorites: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    list: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  });
+  ['ok', 'list', 'favorites', 'search', 'sleep', 'webradio', 'fmradio', 'mp3'].forEach(k => {
+    if (!smallIcons[k]) smallIcons[k] = svgIcons[k].replace(/width="\d+" height="\d+"/, 'width="14" height="14"').replace(/#fff/g, 'currentColor');
+  });
+
+  const NAMES = {
+    power: 'Güç', playpause: 'Oynat / Duraklat', next: 'Sonraki', prev: 'Önceki', up: 'Yukarı', down: 'Aşağı', left: 'Sol',
+    right: 'Sağ', ok: 'Tamam / Seç', list: 'Liste', favorites: 'Favoriler', search: 'Arama', home: 'Ana Sayfa', back: 'Geri', chup: 'Kanal +', chdown: 'Kanal −', volup: 'Ses +',
+    voldown: 'Ses −', mute: 'Sessiz', sleep: 'Uyku', webradio: 'Web Radyo', fmradio: 'FM Radyo', mp3: 'MP3 Çalar', bluetooth: 'Bluetooth',
+    youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify',
+  };
+  let functions = [];
+  let st = { available: false, keymap: {}, protocol: null };
+  let currentIndex = 0, learning = false, lastDetected = null;
+
+  const fnDisplay = $('fnDisplay'), fnCore = $('fnCore'), statusName = $('statusName'), statusDetail = $('statusDetail');
+  const statusPosition = $('statusPosition'), hexRow = $('hexRow'), protocolValue = $('protocolValue');
+  const learnBtn = $('learnBtn'), progressFill = $('progressFill'), progressCount = $('progressCount'), fnGrid = $('fnGrid');
+
+  const style = document.createElement('style');
+  style.textContent =
+    '#view-remote .status-name { font-size: 32px; }' +
+    '#view-remote .status-detail { font-size: 21px; }' +
+    '#view-remote .status-detail.warn { color: #F2A65A; }' +
+    '#view-remote .status-position { font-size: 15px; margin-top: -4px; margin-bottom: 8px; }' +
+    '#view-remote .fn-display { width: 136px; height: 136px; }' +
+    '#view-remote .fn-display .core { transform: scale(.82); }' +
+    '#view-remote .carousel-row { margin-bottom: 0; }' +
+    '#view-remote .progress-row { margin-top: 12px; padding-top: 12px; }' +
+    '#view-remote .hex-row { font-size: 19px; }' +
+    '#view-remote .protocol-label, #view-remote .protocol-value { font-size: 19px; }' +
+    '#view-remote .learn-btn { font-size: 21px; min-height: 58px; }' +
+    '#view-remote .reset-btn { font-size: 17px; min-height: 48px; }' +
+    '#view-remote .p-label { font-size: 17px; }' +
+    '#view-remote .fc-label { font-size: 15px; line-height: 1.2; }' +
+    '#view-remote .fc-icon svg { width: 18px; height: 18px; }' +
+    '#view-remote .fc-icon .num-glyph { font-size: 15px !important; }' +
+    '#view-remote .section-name { font-size: 16px; }' +
+    '#view-remote .fn-cell.pressed { outline: 2px solid #F2A65A; outline-offset: 1px; background: rgba(242,166,90,.18); }';
+  document.head.appendChild(style);
+
+  function build() {
+    functions = st.functions.map(id => ({
+      id, name: id.startsWith('num') ? id.slice(3) + ' Tuşu' : NAMES[id] || id,
+      digit: id.startsWith('num') ? id.slice(3) : undefined,
+      learned: !!st.keymap[id], hexCode: st.keymap[id] ? st.keymap[id].code : null,
+    }));
+  }
+  function iconFor(fn, size) {
+    if (fn.digit !== undefined) {
+      return '<span class="num-glyph" style="font-size:' + (size === 'big' ? '46px' : '11px') + ';">' + fn.digit + '</span>';
+    }
+    return (size === 'big' ? svgIcons[fn.id] : smallIcons[fn.id]) || '';
+  }
+  function updateProgress() {
+    const n = functions.filter(f => f.learned).length;
+    progressCount.textContent = n + ' / ' + functions.length;
+    progressFill.style.width = (functions.length ? n / functions.length * 100 : 0) + '%';
+  }
+  function renderDisplay() {
+    const fn = functions[currentIndex];
+    if (!fn) return;
+    fnCore.innerHTML = iconFor(fn, 'big');
+    fnDisplay.classList.toggle('learned', fn.learned && !learning);
+    fnDisplay.classList.toggle('listening', learning);
+    statusPosition.textContent = (currentIndex + 1) + ' / ' + functions.length;
+    statusName.textContent = fn.name;
+    statusDetail.classList.remove('warn');
+    if (!st.available) {
+      statusDetail.textContent = 'IR alıcı bulunamadı (GPIO 5)';
+      statusDetail.classList.add('warn');
+    } else if (learning) {
+      statusDetail.textContent = 'Kumandanda bu tuşa bas…';
+    } else {
+      statusDetail.textContent = fn.learned ? 'Öğrenildi — tekrar öğretebilirsin' : 'Öğretmek için hazır';
+    }
+    learnBtn.textContent = learning ? 'İptal' : (fn.learned ? 'Yeniden Öğret' : 'Öğren');
+    learnBtn.classList.toggle('cancel', learning);
+    learnBtn.disabled = !st.available;
+    if (fn.learned && !learning) { hexRow.textContent = fn.hexCode; hexRow.classList.add('show'); }
+    else hexRow.classList.remove('show');
+    protocolValue.textContent = st.protocol || 'Algılanmadı';
+    protocolValue.classList.toggle('set', !!st.protocol);
+  }
+  function renderGrid() {
+    fnGrid.innerHTML = functions.map((fn, i) =>
+      '<button class="fn-cell' + (fn.learned ? ' learned' : '') + (i === currentIndex ? ' current' : '') + '" data-i="' + i + '" data-id="' + fn.id + '"' +
+      ' title="' + fn.name + (fn.learned ? ' — ' + fn.hexCode : '') + '">' +
+      '<div class="fc-icon">' + iconFor(fn, 'small') + '</div><span class="fc-label">' + fn.name + '</span><span class="fc-dot"></span></button>').join('');
+  }
+  function renderAll() { updateProgress(); renderDisplay(); renderGrid(); }
+
+  fnGrid.addEventListener('click', e => {
+    const c = e.target.closest('.fn-cell');
+    if (!c || learning) return;
+    currentIndex = +c.dataset.i;
+    renderDisplay(); renderGrid();
+  });
+  function goTo(d) { if (learning) return; currentIndex = (currentIndex + d + functions.length) % functions.length; renderDisplay(); renderGrid(); }
+  $('prevFnBtn').addEventListener('click', () => goTo(-1));
+  $('nextFnBtn').addEventListener('click', () => goTo(1));
+
+  function startLearning() {
+    const fn = functions[currentIndex];
+    learning = true;
+    renderDisplay();
+    fetch('/api/remote/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ func: fn.id }) })
+      .then(r => r.json()).then(d => {
+        const wasLearning = learning;
+        learning = false;
+        if (d.keymap) { st = d; build(); }
+        if (d.learned) {
+          // sıradaki öğrenilmemiş tuşa geç
+          const next = functions.findIndex((f, i) => i > currentIndex && !f.learned);
+          if (next >= 0) currentIndex = next;
+          renderAll();
+        } else {
+          renderAll();
+          if (wasLearning) { statusDetail.textContent = 'Tuş algılanmadı — tekrar dene'; statusDetail.classList.add('warn'); }
+        }
+      }).catch(() => { learning = false; renderAll(); });
+  }
+  function cancelLearning() {
+    learning = false;
+    fetch('/api/remote/cancel', { method: 'POST' }).catch(() => {});
+    renderDisplay();
+  }
+  learnBtn.addEventListener('click', () => (learning ? cancelLearning() : startLearning()));
+
+  $('resetBtn').addEventListener('click', function () {
+    if (this.textContent === 'Emin misiniz?') {
+      fetch('/api/remote', { method: 'DELETE' }).then(r => r.json()).then(d => { st = d; build(); currentIndex = 0; renderAll(); });
+      this.textContent = 'Tüm Eşleşmeleri Sıfırla';
+    } else {
+      this.textContent = 'Emin misiniz?';
+      setTimeout(() => { this.textContent = 'Tüm Eşleşmeleri Sıfırla'; }, 3000);
+    }
+  });
+
+  // deneme: öğrenilmiş bir tuşa basınca kutusu yanıp söner; bilinmeyen kod altta gösterilir
+  Live.on('input', e => {
+    if (!e || e.event !== 'remote' || !__VIEW.classList.contains('active') || learning) return;
+    if (e.key) {
+      const c = fnGrid.querySelector('[data-id="' + e.key + '"]');
+      if (c) { c.classList.add('pressed'); setTimeout(() => c.classList.remove('pressed'), 400); }
+    } else {
+      hexRow.textContent = 'Tanımsız tuş: ' + e.code;
+      hexRow.classList.add('show');
+    }
+  });
+  Live.on('remote_state', s => { if (!learning) { st = s; build(); renderAll(); } });
+
+  function load() {
+    fetch('/api/remote').then(r => r.json()).then(d => { st = d; build(); renderAll(); }).catch(() => {});
+  }
+  new MutationObserver(() => {
+    if (__VIEW.classList.contains('active')) load(); else if (learning) cancelLearning();
+  }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+  load();
+
+  $('homeBtn').addEventListener('click', () => showView('home'));
+  $('backBtn').addEventListener('click', () => showView('settingsmenu'));

@@ -1,0 +1,16 @@
+{
+  "name": "STM.audio Kumanda",
+  "short_name": "STM.audio",
+  "description": "CM5 Media Hub: radyo, MP3 ve Bluetooth kumandası",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0d10",
+  "theme_color": "#0d0d10",
+  "lang": "tr",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

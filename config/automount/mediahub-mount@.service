@@ -1,0 +1,10 @@
+[Unit]
+Description=CM5 Media Hub: %I depolama birimini bağla
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/mediahub-automount add %I
+ExecStop=/usr/local/sbin/mediahub-automount remove %I

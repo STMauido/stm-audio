@@ -1,0 +1,76 @@
+"""Kalıcı uygulama ayarları: data/settings.json (bölüm bölüm, varsayılanlarla birleştirilir)."""
+import json
+import threading
+from pathlib import Path
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+SETTINGS_FILE = DATA_DIR / "settings.json"
+
+DEFAULTS = {
+    # güç butonu kilidi: GPIO'daki röle açıkken CM5 güç butonunun hattını keser (active_high: röle modülü
+    # yüksek seviye tetiklemeli; düşük seviyeli modülde False)
+    "relay": {"enabled": True, "gpio": 6, "active_high": True},
+    # web uygulamaları: ana ekranda gizlenenler
+    "apps": {"hidden": []},
+    "update": {"repo": "STMauido/stm-audio", "auto_check": True},     # GitHub Releases (updater.py)
+    "keyboard": {"scale": 1.0, "sound": False, "soundLevel": "mid", "autoCap": True},
+    # counts_per_detent: encoder bir tıkta kaç geçiş üretiyor (çoğu encoder 4, bazıları 2)
+    "input": {"counts_per_detent": 4, "volume_step": 2, "acceleration": True, "reverse": False,
+              "long_press_ms": 700, "standby_hold_ms": 3000},
+    # ses: sessizden çıkış/giriş geçiş süreleri + ses göstergesi (popup) görünümü
+    "volume": {"fade_in_ms": 1500, "fade_out_ms": 250, "popup_enabled": True, "popup_shape": "bar",
+               "popup_color": "#F2A65A", "popup_timeout_ms": 1800},
+    # ekran: parlaklıklar (%), karartma / otomatik bekleme süreleri (sn, 0 = asla), bekleme ekranı görünümü
+    "screen": {"touch_brightness": 85, "idle_brightness": 30, "standby_brightness": 12, "always_on": False,
+               "dim_after_s": 30, "standby_after_s": 300, "saver": "clock", "show_time": True, "show_date": True,
+               # ekran koruyucu: ana ekranda boşta kalınca (çalan bir şey varken spektrum öncelikli)
+               "saver_enabled": False, "saver_delay_s": 60, "saver_clock_size": 150, "saver_photo_interval_s": 60,
+               "saver_show_time": True, "saver_show_date": True,
+               # bekleme ekranı (show_time / show_date yukarıda): saatin boyutu (px)
+               "standby_clock_size": 208},
+    # VU metre / spektrum: tema (mode), ne zaman açılsın (idle | always | standby), boşta bekleme süresi,
+    # "bar" (spektrum çubukları) ayarları
+    "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30,
+                 "bars": 48, "segments": 22, "fall_speed": 4, "side_meters": True},
+    # saat: 12/24 saat, tarih biçimi (dmy | mdy | ymd) — ekranlardaki saat ve tarih buna göre yazılır
+    "clock": {"hour_format": "24", "date_format": "dmy"},
+    # bluetooth: adaptör açık/kapalı, keşfedilebilir, görünen ad
+    "bt": {"powered": True, "discoverable": False, "alias": "CM5 Media Hub"},
+    # radyo: açılışta kendiliğinden devam etme (kapalı: radyo sayfası açılınca çalar)
+    "radio": {"resume_on_boot": False},
+    # ses ayarları: ekolayzır + DAC Pro (PCM5242) donanım özellikleri
+    "audio": {"eq_enabled": False, "eq_preset": "Düz", "eq_bands": [0.0] * 10,
+              "dac_filter": "FIR interpolation with de-emphasis", "auto_mute": True, "analog_gain": 0},
+}
+
+_lock = threading.Lock()
+
+
+def _load_all():
+    try:
+        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def get(section):
+    with _lock:
+        stored = _load_all().get(section, {})
+    return {**DEFAULTS.get(section, {}), **stored}
+
+
+def put(section, values):
+    """Bilinen anahtarları (varsayılanlarda olanları) günceller, bilinmeyenleri yok sayar."""
+    allowed = DEFAULTS.get(section)
+    if allowed is None:
+        raise KeyError(section)
+    clean = {k: type(allowed[k])(v) if not isinstance(allowed[k], bool) else bool(v)
+             for k, v in values.items() if k in allowed}
+    with _lock:
+        data = _load_all()
+        data[section] = {**DEFAULTS[section], **data.get(section, {}), **clean}
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = SETTINGS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(SETTINGS_FILE)  # yarım yazılmış dosya kalmasın
+        return data[section]

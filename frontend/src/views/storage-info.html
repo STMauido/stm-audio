@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Depolama Alanı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --storage: #7B8CDE;
+    --good: #4ECB71;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 44px 24px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(123,140,222,.2), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(74,90,158,.16), transparent 48%),
+      linear-gradient(160deg, #14151c 0%, #121216 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+
+  .home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+  .home-btn:hover { background: rgba(255,255,255,.14); }
+  .home-btn:active { transform: scale(0.9); }
+
+  .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; }
+  .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+
+  .layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 20px; min-height: 0; margin-top: 92px; }
+
+  .card {
+    flex: 1;
+    background: rgba(19,19,22,.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 22px;
+    display: flex; flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+  .card.unmounted { opacity: .55; }
+
+  .dev-head { display: flex; align-items: center; gap: 13px; margin-bottom: 20px; }
+  .dev-icon {
+    width: 48px; height: 48px; border-radius: 13px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(155deg, #7b8cde 0%, #4a5a9e 100%);
+    box-shadow: 0 8px 18px rgba(0,0,0,.35);
+  }
+  .card.unmounted .dev-icon { background: var(--panel-2); box-shadow: none; }
+  .card.unmounted .dev-icon svg { color: var(--text-4); }
+  .dev-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .dev-type { font-size: 12px; color: var(--text-3); letter-spacing: .04em; text-transform: uppercase; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .dev-name { font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+    background: rgba(78,203,113,.12); color: var(--good); font-size: 11.5px; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    margin-bottom: 18px; align-self: flex-start;
+  }
+  .status-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+  .status-chip.off { background: var(--panel-2); color: var(--text-4); }
+  .status-chip.off .dot { background: var(--text-4); }
+
+  .cap-track { height: 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); position: relative; overflow: hidden; margin-bottom: 8px; }
+  .cap-fill { position: absolute; inset: 0; width: 0%; border-radius: 999px; background: var(--storage); }
+  .cap-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); margin-bottom: 20px; }
+  .cap-label .used { color: var(--text-2); }
+
+  .detail-list { display: flex; flex-direction: column; gap: 0; margin-bottom: 20px; }
+  .detail-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; }
+  .detail-row + .detail-row { border-top: 1px solid #1A1A1D; }
+  .detail-row .k { font-size: 12px; color: var(--text-3); }
+  .detail-row .v { font-size: 12px; color: var(--text-2); font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+  .empty-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: var(--text-4); padding: 20px 10px; }
+  .empty-msg .e-title { font-size: 13.5px; color: var(--text-3); }
+  .empty-msg .e-sub { font-size: 11.5px; }
+
+  .eject-btn {
+    margin-top: auto; padding: 11px 0; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text-2); font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .eject-btn:hover { background: #1F1F24; }
+  .eject-btn.done { color: var(--good); pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Depolama Alanı</h1>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- M.2 NVMe SSD (not installed yet) -->
+    <div class="card unmounted">
+      <div class="dev-head">
+        <div class="dev-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8V6a1 1 0 0 1 1-1h2M17 8V6a1 1 0 0 1-1-1h-2"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="12" r="1"/></svg>
+        </div>
+        <div class="dev-text">
+          <span class="dev-type">M.2 NVMe SSD</span>
+          <span class="dev-name">Takılı Değil</span>
+        </div>
+      </div>
+      <span class="status-chip off"><span class="dot"></span>Bağlı Değil</span>
+      <div class="empty-msg">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="1.5"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="12" r="1"/></svg>
+        <span class="e-title">SSD algılanmadı</span>
+        <span class="e-sub">IO Board M-Key yuvasına takıldığında burada görünecek</span>
+      </div>
+    </div>
+
+    <!-- USB storage -->
+    <div class="card">
+      <div class="dev-head">
+        <div class="dev-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4"/><rect x="6" y="7" width="12" height="6" rx="1"/><path d="M9 13v3a3 3 0 0 0 6 0v-3"/></svg>
+        </div>
+        <div class="dev-text">
+          <span class="dev-type">USB Depolama</span>
+          <span class="dev-name">SanDisk Ultra 64GB</span>
+        </div>
+      </div>
+      <span class="status-chip"><span class="dot"></span>Bağlı</span>
+
+      <div class="cap-track"><div class="cap-fill" style="width:41%;"></div></div>
+      <div class="cap-label"><span class="used">26.4 GB kullanıldı</span><span>64 GB</span></div>
+
+      <div class="detail-list">
+        <div class="detail-row"><span class="k">Dosya Sistemi</span><span class="v">exFAT</span></div>
+        <div class="detail-row"><span class="k">Bağlama Noktası</span><span class="v">/media/usb0</span></div>
+        <div class="detail-row"><span class="k">Aygıt</span><span class="v">/dev/sda1</span></div>
+      </div>
+
+      <button class="eject-btn" data-target="USB Depolama">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l7 7H5l7-7z"/><path d="M5 18h14"/></svg>
+        Güvenle Çıkar
+      </button>
+    </div>
+
+    <!-- SD card -->
+    <div class="card">
+      <div class="dev-head">
+        <div class="dev-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 3v5h6V3"/></svg>
+        </div>
+        <div class="dev-text">
+          <span class="dev-type">SD Kart</span>
+          <span class="dev-name">SDHC 32GB</span>
+        </div>
+      </div>
+      <span class="status-chip"><span class="dot"></span>Bağlı</span>
+
+      <div class="cap-track"><div class="cap-fill" style="width:22%;"></div></div>
+      <div class="cap-label"><span class="used">7.1 GB kullanıldı</span><span>32 GB</span></div>
+
+      <div class="detail-list">
+        <div class="detail-row"><span class="k">Dosya Sistemi</span><span class="v">FAT32</span></div>
+        <div class="detail-row"><span class="k">Bağlama Noktası</span><span class="v">/media/sdcard</span></div>
+        <div class="detail-row"><span class="k">Aygıt</span><span class="v">/dev/mmcblk1p1</span></div>
+      </div>
+
+      <button class="eject-btn" data-target="SD Kart">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l7 7H5l7-7z"/><path d="M5 18h14"/></svg>
+        Güvenle Çıkar
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.eject-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      this.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Çıkarılabilir';
+      this.classList.add('done');
+    });
+  });
+
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+</script>
+</body>
+</html>

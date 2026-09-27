@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kumanda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --remote: #FF7A6B;
+    --good: #4ECB71;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+button { font-family: inherit; }
+.screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 44px 24px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+.bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(255,122,107,.22), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(198,61,47,.16), transparent 48%),
+      linear-gradient(160deg, #1c1512 0%, #141210 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.3);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+.bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+.home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+.home-btn:hover { background: rgba(255,255,255,.14); }
+.home-btn:active { transform: scale(0.9); }
+.header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+.header-text { display: flex; flex-direction: column; gap: 3px; }
+.h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+.layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 22px; min-height: 0; margin-top: 92px; }
+.card {
+    background: rgba(19,19,22,.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: flex; flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+.card-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; margin-bottom: 4px; flex: none; }
+.card-note { font-size: 12px; color: var(--text-3); line-height: 1.5; margin-bottom: 16px; flex: none; }
+/* ---- teach card ---- */
+  .teach-card { flex: none; width: 380px; align-items: center; text-align: center; }
+.protocol-row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+    margin-bottom: 18px;
+  }
+.protocol-label { font-size: 12px; color: var(--text-3); }
+.protocol-value { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12.5px; color: var(--text-4); }
+.protocol-value.set { color: var(--remote); }
+.carousel-row { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; margin-bottom: 6px; }
+.nav-arrow {
+    width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text-2); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+    transition: background .15s ease, border-color .15s ease;
+  }
+.nav-arrow:hover { background: #1F1F24; border-color: var(--text-3); }
+.nav-arrow:active { transform: scale(.92); }
+.fn-display { position: relative; width: 168px; height: 168px; display: flex; align-items: center; justify-content: center; flex: none; }
+.fn-display .ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(255,122,107,.35); opacity: 0; }
+.fn-display.listening .ring { animation: pulseRing 1.8s ease-out infinite; }
+.fn-display .ring:nth-child(2) { animation-delay: .6s !important; }
+.fn-display .ring:nth-child(3) { animation-delay: 1.2s !important; }
+@keyframes pulseRing { 0% { transform: scale(.62); opacity: .8; } 100% { transform: scale(1.28); opacity: 0; } }
+.fn-display .core {
+    position: relative; width: 116px; height: 116px; border-radius: 28px;
+    background: linear-gradient(155deg, #ff9a8d 0%, #c63d2f 100%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 26px rgba(198,61,47,.4);
+    transition: background .2s ease;
+  }
+.fn-display.learned .core { background: linear-gradient(155deg, #7fe0a0 0%, #2f9e5c 100%); box-shadow: 0 10px 26px rgba(47,158,92,.4); }
+.fn-display .core .num-glyph { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 46px; color: #fff; }
+.fn-display .check-badge {
+    position: absolute; bottom: 2px; right: 2px; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--good); border: 3px solid var(--bg); display: none; align-items: center; justify-content: center;
+  }
+.fn-display.learned .check-badge { display: flex; }
+.status-name { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 19px; margin: 14px 0 4px; }
+.status-detail { font-size: 13px; color: var(--text-3); margin-bottom: 20px; min-height: 18px; }
+.hex-row {
+    display: none; font-size: 12.5px; color: var(--text-2); letter-spacing: .04em;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; margin: -10px 0 18px;
+  }
+.hex-row.show { display: inline-block; }
+.status-position { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--text-4); margin-top: -14px; margin-bottom: 16px; }
+.learn-btn {
+    width: 100%; padding: 15px 0; border-radius: 14px; border: none;
+    background: var(--remote); color: #1a0d0a; font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: filter .15s ease, background .15s ease, transform .1s ease;
+  }
+.learn-btn:hover { filter: brightness(1.06); }
+.learn-btn:active { transform: scale(.98); }
+.learn-btn.cancel { background: var(--panel-2); color: var(--text-2); border: 1px solid var(--border); }
+.progress-row { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 18px; border-top: 1px solid #1A1A1D; }
+.progress-row .p-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); }
+.progress-track { height: 6px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; background: var(--remote); border-radius: 999px; transition: width .3s ease; }
+.reset-btn {
+    margin-top: 14px; width: 100%; padding: 10px 0; border-radius: 12px;
+    border: 1px solid var(--border); background: transparent; color: var(--text-3);
+    font-size: 12.5px; cursor: pointer; transition: border-color .15s ease, color .15s ease;
+  }
+.reset-btn:hover { color: #E85D75; border-color: #E85D75; }
+/* ---- functions overview card ---- */
+  .functions-card { flex: 1; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex: none; }
+.section-name { font-size: 12px; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+.fn-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; overflow-y: auto; min-height: 0; align-content: start; padding-right: 6px; }
+/* uygulamanın kendi kaydırma çubuğu (hifi-player sıra listesiyle aynı) */
+.fn-grid::-webkit-scrollbar { width: 18px; }
+.fn-grid::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+.fn-grid::-webkit-scrollbar-track, .fn-grid::-webkit-scrollbar-track-piece, .fn-grid::-webkit-scrollbar-corner { background: transparent; }
+.fn-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 999px; border: 4px solid transparent; background-clip: padding-box; min-height: 40px; }
+.fn-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 3px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel-2); cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .1s ease;
+  }
+.fn-cell:hover { background: #1F1F24; }
+.fn-cell:active { transform: scale(.96); }
+.fn-cell.current { border-color: var(--remote); background: rgba(255,122,107,.1); }
+.fn-cell.learned .fc-icon { background: rgba(78,203,113,.15); color: var(--good); }
+.fc-icon {
+    width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+    background: #1D1D21; color: var(--text-3); flex: none; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 12px;
+  }
+.fc-label { font-size: 8.5px; color: var(--text-3); text-align: center; line-height: 1.1; }
+.fn-cell.current .fc-label, .fn-cell.learned .fc-label { color: var(--text); }
+.fc-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--text-4); }
+.fn-cell.learned .fc-dot { background: var(--good); }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Kumanda</h1>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- teach card -->
+    <div class="card teach-card">
+      <div class="protocol-row">
+        <span class="protocol-label">Kumanda Türü</span>
+        <span class="protocol-value" id="protocolValue">Algılanmadı</span>
+      </div>
+
+      <div class="carousel-row">
+        <button class="nav-arrow" id="prevFnBtn" aria-label="Önceki tuş">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+
+        <div class="fn-display" id="fnDisplay">
+          <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+          <div class="core" id="fnCore"></div>
+          <div class="check-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+          </div>
+        </div>
+
+        <button class="nav-arrow" id="nextFnBtn" aria-label="Sonraki tuş">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="status-position mono" id="statusPosition">1 / 33</div>
+      <div class="status-name" id="statusName">Güç</div>
+      <div class="status-detail" id="statusDetail">Öğretmek için hazır</div>
+      <div class="hex-row mono" id="hexRow">0x00000000</div>
+
+      <button class="learn-btn" id="learnBtn">Öğren</button>
+
+      <div class="progress-row">
+        <div class="p-label"><span>Toplam Öğrenilen</span><span id="progressCount">0 / 33</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+
+      <button class="reset-btn" id="resetBtn">Tüm Eşleşmeleri Sıfırla</button>
+    </div>
+
+    <!-- functions overview card -->
+    <div class="card functions-card">
+      <div class="section-head">
+        <span class="section-name">Kumanda Tuşları</span>
+      </div>
+      <div class="fn-grid" id="fnGrid"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+
+  const screenEl = document.getElementById('screen');
+
+  const svgIcons = {
+    power: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>',
+    playpause: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M8 5h4v14H8zM13 5h4v14h-4z"/></svg>',
+    next: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>',
+    prev: '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>',
+    up: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    down: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    left: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>',
+    right: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+    ok: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+    home: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>',
+    back: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    chup: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11l5-5 5 5"/><path d="M7 17l5-5 5 5"/></svg>',
+    chdown: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l5 5 5-5"/><path d="M7 13l5 5 5-5"/></svg>',
+    volup: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M19 9v6M16 12h6"/></svg>',
+    voldown: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 12h6"/></svg>',
+    mute: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 9l6 6M23 9l-6 6"/></svg>',
+    webradio: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5a8 8 0 0 1 16 0"/><path d="M7 13.8a4.5 4.5 0 0 1 10 0"/><circle cx="12" cy="16" r="1.6" fill="#fff" stroke="none"/><path d="M9 20h6"/></svg>',
+    fmradio: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6"/><path d="M8 5.5l4 3.5 4-3.5"/><rect x="4" y="10" width="16" height="11" rx="2"/><circle cx="9" cy="15.5" r="2"/><path d="M14 14h3M14 17h3"/></svg>',
+    mp3: '<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    bluetooth: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+    youtube: '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
+    spotify: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+    ytmusic: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff" stroke="none"/></svg>',
+  };
+  const smallIcons = {
+    power: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>',
+    playpause: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5h4v14H8zM13 5h4v14h-4z"/></svg>',
+    next: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>',
+    prev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>',
+    up: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    down: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+    left: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>',
+    right: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+    ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+    home: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>',
+    back: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    chup: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11l5-5 5 5"/><path d="M7 17l5-5 5 5"/></svg>',
+    chdown: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l5 5 5-5"/><path d="M7 13l5 5 5-5"/></svg>',
+    volup: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M19 9v6M16 12h6"/></svg>',
+    voldown: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 12h6"/></svg>',
+    mute: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 9l6 6M23 9l-6 6"/></svg>',
+    webradio: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5a8 8 0 0 1 16 0"/><path d="M7 13.8a4.5 4.5 0 0 1 10 0"/><circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/><path d="M9 20h6"/></svg>',
+    fmradio: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6"/><path d="M8 5.5l4 3.5 4-3.5"/><rect x="4" y="10" width="16" height="11" rx="2"/><circle cx="9" cy="15.5" r="2"/><path d="M14 14h3M14 17h3"/></svg>',
+    mp3: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    bluetooth: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+    youtube: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
+    spotify: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+    ytmusic: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>',
+  };
+
+  const functions = [
+    { id: 'power', name: 'Güç', learned: false },
+    { id: 'playpause', name: 'Oynat / Duraklat', learned: false },
+    { id: 'next', name: 'Sonraki', learned: false },
+    { id: 'prev', name: 'Önceki', learned: false },
+    { id: 'up', name: 'Yukarı', learned: false },
+    { id: 'down', name: 'Aşağı', learned: false },
+    { id: 'left', name: 'Sol', learned: false },
+    { id: 'right', name: 'Sağ', learned: false },
+    { id: 'ok', name: 'Seç / Onayla', learned: false },
+    { id: 'home', name: 'Ana Sayfa', learned: false },
+    { id: 'back', name: 'Geri', learned: false },
+    { id: 'chup', name: 'Kanal +', learned: false },
+    { id: 'chdown', name: 'Kanal −', learned: false },
+    { id: 'volup', name: 'Ses +', learned: false },
+    { id: 'voldown', name: 'Ses −', learned: false },
+    { id: 'mute', name: 'Sessiz', learned: false },
+    { id: 'webradio', name: 'Web Radyo', learned: false },
+    { id: 'fmradio', name: 'FM Radyo', learned: false },
+    { id: 'mp3', name: 'MP3 Çalar', learned: false },
+    { id: 'bluetooth', name: 'Bluetooth', learned: false },
+    { id: 'youtube', name: 'YouTube', learned: false },
+    { id: 'ytmusic', name: 'YouTube Music', learned: false },
+    { id: 'spotify', name: 'Spotify', learned: false },
+  ];
+  for (let n = 0; n <= 9; n++) {
+    functions.push({ id: 'num' + n, name: n + ' Tuşu', learned: false, digit: String(n) });
+  }
+
+  const PROTOCOLS = ['NEC', 'RC-5', 'RC-6', 'Sony SIRC', 'Samsung', 'Panasonic', 'JVC'];
+
+  function hashHex(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) {
+      h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    // mix in a little more entropy so codes look like real 32-bit IR frames
+    h = (h ^ (h << 13) ^ (h >>> 7)) >>> 0;
+    return '0x' + h.toString(16).toUpperCase().padStart(8, '0');
+  }
+
+  let currentIndex = 0;
+  let learning = false;
+  let learningTimer = null;
+  let detectedProtocol = null;
+
+  const fnDisplay = document.getElementById('fnDisplay');
+  const fnCore = document.getElementById('fnCore');
+  const statusName = document.getElementById('statusName');
+  const statusDetail = document.getElementById('statusDetail');
+  const statusPosition = document.getElementById('statusPosition');
+  const hexRow = document.getElementById('hexRow');
+  const protocolValue = document.getElementById('protocolValue');
+  const learnBtn = document.getElementById('learnBtn');
+  const progressFill = document.getElementById('progressFill');
+  const progressCount = document.getElementById('progressCount');
+  const fnGrid = document.getElementById('fnGrid');
+
+  function iconFor(fn, size) {
+    if (fn.digit !== undefined) {
+      const fontSize = size === 'big' ? '46px' : '11px';
+      return '<span class="num-glyph" style="font-size:' + fontSize + ';">' + fn.digit + '</span>';
+    }
+    return size === 'big' ? svgIcons[fn.id] : smallIcons[fn.id];
+  }
+
+  function updateProgress() {
+    const learnedCount = functions.filter(f => f.learned).length;
+    progressCount.textContent = learnedCount + ' / ' + functions.length;
+    progressFill.style.width = (learnedCount / functions.length * 100) + '%';
+  }
+
+  function renderDisplay() {
+    const fn = functions[currentIndex];
+    fnCore.innerHTML = iconFor(fn, 'big');
+    fnDisplay.classList.toggle('learned', fn.learned && !learning);
+    fnDisplay.classList.toggle('listening', learning);
+    statusPosition.textContent = (currentIndex + 1) + ' / ' + functions.length;
+    if (learning) {
+      statusName.textContent = fn.name;
+      statusDetail.textContent = 'Kumandanda bu tuşa bas…';
+    } else {
+      statusName.textContent = fn.name;
+      statusDetail.textContent = fn.learned ? 'Öğrenildi — tekrar öğretebilirsin' : 'Öğretmek için hazır';
+    }
+    learnBtn.textContent = learning ? 'İptal' : (fn.learned ? 'Yeniden Öğret' : 'Öğren');
+    learnBtn.classList.toggle('cancel', learning);
+    if (fn.learned && !learning && fn.hexCode) {
+      hexRow.textContent = fn.hexCode;
+      hexRow.classList.add('show');
+    } else {
+      hexRow.classList.remove('show');
+    }
+  }
+
+  function renderGrid() {
+    fnGrid.innerHTML = '';
+    functions.forEach((fn, i) => {
+      const cell = document.createElement('button');
+      cell.className = 'fn-cell' + (fn.learned ? ' learned' : '') + (i === currentIndex ? ' current' : '');
+      cell.title = fn.learned ? (fn.name + ' — ' + fn.hexCode) : fn.name;
+      cell.innerHTML =
+        '<div class="fc-icon">' + iconFor(fn, 'small') + '</div>' +
+        '<span class="fc-label">' + fn.name + '</span>' +
+        '<span class="fc-dot"></span>';
+      cell.addEventListener('click', () => {
+        if (learning) return;
+        currentIndex = i;
+        renderDisplay();
+        renderGrid();
+      });
+      fnGrid.appendChild(cell);
+    });
+  }
+
+  function goTo(delta) {
+    if (learning) return;
+    currentIndex = (currentIndex + delta + functions.length) % functions.length;
+    renderDisplay();
+    renderGrid();
+  }
+
+  document.getElementById('prevFnBtn').addEventListener('click', () => goTo(-1));
+  document.getElementById('nextFnBtn').addEventListener('click', () => goTo(1));
+
+  function startLearning() {
+    learning = true;
+    renderDisplay();
+    learningTimer = setTimeout(() => {
+      const fn = functions[currentIndex];
+      fn.learned = true;
+      fn.hexCode = hashHex(fn.id);
+      // a physical remote speaks one protocol — detect it once, from the first key learned
+      if (!detectedProtocol) {
+        detectedProtocol = PROTOCOLS[Math.floor(Math.random() * PROTOCOLS.length)];
+        protocolValue.textContent = detectedProtocol;
+        protocolValue.classList.add('set');
+      }
+      learning = false;
+      updateProgress();
+      renderDisplay();
+      renderGrid();
+    }, 1800);
+  }
+
+  function cancelLearning() {
+    if (learningTimer) clearTimeout(learningTimer);
+    learning = false;
+    renderDisplay();
+  }
+
+  learnBtn.addEventListener('click', () => {
+    if (learning) cancelLearning();
+    else startLearning();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (this.textContent === 'Emin misiniz?') {
+      functions.forEach(f => { f.learned = false; f.hexCode = null; });
+      detectedProtocol = null;
+      protocolValue.textContent = 'Algılanmadı';
+      protocolValue.classList.remove('set');
+      updateProgress();
+      this.textContent = 'Tüm Eşleşmeleri Sıfırla';
+      renderDisplay();
+      renderGrid();
+    } else {
+      this.textContent = 'Emin misiniz?';
+      setTimeout(() => { this.textContent = 'Tüm Eşleşmeleri Sıfırla'; }, 3000);
+    }
+  });
+
+  updateProgress();
+  renderDisplay();
+  renderGrid();
+
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+</script>
+</body>
+</html>

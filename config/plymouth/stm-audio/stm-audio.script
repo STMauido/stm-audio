@@ -1,0 +1,65 @@
+# STM.audio açılış / kapanış ekranı (CM5 Media Hub)
+# Tasarım yatay 1280x720 düşünülerek yapıldı. DSI panel doğal olarak dikey (720x1280); arayüz ekranı
+# "wlr-randr --transform 90" ile döndürüyor. Açılışta döndürme yok: ekran dikeyse her şey burada döndürülür.
+# Görüntü ters / yan çıkarsa sadece ROT'un işaretini değiştir (-Math.Pi / 2  <->  Math.Pi / 2).
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+ROT = -Math.Pi / 2;
+if (W < H) { rotated = 1; LW = H; LH = W; } else { rotated = 0; LW = W; LH = H; }
+if (ROT < 0) SIGN = 1; else SIGN = -1;
+
+# mantıksal (yatay ekran) merkezinden fiziksel sol üst köşeye
+fun place(sprite, img, lx, ly) {
+  if (rotated) {
+    px = W / 2 + SIGN * (ly - LH / 2);
+    py = H / 2 - SIGN * (lx - LW / 2);
+  } else {
+    px = lx;
+    py = ly;
+  }
+  sprite.SetX(px - img.GetWidth() / 2);
+  sprite.SetY(py - img.GetHeight() / 2);
+}
+fun turn(img) {
+  if (rotated) return img.Rotate(ROT);
+  return img;
+}
+
+LOGO_Y = 330 * LH / 720;
+BAR_Y = 520 * LH / 720;
+
+logo_img = turn(Image("logo.png"));
+logo = Sprite(logo_img);
+place(logo, logo_img, LW / 2, LOGO_Y);
+logo.SetZ(10);
+
+mode = Plymouth.GetMode();
+if (mode == "boot" || mode == "resume" || mode == "updates") {
+  bar_bg_img = turn(Image("bar-bg.png"));
+  bar_bg = Sprite(bar_bg_img);
+  place(bar_bg, bar_bg_img, LW / 2, BAR_Y);
+  bar_bg.SetZ(10);
+
+  fg_src = Image("bar-fg.png");
+  bar_fg = Sprite();
+  bar_fg.SetZ(11);
+
+  # Plymouth'un kendi tahmini (önceki açılış sürelerine göre) ilk açılışlarda çok yavaş kalıyor:
+  # zamana göre de doldur: ~5 sn'de düzgünce dolar, sonra %97'de bekler (açılış ekranı ~4-5 sn görünür).
+  fun progress_cb(duration, progress) {
+    by_time = duration / 5;
+    if (by_time > 0.97) by_time = 0.97;
+    if (by_time > progress) progress = by_time;
+    if (progress < 0.03) progress = 0.03;
+    if (progress > 1) progress = 1;
+    w = Math.Int(fg_src.GetWidth() * progress);
+    part = turn(fg_src.Scale(w, fg_src.GetHeight()));
+    bar_fg.SetImage(part);
+    place(bar_fg, part, LW / 2 - fg_src.GetWidth() / 2 + w / 2, BAR_Y);
+  }
+  Plymouth.SetBootProgressFunction(progress_cb);
+}

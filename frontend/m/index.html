@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>STM.audio</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!--
+  Telefon / bilgisayar kumandası (http://cm5player.local:8000/m).
+  Aynı arka ucu kullanır: /api/* ve canlı durum /ws. Ağdan ilk bağlanışta cihaz ekranındaki 4 haneli kodla eşleşir.
+  Sekmeler: Çalıyor · Radyo (istasyon ekle / düzenle / sil, logo, sürükle-bırak sıralama) · Müzik · Bluetooth.
+-->
+<style>
+  :root {
+    --bg: #0d0d10; --panel: #17171b; --panel-2: #1f1f25; --border: rgba(255,255,255,.09);
+    --text: #f4f4f6; --text-2: #b9b9c2; --text-3: #7d7d88;
+    --accent: #F2A65A; --accent-ink: #1a1208; --good: #4ECB71; --bad: #E85D75; --fav: #F5C451;
+    --r: 16px; --tab-h: 64px; --mini-h: 64px;
+    --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  body { min-height: 100vh; overscroll-behavior-y: contain; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input { font: inherit; color: inherit; }
+  svg { display: block; }
+  .app { max-width: 680px; margin: 0 auto; padding: calc(var(--safe-t) + 8px) 16px calc(var(--tab-h) + var(--mini-h) + var(--safe-b) + 24px); }
+  .hidden { display: none !important; }
+  body.on-now .app { padding-bottom: calc(var(--tab-h) + var(--safe-b) + 10px); }
+  body.on-now .top { height: 44px; }
+
+  /* ---- üst çubuk ---- */
+  .top { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+  .brand { font-weight: 800; font-size: 22px; letter-spacing: .2px; }
+  .brand span { color: var(--accent); font-weight: 600; }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); }
+  .conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+  .conn.on i { background: var(--good); }
+  h2 { font-size: 24px; margin: 10px 0 14px; }
+
+  /* ---- ortak ---- */
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); }
+  .btn { border: 1px solid var(--border); background: var(--panel-2); border-radius: 12px; padding: 11px 16px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.danger { color: var(--bad); border-color: rgba(232,93,117,.4); background: transparent; }
+  .btn.danger.confirm { background: var(--bad); color: #fff; }
+  .btn:disabled { opacity: .45; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
+  .icon-btn:active { background: var(--panel-2); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 8px 14px; font-size: 14px; color: var(--text-2); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .muted { color: var(--text-3); }
+  .empty { text-align: center; color: var(--text-3); padding: 40px 10px; }
+
+  /* ---- şimdi çalıyor ---- */
+  .now { padding: 14px 16px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  /* Çalıyor sekmesi kaydırmadan tek ekrana sığsın: kapak, ekranın kalan yüksekliğine göre boyutlanır
+     (kapak dışındaki her şey + sekme çubuğu ~480 px; MP3'te ilerleme çubuğu için +42 px) */
+  .art { --rest: 482px; width: min(80vw, 340px, max(96px, calc(100vh - var(--rest) - var(--safe-t) - var(--safe-b))));
+    width: min(80vw, 340px, max(96px, calc(100dvh - var(--rest) - var(--safe-t) - var(--safe-b)))); aspect-ratio: 1; border-radius: 20px; background: var(--panel-2) center/cover no-repeat;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 800; color: rgba(255,255,255,.85); overflow: hidden; }
+  .art.logo { background-color: #fff; background-size: contain; }
+  #tab-now.music .art { --rest: 524px; }
+  .now .title, .now .sub { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now .src { margin-top: 12px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .now .title { margin-top: 4px; font-size: 21px; font-weight: 700; line-height: 1.25; }
+  .now .sub { margin-top: 4px; color: var(--text-2); }
+  .now .fmt { margin-top: 4px; font-size: 13px; color: var(--text-3); min-height: 18px; }
+  .prog { width: 100%; margin-top: 10px; }
+  .prog .bar { height: 6px; border-radius: 3px; background: var(--panel-2); position: relative; overflow: hidden; }
+  .prog .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; }
+  .prog .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .transport { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 10px; }
+  .transport .big { width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
+  .transport .icon-btn { width: 56px; height: 56px; color: var(--text); }
+  .transport .icon-btn.on { color: var(--accent); }
+  .vol { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .vol input { flex: 1; }
+  .vol .val { width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+  input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 3px; background: var(--panel-2); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: var(--text); border: 0; }
+  input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--text); border: 0; }
+  .sources { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .source { padding: 10px 8px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; color: var(--text-2); }
+  .source.on { border-color: var(--accent); color: var(--text); }
+  .source.on svg { color: var(--accent); }
+
+  /* ---- listeler ---- */
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; height: 46px; }
+  .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; height: 100%; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .row.playing { border-color: var(--accent); }
+  .row .logo { width: 48px; height: 48px; flex: none; border-radius: 10px; background: var(--panel-2) center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 17px; }
+  .row .logo.img { background-color: #fff; background-size: contain; }
+  .row .info { flex: 1; min-width: 0; }
+  .row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.playing .name { color: var(--accent); }
+  .row .meta { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .star.on { color: var(--fav); }
+  .row .handle { display: none; width: 40px; height: 48px; margin-left: -6px; align-items: center; justify-content: center; color: var(--text-3); touch-action: none; cursor: grab; }
+  .sorting .row .handle { display: flex; }
+  .sorting .row .star, .sorting .row .edit { display: none; }
+  .row.dragging { position: relative; z-index: 5; box-shadow: 0 14px 30px rgba(0,0,0,.55); border-color: var(--accent); transition: none; background: var(--panel-2); }
+  .sort-note { font-size: 14px; color: var(--text-2); background: rgba(242,166,90,.1); border: 1px solid rgba(242,166,90,.3); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .group-title { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); margin: 18px 4px 8px; }
+  .seg { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 9px; color: var(--text-2); font-weight: 600; }
+  .seg button.on { background: var(--panel-2); color: var(--text); }
+
+  /* ---- mini çalar + sekmeler ---- */
+  .mini { position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + var(--safe-b)); z-index: 20; display: flex; justify-content: center; padding: 0 10px 8px; pointer-events: none; }
+  .mini .in { pointer-events: auto; width: 100%; max-width: 660px; height: var(--mini-h); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 10px;
+    background: rgba(31,31,37,.96); border: 1px solid var(--border); border-radius: 16px; backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .mini .logo { width: 44px; height: 44px; border-radius: 10px; background: var(--panel-2) center/cover no-repeat; flex: none; }
+  .mini .logo.img { background-color: #fff; background-size: contain; }
+  .mini .info { flex: 1; min-width: 0; }
+  .mini .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini .s { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; height: calc(var(--tab-h) + var(--safe-b)); padding-bottom: var(--safe-b);
+    display: flex; justify-content: center; background: rgba(13,13,16,.97); border-top: 1px solid var(--border); backdrop-filter: blur(12px); }
+  .tabs .in { width: 100%; max-width: 680px; display: grid; grid-template-columns: repeat(5, 1fr); }
+  .tabs button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: var(--text-3); }
+  .tabs button.on { color: var(--accent); }
+
+  /* ---- istasyon düzenleme sayfası (Ayarlar > Radyo İstasyonları) ---- */
+  .sheet-bg { display: none; }
+  .sheet { position: fixed; inset: 0; z-index: 41; overflow-y: auto; background: var(--bg); transform: translateX(105%); transition: transform .25s cubic-bezier(.22,.61,.36,1);
+    padding: calc(var(--safe-t) + 4px) 0 calc(28px + var(--safe-b)); }
+  .sheet.open { transform: translateX(0); }
+  .sheet .page { max-width: 680px; margin: 0 auto; padding: 0 16px; }
+  .sheet .ptop { display: flex; align-items: center; gap: 6px; height: 56px; margin-left: -8px; }
+  .sheet .ptop .back { display: flex; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 16px; padding: 8px; }
+  .sheet h3 { margin: 4px 0 18px; font-size: 24px; }
+  .sheet .sec { padding: 16px; margin-bottom: 14px; }
+  .sheet .sec-t { font-weight: 700; margin-bottom: 12px; font-size: 15px; }
+  .hint { font-size: 13px; color: var(--text-3); line-height: 1.45; margin-top: 2px; }
+  .hint b { color: var(--text-2); font-weight: 600; }
+  .set-card { padding: 16px; margin-bottom: 14px; }
+  .set-card .t { font-weight: 700; font-size: 17px; }
+  .set-card .d { font-size: 14px; color: var(--text-3); margin: 4px 0 14px; }
+  .set-card .btns { display: flex; gap: 10px; }
+  .set-card .btns .btn { flex: 1; white-space: nowrap; padding: 12px 10px; }
+  .row .chev { color: var(--text-3); flex: none; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--accent-ink); background: var(--accent);
+    border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
+  .sorting .row .chev { display: none; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 13px; color: var(--text-3); }
+  .field input { height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); padding: 0 14px; outline: none; }
+  .field input:focus { border-color: var(--accent); }
+  .logo-edit { display: flex; gap: 14px; align-items: center; }
+  .logo-edit .prev { width: 88px; height: 88px; flex: none; border-radius: 16px; background: var(--panel-2) center/contain no-repeat; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; }
+  .logo-edit .prev.img { background-color: #fff; }
+  .logo-edit .acts { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .sheet .row-btns { display: flex; gap: 10px; margin-top: 8px; }
+  .sheet .row-btns .btn { flex: 1; }
+  .err { color: var(--bad); font-size: 14px; min-height: 20px; margin: 4px 0 8px; }
+
+  /* ---- eşleştirme ---- */
+  .pair { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 20px; }
+  .pair .ic { width: 76px; height: 76px; border-radius: 22px; background: rgba(242,166,90,.14); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .pair h1 { margin: 6px 0 0; font-size: 26px; }
+  .pair p { margin: 0; color: var(--text-2); max-width: 360px; }
+  .pair input { width: 100%; max-width: 320px; height: 52px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); padding: 0 16px; text-align: center; outline: none; }
+  .pair input.code { font-size: 34px; letter-spacing: 16px; font-weight: 800; padding-left: 32px; }
+  .pair .btn { width: 100%; max-width: 320px; height: 52px; }
+
+  /* ---- bekleme ekranı: cihaz beklemedeyken her şeyi kaplar ---- */
+  .top-r { display: flex; align-items: center; gap: 6px; }
+  .pwr { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text-2);
+    display: flex; align-items: center; justify-content: center; }
+  .pwr.confirm { background: var(--bad); border-color: var(--bad); color: #fff; width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; }
+  .standby { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 35%, #17171d, #07070a 70%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px;
+    opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .standby.open { opacity: 1; pointer-events: auto; }
+  .standby .moon { width: 64px; height: 64px; color: var(--accent); opacity: .9; margin-bottom: 6px; }
+  .standby .clock { font-size: 64px; font-weight: 300; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .standby .date { color: var(--text-3); margin-top: -4px; }
+  .standby .msg { margin-top: 18px; font-size: 20px; font-weight: 600; }
+  .standby .note { color: var(--text-3); font-size: 14px; max-width: 300px; }
+  .standby .wake { margin-top: 26px; width: 100%; max-width: 300px; height: 60px; border-radius: 30px; border: 0; background: var(--accent); color: var(--accent-ink);
+    font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .standby .wake:disabled { opacity: .6; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + var(--mini-h) + var(--safe-b) + 24px); transform: translateX(-50%) translateY(20px); z-index: 60;
+    background: #2a2a31; border: 1px solid var(--border); padding: 12px 18px; border-radius: 12px; opacity: 0; transition: all .25s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { border-color: rgba(232,93,117,.5); }
+</style>
+</head>
+<body>
+
+<!-- eşleştirme -->
+<div class="app hidden" id="pairView">
+  <div class="pair">
+    <div class="ic"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>
+    <h1>STM.audio'ya bağlan</h1>
+    <div id="pairStep1" style="display:contents">
+      <p>Bu cihaza bir ad ver ve kod iste. 4 haneli kod müzik çaların ekranında görünecek.</p>
+      <input id="pairName" placeholder="Cihaz adı (ör. Gürcan'ın telefonu)" maxlength="40">
+      <button class="btn primary" id="pairReq">Kod iste</button>
+    </div>
+    <div id="pairStep2" class="hidden" style="display:contents">
+      <p>Ekranda görünen 4 haneli kodu yaz.</p>
+      <input id="pairCode" class="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code">
+      <button class="btn primary" id="pairOk">Bağlan</button>
+      <button class="btn" id="pairBack">Yeni kod iste</button>
+    </div>
+    <div class="err" id="pairErr"></div>
+  </div>
+</div>
+
+<!-- uygulama -->
+<div class="app hidden" id="mainView">
+  <div class="top">
+    <div class="brand">STM<span>.audio</span></div>
+    <div class="top-r">
+      <div class="conn" id="conn"><i></i><span>Bağlanıyor…</span></div>
+      <button class="pwr" id="pwrBtn" aria-label="Beklemeye al"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Çalıyor -->
+  <section id="tab-now">
+    <div class="card now">
+      <div class="art" id="nArt"></div>
+      <div class="src" id="nSrc"></div>
+      <div class="title" id="nTitle">—</div>
+      <div class="sub" id="nSub"></div>
+      <div class="fmt" id="nFmt"></div>
+      <div class="prog hidden" id="nProg"><div class="bar"><i id="nBar"></i></div><div class="times"><span id="nEl">0:00</span><span id="nDur">0:00</span></div></div>
+      <div class="transport">
+        <button class="icon-btn hidden" id="nRandom" aria-label="Karışık"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button class="icon-btn" id="nPrev" aria-label="Önceki"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="big" id="nPlay" aria-label="Oynat"></button>
+        <button class="icon-btn" id="nNext" aria-label="Sonraki"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <button class="icon-btn hidden" id="nRepeat" aria-label="Tekrar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+        <button class="icon-btn hidden" id="nFav" aria-label="Favori"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg></button>
+      </div>
+      <div class="vol">
+        <button class="icon-btn" id="vMute" aria-label="Sessiz"></button>
+        <input type="range" id="vSlider" min="0" max="100" step="1">
+        <span class="val" id="vVal">0</span>
+      </div>
+    </div>
+    <div class="sources">
+      <button class="source" data-src="radio"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M8.5 7.5a5 5 0 0 0 0 7M15.5 7.5a5 5 0 0 1 0 7M5.6 4.6a9 9 0 0 0 0 12.8M18.4 4.6a9 9 0 0 1 0 12.8M12 13v8"/></svg>Web Radyo</button>
+      <button class="source" data-src="music"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>MP3</button>
+      <button class="source" data-src="bt"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>Bluetooth</button>
+    </div>
+  </section>
+
+  <!-- Radyo -->
+  <section id="tab-radio" class="hidden">
+    <h2>Web Radyo</h2>
+    <div class="toolbar">
+      <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rSearch" placeholder="İstasyon ara" type="search"></div>
+    </div>
+    <div class="toolbar">
+      <div class="chips" style="flex:1">
+        <button class="chip on" data-filter="all">Tümü</button>
+        <button class="chip" data-filter="fav">Favoriler</button>
+      </div>
+    </div>
+    <div class="list" id="rList"></div>
+    <p class="hint" style="text-align:center;margin:18px 0 0">İstasyon eklemek, logo ve ad değiştirmek için alttaki <b>Ayarlar</b> sekmesine git.</p>
+  </section>
+
+  <!-- Ayarlar -->
+  <section id="tab-settings" class="hidden">
+    <h2>Ayarlar</h2>
+    <div class="seg"><button class="on" data-sseg="stations">İstasyonlar</button><button data-sseg="devices">Cihazlar</button><button data-sseg="software">Yazılım</button></div>
+    <div id="setStations">
+    <div class="card set-card">
+      <div class="t">Radyo İstasyonları</div>
+      <div class="d">Yeni istasyon ekle; ad, yayın adresi ve logoyu değiştirmek için istasyona dokun.</div>
+      <div class="btns">
+        <button class="btn primary" id="eAdd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Yeni istasyon</button>
+        <button class="btn" id="eSort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Sırala</button>
+      </div>
+    </div>
+    <div class="sort-note hidden" id="eSortNote">Satırları soldaki tutamaktan tutup yukarı / aşağı sürükle. Bitince <b>Bitti</b>'ye dokun; yeni sıra cihaz ekranında da aynı olur.</div>
+    <div class="list" id="eList"></div>
+    </div>
+    <div id="setDevices" class="hidden">
+      <div class="card set-card">
+        <div class="t">Bağlı cihazlar</div>
+        <div class="d">Kod ile eşleşen telefon ve bilgisayarlar. Kaldırılan cihaz hemen bağlantısını kaybeder; yeniden bağlanmak için cihaz ekranında yeni kod gerekir.</div>
+      </div>
+      <div class="list" id="dList"></div>
+    </div>
+    <div id="setSoftware" class="hidden">
+      <div class="card set-card" id="swCard"></div>
+      <div class="card set-card">
+        <div class="t">GitHub bağlantısı</div>
+        <div class="d">Güncellemeler bu depodaki sürümlerden (Releases) indirilir.</div>
+        <div class="field"><label for="swRepo">Depo (kullanıcı/depo)</label><input id="swRepo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="STMauido/stm-audio"></div>
+        <div class="field"><label for="swToken">Erişim anahtarı (gizli depo için)</label><input id="swToken" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></div>
+        <div class="hint" id="swTokenState" style="margin:-6px 0 12px"></div>
+        <div class="btns"><button class="btn primary" id="swSave">Kaydet</button><button class="btn danger hidden" id="swTokenDel">Anahtarı sil</button></div>
+        <div class="hint" style="margin-top:14px"><b>Anahtar nasıl alınır:</b> GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token. Repository access: yalnız bu depo; Permissions → <b>Contents: Read-only</b>. Oluşan anahtarı kopyalayıp buraya yapıştır. Anahtar cihazda saklanır, bir daha gösterilmez.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Müzik -->
+  <section id="tab-music" class="hidden">
+    <h2>MP3 Çalar</h2>
+    <div class="seg"><button class="on" data-mseg="queue">Çalma listesi</button><button data-mseg="folders">Klasörler</button></div>
+    <div id="mQueueWrap"><div class="muted" id="mFolderName" style="margin:0 4px 10px"></div><div class="list" id="mQueue"></div></div>
+    <div id="mFolders" class="hidden"></div>
+  </section>
+
+  <!-- Bluetooth -->
+  <section id="tab-bt" class="hidden">
+    <h2>Bluetooth</h2>
+    <div class="card hidden" style="padding:16px;margin-bottom:12px" id="btNow"></div>
+    <div class="card" style="padding:16px" id="btCard"></div>
+    <div class="group-title">Eşleşmiş cihazlar</div>
+    <div class="list" id="btDevices"></div>
+  </section>
+</div>
+
+<!-- mini çalar -->
+<div class="mini hidden" id="mini"><div class="in">
+  <div class="logo" id="miniLogo"></div>
+  <div class="info"><div class="t" id="miniT"></div><div class="s" id="miniS"></div></div>
+  <button class="icon-btn" id="miniPlay" aria-label="Oynat / duraklat"></button>
+</div></div>
+
+<!-- sekmeler -->
+<nav class="tabs hidden" id="tabs"><div class="in">
+  <button class="on" data-tab="now"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>Çalıyor</button>
+  <button data-tab="radio"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M8.5 7.5a5 5 0 0 0 0 7M15.5 7.5a5 5 0 0 1 0 7M5.6 4.6a9 9 0 0 0 0 12.8M18.4 4.6a9 9 0 0 1 0 12.8"/></svg>Radyo</button>
+  <button data-tab="music"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Müzik</button>
+  <button data-tab="bt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>Bluetooth</button>
+  <button data-tab="settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ayarlar</button>
+</div></nav>
+
+<!-- istasyon ekle / düzenle (tam sayfa) -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"><div class="page">
+  <div class="ptop"><button class="back" id="sBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>İstasyonlar</button></div>
+  <h3 id="sTitle">Yeni istasyon</h3>
+
+  <div class="card sec">
+    <div class="sec-t">1 · İstasyon bilgileri</div>
+    <div class="field"><label for="sName">İstasyon adı</label><input id="sName" maxlength="80" placeholder="ör. Kral FM">
+      <div class="hint">Listede ve cihaz ekranında görünecek ad.</div></div>
+    <div class="field"><label for="sUrl">Yayın adresi (URL)</label><input id="sUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…">
+      <div class="hint">İstasyonun canlı yayın bağlantısı; <b>http://</b> ya da <b>https://</b> ile başlar. Genelde sonu <b>.mp3</b>, <b>.aac</b>, <b>.m3u8</b> ya da <b>/stream</b> olur. İstasyonun internet sitesindeki "canlı dinle" bağlantısını ya da radio-browser.info gibi sitelerdeki adresi kopyalayıp buraya yapıştır.</div></div>
+    <div class="field" style="margin-bottom:0"><label for="sGenre">Tür (isteğe bağlı)</label><input id="sGenre" maxlength="40" placeholder="ör. Pop, Haber, Arabesk">
+      <div class="hint">Aramada da kullanılır.</div></div>
+  </div>
+
+  <div class="card sec">
+    <div class="sec-t">2 · Logo</div>
+    <div class="logo-edit">
+      <div class="prev" id="sLogo"></div>
+      <div class="acts">
+        <button class="btn" id="sPick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Galeriden seç</button>
+        <button class="btn" id="sLogoUrlBtn">İnternet adresinden</button>
+        <button class="btn danger hidden" id="sLogoDel">Logoyu kaldır</button>
+      </div>
+    </div>
+    <input type="file" id="sFile" accept="image/*" class="hidden">
+    <div class="field hidden" id="sLogoUrlWrap" style="margin:12px 0 0"><input id="sLogoUrl" type="url" inputmode="url" autocapitalize="off" placeholder="https://…/logo.png"></div>
+    <div class="hint" style="margin-top:12px"><b>Galeriden seç:</b> telefondaki bir resmi (ekran görüntüsü de olur) seç. <b>İnternet adresinden:</b> internette logoya uzun basıp "resim adresini kopyala" de, buraya yapıştır. Kare resim en iyi görünür; büyük resimler otomatik küçültülür. Logo yoksa adın baş harfleri gösterilir.</div>
+  </div>
+
+  <div class="err" id="sErr"></div>
+  <div class="row-btns">
+    <button class="btn" id="sTest">Dinle</button>
+    <button class="btn primary" id="sSave">Kaydet</button>
+  </div>
+  <div class="row-btns" style="margin-top:22px"><button class="btn danger hidden" id="sDelete">İstasyonu sil</button></div>
+</div></div>
+
+<div class="standby" id="standby">
+  <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  <div class="clock" id="sbClock">--:--</div>
+  <div class="date" id="sbDate"></div>
+  <div class="msg">STM.audio beklemede</div>
+  <div class="note">Radyo, müzik ve Bluetooth durduruldu; ekran kapalı.</div>
+  <button class="wake" id="sbWake"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>Aç</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { radio: null, stations: [], music: null, queue: [], folders: null, bt: null, vol: { volume: 0, muted: false } };
+  var ICON = {
+    play: '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    pause: '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
+    stop: '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+    vol: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+    mute: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
+    star: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+    starOn: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+    edit: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    handle: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
+  };
+
+  // ------------------------------------------------------------ yardımcılar
+  function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+  function toast(t, bad) {
+    var el = $('toast'); el.textContent = t; el.classList.toggle('bad', !!bad); el.classList.add('show');
+    clearTimeout(el.__t); el.__t = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || (opts.body !== undefined || opts.raw ? 'POST' : 'GET'), headers: {} };
+    if (opts.raw) { init.body = opts.raw; }
+    else if (opts.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+    return fetch('/api/' + path, init).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.status === 401 && d.pair) { showPair(); throw new Error('Eşleştirme gerekli'); }
+        if (!r.ok) throw new Error(d.error || d.detail || ('Hata ' + r.status));
+        return d;
+      });
+    });
+  }
+  function fail(e) { if (e && e.message !== 'Eşleştirme gerekli') toast(e.message || 'Bir hata oluştu', true); }
+  function initials(name) { return (name || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toLocaleUpperCase('tr'); }
+  var PALETTE = ['#F2A65A', '#5B9BD9', '#B98BF0', '#4ECB71', '#F26CA7', '#E85D75', '#7B8CDE', '#D4A85C', '#3FC5C0', '#FF8A65'];
+  function colorFor(id) { var h = 0; for (var i = 0; i < (id || '').length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return PALETTE[h % PALETTE.length]; }
+  function setLogo(el, logo, name, id) {
+    if (logo) { el.classList.add('img'); el.style.backgroundImage = "url('" + logo + "')"; el.style.backgroundColor = ''; el.textContent = ''; }
+    else { el.classList.remove('img'); el.style.backgroundImage = ''; el.style.backgroundColor = colorFor(id || name); el.textContent = initials(name); }
+  }
+  function fmtTime(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  // ------------------------------------------------------------ eşleştirme
+  function showPair() {
+    $('mainView').classList.add('hidden'); $('tabs').classList.add('hidden'); $('mini').classList.add('hidden');
+    $('pairView').classList.remove('hidden');
+    if (!$('pairName').value) {
+      var ua = navigator.userAgent;
+      $('pairName').value = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android telefon' : /Windows/.test(ua) ? 'Windows bilgisayar' : /Mac/.test(ua) ? 'Mac' : 'Cihaz';
+    }
+  }
+  function pairStep(n) {
+    $('pairStep1').classList.toggle('hidden', n !== 1);
+    $('pairStep2').classList.toggle('hidden', n !== 2);
+    $('pairErr').textContent = '';
+    if (n === 2) { $('pairCode').value = ''; setTimeout(function () { $('pairCode').focus(); }, 100); }
+  }
+  $('pairReq').addEventListener('click', function () {
+    api('pair/request', { body: { name: $('pairName').value.trim() } }).then(function () { pairStep(2); })
+      .catch(function (e) { $('pairErr').textContent = e.message; });
+  });
+  $('pairBack').addEventListener('click', function () { pairStep(1); });
+  function confirmCode() {
+    var code = $('pairCode').value.trim();
+    if (code.length !== 4) { $('pairErr').textContent = '4 haneli kodu yaz'; return; }
+    api('pair/confirm', { body: { code: code } }).then(function () { start(); })
+      .catch(function (e) { $('pairErr').textContent = e.message; });
+  }
+  $('pairOk').addEventListener('click', confirmCode);
+  $('pairCode').addEventListener('input', function () { if (this.value.length === 4) confirmCode(); });
+
+  // ------------------------------------------------------------ canlı bağlantı
+  var ws = null, wsTimer = null;
+  function connect() {
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return; }
+    ws.onopen = function () { $('conn').classList.add('on'); $('conn').querySelector('span').textContent = 'Bağlı'; refreshAll(); };
+    ws.onclose = function (e) {
+      $('conn').classList.remove('on'); $('conn').querySelector('span').textContent = 'Bağlantı yok';
+      if (e.code === 4401) { showPair(); return; }
+      clearTimeout(wsTimer); wsTimer = setTimeout(connect, 2000);
+    };
+    ws.onmessage = function (e) {
+      var m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      var s = m.state;
+      if (m.type === 'radio') { S.radio = s; if (s && typeof s.volume === 'number' && !S.volTouch) { S.vol.volume = s.muted ? S.vol.volume : s.volume; S.vol.muted = s.muted; } renderNow(); renderRadioPlaying(); }
+      else if (m.type === 'music') { var qv = S.music && S.music.queue_version; S.music = s; renderNow(); if (s && s.queue_version !== qv) loadQueue(); else renderQueuePlaying(); }
+      else if (m.type === 'bt') { S.bt = s; renderNow(); renderBt(); }
+      else if (m.type === 'standby') { renderStandby(s && s.active); }
+      else if (m.type === 'update') { S.update = s; renderUpdate(); }
+      else if (m.type === 'volume') { if (!S.volTouch) { S.vol.volume = s.volume; S.vol.muted = s.muted; renderVol(); } }
+      else if (m.type === 'stations') { if (!dragging) loadStations(); }
+      else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
+      else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
+    };
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && (!ws || ws.readyState > 1)) { clearTimeout(wsTimer); connect(); }
+  });
+
+  function refreshAll() {
+    api('standby').then(function (s) { renderStandby(s.active); }).catch(function () {});
+    api('update').then(function (u) { S.update = u; renderUpdate(); }).catch(function () {});
+    loadStations();
+    api('music').then(function (m) { S.music = m; renderNow(); loadQueue(); }).catch(function () {});
+    api('bt').then(function (b) { S.bt = b; renderNow(); renderBt(); }).catch(function () {});
+  }
+  function loadStations() {
+    return api('radio').then(function (d) {
+      S.stations = d.stations; S.radio = d.state;
+      if (d.state && typeof d.state.volume === 'number') { S.vol.volume = d.state.volume; S.vol.muted = d.state.muted; }
+      renderNow(); renderStations();
+    }).catch(fail);
+  }
+
+  // ------------------------------------------------------------ çalan kaynak
+  function source() {
+    var b = S.bt, m = S.music, r = S.radio;
+    if (b && b.streaming) return 'bt';
+    // telefonda çalıyor ama ses henüz cihaza geçmedi (ör. radyo az önce DAC'ı aldı): yine de telefonu göster
+    if (b && b.now && b.now.status === 'playing' && !(r && r.desired) && !(m && m.state === 'play')) return 'bt';
+    if (r && r.desired) return 'radio';
+    if (m && m.active && m.song) return 'music';
+    return 'radio';
+  }
+  function isPlaying() {
+    var src = source(), b = S.bt, m = S.music, r = S.radio;
+    if (src === 'bt') return !!(b && b.streaming && (!b.now || b.now.status !== 'paused'));
+    if (src === 'music') return !!(m && m.state === 'play');
+    return !!(r && r.desired);
+  }
+  function nowInfo() {
+    var src = source(), b = S.bt, m = S.music, r = S.radio;
+    if (src === 'bt') {
+      var n = (b && b.now) || {}, dev = (b && (b.devices || []).find(function (d) { return d.connected; })) || {};
+      return { src: 'Bluetooth', title: n.title || dev.name || 'Bluetooth', sub: n.artist || (n.title ? (n.device || dev.name) : 'Telefondan çalınıyor'),
+        fmt: [n.device || dev.name, n.codec].filter(Boolean).join(' · '), artName: n.title || 'BT' };
+    }
+    if (src === 'music' && m && m.song) {
+      var s = m.song, f = [];
+      if (m.samplerate) f.push((m.samplerate / 1000).toString().replace('.', ',') + ' kHz');
+      if (m.bits) f.push(m.bits + ' bit'); if (m.bitrate) f.push(m.bitrate + ' kbps'); if (s.format) f.push(s.format);
+      return { src: 'MP3 Çalar', title: s.title || s.file, sub: s.artist || '', fmt: f.join(' · '),
+        art: '/api/music/cover?file=' + encodeURIComponent(s.file), artName: s.title, dur: s.duration };
+    }
+    var st = r && r.station, fr = [];
+    if (r && r.samplerate) fr.push((r.samplerate / 1000).toString().replace('.', ',') + ' kHz');
+    if (r && r.bitrate) fr.push(r.bitrate + ' kbps'); if (r && r.codec) fr.push(r.codec);
+    var status = r && r.desired ? (r.connecting ? 'Bağlanıyor…' : '') : 'Durduruldu';
+    return { src: 'Web Radyo', title: r && r.title ? r.title : (st ? st.name : 'Radyo'),
+      sub: r && r.title ? (r.artist ? r.artist + ' · ' : '') + (st ? st.name : '') : status, fmt: r && r.desired ? fr.join(' · ') : '',
+      logo: st && st.logo, artName: st ? st.name : 'Radyo', artId: st && st.id, fav: st && st.favorite };
+  }
+
+  // ------------------------------------------------------------ Çalıyor
+  var artUrl = null;
+  function renderNow() {
+    var n = nowInfo(), src = source(), playing = isPlaying();
+    $('nSrc').textContent = n.src; $('nTitle').textContent = n.title; $('nSub').textContent = n.sub || ''; $('nFmt').textContent = n.fmt || '';
+    var art = $('nArt'), url = n.art || n.logo || null;
+    if (url !== artUrl) {
+      artUrl = url;
+      art.classList.toggle('logo', !!n.logo && !n.art);
+      art.style.backgroundImage = ''; art.style.backgroundColor = ''; art.textContent = initials(n.artName);
+      if (!url) art.style.backgroundColor = colorFor(n.artId || n.artName);
+      else {
+        var im = new Image();
+        im.onload = function () { if (artUrl === url) { art.style.backgroundImage = "url('" + url + "')"; art.textContent = ''; } };
+        im.onerror = function () { if (artUrl === url) art.style.backgroundColor = colorFor(n.artId || n.artName); };
+        im.src = url;
+      }
+    }
+    $('nPlay').innerHTML = playing ? (src === 'radio' ? ICON.stop : ICON.pause) : ICON.play;
+    $('nProg').classList.toggle('hidden', src !== 'music');
+    $('tab-now').classList.toggle('music', src === 'music');
+    $('nRandom').classList.toggle('hidden', src !== 'music'); $('nRepeat').classList.toggle('hidden', src !== 'music');
+    $('nFav').classList.toggle('hidden', src !== 'radio' || !n.artId);
+    if (src === 'music' && S.music) { $('nRandom').classList.toggle('on', !!S.music.random); $('nRepeat').classList.toggle('on', !!S.music.repeat); }
+    $('nFav').classList.toggle('on', !!n.fav); $('nFav').innerHTML = n.fav ? ICON.starOn.replace('22', '26').replace('22', '26') : ICON.star.replace('22', '26').replace('22', '26');
+    document.querySelectorAll('.source').forEach(function (b) { b.classList.toggle('on', b.dataset.src === src && playing); });
+    // mini çalar
+    $('miniT').textContent = n.title; $('miniS').textContent = n.src + (n.sub ? ' · ' + n.sub : '');
+    var ml = $('miniLogo');
+    if (n.art) { ml.classList.remove('img'); ml.style.backgroundImage = "url('" + n.art + "')"; ml.textContent = ''; }
+    else setLogo(ml, n.logo, n.artName, n.artId);
+    $('miniPlay').innerHTML = (playing ? (src === 'radio' ? ICON.stop : ICON.pause) : ICON.play).replace(/32|30/g, '26');
+    renderVol(); tickProgress();
+  }
+  function tickProgress() {
+    var m = S.music;
+    if (source() !== 'music' || !m || !m.song) return;
+    var pos = m.elapsed || 0;
+    if (m.state === 'play' && m.at) pos += Date.now() / 1000 - m.at;
+    var dur = m.song.duration || 0; pos = dur ? Math.min(pos, dur) : pos;
+    $('nBar').style.width = (dur ? pos / dur * 100 : 0) + '%';
+    $('nEl').textContent = fmtTime(pos); $('nDur').textContent = fmtTime(dur);
+  }
+  setInterval(tickProgress, 500);
+  $('nProg').addEventListener('click', function (e) {
+    var m = S.music; if (!m || !m.song || !m.song.duration) return;
+    var r = this.querySelector('.bar').getBoundingClientRect();
+    var frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    api('music/seek', { body: { seconds: frac * m.song.duration } }).catch(fail);
+  });
+
+  function toggle() {
+    var src = source();
+    if (src === 'bt') return api('bt/player/' + (isPlaying() ? 'Pause' : 'Play'), { body: {} }).catch(fail);
+    if (src === 'music') return api('music/toggle', { body: {} }).catch(fail);
+    return api(S.radio && S.radio.desired ? 'radio/stop' : 'radio/play', { body: {} }).catch(fail);
+  }
+  function step(d) {
+    var src = source();
+    if (src === 'bt') return api('bt/player/' + (d > 0 ? 'Next' : 'Previous'), { body: {} }).catch(fail);
+    if (src === 'music') return api('music/' + (d > 0 ? 'next' : 'prev'), { body: {} }).catch(fail);
+    return api('radio/' + (d > 0 ? 'next' : 'prev'), { body: {} }).catch(fail);
+  }
+  $('nPlay').addEventListener('click', toggle);
+  $('miniPlay').addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+  $('mini').addEventListener('click', function () { showTab('now'); });
+  $('nPrev').addEventListener('click', function () { step(-1); });
+  $('nNext').addEventListener('click', function () { step(1); });
+  $('nRandom').addEventListener('click', function () { api('music/random', { body: { on: !(S.music && S.music.random) } }).catch(fail); });
+  $('nRepeat').addEventListener('click', function () { api('music/repeat', { body: { on: !(S.music && S.music.repeat) } }).catch(fail); });
+  $('nFav').addEventListener('click', function () {
+    var st = S.radio && S.radio.station; if (!st) return;
+    setFavorite(st.id, !st.favorite);
+  });
+  document.querySelectorAll('.source').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var s = b.dataset.src;
+      if (s === 'radio') api('radio/play', { body: {} }).catch(fail);
+      else if (s === 'music') { if (S.music && S.music.song) api('music/play', { body: {} }).catch(fail); else { showTab('music'); setMseg('folders'); } }
+      else {
+        // bağlı telefon varsa oynat komutu gönder: ses cihaza geçer (radyo / MP3 durur)
+        var bs = S.bt, con = bs && (bs.devices || []).some(function (d) { return d.connected; });
+        if (con && bs.now) api('bt/player/Play', { body: {} }).catch(fail);
+        else { showTab('bt'); if (!con) toast('Önce telefonu Bluetooth ile bağla'); }
+      }
+    });
+  });
+
+  // ses
+  var volSendT = null;
+  function renderVol() {
+    $('vMute').innerHTML = S.vol.muted ? ICON.mute : ICON.vol;
+    $('vMute').style.color = S.vol.muted ? 'var(--bad)' : '';
+    if (!S.volTouch) $('vSlider').value = S.vol.volume;
+    $('vVal').textContent = S.vol.muted ? '—' : $('vSlider').value;
+    var v = $('vSlider').value;
+    $('vSlider').style.background = 'linear-gradient(90deg, var(--accent) ' + v + '%, var(--panel-2) ' + v + '%)';
+  }
+  $('vSlider').addEventListener('input', function () {
+    S.volTouch = true; renderVol();
+    var v = +this.value;
+    clearTimeout(volSendT);
+    volSendT = setTimeout(function () { api('volume', { body: { volume: v, source: 'mobile' } }).catch(fail); }, 80);
+  });
+  $('vSlider').addEventListener('change', function () {
+    var v = +this.value; S.vol.volume = v; S.vol.muted = false;
+    api('volume', { body: { volume: v, source: 'mobile' } }).catch(fail).then(function () { setTimeout(function () { S.volTouch = false; }, 400); });
+  });
+  $('vMute').addEventListener('click', function () { api('mute?source=mobile', { body: {} }).catch(fail); });
+
+  // ------------------------------------------------------------ Radyo
+  var filter = 'all', sorting = false, dragging = null;
+  function visibleStations() {
+    var q = $('rSearch').value.trim().toLocaleLowerCase('tr');
+    return S.stations.filter(function (s) {
+      if (filter === 'fav' && !s.favorite) return false;
+      return !q || s.name.toLocaleLowerCase('tr').indexOf(q) >= 0 || (s.genre || '').toLocaleLowerCase('tr').indexOf(q) >= 0;
+    });
+  }
+  var CHEV = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  function renderStations() {
+    // Radyo sekmesi: dinleme listesi (dokun = çal, yıldız = favori)
+    var list = $('rList'), items = visibleStations();
+    var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
+    if (!items.length) {
+      list.innerHTML = '<div class="empty">' + (S.stations.length ? 'Eşleşen istasyon yok' : 'Henüz istasyon yok. <b>Ayarlar</b> sekmesinden ilk istasyonunu ekle.') + '</div>';
+    } else {
+      list.innerHTML = items.map(function (s) {
+        var meta = [s.genre, s.codec].filter(Boolean).join(' · ');
+        return '<div class="row' + (s.id === cur ? ' playing' : '') + '" data-id="' + s.id + '">' +
+          '<div class="logo"></div>' +
+          '<div class="info"><div class="name">' + esc(s.name) + '</div><div class="meta">' + esc(meta || s.url) + '</div></div>' +
+          '<button class="icon-btn star' + (s.favorite ? ' on' : '') + '" aria-label="Favori">' + (s.favorite ? ICON.starOn : ICON.star) + '</button></div>';
+      }).join('');
+      Array.prototype.forEach.call(list.children, function (row, i) { setLogo(row.querySelector('.logo'), items[i].logo, items[i].name, items[i].id); });
+    }
+    // Ayarlar sekmesi: yönetim listesi (dokun = düzenle, Sırala = sürükle-bırak)
+    var el = $('eList'), all = S.stations;
+    el.innerHTML = all.length ? all.map(function (s) {
+      return '<div class="row" data-id="' + s.id + '">' +
+        '<div class="handle" aria-label="Sürükle">' + ICON.handle + '</div>' +
+        '<div class="logo"></div>' +
+        '<div class="info"><div class="name">' + esc(s.name) + '</div><div class="meta">' + esc(s.url) + '</div></div>' + CHEV + '</div>';
+    }).join('') : '<div class="empty">Henüz istasyon yok. <b>Yeni istasyon</b> ile ekle.</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('.row'), function (row, i) { setLogo(row.querySelector('.logo'), all[i].logo, all[i].name, all[i].id); });
+  }
+  function renderRadioPlaying() {
+    var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
+    document.querySelectorAll('#rList .row').forEach(function (r) { r.classList.toggle('playing', r.dataset.id === cur); });
+  }
+  function stationById(id) { return S.stations.find(function (s) { return s.id === id; }); }
+  function setFavorite(id, on) {
+    api('radio/favorite', { body: { id: id, favorite: on } }).then(function (st) {
+      var s = stationById(id); if (s) s.favorite = st.favorite;
+      if (S.radio && S.radio.station && S.radio.station.id === id) S.radio.station.favorite = st.favorite;
+      renderStations(); renderNow();
+      toast(on ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı');
+    }).catch(fail);
+  }
+  $('eList').addEventListener('click', function (e) {
+    if (sorting) return;
+    var row = e.target.closest('.row'); if (row) openSheet(stationById(row.dataset.id));
+  });
+  $('rList').addEventListener('click', function (e) {
+    var row = e.target.closest('.row'); if (!row) return;
+    var id = row.dataset.id;
+    if (e.target.closest('.star')) { var s = stationById(id); setFavorite(id, !(s && s.favorite)); return; }
+    api('radio/play', { body: { id: id } }).then(function () { toast('Çalınıyor: ' + (stationById(id) || {}).name); }).catch(fail);
+  });
+  $('rSearch').addEventListener('input', renderStations);
+  document.querySelectorAll('[data-filter]').forEach(function (c) {
+    c.addEventListener('click', function () {
+      filter = c.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach(function (x) { x.classList.toggle('on', x === c); });
+      renderStations();
+    });
+  });
+  function setSorting(on) {
+    sorting = on;
+    $('eList').classList.toggle('sorting', sorting);
+    $('eSortNote').classList.toggle('hidden', !sorting);
+    $('eAdd').disabled = sorting;
+    var b = $('eSort');
+    b.innerHTML = sorting ? 'Bitti' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Sırala';
+    b.classList.toggle('primary', sorting);
+  }
+  $('eSort').addEventListener('click', function () { setSorting(!sorting); });
+
+  // ---- sürükle-bırak sıralama (tutamaktan tut, satır parmağı izler, bırakınca yeni sıra kaydedilir)
+  var dragY = 0, dragOff = 0, autoScroll = 0, scrollRaf = null, lastPointerY = 0;
+  $('eList').addEventListener('pointerdown', function (e) {
+    var h = e.target.closest('.handle'); if (!h || !sorting) return;
+    e.preventDefault();
+    dragging = h.closest('.row');
+    dragging.classList.add('dragging');
+    dragY = e.clientY; dragOff = 0; lastPointerY = e.clientY;
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    if (navigator.vibrate) navigator.vibrate(15);
+  });
+  function moveDrag(y) {
+    if (!dragging) return;
+    dragOff = y - dragY;
+    // komşuyla yer değiştir: satırın ortası komşunun ortasını geçince
+    var prev = dragging.previousElementSibling, next = dragging.nextElementSibling;
+    if (dragOff < 0 && prev && prev.classList.contains('row')) {
+      var ph = prev.offsetHeight + 8;
+      if (-dragOff > ph / 2) { dragging.parentNode.insertBefore(dragging, prev); dragY -= ph; dragOff += ph; }
+    } else if (dragOff > 0 && next) {
+      var nh = next.offsetHeight + 8;
+      if (dragOff > nh / 2) { dragging.parentNode.insertBefore(next, dragging); dragY += nh; dragOff -= nh; }
+    }
+    dragging.style.transform = 'translateY(' + dragOff + 'px)';
+  }
+  $('eList').addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    lastPointerY = e.clientY;
+    moveDrag(e.clientY);
+    // ekran kenarına yaklaşınca sayfa kaysın
+    var edge = 90, H = window.innerHeight - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--tab-h'), 10) || 64);
+    autoScroll = e.clientY < edge ? -(edge - e.clientY) / 6 : e.clientY > H - edge ? (e.clientY - (H - edge)) / 6 : 0;
+    if (autoScroll && !scrollRaf) scrollRaf = requestAnimationFrame(scrollLoop);
+  });
+  function scrollLoop() {
+    scrollRaf = null;
+    if (!dragging || !autoScroll) return;
+    var before = window.scrollY;
+    window.scrollBy(0, autoScroll);
+    dragY -= window.scrollY - before;             // kaydırılan kadar başlangıç noktası da kayar
+    moveDrag(lastPointerY);
+    scrollRaf = requestAnimationFrame(scrollLoop);
+  }
+  function endDrag() {
+    if (!dragging) return;
+    var row = dragging; dragging = null; autoScroll = 0;
+    row.classList.remove('dragging'); row.style.transform = '';
+    var ids = Array.prototype.map.call($('eList').querySelectorAll('.row'), function (r) { return r.dataset.id; });
+    var old = S.stations.map(function (s) { return s.id; }).join(',');
+    if (ids.join(',') === old) return;
+    S.stations.sort(function (a, b) { return ids.indexOf(a.id) - ids.indexOf(b.id); });
+    api('radio/order', { method: 'PUT', body: { ids: ids } }).then(function () { toast('Sıralama kaydedildi'); }).catch(function (e) { fail(e); loadStations(); });
+  }
+  $('eList').addEventListener('pointerup', endDrag);
+  $('eList').addEventListener('pointercancel', endDrag);
+
+  // ---- istasyon ekle / düzenle
+  var editing = null, pendingFile = null, pendingLogoUrl = null, removeLogo = false;
+  function openSheet(st) {
+    editing = st || null; pendingFile = null; pendingLogoUrl = null; removeLogo = false;
+    $('sTitle').textContent = st ? st.name : 'Yeni istasyon';
+    $('sName').value = st ? st.name : ''; $('sUrl').value = st ? st.url : ''; $('sGenre').value = st ? st.genre || '' : '';
+    $('sErr').textContent = ''; $('sLogoUrl').value = ''; $('sLogoUrlWrap').classList.add('hidden');
+    $('sheet').scrollTop = 0;
+    $('sDelete').classList.toggle('hidden', !st); resetDelete();
+    $('sTest').textContent = st ? 'Dinle' : 'Dene';
+    renderSheetLogo();
+    $('sheetBg').classList.add('open'); $('sheet').classList.add('open');
+    if (!st) setTimeout(function () { $('sName').focus(); }, 250);
+  }
+  function closeSheet() { $('sheetBg').classList.remove('open'); $('sheet').classList.remove('open'); editing = null; }
+  $('sBack').addEventListener('click', closeSheet);
+  function renderSheetLogo() {
+    var el = $('sLogo'), name = $('sName').value || (editing && editing.name) || '?';
+    var logo = removeLogo ? null : pendingFile ? URL.createObjectURL(pendingFile) : pendingLogoUrl || (editing && editing.logo);
+    if (logo) { el.classList.add('img'); el.style.backgroundImage = "url('" + logo + "')"; el.style.backgroundColor = ''; el.textContent = ''; }
+    else { el.classList.remove('img'); el.style.backgroundImage = ''; el.style.backgroundColor = colorFor((editing && editing.id) || name); el.textContent = initials(name); }
+    $('sLogoDel').classList.toggle('hidden', !logo);
+  }
+  $('sName').addEventListener('input', renderSheetLogo);
+  $('sPick').addEventListener('click', function () { $('sFile').click(); });
+  $('sFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { $('sErr').textContent = 'Resim en fazla 8 MB olabilir'; return; }
+    pendingFile = f; pendingLogoUrl = null; removeLogo = false; renderSheetLogo();
+  });
+  $('sLogoUrlBtn').addEventListener('click', function () { $('sLogoUrlWrap').classList.toggle('hidden'); $('sLogoUrl').focus(); });
+  $('sLogoUrl').addEventListener('change', function () {
+    var u = this.value.trim();
+    if (!/^https?:\/\//.test(u)) { $('sErr').textContent = 'Resim adresi http:// ya da https:// ile başlamalı'; return; }
+    pendingLogoUrl = u; pendingFile = null; removeLogo = false; $('sErr').textContent = ''; renderSheetLogo();
+  });
+  $('sLogoDel').addEventListener('click', function () { removeLogo = true; pendingFile = null; pendingLogoUrl = null; renderSheetLogo(); });
+
+  function saveLogo(id) {
+    if (removeLogo && editing && editing.logo) return api('radio/stations/' + id + '/logo', { method: 'DELETE' });
+    if (pendingFile) return api('radio/stations/' + id + '/logo', { raw: pendingFile });
+    if (pendingLogoUrl) return api('radio/stations/' + id + '/logo-url', { body: { url: pendingLogoUrl } });
+    return Promise.resolve();
+  }
+  function validate() {
+    var name = $('sName').value.trim(), url = $('sUrl').value.trim();
+    if (!name) { $('sErr').textContent = 'İstasyon adını yaz'; return null; }
+    if (!/^https?:\/\//i.test(url)) { $('sErr').textContent = 'Yayın adresi http:// ya da https:// ile başlamalı'; return null; }
+    return { name: name, url: url, genre: $('sGenre').value.trim() };
+  }
+  $('sSave').addEventListener('click', function () {
+    var v = validate(); if (!v) return;
+    var btn = this; btn.disabled = true; $('sErr').textContent = '';
+    var p = editing ? api('radio/stations/' + editing.id, { method: 'PUT', body: v }) : api('radio/stations', { body: v });
+    p.then(function (st) { return saveLogo(st.id).then(function () { return st; }); })
+      .then(function (st) { toast(editing ? 'Kaydedildi' : st.name + ' eklendi'); closeSheet(); return loadStations(); })
+      .catch(function (e) { $('sErr').textContent = e.message; })
+      .then(function () { btn.disabled = false; });
+  });
+  $('sTest').addEventListener('click', function () {
+    if (editing) { api('radio/play', { body: { id: editing.id } }).then(function () { toast('Çalınıyor: ' + editing.name); }).catch(fail); return; }
+    // yeni istasyon: önce kaydet, sonra çal (bozuk adreslerde radyo "bağlanamadı" der; istersen düzenleyip silebilirsin)
+    var v = validate(); if (!v) return;
+    api('radio/stations', { body: v }).then(function (st) {
+      return saveLogo(st.id).then(function () { return api('radio/play', { body: { id: st.id } }); }).then(function () {
+        toast(st.name + ' eklendi ve çalınıyor'); closeSheet(); loadStations();
+      });
+    }).catch(function (e) { $('sErr').textContent = e.message; });
+  });
+  var delT = null;
+  function resetDelete() { clearTimeout(delT); $('sDelete').classList.remove('confirm'); $('sDelete').textContent = 'İstasyonu sil'; }
+  $('sDelete').addEventListener('click', function () {
+    if (!editing) return;
+    if (!this.classList.contains('confirm')) {
+      this.classList.add('confirm'); this.textContent = 'Emin misin? Silmek için tekrar dokun';
+      delT = setTimeout(resetDelete, 4000); return;
+    }
+    var name = editing.name;
+    api('radio/stations/' + editing.id, { method: 'DELETE' }).then(function () { toast(name + ' silindi'); closeSheet(); loadStations(); }).catch(fail);
+  });
+  $('eAdd').addEventListener('click', function () { openSheet(null); });
+
+  // ------------------------------------------------------------ Müzik
+  var mseg = 'queue';
+  function setMseg(s) {
+    mseg = s;
+    document.querySelectorAll('[data-mseg]').forEach(function (b) { b.classList.toggle('on', b.dataset.mseg === s); });
+    $('mQueueWrap').classList.toggle('hidden', s !== 'queue'); $('mFolders').classList.toggle('hidden', s !== 'folders');
+    if (s === 'folders') loadFolders();
+  }
+  document.querySelectorAll('[data-mseg]').forEach(function (b) { b.addEventListener('click', function () { setMseg(b.dataset.mseg); }); });
+  function loadQueue() {
+    return api('music/queue').then(function (d) { S.queue = d.items || []; renderQueue(); }).catch(function () {});
+  }
+  function renderQueue() {
+    var m = S.music;
+    $('mFolderName').textContent = m && m.folder_name ? m.folder_name + ' · ' + S.queue.length + ' şarkı' : '';
+    if (!S.queue.length) { $('mQueue').innerHTML = '<div class="empty">Çalma listesi boş. <b>Klasörler</b>den bir klasör seç.</div>'; return; }
+    $('mQueue').innerHTML = S.queue.map(function (s) {
+      return '<div class="row" data-pos="' + s.pos + '"><div class="info"><div class="name">' + esc(s.title || s.file) + '</div>' +
+        '<div class="meta">' + esc([s.artist, fmtTime(s.duration)].filter(Boolean).join(' · ')) + '</div></div></div>';
+    }).join('');
+    renderQueuePlaying();
+  }
+  function renderQueuePlaying() {
+    var m = S.music, pos = m && m.active && m.song ? m.song.pos : -1;
+    document.querySelectorAll('#mQueue .row').forEach(function (r) { r.classList.toggle('playing', +r.dataset.pos === pos); });
+  }
+  $('mQueue').addEventListener('click', function (e) {
+    var row = e.target.closest('.row'); if (!row) return;
+    api('music/play', { body: { pos: +row.dataset.pos } }).catch(fail);
+  });
+  function loadFolders() {
+    if (S.folders) return renderFolders();
+    $('mFolders').innerHTML = '<div class="empty">Yükleniyor…</div>';
+    api('music/folders').then(function (d) { S.folders = d; renderFolders(); }).catch(fail);
+  }
+  function renderFolders() {
+    var d = S.folders, groups = (d && d.groups) || [];
+    if (!groups.length) { $('mFolders').innerHTML = '<div class="empty">Müzik bulunamadı. USB bellek ya da SSD tak.</div>'; return; }
+    $('mFolders').innerHTML = groups.map(function (g) {
+      return '<div class="group-title">' + esc(g.source) + '</div><div class="list">' + g.folders.map(function (f) {
+        return '<div class="row" data-path="' + esc(f.path) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>' +
+          '<div class="info"><div class="name">' + esc(f.name) + '</div><div class="meta">' + f.count + ' şarkı</div></div></div>';
+      }).join('') + '</div>';
+    }).join('');
+  }
+  $('mFolders').addEventListener('click', function (e) {
+    var row = e.target.closest('.row'); if (!row) return;
+    api('music/folder', { body: { path: row.dataset.path } }).then(function () { toast('Çalınıyor: ' + row.querySelector('.name').textContent); setMseg('queue'); }).catch(fail);
+  });
+
+  // ------------------------------------------------------------ Bluetooth
+  function renderBt() {
+    var b = S.bt;
+    if (!b) return;
+    // bağlı telefonun çalan şarkısı + kumanda (ses cihaza geçmemişse "Cihazda çal")
+    var n = b.now, box = $('btNow');
+    box.classList.toggle('hidden', !n);
+    if (n) {
+      var playing = n.status === 'playing';
+      box.innerHTML =
+        '<div class="muted" style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--accent);font-weight:700">' + esc(n.device || 'Telefon') + '</div>' +
+        '<div style="font-weight:700;font-size:19px;margin-top:6px">' + esc(n.title || 'Şarkı bilgisi yok') + '</div>' +
+        '<div class="muted">' + esc([n.artist, n.album].filter(Boolean).join(' · ')) + '</div>' +
+        (b.streaming ? '' : '<div class="muted" style="margin-top:8px;font-size:14px">' + (playing ? 'Telefonda çalıyor, ses cihaza gelmiyor.' : 'Duraklatıldı.') + '</div>') +
+        '<div class="transport" style="margin-top:12px">' +
+        '<button class="icon-btn" data-btc="Previous" aria-label="Önceki"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>' +
+        '<button class="big" data-btc="' + (playing && b.streaming ? 'Pause' : 'Play') + '" aria-label="Oynat">' + (playing && b.streaming ? ICON.pause : ICON.play) + '</button>' +
+        '<button class="icon-btn" data-btc="Next" aria-label="Sonraki"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>' +
+        (!b.streaming && playing ? '<button class="btn primary" data-btc="Play" style="width:100%;margin-top:12px">Sesi cihazda çal</button>' : '');
+    }
+    if (!b.available) { $('btCard').innerHTML = '<div class="muted">Bluetooth kullanılamıyor' + (b.error ? ': ' + esc(b.error) : '') + '</div>'; $('btDevices').innerHTML = ''; return; }
+    var con = (b.devices || []).find(function (d) { return d.connected; });
+    $('btCard').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px">' +
+      '<div><div style="font-weight:700;font-size:18px">' + esc(b.alias || 'Bluetooth') + '</div>' +
+      '<div class="muted" style="font-size:14px">' + (b.powered ? (con ? esc(con.name) + ' bağlı' : b.discoverable ? 'Görünür · telefondan bağlanabilirsin' : 'Açık') : 'Kapalı') + '</div></div>' +
+      '<button class="btn' + (b.powered ? '' : ' primary') + '" id="btPower">' + (b.powered ? 'Kapat' : 'Aç') + '</button></div>';
+    $('btPower').addEventListener('click', function () { api('bt/power', { body: { on: !b.powered } }).catch(fail); });
+    var devs = b.devices || [];
+    $('btDevices').innerHTML = devs.length ? devs.map(function (d) {
+      return '<div class="row' + (d.connected ? ' playing' : '') + '" data-addr="' + esc(d.address) + '"><div class="logo" style="background:var(--panel-2);color:var(--text-2)">' +
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>' +
+        '<div class="info"><div class="name">' + esc(d.name || d.address) + '</div><div class="meta">' + (d.connected ? 'Bağlı' : 'Bağlı değil') + '</div></div>' +
+        '<button class="btn" data-act="' + (d.connected ? 'disconnect' : 'connect') + '">' + (d.connected ? 'Ayır' : 'Bağlan') + '</button></div>';
+    }).join('') : '<div class="empty">Eşleşmiş cihaz yok. Telefonun Bluetooth ayarlarından "' + esc(b.alias || '') + '" cihazına bağlan.</div>';
+  }
+  $('btNow').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-btc]'); if (!b) return;
+    api('bt/player/' + b.dataset.btc, { body: {} }).catch(fail);
+  });
+  $('btDevices').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]'); if (!btn) return;
+    var addr = btn.closest('.row').dataset.addr;
+    btn.disabled = true; btn.textContent = '…';
+    api('bt/device/' + encodeURIComponent(addr) + '/' + btn.dataset.act, { body: {} }).catch(fail);
+  });
+
+  // ------------------------------------------------------------ bekleme modu
+  var sbTimer = null;
+  function sbTick() {
+    var d = new Date();
+    $('sbClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    $('sbDate').textContent = d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  function renderStandby(on) {
+    S.standby = !!on;
+    $('standby').classList.toggle('open', S.standby);
+    $('sbWake').disabled = false; $('sbWake').lastChild.textContent = 'Aç';
+    clearInterval(sbTimer);
+    if (S.standby) { sbTick(); sbTimer = setInterval(sbTick, 10000); if (typeof closeSheet === 'function') closeSheet(); }
+  }
+  $('sbWake').addEventListener('click', function () {
+    var b = this; b.disabled = true; b.lastChild.textContent = 'Açılıyor…';
+    api('standby', { body: { active: false } }).then(function (s) { renderStandby(s.active); })
+      .catch(function (e) { b.disabled = false; b.lastChild.textContent = 'Aç'; fail(e); });
+  });
+  var pwrT = null;
+  function resetPwr() {
+    var b = $('pwrBtn'); clearTimeout(pwrT); b.classList.remove('confirm');
+    b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>';
+  }
+  $('pwrBtn').addEventListener('click', function () {
+    var b = this;
+    if (!b.classList.contains('confirm')) {                 // ikinci dokunuşla onay
+      b.classList.add('confirm'); b.textContent = 'Beklemeye al?';
+      pwrT = setTimeout(resetPwr, 4000); return;
+    }
+    resetPwr();
+    api('standby', { body: { active: true } }).then(function (s) { renderStandby(s.active); }).catch(fail);
+  });
+
+  // ------------------------------------------------------------ Ayarlar > Yazılım (GitHub güncellemesi)
+  function md(text) {                              // sürüm notları: basit Markdown
+    var out = [], inList = false;
+    (text || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+      var l = esc(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), m;
+      if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (!inList) { out.push('<ul style="margin:6px 0;padding-left:20px">'); inList = true; } out.push('<li>' + m[1] + '</li>'); return; }
+      if (inList) { out.push('</ul>'); inList = false; }
+      if ((m = l.match(/^#{1,6}\s+(.*)/))) out.push('<div style="font-weight:700;margin-top:10px">' + m[1] + '</div>');
+      else if (l.trim()) out.push('<div>' + l + '</div>');
+    });
+    if (inList) out.push('</ul>');
+    return out.join('');
+  }
+  function loadUpdate() { api('update').then(function (u) { S.update = u; renderUpdate(); }).catch(fail); }
+  var swRepoTouched = false;
+  $('swRepo').addEventListener('input', function () { swRepoTouched = true; });
+  function renderUpdate() {
+    var u = S.update; if (!u) return;
+    var st = u.status || {}, L = u.latest, h = '';
+    // Ayarlar sekmesinde yeni sürüm noktası
+    var tabBtn = document.querySelector('.tabs [data-tab=settings]');
+    if (tabBtn) tabBtn.style.position = 'relative';
+    var dot = tabBtn && tabBtn.querySelector('.upd-dot');
+    if (tabBtn && !dot) { dot = document.createElement('i'); dot.className = 'upd-dot'; dot.style.cssText = 'position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--bad)'; tabBtn.appendChild(dot); }
+    if (dot) dot.style.display = u.available || st.running ? '' : 'none';
+    if (st.running) {
+      h = '<div class="t">' + (st.mode === 'rollback' ? 'Önceki sürüme dönülüyor' : 'Güncelleniyor') + '</div>' +
+        '<div class="d">' + esc(st.stage || '') + ' · %' + (st.percent || 0) + '<br>' + esc(st.message || '') + '</div>' +
+        '<div style="height:10px;border-radius:5px;background:var(--panel-2);overflow:hidden"><i style="display:block;height:100%;width:' + (st.percent || 1) + '%;background:var(--accent);transition:width .5s"></i></div>' +
+        '<div class="hint" style="margin-top:10px">Cihazı kapatma. Bittiğinde bu sayfa kendiliğinden yenilenir.</div>';
+    } else if (u.available) {
+      h = '<div class="t">Yeni sürüm: v' + esc(L.version) + '</div><div class="d">Şu anki sürüm v' + esc(u.current) + '</div>' +
+        '<div style="font-size:14px;color:var(--text-2);margin-bottom:14px">' + md(L.notes) + '</div>' +
+        '<div class="btns"><button class="btn primary" data-sw="install">Şimdi güncelle</button></div>';
+    } else {
+      var back = (u.backups || [])[0];
+      h = '<div class="t">' + (u.error ? 'Denetlenemedi' : 'Yazılım güncel') + '</div>' +
+        '<div class="d">Sürüm v' + esc(u.current) + (u.last_check ? ' · son denetim ' + ago(u.last_check) : '') + '</div>' +
+        (u.error ? '<div class="hint" style="color:var(--bad);margin:-6px 0 12px">' + esc(u.error) + '</div>' : '') +
+        (st.ok === false && st.message ? '<div class="hint" style="color:var(--bad);margin:-6px 0 12px">Son güncelleme: ' + esc(st.message) + '</div>' : '') +
+        '<div class="btns"><button class="btn primary" data-sw="check"' + (u.checking ? ' disabled' : '') + '>' + (u.checking ? 'Denetleniyor…' : 'Güncellemeleri denetle') + '</button>' +
+        (back ? '<button class="btn" data-sw="rollback">v' + esc(back.version) + ' sürümüne dön</button>' : '') + '</div>';
+    }
+    $('swCard').innerHTML = h;
+    if (!swRepoTouched) $('swRepo').value = u.repo || '';
+    $('swTokenState').textContent = u.has_token ? 'Anahtar kayıtlı ✓' : 'Anahtar kayıtlı değil';
+    $('swTokenDel').classList.toggle('hidden', !u.has_token);
+    // güncelleme bitti, arka uç yeni sürümle açıldı: sayfayı yenile
+    if (S.loadedVersion == null) S.loadedVersion = u.current;
+    else if (u.current !== S.loadedVersion && !st.running) location.reload();
+  }
+  $('swCard').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sw]'); if (!b) return;
+    var a = b.dataset.sw;
+    if (a === 'rollback' && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'Emin misin? Tekrar dokun'; return; }
+    b.disabled = true;
+    api('update/' + a, { body: {} }).then(function (u) { S.update = u; renderUpdate(); }).catch(function (err) { fail(err); loadUpdate(); });
+  });
+  $('swSave').addEventListener('click', function () {
+    var repo = $('swRepo').value.trim(), tok = $('swToken').value.trim();
+    var jobs = [api('settings/update', { method: 'PUT', body: { repo: repo } })];
+    if (tok) jobs.push(api('update/token', { method: 'PUT', body: { token: tok } }));
+    Promise.all(jobs).then(function () { $('swToken').value = ''; swRepoTouched = false; toast('Kaydedildi'); return api('update/check', { body: {} }); })
+      .then(function (u) { S.update = u; renderUpdate(); }).catch(fail);
+  });
+  $('swTokenDel').addEventListener('click', function () {
+    api('update/token', { method: 'PUT', body: { token: '' } }).then(function () { toast('Anahtar silindi'); loadUpdate(); }).catch(fail);
+  });
+
+  // ------------------------------------------------------------ Ayarlar > Bağlı cihazlar
+  var sseg = 'stations';
+  function setSseg(v) {
+    sseg = v;
+    document.querySelectorAll('[data-sseg]').forEach(function (b) { b.classList.toggle('on', b.dataset.sseg === v); });
+    $('setStations').classList.toggle('hidden', v !== 'stations'); $('setDevices').classList.toggle('hidden', v !== 'devices');
+    $('setSoftware').classList.toggle('hidden', v !== 'software');
+    if (v !== 'stations' && sorting) setSorting(false);
+    if (v === 'devices') loadDevices();
+    if (v === 'software') loadUpdate();
+  }
+  document.querySelectorAll('[data-sseg]').forEach(function (b) { b.addEventListener('click', function () { setSseg(b.dataset.sseg); }); });
+  function ago(t) {
+    if (!t) return '—';
+    var sec = Math.max(0, Date.now() / 1000 - t);
+    if (sec < 90) return 'az önce';
+    if (sec < 3600) return Math.round(sec / 60) + ' dk önce';
+    if (sec < 86400) return Math.round(sec / 3600) + ' saat önce';
+    return Math.round(sec / 86400) + ' gün önce';
+  }
+  function loadDevices() {
+    api('clients').then(function (d) {
+      var cl = d.clients || [];
+      $('dList').innerHTML = cl.length ? cl.map(function (c) {
+        var pc = /bilgisayar|windows|mac|linux|pc|laptop|dizüstü/i.test(c.name);
+        return '<div class="row" data-id="' + esc(c.id) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
+          (pc ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'
+              : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>') + '</div>' +
+          '<div class="info"><div class="name">' + esc(c.name) + (c.me ? '<span class="tag">Bu cihaz</span>' : '') + '</div>' +
+          '<div class="meta">Son bağlantı: ' + ago(c.seen) + '</div></div>' +
+          '<button class="btn danger" data-rm="1">Kaldır</button></div>';
+      }).join('') : '<div class="empty">Eşleşmiş cihaz yok.</div>';
+    }).catch(fail);
+  }
+  $('dList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rm]'); if (!b) return;
+    var row = b.closest('.row'), me = !!row.querySelector('.tag');
+    if (!b.classList.contains('confirm')) {
+      b.classList.add('confirm'); b.textContent = me ? 'Bu cihazı çıkar?' : 'Emin misin?';
+      clearTimeout(b.__t); b.__t = setTimeout(function () { b.classList.remove('confirm'); b.textContent = 'Kaldır'; }, 4000);
+      return;
+    }
+    api('clients/' + encodeURIComponent(row.dataset.id), { method: 'DELETE' }).then(function () {
+      if (me) { showPair(); pairStep(1); return; }      // kendini çıkardı: eşleştirme ekranına dön
+      toast(row.querySelector('.name').firstChild.textContent + ' kaldırıldı'); loadDevices();
+    }).catch(fail);
+  });
+
+  // ------------------------------------------------------------ sekmeler
+  var curTab = 'now';
+  function showTab(t) {
+    curTab = t;
+    if (t !== 'settings' && sorting) setSorting(false);
+    ['now', 'radio', 'music', 'bt', 'settings'].forEach(function (x) { $('tab-' + x).classList.toggle('hidden', x !== t); });
+    document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+    $('mini').classList.toggle('hidden', t === 'now');
+    document.body.classList.toggle('on-now', t === 'now');
+    if (t === 'music' && mseg === 'folders') loadFolders();
+    window.scrollTo(0, 0);
+    try { localStorage.setItem('mh_tab', t); } catch (e) {}
+  }
+  document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab); }); });
+
+  // ------------------------------------------------------------ başlangıç
+  function start() {
+    api('pair/status').then(function (s) {
+      if (!s.paired) { showPair(); pairStep(1); return; }
+      $('pairView').classList.add('hidden'); $('mainView').classList.remove('hidden'); $('tabs').classList.remove('hidden');
+      var t = 'now'; try { t = localStorage.getItem('mh_tab') || 'now'; } catch (e) {}
+      showTab(t);
+      if (!ws || ws.readyState > 1) connect(); else refreshAll();
+    }).catch(function () { setTimeout(start, 3000); });
+  }
+  start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Uygulamalar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --apps: #FF8A65;
+    --good: #4ECB71;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 44px 24px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(255,138,101,.2), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(216,67,21,.14), transparent 48%),
+      linear-gradient(160deg, #1c1512 0%, #141210 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+
+  .home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+  .home-btn:hover { background: rgba(255,255,255,.14); }
+  .home-btn:active { transform: scale(0.9); }
+
+  .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; }
+  .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+
+  .layout { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; gap: 18px; min-height: 0; margin-top: 92px; max-width: 860px; margin-left: auto; margin-right: auto; width: 100%; }
+
+  /* USB install row */
+  .usb-row {
+    display: flex; align-items: center; gap: 16px; flex: none;
+    background: rgba(19,19,22,.82); backdrop-filter: blur(10px);
+    border: 1px dashed var(--border); border-radius: 16px; padding: 16px 20px;
+  }
+  .usb-icon {
+    width: 42px; height: 42px; border-radius: 11px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: var(--panel-2); color: var(--text-3);
+  }
+  .usb-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .usb-title { font-size: 13.5px; color: var(--text); }
+  .usb-desc { font-size: 11.5px; color: var(--text-3); }
+
+  /* apps card */
+  .card {
+    flex: 1;
+    background: rgba(19,19,22,.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px 22px;
+    display: flex; flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex: none; }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; }
+  .app-count { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); }
+
+  .app-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+  .app-row {
+    display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--panel-2);
+  }
+  .app-icon {
+    width: 44px; height: 44px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 14px rgba(0,0,0,.35);
+  }
+  .bg-youtube { background: linear-gradient(155deg, #ff5b5b 0%, #d42f2f 100%); }
+  .bg-ytmusic { background: linear-gradient(155deg, #ff6b6b 0%, #b71c1c 100%); }
+  .bg-spotify { background: linear-gradient(155deg, #3ee089 0%, #1a9e56 100%); }
+
+  .app-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .app-name { font-size: 14px; color: var(--text); }
+  .app-meta { font-size: 11.5px; color: var(--text-3); font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+  .app-status {
+    display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: var(--text-4); flex: none; margin-right: 4px;
+  }
+  .app-status.update { color: var(--accent); }
+  .app-status .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .app-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+  .app-btn {
+    padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border); background: transparent;
+    color: var(--text-2); font-size: 12px; cursor: pointer; transition: background .15s ease, border-color .15s ease;
+  }
+  .app-btn:hover { background: #1F1F24; }
+  .app-btn.primary { background: var(--accent); border-color: var(--accent); color: #0B0B0D; font-weight: 500; }
+  .app-btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  .app-btn.primary:disabled { opacity: .6; pointer-events: none; }
+  .icon-only-btn {
+    width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent;
+    color: var(--text-4); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .icon-only-btn:hover { background: #1F1F24; color: #E85D75; }
+
+  .empty-hint { text-align: center; color: var(--text-4); font-size: 12.5px; padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Uygulamalar</h1>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <div class="usb-row">
+      <div class="usb-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4"/><rect x="6" y="7" width="12" height="6" rx="1"/><path d="M9 13v3a3 3 0 0 0 6 0v-3"/></svg>
+      </div>
+      <div class="usb-text">
+        <span class="usb-title">USB'den Uygulama Yükle</span>
+        <span class="usb-desc">.deb paketi içeren bir USB bellek takın, otomatik algılanır</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Kurulu Uygulamalar</span>
+        <span class="app-count mono" id="appCount">3 uygulama</span>
+      </div>
+
+      <div class="app-list" id="appList"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const apps = [
+    {
+      id: 'youtube', name: 'YouTube', version: '2.4.1', size: '38 MB',
+      icon: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
+      cls: 'bg-youtube', updateAvailable: false,
+    },
+    {
+      id: 'ytmusic', name: 'YouTube Music', version: '1.8.0', size: '31 MB',
+      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff" stroke="none"/></svg>',
+      cls: 'bg-ytmusic', updateAvailable: true, newVersion: '1.9.2',
+    },
+    {
+      id: 'spotify', name: 'Spotify', version: '3.1.4', size: '44 MB',
+      icon: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+      cls: 'bg-spotify', updateAvailable: false,
+    },
+  ];
+
+  const appListEl = document.getElementById('appList');
+  const appCountEl = document.getElementById('appCount');
+
+  function render() {
+    appListEl.innerHTML = '';
+    appCountEl.textContent = apps.length + ' uygulama';
+
+    if (apps.length === 0) {
+      appListEl.innerHTML = '<div class="empty-hint">Henüz kurulu uygulama yok — USB\'den bir .deb paketi yükleyin</div>';
+      return;
+    }
+
+    apps.forEach((app) => {
+      const row = document.createElement('div');
+      row.className = 'app-row';
+      row.innerHTML =
+        '<div class="app-icon ' + app.cls + '">' + app.icon + '</div>' +
+        '<div class="app-info">' +
+          '<span class="app-name">' + app.name + '</span>' +
+          '<span class="app-meta">v' + app.version + ' · ' + app.size + '</span>' +
+        '</div>' +
+        '<span class="app-status' + (app.updateAvailable ? ' update' : '') + '">' +
+          '<span class="dot"></span>' + (app.updateAvailable ? 'v' + app.newVersion + ' mevcut' : 'Güncel') +
+        '</span>' +
+        '<div class="app-actions">' +
+          (app.updateAvailable ? '<button class="app-btn primary" data-action="update">Güncelle</button>' : '') +
+          '<button class="icon-only-btn" data-action="remove" aria-label="Kaldır" title="Kaldır">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg>' +
+          '</button>' +
+        '</div>';
+
+      const updateBtn = row.querySelector('[data-action="update"]');
+      if (updateBtn) {
+        updateBtn.addEventListener('click', () => {
+          updateBtn.textContent = 'İndiriliyor…';
+          updateBtn.disabled = true;
+          setTimeout(() => {
+            app.version = app.newVersion;
+            app.updateAvailable = false;
+            render();
+          }, 1600);
+        });
+      }
+
+      const removeBtn = row.querySelector('[data-action="remove"]');
+      let armed = false;
+      removeBtn.addEventListener('click', () => {
+        if (!armed) {
+          armed = true;
+          removeBtn.style.color = '#E85D75';
+          removeBtn.title = 'Emin misiniz? Tekrar tıklayın';
+          setTimeout(() => { armed = false; removeBtn.title = 'Kaldır'; }, 3000);
+        } else {
+          const idx = apps.findIndex(a => a.id === app.id);
+          if (idx > -1) apps.splice(idx, 1);
+          render();
+        }
+      });
+
+      appListEl.appendChild(row);
+    });
+  }
+  render();
+
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+</script>
+</body>
+</html>

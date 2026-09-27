@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=STM.audio
+Description=CM5 Media Hub açılış ekranı: STM.audio logosu ve ince yükleme çubuğu
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/stm-audio
+ScriptFile=/usr/share/plymouth/themes/stm-audio/stm-audio.script

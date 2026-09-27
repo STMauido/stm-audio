@@ -1,0 +1,4 @@
+# CM5 Media Hub: USB bellek, SD kart (mmcblk1+) ve NVMe SSD bölümleri takılınca otomatik bağlanır.
+# mmcblk0 (dahili eMMC, sistem diski) hariç.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", KERNEL=="sd[a-z]*|mmcblk[1-9]*|nvme[0-9]n[0-9]*", \
+    TAG+="systemd", ENV{SYSTEMD_WANTS}+="mediahub-mount@%k.service"

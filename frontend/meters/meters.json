@@ -1,0 +1,738 @@
+{
+ "bar": {
+  "meter.type": "linear",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "bar-bgr.png",
+  "indicator.filename": "bar-indicator.png",
+  "left.x": 195,
+  "left.y": 145,
+  "right.x": 195,
+  "right.y": 262,
+  "position.regular": 11,
+  "position.overload": 3,
+  "step.width.regular": 34,
+  "step.width.overload": 47,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "gold": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "gold-bgr.png",
+  "fgr.filename": "gold-fgr.png",
+  "indicator.filename": "gold-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 44,
+  "stop.angle": -44,
+  "distance": 170,
+  "left.origin.x": 334,
+  "left.origin.y": 375,
+  "right.origin.x": 958,
+  "right.origin.y": 375,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "black-white": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "black-white-bgr.png",
+  "indicator.filename": "black-white-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 45,
+  "stop.angle": -46,
+  "distance": 190,
+  "left.origin.x": 342,
+  "left.origin.y": 464,
+  "right.origin.x": 949,
+  "right.origin.y": 464,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "white-red": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "white-red-bgr.png",
+  "indicator.filename": "white-red-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 38,
+  "stop.angle": -38,
+  "distance": 170,
+  "left.origin.x": 345,
+  "left.origin.y": 424,
+  "right.origin.x": 940,
+  "right.origin.y": 424,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "emerald": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "emerald-bgr.png",
+  "fgr.filename": "emerald-fgr.png",
+  "indicator.filename": "emerald-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 47,
+  "stop.angle": -47,
+  "distance": 170,
+  "left.origin.x": 337,
+  "left.origin.y": 402,
+  "right.origin.x": 937,
+  "right.origin.y": 402,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "orange": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "orange-bgr.png",
+  "fgr.filename": "orange-fgr.png",
+  "indicator.filename": "orange-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 48,
+  "stop.angle": -48,
+  "distance": 140,
+  "left.origin.x": 347,
+  "left.origin.y": 344,
+  "right.origin.x": 941,
+  "right.origin.y": 344,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "tube": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "tube-bgr.png",
+  "fgr.filename": "tube-fgr.png",
+  "indicator.filename": "tube-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 35,
+  "stop.angle": -35,
+  "distance": 120,
+  "left.origin.x": 281,
+  "left.origin.y": 366,
+  "right.origin.x": 983,
+  "right.origin.y": 366,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "red": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "red-bgr.png",
+  "fgr.filename": "red-fgr.png",
+  "indicator.filename": "red-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 43,
+  "stop.angle": -43,
+  "distance": 200,
+  "left.origin.x": 345,
+  "left.origin.y": 435,
+  "right.origin.x": 935,
+  "right.origin.y": 435,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "blue": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "blue-bgr.png",
+  "fgr.filename": "blue-fgr.png",
+  "indicator.filename": "blue-needle.png",
+  "steps.per.degree": 2,
+  "start.angle": 45,
+  "stop.angle": -45,
+  "distance": 221,
+  "left.origin.x": 319,
+  "left.origin.y": 460,
+  "right.origin.x": 940,
+  "right.origin.y": 460,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "gas": {
+  "meter.type": "linear",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "gas-bgr.png",
+  "indicator.filename": "gas-indicator.png",
+  "left.x": 76,
+  "left.y": 195,
+  "right.x": 76,
+  "right.y": 252,
+  "position.regular": 69,
+  "step.width.regular": 10,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "dash": {
+  "meter.type": "linear",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "dash-bgr.png",
+  "indicator.filename": "dash-indicator.png",
+  "left.x": 49,
+  "left.y": 197,
+  "right.x": 49,
+  "right.y": 263,
+  "position.regular": 9,
+  "position.overload": 4,
+  "step.width.regular": 56,
+  "step.width.overload": 56,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "vertical-linear": {
+  "meter.type": "linear",
+  "channels": 2,
+  "direction": "bottom-top",
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "vertical-linear-bgr.png",
+  "indicator.filename": "vertical-linear-indicator.png",
+  "left.x": 363,
+  "left.y": 44,
+  "right.x": 416,
+  "right.y": 44,
+  "position.regular": 90,
+  "step.width.regular": 4,
+  "meter.x": 0,
+  "meter.y": 0,
+  "screen.bgr": ""
+ },
+ "amp-gold": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "gold-bgr.png",
+  "fgr.filename": "gold-fgr.png",
+  "indicator.filename": "gold-needle.png",
+  "steps.per.degree": 4,
+  "start.angle": 44,
+  "stop.angle": -44,
+  "distance": 170,
+  "left.origin.x": 333,
+  "left.origin.y": 305,
+  "right.origin.x": 957,
+  "right.origin.y": 305,
+  "meter.x": 0,
+  "meter.y": 124,
+  "screen.bgr": "gold-ext.jpg",
+  "config.extend": true,
+  "meter.visible": true,
+  "albumart.pos": [
+   39,
+   481
+  ],
+  "albumart.dimension": [
+   213,
+   213
+  ],
+  "playinfo.text.center": false,
+  "playinfo.title.pos": [
+   308,
+   633,
+   "bold"
+  ],
+  "playinfo.title.maxwidth": 577,
+  "playinfo.artist.pos": [
+   308,
+   664,
+   "light"
+  ],
+  "playinfo.artist.maxwidth": 577,
+  "playinfo.center": true,
+  "playinfo.maxwidth": 400,
+  "playinfo.type.pos": [
+   617,
+   180
+  ],
+  "playinfo.type.color": [
+   94,
+   91,
+   80
+  ],
+  "playinfo.type.dimension": [
+   45,
+   45
+  ],
+  "playinfo.samplerate.pos": [
+   540,
+   225,
+   "regular"
+  ],
+  "playinfo.samplerate.maxwidth": 200,
+  "time.remaining.pos": [
+   564,
+   290
+  ],
+  "time.remaining.color": [
+   94,
+   91,
+   80
+  ],
+  "font.size.digi": 45,
+  "font.size.light": 23,
+  "font.size.regular": 24,
+  "font.size.bold": 24,
+  "font.color": [
+   220,
+   220,
+   220
+  ],
+  "spectrum.visible": true,
+  "spectrum.name": "s.1",
+  "spectrum.size": [
+   1260,
+   67
+  ],
+  "dir": "amp/",
+  "native": true
+ },
+ "amp-black-white": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "black-white-bgr.png",
+  "fgr.filename": "black-white-fgr.png",
+  "indicator.filename": "black-white-needle.png",
+  "steps.per.degree": 4,
+  "start.angle": 45,
+  "stop.angle": -45,
+  "distance": 208,
+  "left.origin.x": 342,
+  "left.origin.y": 374,
+  "right.origin.x": 949,
+  "right.origin.y": 374,
+  "meter.x": 0,
+  "meter.y": 224,
+  "screen.bgr": "black-white-ext.jpg",
+  "config.extend": true,
+  "albumart.pos": [
+   36,
+   25
+  ],
+  "albumart.dimension": [
+   201,
+   201
+  ],
+  "playinfo.title.pos": [
+   283,
+   138,
+   "bold"
+  ],
+  "playinfo.title.color": [
+   255,
+   237,
+   76
+  ],
+  "playinfo.artist.pos": [
+   283,
+   172,
+   "light"
+  ],
+  "playinfo.artist.color": [
+   255,
+   255,
+   255
+  ],
+  "playinfo.center": false,
+  "playinfo.maxwidth": 535,
+  "playinfo.type.pos": [
+   847,
+   149
+  ],
+  "playinfo.type.color": [
+   255,
+   255,
+   255
+  ],
+  "playinfo.type.dimension": [
+   45,
+   45
+  ],
+  "playinfo.samplerate.pos": [
+   902,
+   160,
+   "regular"
+  ],
+  "time.remaining.pos": [
+   1100,
+   160
+  ],
+  "time.remaining.color": [
+   180,
+   180,
+   180
+  ],
+  "font.size.digi": 40,
+  "font.size.light": 25,
+  "font.size.regular": 20,
+  "font.size.bold": 28,
+  "font.color": [
+   255,
+   255,
+   255
+  ],
+  "dir": "amp/",
+  "native": true
+ },
+ "amp-black-blue": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "black-blue-bgr.png",
+  "fgr.filename": "black-blue-fgr.png",
+  "indicator.filename": "black-white-needle.png",
+  "steps.per.degree": 4,
+  "start.angle": 45,
+  "stop.angle": -45,
+  "distance": 213,
+  "left.origin.x": 342,
+  "left.origin.y": 374,
+  "right.origin.x": 949,
+  "right.origin.y": 374,
+  "meter.x": 0,
+  "meter.y": 223,
+  "screen.bgr": "black-blue-ext.jpg",
+  "config.extend": true,
+  "albumart.pos": [
+   35,
+   24
+  ],
+  "albumart.dimension": [
+   201,
+   201
+  ],
+  "playinfo.title.pos": [
+   283,
+   138,
+   "bold"
+  ],
+  "playinfo.artist.pos": [
+   283,
+   172,
+   "light"
+  ],
+  "playinfo.center": false,
+  "playinfo.maxwidth": 535,
+  "playinfo.type.pos": [
+   847,
+   149
+  ],
+  "playinfo.type.color": [
+   255,
+   255,
+   255
+  ],
+  "playinfo.type.dimension": [
+   45,
+   45
+  ],
+  "playinfo.samplerate.pos": [
+   902,
+   160,
+   "regular"
+  ],
+  "time.remaining.pos": [
+   1100,
+   160
+  ],
+  "time.remaining.color": [
+   51,
+   171,
+   196
+  ],
+  "font.size.digi": 40,
+  "font.size.light": 25,
+  "font.size.regular": 20,
+  "font.size.bold": 28,
+  "font.color": [
+   255,
+   255,
+   255
+  ],
+  "dir": "amp/",
+  "native": true
+ },
+ "amp-emerald": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "emerald-bgr.png",
+  "fgr.filename": "emerald-fgr.png",
+  "indicator.filename": "emerald-needle.png",
+  "steps.per.degree": 4,
+  "start.angle": 47,
+  "stop.angle": -47,
+  "distance": 148,
+  "left.origin.x": 273,
+  "left.origin.y": 331,
+  "right.origin.x": 760,
+  "right.origin.y": 331,
+  "meter.x": 120,
+  "meter.y": 197,
+  "screen.bgr": "emerald-ext.jpg",
+  "config.extend": true,
+  "albumart.pos": [
+   19,
+   522
+  ],
+  "albumart.dimension": [
+   181,
+   181
+  ],
+  "playinfo.title.pos": [
+   250,
+   524,
+   "regular"
+  ],
+  "playinfo.artist.pos": [
+   250,
+   559,
+   "light"
+  ],
+  "playinfo.center": false,
+  "playinfo.maxwidth": 470,
+  "playinfo.type.pos": [
+   152,
+   90
+  ],
+  "playinfo.type.color": [
+   255,
+   255,
+   255
+  ],
+  "playinfo.type.dimension": [
+   40,
+   40
+  ],
+  "playinfo.samplerate.pos": [
+   205,
+   96,
+   "bold"
+  ],
+  "time.remaining.pos": [
+   1076,
+   491
+  ],
+  "time.remaining.color": [
+   67,
+   194,
+   139
+  ],
+  "font.size.digi": 23,
+  "font.size.light": 25,
+  "font.size.regular": 28,
+  "font.size.bold": 24,
+  "font.color": [
+   97,
+   238,
+   176
+  ],
+  "dir": "amp/",
+  "native": true
+ },
+ "amp-orange": {
+  "meter.type": "circular",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "orange-bgr.png",
+  "fgr.filename": "orange-fgr.png",
+  "indicator.filename": "orange-needle.png",
+  "steps.per.degree": 4,
+  "start.angle": 48,
+  "stop.angle": -48,
+  "distance": 100,
+  "left.origin.x": 257,
+  "left.origin.y": 262,
+  "right.origin.x": 704,
+  "right.origin.y": 262,
+  "meter.x": 160,
+  "meter.y": 244,
+  "screen.bgr": "orange-ext.jpg",
+  "config.extend": true,
+  "meter.visible": true,
+  "albumart.pos": [
+   35,
+   28
+  ],
+  "albumart.dimension": [
+   220,
+   220
+  ],
+  "playinfo.title.pos": [
+   328,
+   183,
+   "regular"
+  ],
+  "playinfo.artist.pos": [
+   328,
+   215,
+   "light"
+  ],
+  "playinfo.center": false,
+  "playinfo.maxwidth": 631,
+  "playinfo.type.pos": [
+   38,
+   280
+  ],
+  "playinfo.type.color": [
+   229,
+   106,
+   52
+  ],
+  "playinfo.type.dimension": [
+   40,
+   40
+  ],
+  "playinfo.samplerate.pos": [
+   91,
+   286,
+   "bold"
+  ],
+  "time.remaining.pos": [
+   1017,
+   509
+  ],
+  "time.remaining.color": [
+   229,
+   106,
+   52
+  ],
+  "font.size.digi": 30,
+  "font.size.light": 25,
+  "font.size.regular": 26,
+  "font.size.bold": 23,
+  "font.color": [
+   229,
+   106,
+   52
+  ],
+  "spectrum.visible": true,
+  "spectrum.name": "s.5",
+  "spectrum.size": [
+   670,
+   94
+  ],
+  "dir": "amp/",
+  "native": true
+ },
+ "amp-crystal": {
+  "meter.type": "linear",
+  "channels": 2,
+  "ui.refresh.period": 0.033,
+  "bgr.filename": "crystal-bgr.png",
+  "indicator.filename": "crystal-indicator.png",
+  "left.x": 32,
+  "left.y": 1,
+  "right.x": 32,
+  "right.y": 322,
+  "position.regular": 11,
+  "position.overload": 3,
+  "step.width.regular": 38,
+  "step.width.overload": 38,
+  "meter.x": 660,
+  "meter.y": 184,
+  "screen.bgr": "crystal-ext.jpg",
+  "config.extend": true,
+  "albumart.pos": [
+   152,
+   113
+  ],
+  "albumart.dimension": [
+   467,
+   467
+  ],
+  "albumart.border": 1,
+  "playinfo.title.pos": [
+   660,
+   230,
+   "bold"
+  ],
+  "playinfo.title.color": [
+   255,
+   178,
+   35
+  ],
+  "playinfo.artist.pos": [
+   660,
+   270,
+   "regular"
+  ],
+  "playinfo.artist.color": [
+   255,
+   221,
+   145
+  ],
+  "playinfo.album.pos": [
+   660,
+   310,
+   "light"
+  ],
+  "playinfo.album.color": [
+   230,
+   230,
+   230
+  ],
+  "playinfo.center": true,
+  "playinfo.maxwidth": 587,
+  "playinfo.type.pos": [
+   922,
+   405
+  ],
+  "playinfo.type.color": [
+   230,
+   230,
+   230
+  ],
+  "playinfo.type.dimension": [
+   58,
+   58
+  ],
+  "playinfo.samplerate.pos": [
+   833,
+   364,
+   "regular"
+  ],
+  "playinfo.samplerate.maxwidth": 240,
+  "time.remaining.pos": [
+   10,
+   415
+  ],
+  "time.remaining.color": [
+   200,
+   200,
+   200
+  ],
+  "font.size.digi": 38,
+  "font.size.light": 30,
+  "font.size.regular": 30,
+  "font.size.bold": 33,
+  "font.color": [
+   230,
+   230,
+   230
+  ],
+  "dir": "amp/",
+  "native": true
+ }
+}

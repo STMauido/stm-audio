@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core><decoration>server</decoration></core>
+  <!-- Dokunmatiği ekranla eşle, döndürme otomatik uygulanır -->
+  <touch mapToOutput="DSI-2" mouseEmulation="no"/>
+  <windowRules>
+    <windowRule identifier="chromium*" serverDecoration="no"/>
+  </windowRules>
+</labwc_config>

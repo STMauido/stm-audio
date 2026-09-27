@@ -1,0 +1,4 @@
+# CM5 Media Hub: IR alıcı (gpio-ir, GPIO 5) açılınca tüm kumanda protokollerini çözmeye başla
+# (çekirdek varsayılan olarak yalnızca birkaçını açar). "+" önemli: öneksiz her ad bir öncekinin yerine geçer. Backend kodları /dev/lircN'den okur (video grubu).
+ACTION=="add", SUBSYSTEM=="rc", DRIVERS=="gpio_ir_recv", RUN+="/bin/sh -c 'echo +rc-5 +rc-5-sz +nec +rc-6 +jvc +sony +sanyo +sharp +xmp > /sys%p/protocols'"
+KERNEL=="lirc[0-9]*", SUBSYSTEM=="lirc", GROUP="video", MODE="0660"

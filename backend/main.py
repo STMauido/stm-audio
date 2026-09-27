@@ -1,0 +1,1068 @@
+"""CM5 Media Hub - backend sunucusu.
+
+frontend/ klasörünü sunar ve /api altında sistem, ayarlar, WiFi ve radyo API'lerini verir.
+Canlı durum (çalan şarkı, ses seviyesi) /ws WebSocket'inden anında gönderilir.
+"""
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+import clock
+import hub
+import settings_store
+import system_info
+import wifi
+from audio_dsp import AudioDSP
+from bt import Bluetooth
+from webapps import WebApps
+from ui_sound import ui_sound
+from updater import updater
+import notifications
+from input_devices import InputController
+from levels import Levels
+from music import MusicError, MusicPlayer
+from relay import PowerButtonRelay
+from remote import Remote
+from remote_access import COOKIE, pairing
+from radio import RadioError, load_stations, public_station, radio
+from sleep_timer import SleepTimer
+from screen import Screen
+from standby import Standby
+from storage import Storage, StorageError
+from video import VideoLibrary
+
+ROOT = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = ROOT / "frontend"
+LOGOS_DIR = ROOT / "data" / "logos"
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    tasks = [asyncio.create_task(radio.watch()), asyncio.create_task(inputs.run()),
+             asyncio.create_task(audio.restore()), asyncio.create_task(bluetooth.start()),
+             asyncio.create_task(webapps.cleanup_orphans()), asyncio.create_task(screen.run()),
+             asyncio.create_task(storage.run()), asyncio.create_task(levels.run()),
+             asyncio.create_task(remote.run()), asyncio.create_task(updater.run())]
+    await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
+    relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
+    yield
+    for task in tasks:
+        task.cancel()
+    relay.close()                               # backend kapanıyor: buton serbest kalsın
+
+
+standby = Standby(radio)
+relay = PowerButtonRelay()
+standby.relay = relay
+audio = AudioDSP(radio)
+bluetooth = Bluetooth(radio)
+radio.before_play = lambda: bluetooth.release_dac(pause_phone=True)
+standby.bt = bluetooth
+audio.on_route_change.append(bluetooth.restart_audio)
+webapps = WebApps(radio, bluetooth)
+standby.webapps = webapps
+sleep_timer = SleepTimer(radio, standby)
+standby.sleep_timer = sleep_timer
+inputs = InputController(radio, standby)
+inputs.webapps = webapps
+screen = Screen(radio, standby)
+screen.bt = bluetooth
+screen.webapps = webapps
+standby.screen = screen
+storage = Storage(radio)
+music = MusicPlayer(radio, storage)
+videos = VideoLibrary(radio, storage)
+levels = Levels()
+remote = Remote(radio, standby)
+remote.music, remote.bt, remote.webapps = music, bluetooth, webapps
+remote.sleep_timer = sleep_timer
+bluetooth.levels = levels
+screen.levels = levels
+videos.bt = bluetooth
+videos.webapps = webapps
+screen.videos = videos
+app = FastAPI(title="CM5 Media Hub", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def lan_auth(request, call_next):
+    """Ağdaki cihazlar (telefon / bilgisayar) API'yi ancak eşleştikten sonra kullanır. Cihazın kendisi serbest."""
+    path = request.url.path
+    if path.startswith("/api/") and not path.startswith("/api/pair/"):
+        host = request.client.host if request.client else ""
+        if not pairing.allowed(host, request.cookies.get(COOKIE)):
+            return JSONResponse({"error": "Eşleştirme gerekli", "pair": True}, status_code=401)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def no_stale_html(request, call_next):
+    """index.html güncellenince Chromium eski sürümü önbellekten göstermesin."""
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/api/system")
+def system():
+    return system_info.snapshot()
+
+
+@app.get("/api/system/updates")
+def system_updates():
+    return system_info.updates()
+
+
+@app.get("/api/system/power")
+def system_power_permissions():
+    return system_info.power_permissions()
+
+
+class PowerBody(BaseModel):
+    action: str
+
+
+@app.post("/api/system/power")
+async def system_power(body: PowerBody):
+    if body.action not in ("reboot", "poweroff"):
+        raise HTTPException(400, "action: reboot ya da poweroff")
+    relay.set(False)                            # kapanırken güç butonu serbest: sonra açabilmek için
+    result = await system_info.power(body.action)
+    if not result["ok"]:
+        return JSONResponse({"error": "Yeniden başlatma/kapatma izni yok (polkit kuralı gerekli)", **result}, status_code=403)
+    return result
+
+
+# ------------------------------------------------------------------ ayarlar
+@app.get("/api/settings/{section}")
+def get_settings(section: str):
+    if section not in settings_store.DEFAULTS:
+        raise HTTPException(404, "Bilinmeyen ayar bölümü")
+    return settings_store.get(section)
+
+
+@app.put("/api/settings/{section}")
+async def put_settings(section: str, values: dict):
+    if section not in settings_store.DEFAULTS:
+        raise HTTPException(404, "Bilinmeyen ayar bölümü")
+    saved = settings_store.put(section, values)
+    hub.publish("settings", {"section": section, "values": saved})   # açık ekranlar hemen uygulasın
+    if section == "screen":
+        screen.apply()
+    return saved
+
+
+class BrightnessPreview(BaseModel):
+    pct: Optional[int] = None       # kaydırıcı sürüklenirken gösterilecek parlaklık; yoksa önizleme biter
+
+
+class AwakeBody(BaseModel):
+    on: bool
+
+
+@app.post("/api/screen/awake")
+async def screen_awake(body: AwakeBody):              # async: parlaklık geçişi olay döngüsünde çalışır
+    """Ekran koruyucu açık (birkaç sn'de bir tekrarlanır): ekran kısılmasın."""
+    screen.keep_awake(body.on)
+    return {"on": body.on}
+
+
+@app.post("/api/screen/preview")
+async def screen_preview(body: BrightnessPreview):
+    if body.pct is None:
+        screen.end_preview()
+    else:
+        screen.preview(max(0, min(100, body.pct)))
+    return screen.state()
+
+
+# ------------------------------------------------------------------ WiFi
+@app.exception_handler(wifi.WifiError)
+def wifi_error(_request, exc: wifi.WifiError):
+    return JSONResponse({"error": exc.message}, status_code=exc.status)
+
+
+class ConnectBody(BaseModel):
+    ssid: str
+    password: Optional[str] = None
+    hidden: bool = False
+
+
+class EnableBody(BaseModel):
+    enabled: bool
+
+
+class IpBody(BaseModel):
+    mode: str
+    address: Optional[str] = None
+    prefix: int = 24
+    gateway: Optional[str] = None
+    dns: list[str] = []
+
+
+@app.get("/api/wifi/status")
+def wifi_status():
+    return wifi.status_with_ethernet()
+
+
+@app.get("/api/wifi/summary")
+def wifi_summary():
+    return wifi.summary()
+
+
+@app.get("/api/wifi/networks")
+def wifi_networks(rescan: bool = False):
+    return wifi.networks(rescan)
+
+
+@app.post("/api/wifi/enable")
+def wifi_enable(body: EnableBody):
+    return wifi.set_enabled(body.enabled)
+
+
+@app.post("/api/wifi/connect")
+def wifi_connect(body: ConnectBody):
+    return wifi.connect(body.ssid, body.password, body.hidden)
+
+
+@app.post("/api/wifi/disconnect")
+def wifi_disconnect():
+    return wifi.disconnect()
+
+
+@app.post("/api/wifi/ip")
+def wifi_ip(body: IpBody):
+    return wifi.set_ip(body.mode, body.address, body.prefix, body.gateway, body.dns)
+
+
+# ------------------------------------------------------------------ radyo
+# ------------------------------------------------------------------ müzik çalar
+@app.exception_handler(MusicError)
+def music_error(_request, exc: MusicError):
+    return JSONResponse({"error": exc.message}, status_code=exc.status)
+
+
+class FolderBody(BaseModel):
+    path: str
+    file: Optional[str] = None
+
+
+class MusicPlayBody(BaseModel):
+    pos: Optional[int] = None
+
+
+class SeekBody(BaseModel):
+    seconds: float
+
+
+class OptionBody(BaseModel):
+    on: bool
+
+
+class SongFavBody(BaseModel):
+    file: str
+    on: bool
+
+
+@app.get("/api/music")
+async def music_state():
+    return music.last or await music.publish()
+
+
+@app.get("/api/music/folders")
+async def music_folders():
+    return await music.folders()
+
+
+@app.get("/api/music/queue")
+async def music_queue():
+    return await music.queue()
+
+
+@app.post("/api/music/folder")
+async def music_folder(body: FolderBody):
+    return await music.play_folder(body.path, body.file)
+
+
+@app.post("/api/music/play")
+async def music_play(body: MusicPlayBody):
+    return await music.play(body.pos)
+
+
+@app.post("/api/music/pause")
+async def music_pause():
+    return await music.pause()
+
+
+@app.post("/api/music/toggle")
+async def music_toggle():
+    return await music.toggle()
+
+
+@app.post("/api/music/next")
+async def music_next():
+    return await music.step(1)
+
+
+@app.post("/api/music/prev")
+async def music_prev():
+    return await music.step(-1)
+
+
+@app.post("/api/music/seek")
+async def music_seek(body: SeekBody):
+    return await music.seek(body.seconds)
+
+
+@app.post("/api/music/{option}")
+async def music_option(option: str, body: OptionBody):
+    return await music.set_option(option, body.on)
+
+
+@app.put("/api/music/favorite")
+def music_favorite(body: SongFavBody):
+    return music.set_favorite(body.file, body.on)
+
+
+@app.get("/api/music/cover")
+async def music_cover(file: str):
+    art = await music.cover(file)
+    if not art:
+        raise HTTPException(404, "Kapak yok")
+    return Response(art[1], media_type=art[0], headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/music/thumb")
+async def music_thumb(file: str):
+    data = await music.thumb(file)
+    if not data:
+        raise HTTPException(404, "Kapak yok")
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
+
+
+# ------------------------------------------------------------------ video
+class VideoIdBody(BaseModel):
+    id: str
+
+
+class VideoPosBody(BaseModel):
+    id: str
+    position: float
+    duration: Optional[float] = None
+
+
+@app.get("/api/video/list")
+async def video_list():
+    return await videos.list()
+
+
+@app.get("/api/video/file/{vid:path}")
+def video_file(vid: str):
+    path = videos.path_of(vid)
+    if not path:
+        raise HTTPException(404, "Video bulunamadı")
+    return FileResponse(path)          # Range destekli: ileri-geri sarma
+
+
+@app.get("/api/video/thumb/{vid:path}")
+async def video_thumb(vid: str):
+    jpg = await videos.thumb(vid)
+    if not jpg:
+        raise HTTPException(404, "Önizleme yok")
+    return FileResponse(jpg, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
+
+
+@app.post("/api/video/start")
+async def video_start(body: VideoIdBody):
+    return await videos.start(body.id)
+
+
+@app.post("/api/video/stop")
+def video_stop():
+    return videos.stop()
+
+
+@app.put("/api/video/position")
+def video_position(body: VideoPosBody):
+    return videos.set_position(body.id, body.position, body.duration)
+
+
+# ------------------------------------------------------------------ VU metre / spektrum
+class VizBody(BaseModel):
+    on: bool
+
+
+@app.post("/api/viz")
+def viz(body: VizBody):
+    """Ekranda gösterge açık (her birkaç sn'de tekrarlanır) / kapandı: seviye yayını buna göre."""
+    levels.keepalive() if body.on else levels.release()
+    return {"on": body.on}
+
+
+# ------------------------------------------------------------------ kumanda
+class LearnBody(BaseModel):
+    func: str
+
+
+@app.get("/api/remote")
+def remote_state():
+    return remote.state()
+
+
+@app.post("/api/remote/learn")
+async def remote_learn(body: LearnBody):
+    """Bir sonraki kumanda tuşunu bu işleve öğret (en çok ~12 sn bekler)."""
+    try:
+        return await remote.learn(body.func)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/remote/cancel")
+def remote_cancel():
+    return remote.cancel_learn()
+
+
+class TypingBody(BaseModel):
+    on: bool
+
+
+@app.post("/api/ui/click")
+async def ui_click():
+    """Ekran klavyesi tuş sesi (Ayarlar > Klavye > Tuş Sesi açıksa çalar)."""
+    await ui_sound.click()
+    return {"ok": True}
+
+
+@app.post("/api/remote/typing")
+def remote_typing(body: TypingBody):
+    """Ana arayüz: ekran klavyesi açık/kapalı (açıkken kumanda rakamları yazı yazar)."""
+    remote.typing = body.on
+    return {"typing": remote.typing}
+
+
+@app.post("/api/remote/press")
+async def remote_press(body: LearnBody):
+    """Kumanda tuşuna basılmış gibi yap (deneme / hata ayıklama)."""
+    if body.func not in remote.state()["functions"]:
+        raise HTTPException(400, "Bilinmeyen tuş")
+    hub.publish("input", {"event": "remote", "key": body.func, "code": None})
+    await remote.act(body.func)
+    return {"ok": True}
+
+
+@app.delete("/api/remote")
+def remote_reset():
+    return remote.reset()
+
+
+# ------------------------------------------------------------------ saat
+@app.exception_handler(clock.ClockError)
+def clock_error(_request, exc: clock.ClockError):
+    return JSONResponse({"error": exc.message}, status_code=exc.status)
+
+
+class NtpBody(BaseModel):
+    on: bool
+
+
+class TzBody(BaseModel):
+    timezone: str
+
+
+class TimeBody(BaseModel):
+    date: str
+    time: str
+
+
+@app.get("/api/clock")
+async def clock_state():
+    return await clock.state()
+
+
+@app.put("/api/clock/ntp")
+async def clock_ntp(body: NtpBody):
+    return await clock.set_ntp(body.on)
+
+
+@app.put("/api/clock/timezone")
+async def clock_tz(body: TzBody):
+    st = await clock.set_timezone(body.timezone)
+    hub.publish("clock", st)            # ekranlar saati yeni dilime göre yazsın
+    return st
+
+
+@app.put("/api/clock/time")
+async def clock_time(body: TimeBody):
+    st = await clock.set_time(body.date, body.time)
+    hub.publish("clock", st)
+    return st
+
+
+@app.exception_handler(StorageError)
+def storage_error(_request, exc: StorageError):
+    return JSONResponse({"error": exc.message}, status_code=exc.status)
+
+
+class PartBody(BaseModel):
+    part: str
+
+
+@app.get("/api/relay")
+def relay_state():
+    return relay.state()
+
+
+@app.get("/api/storage")
+async def storage_state():
+    return await storage.info()
+
+
+async def _release_volume(vol):
+    """Çıkarılacak birimden çalan müzik varsa durdur (dosya açıkken ayrılamaz)."""
+    song = radio.last_song or {}
+    if (song.get("file") or "").startswith(vol + "/"):
+        await radio._mpd("stop")
+    hub.publish("storage_eject", {"volume": vol})       # ekran: o birimden oynayan video durur
+
+
+@app.post("/api/storage/eject")
+async def storage_eject(body: PartBody):
+    return await storage.eject(body.part, before=_release_volume)
+
+
+@app.post("/api/storage/mount")
+async def storage_mount(body: PartBody):
+    return await storage.mount(body.part)
+
+
+@app.exception_handler(RadioError)
+def radio_error(_request, exc: RadioError):
+    return JSONResponse({"error": exc.message}, status_code=exc.status)
+
+
+class PlayBody(BaseModel):
+    id: Optional[str] = None
+
+
+class FavoriteBody(BaseModel):
+    id: str
+    favorite: bool
+
+
+class VolumeBody(BaseModel):
+    volume: Optional[int] = None         # 0-100
+    delta: Optional[int] = None          # göreli değişim, 0-100 ölçeğinde (ör. encoder/kumanda +2 / -2)
+    source: str = "api"                  # encoder/button/remote: ses göstergesi açılır
+
+
+class StationBody(BaseModel):
+    name: str
+    url: str
+    genre: str = ""
+
+
+@app.get("/api/radio")
+async def radio_all():
+    return {"stations": [public_station(s) for s in load_stations()], "state": await radio.snapshot()}
+
+
+@app.post("/api/radio/play")
+async def radio_play(body: PlayBody):
+    return await radio.play(body.id)
+
+
+@app.post("/api/radio/stop")
+async def radio_stop():
+    sleep_timer.cancel()               # radyo elle durdurulunca uyku zamanlayıcısı da kapanır
+    return await radio.stop()
+
+
+@app.post("/api/radio/next")
+async def radio_next():
+    return await radio.step(1)
+
+
+@app.post("/api/radio/prev")
+async def radio_prev():
+    return await radio.step(-1)
+
+
+@app.post("/api/radio/favorite")
+def radio_favorite(body: FavoriteBody):
+    return radio.set_favorite(body.id, body.favorite)
+
+
+@app.post("/api/radio/stations")
+def radio_add_station(body: StationBody):
+    return radio.add_station(body.name, body.url, body.genre)
+
+
+@app.delete("/api/radio/stations/{sid}")
+def radio_delete_station(sid: str):
+    radio.delete_station(sid)
+    return {"ok": True}
+
+
+class StationEditBody(BaseModel):
+    name: Optional[str] = None
+    url: Optional[str] = None
+    genre: Optional[str] = None
+
+
+class OrderBody(BaseModel):
+    ids: list[str]
+
+
+class LogoUrlBody(BaseModel):
+    url: str
+
+
+async def _refresh_now_playing():
+    """Çalan istasyonun adı / logosu değiştiyse ekranlardaki "şimdi çalıyor" da güncellensin."""
+    await radio._notify()
+
+
+@app.put("/api/radio/stations/{sid}")
+async def radio_edit_station(sid: str, body: StationEditBody):
+    st = radio.update_station(sid, body.name, body.url, body.genre)
+    await _refresh_now_playing()
+    return st
+
+
+@app.put("/api/radio/order")
+def radio_order(body: OrderBody):
+    return {"stations": radio.reorder(body.ids)}
+
+
+MAX_LOGO = 8 * 1024 * 1024
+
+
+@app.post("/api/radio/stations/{sid}/logo")
+async def radio_logo_upload(sid: str, request: Request):
+    """Gövde: resim dosyasının kendisi (fetch(url, {body: file})) — ek kütüphane gerekmez."""
+    data = await request.body()
+    if not data:
+        raise HTTPException(400, "Resim gönderilmedi")
+    if len(data) > MAX_LOGO:
+        raise HTTPException(413, "Resim en fazla 8 MB olabilir")
+    st = await asyncio.to_thread(radio.set_logo, sid, data)
+    await _refresh_now_playing()
+    return st
+
+
+@app.post("/api/radio/stations/{sid}/logo-url")
+async def radio_logo_from_url(sid: str, body: LogoUrlBody):
+    """İnternetteki bir resim adresinden logo indirir."""
+    import urllib.request
+    url = body.url.strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Resim adresi http:// ya da https:// ile başlamalı")
+
+    def fetch():
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 CM5MediaHub"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.read(MAX_LOGO + 1)
+    try:
+        data = await asyncio.to_thread(fetch)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"Resim indirilemedi: {e}")
+    if len(data) > MAX_LOGO:
+        raise HTTPException(413, "Resim en fazla 8 MB olabilir")
+    st = await asyncio.to_thread(radio.set_logo, sid, data)
+    await _refresh_now_playing()
+    return st
+
+
+@app.delete("/api/radio/stations/{sid}/logo")
+async def radio_logo_delete(sid: str):
+    st = radio.delete_logo(sid)
+    await _refresh_now_playing()
+    return st
+
+
+# ------------------------------------------------------------------ ağdan erişim: eşleştirme
+class PairRequestBody(BaseModel):
+    name: str = ""
+
+
+class PairConfirmBody(BaseModel):
+    code: str
+
+
+@app.get("/api/pair/status")
+def pair_status(request: Request):
+    host = request.client.host if request.client else ""
+    return {"paired": pairing.allowed(host, request.cookies.get(COOKIE)), "local": pairing.is_local(host)}
+
+
+@app.post("/api/pair/request")
+def pair_request(body: PairRequestBody):
+    return pairing.request(body.name)
+
+
+@app.post("/api/pair/confirm")
+def pair_confirm(body: PairConfirmBody):
+    token, err = pairing.confirm(body.code)
+    if not token:
+        return JSONResponse({"error": err}, status_code=403)
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(COOKIE, token, max_age=365 * 24 * 3600, httponly=True, samesite="lax")
+    return resp
+
+
+@app.post("/api/pair/cancel")
+def pair_cancel(request: Request):
+    host = request.client.host if request.client else ""
+    if pairing.is_local(host):                      # sadece cihaz ekranından
+        pairing.cancel()
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ yazılım güncellemesi (GitHub) + bildirimler
+@app.get("/api/version")
+def app_version():
+    """Güncelleyici yeni sürümün açıldığını bununla doğrular."""
+    import updater as _u
+    return {"version": _u.current_version()}
+
+
+@app.get("/api/update")
+def update_state():
+    return updater.state()
+
+
+@app.post("/api/update/check")
+async def update_check():
+    return await updater.check(manual=True)
+
+
+async def _update_call(coro):
+    try:
+        return await coro
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/update/install")
+async def update_install():
+    return await _update_call(updater.install())
+
+
+@app.post("/api/update/rollback")
+async def update_rollback():
+    return await _update_call(updater.rollback())
+
+
+class TokenBody(BaseModel):
+    token: str = ""
+
+
+@app.put("/api/update/token")
+def update_token(body: TokenBody):
+    """Gizli depo için GitHub erişim anahtarı (boş = sil). Anahtar hiçbir yanıtta geri gönderilmez."""
+    updater.set_token(body.token)
+    return {"has_token": bool(updater.token())}
+
+
+@app.get("/api/notifications")
+def notifications_list():
+    return notifications.state()
+
+
+class ReadBody(BaseModel):
+    ids: Optional[list[str]] = None
+
+
+@app.post("/api/notifications/read")
+def notifications_read(body: ReadBody):
+    return notifications.mark_read(body.ids)
+
+
+@app.delete("/api/notifications")
+def notifications_clear():
+    return notifications.delete()
+
+
+@app.delete("/api/notifications/{nid}")
+def notifications_delete(nid: str):
+    return notifications.delete(nid)
+
+
+@app.get("/api/remote-access")
+def remote_access_info():
+    """Telefon kumandasının adresleri (Ayarlar > Sistem > Uzaktan Erişim)."""
+    import socket
+    import subprocess
+    try:
+        ips = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=2).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        ips = []
+    ips = [ip for ip in ips if ":" not in ip]              # IPv6'yı gösterme
+    urls = [f"http://{socket.gethostname().lower()}.local:8000/m"] + [f"http://{ip}:8000/m" for ip in ips]
+    return {"urls": urls, "clients": pairing.list()}
+
+
+@app.get("/api/clients")
+def clients_list(request: Request):
+    return {"clients": pairing.list(request.cookies.get(COOKIE))}
+
+
+@app.delete("/api/clients/{cid}")
+def clients_remove(cid: str):
+    return {"removed": pairing.unpair(cid)}
+
+
+@app.post("/api/volume")
+async def volume(body: VolumeBody):
+    if body.delta is not None:
+        return await radio.change_volume(body.delta, source=body.source)
+    if body.volume is None:
+        raise HTTPException(400, "volume ya da delta gerekli")
+    return await radio.set_volume(body.volume, source=body.source)
+
+
+# ------------------------------------------------------------------ canlı durum
+@app.websocket("/ws")
+async def ws(socket: WebSocket):
+    """Bağlanan ekrana canlı olayları gönderir: radyo durumu, ses seviyesi, encoder/buton."""
+    host = socket.client.host if socket.client else ""
+    token = socket.cookies.get(COOKIE)
+    if not pairing.allowed(host, token):
+        await socket.close(code=4401)                   # ağdan eşleşmemiş cihaz
+        return
+    remote_client = not pairing.is_local(host)
+    await socket.accept()
+    queue = hub.subscribe()
+
+    async def sender():
+        while True:
+            msg = await queue.get()
+            if remote_client and not pairing.valid(token):
+                await socket.close(code=4401)           # cihaz ayarlardan kaldırıldı: bağlantıyı kes
+                return
+            await socket.send_json(msg)
+
+    send_task = asyncio.create_task(sender())
+    try:
+        # ilk durum da kuyruktan gitsin: tek gönderici kuralı (eşzamanlı send_json çakışır)
+        queue.put_nowait({"type": "radio", "state": await radio.snapshot()})
+        queue.put_nowait({"type": "standby", "state": standby.state()})
+        queue.put_nowait({"type": "music", "state": music.last or music.snapshot()})
+        queue.put_nowait({"type": "sleep", "state": sleep_timer.state()})
+        queue.put_nowait({"type": "bt", "state": bluetooth.state()})
+        queue.put_nowait({"type": "app", "state": webapps.state()})
+        queue.put_nowait({"type": "update", "state": updater.state()})
+        queue.put_nowait({"type": "notifications", "state": notifications.state()})
+        while True:
+            await socket.receive_text()   # istemciden gelen mesajları şimdilik yok say
+    except WebSocketDisconnect:
+        pass
+    finally:
+        hub.unsubscribe(queue)
+        send_task.cancel()
+
+
+# ------------------------------------------------------------------ ses ayarları (EQ + DAC)
+class EqBody(BaseModel):
+    enabled: Optional[bool] = None
+    preset: Optional[str] = None
+    bands: Optional[list[float]] = None
+
+
+class DacBody(BaseModel):
+    filter: Optional[str] = None
+    auto_mute: Optional[bool] = None
+    gain: Optional[int] = None
+
+
+def _audio_error(e):
+    return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.get("/api/audio")
+async def audio_state():
+    return await audio.state()
+
+
+@app.put("/api/audio/eq")
+async def audio_eq(body: EqBody):
+    try:
+        return await audio.set_eq(body.enabled, body.preset, body.bands)
+    except (RuntimeError, ValueError) as e:
+        return _audio_error(e)
+
+
+@app.put("/api/audio/dac")
+async def audio_dac(body: DacBody):
+    try:
+        return await audio.set_dac(body.filter, body.auto_mute, body.gain)
+    except (RuntimeError, ValueError) as e:
+        return _audio_error(e)
+
+
+# ------------------------------------------------------------------ Bluetooth
+class OnBody(BaseModel):
+    on: bool
+
+
+class AliasBody(BaseModel):
+    name: str
+
+
+async def _bt(coro):
+    try:
+        return await coro
+    except (RuntimeError, ValueError) as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.get("/api/bt")
+async def bt_state():
+    return bluetooth.state()
+
+
+@app.post("/api/bt/power")
+async def bt_power(body: OnBody):
+    return await _bt(bluetooth.set_powered(body.on))
+
+
+@app.post("/api/bt/discoverable")
+async def bt_discoverable(body: OnBody):
+    return await _bt(bluetooth.set_discoverable(body.on))
+
+
+@app.post("/api/bt/scan")
+async def bt_scan(body: OnBody):
+    return await _bt(bluetooth.scan(body.on))
+
+
+@app.put("/api/bt/alias")
+async def bt_alias(body: AliasBody):
+    return await _bt(bluetooth.set_alias(body.name))
+
+
+@app.post("/api/bt/device/{address}/{action}")
+async def bt_device(address: str, action: str):
+    return await _bt(bluetooth.device_action(address, action))
+
+
+@app.post("/api/bt/player/{command}")
+async def bt_player(command: str):
+    return await _bt(bluetooth.player(command.capitalize()))
+
+
+# ------------------------------------------------------------------ web uygulamaları (YouTube TV ...)
+@app.get("/api/apps")
+def apps_state():
+    return webapps.state()
+
+
+@app.post("/api/apps/{name}/open")
+async def apps_open(name: str):
+    try:
+        return await webapps.open(name)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/apps/close")
+async def apps_close():
+    return await webapps.close()
+
+
+class ClearBody(BaseModel):
+    mode: str = "signout"           # signout | all
+
+
+class HiddenBody(BaseModel):
+    hidden: bool
+
+
+@app.get("/api/apps/info")
+async def apps_info():
+    """Ayarlar > Uygulamalar: her uygulamanın kapladığı alan, ana ekranda görünürlüğü."""
+    return await webapps.info()
+
+
+@app.post("/api/apps/{name}/clear")
+async def apps_clear(name: str, body: ClearBody):
+    try:
+        return await webapps.clear(name, "all" if body.mode == "all" else "signout")
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.put("/api/apps/{name}/hidden")
+def apps_hidden(name: str, body: HiddenBody):
+    try:
+        return webapps.set_hidden(name, body.hidden)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+class SleepBody(BaseModel):
+    minutes: int
+
+
+@app.get("/api/sleep")
+def sleep_state():
+    return sleep_timer.state()
+
+
+# Not: hub/zamanlayıcı kullanan uçlar async olmalı (senkron uçlar ayrı iş parçacığında çalışır;
+# orada asyncio görevi oluşturulamaz ve kuyruklar iş parçacığı güvenli değildir).
+@app.post("/api/sleep")
+async def sleep_set(body: SleepBody):
+    return sleep_timer.set(body.minutes)
+
+
+@app.post("/api/sleep/cycle")
+async def sleep_cycle():
+    return sleep_timer.cycle()
+
+
+class StandbyBody(BaseModel):
+    active: bool
+
+
+@app.get("/api/standby")
+def standby_state():
+    return standby.state()
+
+
+@app.post("/api/standby")
+async def standby_set(body: StandbyBody):
+    return await (standby.enter("api") if body.active else standby.exit("api"))
+
+
+@app.get("/api/input")
+def input_status():
+    return {"devices": inputs.attached, "settings": settings_store.get("input")}
+
+
+@app.post("/api/mute")
+async def mute(source: str = "api"):
+    return await radio.toggle_mute(source=source)
+
+
+LOGOS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/logos", StaticFiles(directory=LOGOS_DIR), name="logos")
+
+# En sonda olmalı: /api dışındaki her isteği frontend dosyalarına yönlendirir
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

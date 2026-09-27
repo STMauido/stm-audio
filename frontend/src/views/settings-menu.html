@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ayarlar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+button { font-family: inherit; }
+.screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 26px 44px 22px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+.bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(242,166,90,.16), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(91,155,217,.14), transparent 48%),
+      linear-gradient(160deg, #17151a 0%, #131215 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+.bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.6); z-index: 0; }
+.home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+.home-btn:hover { background: rgba(255,255,255,.14); }
+.home-btn:active { transform: scale(0.9); }
+.header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+.header-text { display: flex; flex-direction: column; gap: 3px; }
+.eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+.h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+.menu-grid {
+    position: relative; z-index: 1; display: flex; gap: 22px; flex-wrap: wrap; justify-content: center;
+    max-width: 1040px;
+  }
+.menu-tile {
+    width: 190px; height: 190px; border-radius: 24px; flex: none;
+    background: rgba(30,30,34,.85); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); box-shadow: 0 18px 40px rgba(0,0,0,.25);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 18px; cursor: pointer;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+.menu-tile:hover { transform: translateY(-3px); border-color: var(--text-4); background: rgba(38,38,43,.9); }
+.menu-tile:active { transform: translateY(-1px) scale(.97); }
+.m-icon {
+    width: 76px; height: 76px; border-radius: 20px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 22px rgba(0,0,0,.4);
+  }
+.m-text { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.m-title { font-size: 16px; color: var(--text); }
+.m-sub { font-size: 12px; color: var(--text-3); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 156px; }
+.bg-wifi { background: linear-gradient(155deg, #5fd3d3 0%, #2a9d9d 100%); }
+.bg-bt { background: linear-gradient(155deg, #6badea 0%, #3a6bb8 100%); }
+.bg-screen { background: linear-gradient(155deg, #f2c185 0%, #e08a55 100%); }
+.bg-clock { background: linear-gradient(155deg, #b9b9c2 0%, #6f6f7a 100%); }
+.bg-system { background: linear-gradient(155deg, #8f97a8 0%, #4c5262 100%); }
+.bg-spectrum { background: linear-gradient(155deg, #f26ca7 0%, #c43d82 100%); }
+.bg-storage { background: linear-gradient(155deg, #7b8cde 0%, #4a5a9e 100%); }
+.bg-apps { background: linear-gradient(155deg, #ff8a65 0%, #d84315 100%); }
+.bg-remote { background: linear-gradient(155deg, #ff9a8d 0%, #c63d2f 100%); }
+.bg-audio { background: linear-gradient(155deg, #f7c27e 0%, #e0823f 100%); }
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Ayarlar</h1>
+    </div>
+  </div>
+
+  <div class="menu-grid">
+
+    <button class="menu-tile" id="rowWifi">
+      <div class="m-icon bg-wifi">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><path d="M12 19h.01"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Wi-Fi</span>
+        <span class="m-sub">Ev_Modem_5G</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowBluetooth">
+      <div class="m-icon bg-bt">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Bluetooth</span>
+        <span class="m-sub">iPhone Gürcan</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowScreen">
+      <div class="m-icon bg-screen">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Genel Ayarlar</span>
+        <span class="m-sub">Ekran · Ses · Klavye</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowAudio">
+      <div class="m-icon bg-audio">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19.5 5.5a9 9 0 0 1 0 13"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Ses</span>
+        <span class="m-sub">Ekolayzır · DAC</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowClock">
+      <div class="m-icon bg-clock">
+        <svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Saat</span>
+        <span class="m-sub" id="clockSub">14:46</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowSpectrum">
+      <div class="m-icon bg-spectrum">
+        <svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3 18v-4M8 18v-8M13 18v-2M18 18V8M21 18v-6"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Spektrum</span>
+        <span class="m-sub">Görselleştirici</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowStorage">
+      <div class="m-icon bg-storage">
+        <svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Depolama Alanı</span>
+        <span class="m-sub">M.2 · USB · SD Kart</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowApps">
+      <div class="m-icon bg-apps">
+        <svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Uygulamalar</span>
+        <span class="m-sub">3 kurulu</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowRemote">
+      <div class="m-icon bg-remote">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.3" fill="#fff" stroke="none"/><path d="M9.5 11h5M9.5 14h5M9.5 17h2"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Kumanda</span>
+        <span class="m-sub">Eşleştirme</span>
+      </div>
+    </button>
+
+    <button class="menu-tile" id="rowSystem">
+      <div class="m-icon bg-system">
+        <svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </div>
+      <div class="m-text">
+        <span class="m-title">Sistem</span>
+        <span class="m-sub">v1.2.0</span>
+      </div>
+    </button>
+
+
+
+  </div>
+
+</div>
+
+<script>
+
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+
+  // Bluetooth already has its own page from earlier work
+  document.getElementById('rowBluetooth').addEventListener('click', () => {
+    window.location.href = 'bluetooth-page.html';
+  });
+
+  // Wi-Fi / Ekran / Saat / Sistem Ayarları pages don't exist yet —
+  // wire these up once those pages are built.
+  document.getElementById('rowWifi').addEventListener('click', () => {
+    window.location.href = 'wifi-page.html';
+  });
+
+  document.getElementById('rowScreen').addEventListener('click', () => {
+    window.location.href = 'screen-settings.html';
+  });
+
+  // Sistem Ayarları page doesn't exist yet — wire this up once built.
+  document.getElementById('rowSpectrum').addEventListener('click', () => {
+    window.location.href = 'spectrum-settings.html';
+  });
+  document.getElementById('rowStorage').addEventListener('click', () => {
+    window.location.href = 'storage-info.html';
+  });
+  document.getElementById('rowApps').addEventListener('click', () => {
+    window.location.href = 'apps-page.html';
+  });
+  document.getElementById('rowRemote').addEventListener('click', () => {
+    window.location.href = 'remote-page.html';
+  });
+
+  document.getElementById('rowAudio').addEventListener('click', () => {
+    window.location.href = 'audio-settings.html';
+  });
+
+  document.getElementById('rowSystem').addEventListener('click', () => {
+    window.location.href = 'system-info.html';
+  });
+
+  function updateClockSub() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clockSub').textContent = hh + ':' + mm;
+  }
+  updateClockSub();
+  setInterval(updateClockSub, 15000);
+  document.getElementById('rowClock').addEventListener('click', () => {
+    window.location.href = 'clock-settings.html';
+  });
+</script>
+</body>
+</html>

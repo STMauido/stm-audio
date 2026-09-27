@@ -1,0 +1,46 @@
+#!/bin/bash
+# CM5 Media Hub: takılan USB bellek / SD kart / SSD bölümünü /media/mediahub/<ad> altına bağlar.
+# udev (99-mediahub-automount.rules) -> mediahub-mount@<aygıt>.service -> bu betik (root olarak).
+# Kullanım: mediahub-automount add|remove <aygıt adı, ör. sda1>
+set -u
+ACTION="$1"; DEV="/dev/$2"; BASE=/media/mediahub
+UID_=1000; GID_=1000        # kullanıcı: can
+
+if [ "$ACTION" = remove ]; then
+    for mp in $(awk -v d="$DEV" '$1==d {print $2}' /proc/mounts); do
+        mp=$(printf '%b' "$mp")
+        sync
+        # önce normal ayır (her şey diske yazılmış olur); dosya açıksa (bellek çekilmişse) tembel ayır
+        umount "$mp" 2>/dev/null || umount -l "$mp"
+        rmdir "$mp" 2>/dev/null
+    done
+    exit 0
+fi
+
+# zaten bağlıysa (ör. sistem diski) dokunma
+grep -q "^$DEV " /proc/mounts && exit 0
+
+eval "$(blkid -o udev -p "$DEV")"
+FS="${ID_FS_TYPE:-}"
+[ -z "$FS" ] && exit 0
+case "$FS" in swap|crypto_LUKS|LVM2_member|linux_raid_member) exit 0 ;; esac
+
+# klasör adı: etiket (yoksa aygıt adı), güvenli karakterler
+NAME=$(printf '%s' "${ID_FS_LABEL:-$2}" | tr -c 'A-Za-z0-9._-' '_')
+[ -z "$NAME" ] && NAME="$2"
+MP="$BASE/$NAME"
+[ -e "$MP" ] && grep -q " $MP " /proc/mounts && MP="$BASE/${NAME}_$2"
+mkdir -p "$MP"
+
+case "$FS" in
+    vfat)  OPTS="rw,noatime,uid=$UID_,gid=$GID_,fmask=0133,dmask=0022,utf8,flush"; TYPE=vfat ;;
+    exfat) OPTS="rw,noatime,uid=$UID_,gid=$GID_,fmask=0133,dmask=0022,iocharset=utf8"; TYPE=exfat ;;
+    ntfs)  OPTS="rw,noatime,uid=$UID_,gid=$GID_,fmask=0133,dmask=0022,iocharset=utf8"; TYPE=ntfs3 ;;
+    *)     OPTS="rw,noatime"; TYPE="$FS" ;;
+esac
+
+if ! mount -t "$TYPE" -o "$OPTS" "$DEV" "$MP"; then
+    # NTFS düzgün kapatılmamışsa ntfs3 reddedebilir: salt okunur dene
+    mount -t "$TYPE" -o "ro,${OPTS#rw,}" "$DEV" "$MP" || { rmdir "$MP"; exit 1; }
+fi
+exit 0

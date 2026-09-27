@@ -1,0 +1,244 @@
+"""Depolama birimleri: takılan USB bellek / SD kart / SSD müzik kütüphanesine eklenir.
+
+Bağlama işini sistem yapar (config/automount: udev -> mediahub-mount@.service -> /media/mediahub/<ad>).
+Burada bağlı birimler izlenir (/proc/mounts), her biri için MPD müzik klasöründe (~/Music) bir
+kısayol (symlink) oluşturulur ve MPD o klasörü tarar. Birim çıkarılınca kısayol silinir.
+~/Music içindeki gerçek dosya ve klasörler "Dahili Hafıza" sayılır.
+"""
+import asyncio
+import json
+import logging
+import os
+import shutil
+from pathlib import Path
+
+import hub
+
+log = logging.getLogger("storage")
+
+MOUNT_BASE = "/media/mediahub"
+MUSIC_DIR = Path.home() / "Music"
+POLL_S = 2
+
+KIND_NAMES = {"usb": "USB Bellek", "sd": "SD Kart", "ssd": "SSD", "disk": "Disk"}
+
+
+def _unescape(path):
+    return path.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\")
+
+
+def _kind(dev):
+    """Aygıtın türü: /sys yolundan (USB mi, SD kart mı, NVMe mi)."""
+    name = os.path.basename(dev)
+    if name.startswith("nvme"):
+        return "ssd"
+    if name.startswith("mmcblk"):
+        return "sd"
+    try:
+        real = os.path.realpath(f"/sys/class/block/{name}")
+    except OSError:
+        return "disk"
+    return "usb" if "/usb" in real else "disk"
+
+
+def mounted():
+    """{bağlama noktası adı: {"dev", "path", "kind", "readonly"}} — /media/mediahub altındakiler."""
+    found = {}
+    try:
+        with open("/proc/mounts") as f:
+            for line in f:
+                dev, mp, _fs, opts = line.split()[:4]
+                mp = _unescape(mp)
+                if os.path.dirname(mp) != MOUNT_BASE:
+                    continue
+                found[os.path.basename(mp)] = {"dev": dev, "path": mp, "kind": _kind(dev),
+                                               "readonly": "ro" in opts.split(",")}
+    except OSError:
+        pass
+    return found
+
+
+FS_NAMES = {"vfat": "FAT32", "exfat": "exFAT", "ntfs": "NTFS", "ext4": "ext4", "ext3": "ext3", "btrfs": "Btrfs",
+            "xfs": "XFS", "f2fs": "F2FS", "hfsplus": "HFS+", "iso9660": "ISO 9660"}
+
+
+async def _run(*args, timeout=15):
+    proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await asyncio.wait_for(proc.communicate(), timeout)
+    return proc.returncode, out.decode(errors="replace"), err.decode(errors="replace").strip()
+
+
+def _usage(path):
+    try:
+        st = os.statvfs(path)
+        total = st.f_blocks * st.f_frsize
+        free = st.f_bavail * st.f_frsize
+        used = total - st.f_bfree * st.f_frsize
+        return total, used, free
+    except OSError:
+        return None, None, None
+
+
+class StorageError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.message, self.status = message, status
+
+
+class Storage:
+    def __init__(self, radio):
+        self.radio = radio
+        self.volumes = {}           # ad -> bilgi (bağlı birimler)
+        self.on_change = []         # music.py bağlar: kütüphane değişti
+
+    def state(self):
+        vols = []
+        for name, v in sorted(self.volumes.items()):
+            try:
+                st = os.statvfs(v["path"])
+                total, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+            except OSError:
+                total = free = None
+            vols.append({"name": name, "kind": v["kind"], "kind_name": KIND_NAMES.get(v["kind"], "Disk"),
+                         "readonly": v["readonly"], "total": total, "free": free})
+        return {"volumes": vols}
+
+    # ---------------------------------------------------------------- ayrıntılı bilgi (Depolama sayfası)
+    async def info(self):
+        """Takılı diskler (USB, NVMe SSD) bölümleriyle + dahili hafıza (sistem diski)."""
+        code, out, err = await _run("lsblk", "-J", "-b", "-o",
+                                    "NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT,MODEL,VENDOR,TRAN,TYPE,RM,RO")
+        disks = json.loads(out).get("blockdevices", []) if code == 0 else []
+        devices = []
+        for d in disks:
+            name = d["name"]
+            if d.get("type") != "disk" or name.startswith(("loop", "zram", "mmcblk", "ram")):
+                continue
+            kind = "ssd" if name.startswith("nvme") else "usb" if d.get("tran") == "usb" else "disk"
+            model = " ".join(x for x in ((d.get("vendor") or "").strip(), (d.get("model") or "").strip()) if x)
+            parts = d.get("children") or ([d] if d.get("fstype") else [])
+            for p in parts:
+                mp = p.get("mountpoint")
+                total, used, free = _usage(mp) if mp else (None, None, None)
+                vol = os.path.basename(mp) if mp and os.path.dirname(mp) == MOUNT_BASE else None
+                devices.append({
+                    "kind": kind, "disk": name, "dev": "/dev/" + p["name"], "part": p["name"],
+                    "model": model or None, "label": p.get("label"), "disk_size": d.get("size"),
+                    "size": p.get("size"), "fstype": p.get("fstype"),
+                    "fs_name": FS_NAMES.get(p.get("fstype") or "", (p.get("fstype") or "").upper() or None),
+                    "mountpoint": mp, "volume": vol, "mounted": bool(mp), "managed": vol is not None,
+                    "readonly": bool(p.get("ro")) or (self.volumes.get(vol, {}).get("readonly") if vol else False),
+                    "total": total, "used": used, "free": free,
+                })
+        total, used, free = _usage("/")
+        emmc = None
+        try:
+            emmc = int(Path("/sys/block/mmcblk0/size").read_text()) * 512
+        except (OSError, ValueError):
+            pass
+        internal = {"kind": "internal", "dev": "/dev/mmcblk0", "model": "eMMC", "disk_size": emmc,
+                    "mountpoint": "/", "total": total, "used": used, "free": free, "fs_name": "ext4",
+                    "music_dir": str(MUSIC_DIR)}
+        return {"devices": devices, "internal": internal,
+                "ssd_present": any(x["kind"] == "ssd" for x in devices)}
+
+    async def eject(self, part, before=None):
+        """Güvenle çıkar: çalma durur, yazılmamış veri diske yazılır, birim ayrılır."""
+        if not part or "/" in part:
+            raise StorageError("Geçersiz aygıt")
+        vol = next((n for n, v in self.volumes.items() if os.path.basename(v["dev"]) == part), None)
+        if before and vol:
+            await before(vol)                         # ör. o birimden çalan müzik / video durur
+        await _run("sync", timeout=60)
+        code, _out, err = await _run("systemctl", "stop", "--no-ask-password", f"mediahub-mount@{part}.service", timeout=60)
+        if code != 0:
+            if "interactive authentication" in err.lower() or "access denied" in err.lower():
+                raise StorageError("Çıkarma izni yok (polkit kuralı kurulmalı)", 403)
+            raise StorageError("Çıkarılamadı: " + (err or "bilinmeyen hata"), 500)
+        await self._sync()
+        return await self.info()
+
+    async def mount(self, part):
+        """Güvenle çıkarılmış ama hâlâ takılı birimi yeniden bağla."""
+        if not part or "/" in part:
+            raise StorageError("Geçersiz aygıt")
+        code, _out, err = await _run("systemctl", "start", "--no-ask-password", f"mediahub-mount@{part}.service", timeout=60)
+        if code != 0:
+            raise StorageError("Bağlanamadı: " + (err or "bilinmeyen hata"), 403 if "auth" in err.lower() else 500)
+        for _ in range(20):
+            await self._sync()
+            if any(os.path.basename(v["dev"]) == part for v in self.volumes.values()):
+                break
+            await asyncio.sleep(0.25)
+        return await self.info()
+
+    def kind_of(self, top):
+        """~/Music altındaki üst klasörün kaynağı: bağlı birim kısayolu mu, dahili mi."""
+        v = self.volumes.get(top)
+        return v["kind"] if v else "internal"
+
+    async def _update_db(self, path=""):
+        try:
+            await self.radio._mpd("update", path) if path else await self.radio._mpd("update")
+        except Exception as e:  # noqa: BLE001
+            log.warning("MPD kütüphane taraması başlatılamadı: %s", e)
+
+    def _link(self, name, target):
+        link = MUSIC_DIR / name
+        try:
+            if link.is_symlink():
+                if os.readlink(link) == target:
+                    return False
+                link.unlink()
+            elif link.exists():
+                log.warning("%s zaten var (kısayol değil), atlandı", link)
+                return False
+            link.symlink_to(target)
+            return True
+        except OSError as e:
+            log.warning("kısayol oluşturulamadı: %s", e)
+            return False
+
+    def _cleanup_links(self, keep):
+        """Artık bağlı olmayan birimlerin kısayollarını sil."""
+        removed = []
+        for link in MUSIC_DIR.iterdir():
+            if link.is_symlink() and os.readlink(link).startswith(MOUNT_BASE + "/") and link.name not in keep:
+                try:
+                    link.unlink()
+                    removed.append(link.name)
+                except OSError:
+                    pass
+        return removed
+
+    async def _sync(self):
+        now = mounted()
+        added = [n for n in now if n not in self.volumes]
+        gone = [n for n in self.volumes if n not in now]
+        self.volumes = now
+        changed = False
+        for name in added:
+            log.info("birim takıldı: %s (%s)", name, now[name]["kind"])
+            if self._link(name, now[name]["path"]):
+                await self._update_db(name)
+            changed = True
+        removed = self._cleanup_links(set(now))
+        for name in set(gone) | set(removed):
+            log.info("birim çıkarıldı: %s", name)
+            await self._update_db(name)                 # kütüphaneden düşsün
+            changed = True
+        if changed:
+            hub.publish("storage", self.state())
+            for fn in self.on_change:
+                await fn()
+
+    async def run(self):
+        MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+        # açılışta: önceki oturumdan kalan kısayolları temizle, bağlı olanları ekle
+        self._cleanup_links(set(mounted()))
+        while True:
+            try:
+                await self._sync()
+            except Exception as e:  # noqa: BLE001
+                log.warning("depolama izlenemedi: %s", e)
+            await asyncio.sleep(POLL_S)

@@ -1,0 +1,10 @@
+[Unit]
+Description=CM5 Media Hub - dokunmatik ekran sürücüsünü gerekirse yeniden bağla
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/can/mediaplayer/scripts/touch-fix.sh
+
+[Install]
+WantedBy=multi-user.target

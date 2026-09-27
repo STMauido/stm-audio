@@ -1,0 +1,8 @@
+# Kullanıcı verisi: istasyonlar, logolar, ayarlar, eşleşen cihazlar, erişim anahtarı — asla depoya girmez
+/data/
+# Python ortamı (cihazda requirements.txt'den kurulur)
+/.venv/
+__pycache__/
+*.pyc
+# Derlenmiş arayüz: güncellemede tools/build.py ile yeniden üretilir
+/frontend/index.html

@@ -1,0 +1,8 @@
+# CM5 Media Hub: encoder + buton (/boot/firmware/config.txt sonuna eklenir)
+[all]
+# Encoder: A=GPIO17 (pin 11), B=GPIO27 (pin 13); çeyrek adım, "kadran" ekseni (REL_DIAL=7)
+dtoverlay=rotary-encoder,pin_a=17,pin_b=27,relative_axis=1,steps-per-period=4,linux_axis=7
+# Buton: GPIO22 (pin 15), basınca 0V (active low), KEY_MUTE
+dtoverlay=gpio-key,gpio=22,keycode=113,label=MUTE,gpio_pull=up
+# Pinlerde iç pull-up da açık (dış pull-up ile paralel, zararsız; kablo çıkarsa pin boşta kalmaz)
+gpio=17,27,22=ip,pu

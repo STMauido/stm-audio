@@ -1,0 +1,68 @@
+  // Ayarlar > Spektrum: tema, ne zaman açılsın, bekleme süresi, çubuk ayarları (/api/settings/spectrum).
+  // Gösterge app/viz.js'te; buradaki değişiklikler "settings" olayıyla ona anında ulaşır.
+  let cfg = {};
+
+  // tema düğmelerinde gerçek önizleme (tools/make_meter_thumbs.py üretir: /meters/thumbs/<tema>.jpg)
+  const style = document.createElement('style');
+  style.textContent =
+    '#view-spectrum .mode-tile { padding: 8px; gap: 8px; }' +
+    '#view-spectrum .mode-swatch { height: auto; aspect-ratio: 16 / 9; border-radius: 6px;' +
+    '  background-size: cover !important; background-position: center !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }' +
+    '#view-spectrum .mode-tile .m-name { font-size: 15px; }' +
+    '#view-spectrum .mode-swatch::before, #view-spectrum .mode-swatch::after { display: none !important; }' +
+    '#view-spectrum .mode-tile.active .mode-swatch { box-shadow: 0 0 0 2px var(--spectrum); }';
+  document.head.appendChild(style);
+  __VIEW.querySelectorAll('.mode-tile').forEach(t => {
+    t.querySelector('.mode-swatch').style.background = "#000 url('/meters/thumbs/" + t.dataset.mode + ".jpg?v=2')";
+  });
+  const specEnable = $('specEnable');
+  const modeCard = $('modeCard');
+  const whenList = $('whenList');
+  const delayChips = $('delayChips');
+  const barCard = __VIEW.querySelector('.bar-card');
+  const ranges = { bars: ['barsCountRange', 'barsCountVal'], segments: ['segCountRange', 'segCountVal'], fall_speed: ['fallSpeedRange', 'fallSpeedVal'] };
+
+  function render() {
+    specEnable.checked = cfg.enabled !== false;
+    modeCard.classList.toggle('disabled', !specEnable.checked);
+    whenList.style.opacity = specEnable.checked ? '1' : '.35';
+    whenList.style.pointerEvents = specEnable.checked ? 'auto' : 'none';
+    __VIEW.querySelectorAll('.mode-tile').forEach(t => t.classList.toggle('active', t.dataset.mode === cfg.mode));
+    __VIEW.querySelectorAll('.when-row').forEach(r => r.classList.toggle('active', r.dataset.when === cfg.when));
+    delayChips.classList.toggle('disabled', !specEnable.checked || cfg.when === 'always');
+    delayChips.querySelectorAll('.t-chip').forEach(c => c.classList.toggle('active', +c.dataset.val === +cfg.delay_s));
+    barCard.style.display = cfg.mode === 'bar' ? '' : 'none';
+    Object.keys(ranges).forEach(k => {
+      if (cfg[k] == null) return;
+      $(ranges[k][0]).value = cfg[k];
+      $(ranges[k][1]).textContent = cfg[k];
+    });
+    $('sideMetersSwitch').checked = cfg.side_meters !== false;
+  }
+  function save(patch) {
+    Object.assign(cfg, patch);
+    render();
+    fetch('/api/settings/spectrum', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+      .then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
+  }
+
+  specEnable.addEventListener('change', () => save({ enabled: specEnable.checked }));
+  __VIEW.querySelectorAll('.mode-tile').forEach(tile => tile.addEventListener('click', () => {
+    // seçili temaya tekrar dokunmak: çalan bir şey varsa önizle
+    if (tile.dataset.mode === cfg.mode && window.Viz) { window.Viz.show('preview'); return; }
+    save({ mode: tile.dataset.mode });
+  }));
+  __VIEW.querySelectorAll('.when-row').forEach(row => row.addEventListener('click', () => save({ when: row.dataset.when })));
+  delayChips.querySelectorAll('.t-chip').forEach(c => c.addEventListener('click', () => save({ delay_s: +c.dataset.val })));
+  Object.keys(ranges).forEach(k => {
+    const r = $(ranges[k][0]);
+    r.addEventListener('input', () => { $(ranges[k][1]).textContent = r.value; });
+    r.addEventListener('change', () => save({ [k]: +r.value }));
+  });
+  $('sideMetersSwitch').addEventListener('change', e => save({ side_meters: e.target.checked }));
+
+  fetch('/api/settings/spectrum').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
+  Live.on('settings', s => { if (s.section === 'spectrum') { cfg = s.values; render(); } });
+
+  $('backBtn').addEventListener('click', () => showView('settingsmenu'));
+  $('homeBtn').addEventListener('click', () => showView('home'));

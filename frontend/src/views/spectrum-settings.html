@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Spektrum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --spectrum: #F26CA7;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 44px 24px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(242,108,167,.22), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(196,61,130,.16), transparent 48%),
+      linear-gradient(160deg, #1c1216 0%, #141013 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+
+  .home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+  .home-btn:hover { background: rgba(255,255,255,.14); }
+  .home-btn:active { transform: scale(0.9); }
+
+  .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; }
+  .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+
+  .layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 22px; min-height: 0; margin-top: 92px; }
+
+  .card {
+    background: rgba(19,19,22,.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: flex; flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; margin-bottom: 4px; flex: none; }
+  .card-note { font-size: 12px; color: var(--text-3); line-height: 1.5; margin-bottom: 18px; flex: none; }
+
+  /* switch */
+  .switch { position: relative; width: 40px; height: 23px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch .track { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: background .15s ease; }
+  .switch .thumb { position: absolute; top: 2.5px; left: 2.5px; width: 18px; height: 18px; border-radius: 50%; background: var(--text-3); transition: transform .15s ease, background .15s ease; }
+  .switch input:checked ~ .track { background: color-mix(in srgb, var(--spectrum) 40%, var(--border)); }
+  .switch input:checked ~ .thumb { transform: translateX(17px); background: var(--spectrum); }
+
+  /* ---- mode card ---- */
+  .mode-card { flex: 1.3; }
+  .enable-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+    margin-bottom: 22px; flex: none;
+  }
+  .enable-text { display: flex; flex-direction: column; gap: 2px; }
+  .enable-name { font-size: 13.5px; color: var(--text); }
+  .enable-desc { font-size: 11.5px; color: var(--text-3); }
+
+  .mode-body { flex: 1; display: flex; flex-direction: column; opacity: 1; transition: opacity .2s ease; min-height: 0; }
+  .mode-card.disabled .mode-body { opacity: .35; pointer-events: none; }
+
+  .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; overflow-y: auto; min-height: 0; padding-right: 6px; align-content: start; }
+  /* uygulamanın kendi kaydırma çubuğu */
+  .mode-grid::-webkit-scrollbar { width: 18px; }
+  .mode-grid::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+  .mode-grid::-webkit-scrollbar-track, .mode-grid::-webkit-scrollbar-track-piece, .mode-grid::-webkit-scrollbar-corner { background: transparent; }
+  .mode-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 999px; border: 4px solid transparent; background-clip: padding-box; min-height: 40px; }
+  .mode-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 8px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--panel-2); cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .mode-tile:hover { background: #1B1B1F; }
+  .mode-tile.active { border-color: var(--spectrum); background: rgba(242,108,167,.08); }
+  .mode-swatch { width: 100%; height: 34px; border-radius: 7px; }
+  .mode-tile .m-name { font-size: 11px; color: var(--text-2); text-align: center; line-height: 1.25; }
+  .mode-tile.active .m-name { color: var(--text); }
+
+  .sw-bar { background: repeating-linear-gradient(90deg, var(--spectrum) 0 3px, transparent 3px 6px); }
+  .sw-black { background: linear-gradient(160deg, #3a3a3f 0%, #0a0a0c 100%); }
+  .sw-blue { background: linear-gradient(160deg, #6badea 0%, #2a5aa8 100%); }
+  .sw-dash { background: repeating-linear-gradient(90deg, var(--text-3) 0 4px, transparent 4px 9px); }
+  .sw-emerald { background: linear-gradient(160deg, #4ecb9a 0%, #167a56 100%); }
+  .sw-gas { background: linear-gradient(160deg, #7de0d8 0%, #1f8a86 100%); }
+  .sw-gold { background: linear-gradient(160deg, #f2d27a 0%, #b5871f 100%); }
+  .sw-orange { background: linear-gradient(160deg, #f2a65a 0%, #c96a1f 100%); }
+  .sw-red { background: linear-gradient(160deg, #e8697f 0%, #a52338 100%); }
+  .sw-tube { background: linear-gradient(160deg, #f2b56a 0%, #8a4a1a 100%); }
+  .sw-vlinear { background: repeating-linear-gradient(0deg, var(--spectrum) 0 3px, transparent 3px 6px); }
+  .sw-needle { background: #16161a; position: relative; overflow: hidden; }
+  .sw-needle::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 2px; height: 26px; background: #E85D75; transform-origin: bottom center; transform: rotate(20deg); }
+  .sw-needle::before { content: ""; position: absolute; inset: 4px; border: 2px solid rgba(255,255,255,.5); border-bottom: none; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+
+  /* ---- timing card ---- */
+  .timing-card { flex: 1; }
+  .bar-card { flex: 1; }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 30px; background: transparent; cursor: pointer; margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: var(--border); border-radius: 999px; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 10px; height: 26px; border-radius: 5px; background: var(--text);
+    margin-top: -11px; box-shadow: 0 2px 6px rgba(0,0,0,.4); transition: transform .1s ease;
+  }
+  input[type="range"]:active::-webkit-slider-thumb { transform: scaleX(1.3); }
+  input[type="range"]::-moz-range-track { height: 4px; background: var(--border); border-radius: 999px; }
+  input[type="range"]::-moz-range-thumb { width: 10px; height: 26px; border: none; border-radius: 5px; background: var(--text); }
+
+  .bar-ctrl { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+  .bar-ctrl:last-of-type { margin-bottom: 0; }
+  .bar-ctrl-head { display: flex; align-items: center; justify-content: space-between; }
+  .bar-ctrl-label { font-size: 13px; color: var(--text-2); }
+  .bar-ctrl-val { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); }
+  .bar-toggle-row { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; margin-top: 4px; border-top: 1px solid #1A1A1D; }
+  .bar-toggle-text { display: flex; flex-direction: column; gap: 2px; }
+  .bar-toggle-text .tt-name { font-size: 13px; color: var(--text-2); }
+  .bar-toggle-text .tt-sub { font-size: 11px; color: var(--text-4); }
+  .section-block { margin-bottom: 24px; }
+  .section-block:last-child { margin-bottom: 0; }
+  .section-name { font-size: 12px; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; font-family: 'IBM Plex Mono', ui-monospace, monospace; margin-bottom: 12px; display: block; }
+
+  .chip-row { display: flex; gap: 8px; flex-wrap: wrap; transition: opacity .2s ease; }
+  .chip-row.disabled { opacity: .35; pointer-events: none; }
+  .t-chip {
+    padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text-3); font-size: 13px; cursor: pointer; transition: all .15s ease;
+  }
+  .t-chip:hover { color: var(--text-2); }
+  .t-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .when-list { display: flex; flex-direction: column; gap: 6px; }
+  .when-row {
+    display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel-2); cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .when-row:hover { background: #1B1B1F; }
+  .when-row.active { border-color: var(--spectrum); background: rgba(242,108,167,.08); }
+  .when-radio { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--text-4); flex: none; position: relative; }
+  .when-row.active .when-radio { border-color: var(--spectrum); }
+  .when-row.active .when-radio::after { content: ""; position: absolute; inset: 2.5px; border-radius: 50%; background: var(--spectrum); }
+  .when-text { display: flex; flex-direction: column; gap: 2px; }
+  .when-name { font-size: 13px; color: var(--text); }
+  .when-desc { font-size: 11px; color: var(--text-3); }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Spektrum</h1>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- mode card -->
+    <div class="card mode-card" id="modeCard">
+      <div class="card-title">Görselleştirici</div>
+      <div class="card-note">Müzik çalarken ekranı canlı bir ses spektrumuna çevirir.</div>
+
+      <div class="enable-row">
+        <div class="enable-text">
+          <span class="enable-name">Spektrumu Etkinleştir</span>
+          <span class="enable-desc">Kapalıyken hiçbir zaman devreye girmez</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="specEnable" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
+
+      <div class="mode-body">
+        <div class="mode-grid" id="modeGrid">
+          <button class="mode-tile active" data-mode="bar">
+            <div class="mode-swatch sw-bar"></div>
+            <span class="m-name">Çubuk</span>
+          </button>
+          <button class="mode-tile" data-mode="amp-gold">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Altın Amfi</span>
+          </button>
+          <button class="mode-tile" data-mode="amp-black-white">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Siyah Amfi</span>
+          </button>
+          <button class="mode-tile" data-mode="amp-black-blue">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Mavi Amfi</span>
+          </button>
+          <button class="mode-tile" data-mode="amp-emerald">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Zümrüt Amfi</span>
+          </button>
+          <button class="mode-tile" data-mode="amp-orange">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Turuncu Amfi</span>
+          </button>
+          <button class="mode-tile" data-mode="amp-crystal">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Kristal</span>
+          </button>
+          <button class="mode-tile" data-mode="black">
+            <div class="mode-swatch sw-black"></div>
+            <span class="m-name">Siyah</span>
+          </button>
+          <button class="mode-tile" data-mode="blue">
+            <div class="mode-swatch sw-blue"></div>
+            <span class="m-name">Mavi</span>
+          </button>
+          <button class="mode-tile" data-mode="dash">
+            <div class="mode-swatch sw-dash"></div>
+            <span class="m-name">Kesikli</span>
+          </button>
+          <button class="mode-tile" data-mode="emerald">
+            <div class="mode-swatch sw-emerald"></div>
+            <span class="m-name">Zümrüt</span>
+          </button>
+          <button class="mode-tile" data-mode="gas">
+            <div class="mode-swatch sw-gas"></div>
+            <span class="m-name">Gaz</span>
+          </button>
+          <button class="mode-tile" data-mode="gold">
+            <div class="mode-swatch sw-gold"></div>
+            <span class="m-name">Altın</span>
+          </button>
+          <button class="mode-tile" data-mode="orange">
+            <div class="mode-swatch sw-orange"></div>
+            <span class="m-name">Turuncu</span>
+          </button>
+          <button class="mode-tile" data-mode="red">
+            <div class="mode-swatch sw-red"></div>
+            <span class="m-name">Kırmızı</span>
+          </button>
+          <button class="mode-tile" data-mode="tube">
+            <div class="mode-swatch sw-tube"></div>
+            <span class="m-name">Tüp</span>
+          </button>
+          <button class="mode-tile" data-mode="vertical-linear">
+            <div class="mode-swatch sw-vlinear"></div>
+            <span class="m-name">Dikey Doğrusal</span>
+          </button>
+          <button class="mode-tile" data-mode="white-red-needle">
+            <div class="mode-swatch sw-needle"></div>
+            <span class="m-name">Beyaz-Kırmızı İbre</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- timing card -->
+    <div class="card timing-card">
+      <div class="card-title">Zamanlama</div>
+      <div class="card-note">"Spektrumu Etkinleştir" açıkken geçerlidir.</div>
+
+      <div class="section-block">
+        <span class="section-name">Ne Zaman Devreye Girsin</span>
+        <div class="when-list" id="whenList">
+          <div class="when-row active" data-when="idle">
+            <span class="when-radio"></span>
+            <div class="when-text">
+              <span class="when-name">Boşta kaldığında</span>
+              <span class="when-desc">Dokunulmadan belirli bir süre geçince</span>
+            </div>
+          </div>
+          <div class="when-row" data-when="always">
+            <span class="when-radio"></span>
+            <div class="when-text">
+              <span class="when-name">Çalma başlar başlamaz</span>
+              <span class="when-desc">Her zaman şimdi-çalıyor ekranının üstünde</span>
+            </div>
+          </div>
+          <div class="when-row" data-when="standby">
+            <span class="when-radio"></span>
+            <div class="when-text">
+              <span class="when-name">Bekleme ekranı yerine</span>
+              <span class="when-desc">Saat yerine spektrum gösterilir</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-block" style="margin-bottom:0;">
+        <span class="section-name">Etkinleşme Süresi</span>
+        <div class="chip-row" id="delayChips">
+          <button class="t-chip" data-val="15">15 sn</button>
+          <button class="t-chip active" data-val="30">30 sn</button>
+          <button class="t-chip" data-val="60">1 dk</button>
+          <button class="t-chip" data-val="300">5 dk</button>
+          <button class="t-chip" data-val="600">10 dk</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- bar visualizer settings card -->
+    <div class="card bar-card">
+      <div class="card-title">Çubuk Ayarları</div>
+      <div class="card-note">Segmentli çubuk modu (Çubuk) için görünüm parametreleri.</div>
+
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Çubuk Sayısı</span><span class="bar-ctrl-val mono" id="barsCountVal">48</span></div>
+        <input type="range" id="barsCountRange" min="16" max="80" value="48">
+      </div>
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Segment Sayısı</span><span class="bar-ctrl-val mono" id="segCountVal">22</span></div>
+        <input type="range" id="segCountRange" min="10" max="36" value="22">
+      </div>
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Düşme Hızı</span><span class="bar-ctrl-val mono" id="fallSpeedVal">4</span></div>
+        <input type="range" id="fallSpeedRange" min="1" max="10" value="4">
+      </div>
+
+      <div class="bar-toggle-row">
+        <div class="bar-toggle-text">
+          <span class="tt-name">Yan Göstergeler (L/R)</span>
+          <span class="tt-sub">Sağ ve solda seviye çubukları</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="sideMetersSwitch" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const modeCard = document.getElementById('modeCard');
+
+  document.getElementById('specEnable').addEventListener('change', function () {
+    modeCard.classList.toggle('disabled', !this.checked);
+    document.getElementById('delayChips').classList.toggle('disabled', !this.checked);
+    document.getElementById('whenList').style.opacity = this.checked ? '1' : '.35';
+    document.getElementById('whenList').style.pointerEvents = this.checked ? 'auto' : 'none';
+  });
+
+  document.querySelectorAll('.mode-tile').forEach(tile => {
+    tile.addEventListener('click', () => {
+      document.querySelectorAll('.mode-tile').forEach(t => t.classList.remove('active'));
+      tile.classList.add('active');
+      updateBarCardVisibility(tile.dataset.mode);
+    });
+  });
+
+  const barCardEl = document.querySelector('.bar-card');
+  function updateBarCardVisibility(mode) {
+    barCardEl.style.display = mode === 'bar' ? '' : 'none';
+  }
+  updateBarCardVisibility(document.querySelector('.mode-tile.active').dataset.mode);
+
+  document.querySelectorAll('.when-row').forEach(row => {
+    row.addEventListener('click', () => {
+      document.querySelectorAll('.when-row').forEach(r => r.classList.remove('active'));
+      row.classList.add('active');
+      const delayBlock = document.getElementById('delayChips');
+      // "always" mode has no idle delay to wait for
+      const disable = row.dataset.when === 'always';
+      delayBlock.classList.toggle('disabled', disable);
+    });
+  });
+
+  function chipGroup(id) {
+    const chips = document.querySelectorAll('#' + id + ' .t-chip');
+    chips.forEach(c => c.addEventListener('click', () => {
+      chips.forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+    }));
+  }
+  chipGroup('delayChips');
+
+  // bar visualizer settings — live value readouts (real engine hookup happens where it's actually rendered)
+  function wireRange(rangeId, valId) {
+    const r = document.getElementById(rangeId);
+    const v = document.getElementById(valId);
+    r.addEventListener('input', () => { v.textContent = r.value; });
+  }
+  wireRange('barsCountRange', 'barsCountVal');
+  wireRange('segCountRange', 'segCountVal');
+  wireRange('fallSpeedRange', 'fallSpeedVal');
+
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+</script>
+</body>
+</html>

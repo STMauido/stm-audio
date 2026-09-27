@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>FM Radyo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+button { font-family: inherit; }
+.screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 40px 26px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+.bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 30% 24%, rgba(242,166,90,.35), transparent 44%),
+      radial-gradient(circle at 76% 72%, rgba(200,90,60,.3), transparent 48%),
+      linear-gradient(160deg, #241d1a 0%, #191512 45%, #0e0d10 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+.bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.75); z-index: 0; }
+.home-btn {
+    position: absolute; top: 24px; left: 24px; z-index: 20;
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+.home-btn:hover { background: rgba(255,255,255,.12); }
+.home-btn:active { transform: scale(0.9); }
+.center { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; position: relative; z-index: 1; }
+.panel { display: flex; flex-direction: column; align-items: center; gap: 30px; width: 960px; }
+/* frequency readout */
+  .freq-block { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.rds-name { display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; height: 18px; }
+.rds-name .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.freq-display { display: flex; align-items: baseline; gap: 10px; font-family: 'Space Grotesk', sans-serif; }
+.freq-display .num { font-weight: 600; font-size: 96px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.freq-display .unit { font-size: 22px; color: var(--text-3); font-weight: 500; }
+.rds-text-wrap { width: 620px; height: 20px; overflow: hidden; position: relative; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.rds-text { position: absolute; white-space: nowrap; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: var(--text-2); animation: marquee 14s linear infinite; }
+@keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+.status-row { display: flex; align-items: center; gap: 10px; }
+.chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px;
+    letter-spacing: .04em; color: var(--text-3); background: var(--panel);
+  }
+.chip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.signal-bars { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+.signal-bars span { width: 3px; background: var(--text-4); border-radius: 1px; }
+.signal-bars span:nth-child(1) { height: 30%; }
+.signal-bars span:nth-child(2) { height: 55%; }
+.signal-bars span:nth-child(3) { height: 75%; }
+.signal-bars span:nth-child(4) { height: 100%; }
+.signal-bars.strong span { background: var(--accent); }
+/* tuning ruler */
+  .ruler-wrap { width: 100%; padding-top: 6px; }
+.ruler {
+    position: relative; height: 54px; cursor: pointer;
+    border-top: 1px solid rgba(255,255,255,.22);
+  }
+.ruler-ticks { position: absolute; inset: 0; display: flex; }
+.tick { position: relative; flex: 1; border-left: 1px solid rgba(255,255,255,.16); }
+.tick::after {
+    content: attr(data-f); position: absolute; top: 10px; left: 4px;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; color: var(--text-2);
+  }
+.needle {
+    position: absolute; top: -1px; bottom: 0; width: 2px; background: var(--accent);
+    box-shadow: 0 0 10px rgba(242,166,90,.7);
+    transform: translateX(-50%);
+    transition: left .25s ease;
+  }
+.needle::before {
+    content: ""; position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent;
+    border-top: 7px solid var(--accent);
+  }
+/* controls */
+  .controls-row { display: flex; align-items: center; justify-content: center; gap: 28px; margin-top: 4px; }
+.icon-btn {
+    border-radius: 14px; border: none; background: transparent;
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+.icon-btn:hover { background: #1C1C20; }
+.icon-btn:active { transform: scale(0.9); }
+.seek-btn { width: 60px; height: 60px; flex-direction: column; gap: 3px; }
+.seek-btn .seek-label { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 9px; letter-spacing: .1em; color: var(--text-3); }
+.step-btn { width: 46px; height: 46px; color: var(--text-3); }
+.step-btn:hover { color: var(--text); }
+.mute-btn {
+    width: 76px; height: 76px; border-radius: 50%; border: none;
+    background: transparent; color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform .1s ease, filter .15s ease;
+  }
+.mute-btn:hover { filter: brightness(.85); }
+.mute-btn:active { transform: scale(0.92); }
+.mute-btn.muted { color: var(--text-4); }
+/* presets */
+  .presets-row { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+.preset-chip {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    width: 94px; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text-2); cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+.preset-chip:hover { background: #1A1A1D; }
+.preset-chip:active { transform: scale(.96); }
+.preset-chip.active { border-color: var(--accent); background: rgba(242,166,90,.1); }
+.preset-chip .p-num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10px; color: var(--text-4); letter-spacing: .08em; }
+.preset-chip.active .p-num { color: var(--accent); }
+.preset-chip .p-freq { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px; }
+.preset-chip .p-name { font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+  </button>
+
+  <div class="center">
+    <div class="panel">
+
+      <div class="freq-block">
+        <div class="rds-name"><span class="dot"></span><span id="rdsName">TRT FM</span></div>
+        <div class="freq-display">
+          <span class="num mono" id="freqNum">97.0</span>
+          <span class="unit">MHz</span>
+        </div>
+        <div class="rds-text-wrap">
+          <span class="rds-text" id="rdsText">ŞİMDİ ÇALIYOR — Gece Treni · Sıradaki: Haber Bülteni 18:00'de · TRT FM 97.0</span>
+        </div>
+      </div>
+
+      <div class="status-row">
+        <span class="chip on" id="stereoChip">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+          STEREO
+        </span>
+        <span class="chip" id="rdsChip">RDS</span>
+        <span class="chip">
+          <span class="signal-bars strong" id="signalBars"><span></span><span></span><span></span><span></span></span>
+          <span id="signalLabel">Güçlü Sinyal</span>
+        </span>
+        <span class="chip mono" id="presetChip" style="display:none;">P3</span>
+      </div>
+
+      <div class="ruler-wrap">
+        <div class="ruler" id="ruler">
+          <div class="ruler-ticks" id="rulerTicks"></div>
+          <div class="needle" id="needle" style="left: 45.6%;"></div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <button class="icon-btn seek-btn" id="seekDown" aria-label="Aşağı ara">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>
+          <span class="seek-label">SEEK</span>
+        </button>
+        <button class="icon-btn step-btn" id="stepDown" aria-label="0.1 MHz aşağı">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+
+        <button class="mute-btn" id="muteBtn" aria-label="Sessize al">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" id="muteIcon"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+
+        <button class="icon-btn step-btn" id="stepUp" aria-label="0.1 MHz yukarı">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="icon-btn seek-btn" id="seekUp" aria-label="Yukarı ara">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
+          <span class="seek-label">SEEK</span>
+        </button>
+      </div>
+
+      <div class="presets-row" id="presetsRow"></div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+
+  const MIN_F = 87.5, MAX_F = 108.0, STEP = 0.1;
+  let freq = 97.0;
+  let muted = false;
+  let seeking = false;
+
+  const presets = [
+    { num: 1, freq: 97.0, name: 'TRT FM' },
+    { num: 2, freq: 88.4, name: 'Best FM' },
+    { num: 3, freq: 90.8, name: 'Power FM' },
+    { num: 4, freq: 94.5, name: 'Kral FM' },
+    { num: 5, freq: 99.0, name: 'Joy FM' },
+    { num: 6, freq: 101.0, name: 'Virgin Radio' },
+    { num: 7, freq: 105.5, name: 'Metro FM' },
+    { num: 8, freq: 106.9, name: 'Number1' },
+  ];
+
+  const freqNum = document.getElementById('freqNum');
+  const rdsName = document.getElementById('rdsName');
+  const rdsText = document.getElementById('rdsText');
+  const rdsChip = document.getElementById('rdsChip');
+  const needle = document.getElementById('needle');
+  const ruler = document.getElementById('ruler');
+  const rulerTicks = document.getElementById('rulerTicks');
+  const presetChip = document.getElementById('presetChip');
+  const stereoChip = document.getElementById('stereoChip');
+  const signalBars = document.getElementById('signalBars');
+  const signalLabel = document.getElementById('signalLabel');
+
+  // build ruler ticks (every 1 MHz, labelled every 2)
+  for (let f = 88; f <= 108; f += 1) {
+    const tick = document.createElement('div');
+    tick.className = 'tick';
+    if (Math.round(f) % 2 === 0) tick.setAttribute('data-f', f.toFixed(0));
+    rulerTicks.appendChild(tick);
+  }
+
+  function pctFor(f) {
+    return ((f - MIN_F) / (MAX_F - MIN_F)) * 100;
+  }
+
+  function findPreset(f) {
+    return presets.find(p => Math.abs(p.freq - f) < 0.05);
+  }
+
+  function renderFreq() {
+    freqNum.textContent = freq.toFixed(1);
+    needle.style.left = pctFor(freq) + '%';
+
+    const preset = findPreset(freq);
+    if (preset) {
+      rdsName.textContent = preset.name;
+      rdsText.textContent = 'ŞİMDİ ÇALIYOR — ' + preset.name + ' · ' + freq.toFixed(1) + ' MHz yayında';
+      rdsChip.classList.add('on');
+      rdsChip.textContent = 'RDS';
+      presetChip.style.display = 'inline-flex';
+      presetChip.textContent = 'P' + preset.num;
+      stereoChip.style.display = 'inline-flex';
+      signalBars.classList.add('strong');
+      signalLabel.textContent = 'Güçlü Sinyal';
+    } else {
+      rdsName.textContent = 'RDS bekleniyor…';
+      rdsText.textContent = '';
+      rdsChip.classList.remove('on');
+      presetChip.style.display = 'none';
+      stereoChip.style.display = 'none';
+      signalBars.classList.remove('strong');
+      signalLabel.textContent = 'Zayıf Sinyal';
+    }
+
+    document.querySelectorAll('.preset-chip').forEach(chip => {
+      chip.classList.toggle('active', Math.abs(parseFloat(chip.dataset.freq) - freq) < 0.05);
+    });
+  }
+
+  function setFreq(f) {
+    freq = Math.min(MAX_F, Math.max(MIN_F, Math.round(f * 10) / 10));
+    renderFreq();
+  }
+
+  function seek(direction) {
+    if (seeking) return;
+    seeking = true;
+    rdsName.textContent = 'ARANIYOR…';
+    rdsText.textContent = '';
+    rdsChip.classList.remove('on');
+    stereoChip.style.display = 'none';
+    presetChip.style.display = 'none';
+
+    let f = freq;
+    const iv = setInterval(() => {
+      f = Math.round((f + direction * STEP) * 10) / 10;
+      if (f > MAX_F) f = MIN_F;
+      if (f < MIN_F) f = MAX_F;
+      freqNum.textContent = f.toFixed(1);
+      needle.style.left = pctFor(f) + '%';
+    }, 45);
+
+    setTimeout(() => {
+      clearInterval(iv);
+      seeking = false;
+      const landing = presets[Math.floor(Math.random() * presets.length)];
+      setFreq(landing.freq);
+    }, 650);
+  }
+
+  document.getElementById('seekUp').addEventListener('click', () => seek(1));
+  document.getElementById('seekDown').addEventListener('click', () => seek(-1));
+  document.getElementById('stepUp').addEventListener('click', () => setFreq(freq + STEP));
+  document.getElementById('stepDown').addEventListener('click', () => setFreq(freq - STEP));
+
+  ruler.addEventListener('click', (e) => {
+    const rect = ruler.getBoundingClientRect();
+    const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    setFreq(MIN_F + pct * (MAX_F - MIN_F));
+  });
+
+  const muteBtn = document.getElementById('muteBtn');
+  const muteIcon = document.getElementById('muteIcon');
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.classList.toggle('muted', muted);
+    muteIcon.innerHTML = muted
+      ? '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+      : '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+    muteBtn.setAttribute('aria-label', muted ? 'Sesi aç' : 'Sessize al');
+  });
+
+  // presets
+  const presetsRow = document.getElementById('presetsRow');
+  presets.forEach(p => {
+    const chip = document.createElement('button');
+    chip.className = 'preset-chip';
+    chip.dataset.freq = p.freq;
+    chip.innerHTML =
+      '<span class="p-num">P' + p.num + '</span>' +
+      '<span class="p-freq mono">' + p.freq.toFixed(1) + '</span>' +
+      '<span class="p-name">' + p.name + '</span>';
+    chip.addEventListener('click', () => setFreq(p.freq));
+    presetsRow.appendChild(chip);
+  });
+
+  renderFreq();
+
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+</script>
+</body>
+</html>

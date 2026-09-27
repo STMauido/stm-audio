@@ -1,0 +1,218 @@
+[bar]
+meter.type = linear
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = bar-bgr.png
+indicator.filename = bar-indicator.png
+left.x = 195
+left.y = 145
+right.x = 195
+right.y = 262       
+position.regular = 11
+position.overload = 3
+step.width.regular = 34
+step.width.overload = 47  
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[gold]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = gold-bgr.png
+fgr.filename = gold-fgr.png
+indicator.filename = gold-needle.png
+steps.per.degree = 2
+start.angle = 44
+stop.angle = -44
+distance = 170
+left.origin.x = 334
+left.origin.y = 375
+right.origin.x = 958
+right.origin.y = 375
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[black-white]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = black-white-bgr.png
+indicator.filename = black-white-needle.png
+steps.per.degree = 2
+start.angle = 45
+stop.angle = -46
+distance = 190
+left.origin.x = 342
+left.origin.y = 464
+right.origin.x = 949
+right.origin.y = 464
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[white-red]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = white-red-bgr.png
+indicator.filename = white-red-needle.png
+steps.per.degree = 2
+start.angle = 38
+stop.angle = -38
+distance = 170
+left.origin.x = 345
+left.origin.y = 424
+right.origin.x = 940
+right.origin.y = 424
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[emerald]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = emerald-bgr.png
+fgr.filename = emerald-fgr.png
+indicator.filename = emerald-needle.png
+steps.per.degree = 2
+start.angle = 47
+stop.angle = -47
+distance = 170
+left.origin.x = 337
+left.origin.y = 402
+right.origin.x = 937
+right.origin.y = 402
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[orange]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = orange-bgr.png
+fgr.filename = orange-fgr.png
+indicator.filename = orange-needle.png
+steps.per.degree = 2
+start.angle = 48
+stop.angle = -48
+distance = 140
+left.origin.x = 347
+left.origin.y = 344
+right.origin.x = 941
+right.origin.y = 344
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[tube]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = tube-bgr.png
+fgr.filename = tube-fgr.png
+indicator.filename = tube-needle.png
+steps.per.degree = 2
+start.angle = 35
+stop.angle = -35
+distance = 120
+left.origin.x = 281
+left.origin.y = 366
+right.origin.x = 983
+right.origin.y = 366
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[red]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = red-bgr.png
+fgr.filename = red-fgr.png
+indicator.filename = red-needle.png
+steps.per.degree = 2
+start.angle = 43
+stop.angle = -43
+distance = 200
+left.origin.x = 345
+left.origin.y = 435
+right.origin.x = 935
+right.origin.y = 435
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[blue]
+meter.type = circular
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = blue-bgr.png
+fgr.filename = blue-fgr.png
+indicator.filename = blue-needle.png
+steps.per.degree = 2
+start.angle = 45
+stop.angle = -45
+distance = 221
+left.origin.x = 319
+left.origin.y = 460
+right.origin.x = 940
+right.origin.y = 460
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[gas]
+meter.type = linear
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = gas-bgr.png
+indicator.filename = gas-indicator.png
+left.x = 76
+left.y = 195
+right.x = 76
+right.y = 252       
+position.regular = 69
+step.width.regular = 10
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[dash]
+meter.type = linear
+channels = 2
+ui.refresh.period = 0.033
+bgr.filename = dash-bgr.png
+indicator.filename = dash-indicator.png
+left.x = 49
+left.y = 197
+right.x = 49
+right.y = 263       
+position.regular = 9
+position.overload = 4
+step.width.regular = 56
+step.width.overload = 56
+meter.x = 0
+meter.y = 0
+screen.bgr =
+
+[vertical-linear]
+meter.type = linear
+channels = 2
+direction = bottom-top
+ui.refresh.period = 0.033
+bgr.filename = vertical-linear-bgr.png
+indicator.filename = vertical-linear-indicator.png
+left.x = 363
+left.y = 44
+right.x = 416
+right.y = 44
+position.regular = 90
+step.width.regular = 4
+meter.x = 0
+meter.y = 0
+screen.bgr =

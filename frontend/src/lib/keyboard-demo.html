@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Klavye Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #B78CE8;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+    --kb-scale: 1;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px; height: 720px; flex: none;
+    overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex; flex-direction: column;
+    padding: 26px 44px 0;
+    outline: 1px dashed rgba(255,255,255,.25); outline-offset: -1px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 22% 20%, rgba(183,140,232,.16), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(90,170,255,.12), transparent 48%),
+      linear-gradient(160deg, #151220 0%, #121016 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.3);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+
+  .header { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 3px; margin-bottom: 22px; flex: none; }
+  .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+
+  .demo-fields { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; max-width: 640px; flex: none; }
+  .field-label { font-size: 12px; color: var(--text-3); }
+  .demo-input {
+    width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-size: 16px; font-family: inherit;
+    transition: border-color .15s ease;
+  }
+  .demo-input:focus { outline: none; border-color: var(--accent); }
+  .demo-hint { font-size: 11.5px; color: var(--text-4); }
+
+  .test-panel {
+    position: relative; z-index: 1; margin-top: 22px; display: flex; align-items: center; gap: 18px;
+    padding: 14px 18px; border-radius: 14px; border: 1px solid var(--border); background: rgba(19,19,22,.7);
+    max-width: 640px; flex: none;
+  }
+  .test-ctrl { display: flex; flex-direction: column; gap: 6px; }
+  .test-ctrl-label { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
+  .size-chips { display: flex; gap: 6px; }
+  .size-chip {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text-3); font-size: 12px; cursor: pointer;
+  }
+  .size-chip.active { background: var(--accent); border-color: var(--accent); color: #1a1020; font-weight: 500; }
+
+  /* ---------- the keyboard itself ---------- */
+  .kb-overlay {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+    transform: translateY(100%);
+    transition: transform .32s cubic-bezier(.22,.61,.36,1);
+  }
+  .kb-overlay.open { transform: translateY(0); }
+
+  .kb {
+    background: rgba(17,17,20,.97); backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -20px 50px rgba(0,0,0,.5);
+    padding: calc(14px * var(--kb-scale)) calc(18px * var(--kb-scale)) calc(18px * var(--kb-scale));
+    display: flex; flex-direction: column; gap: calc(8px * var(--kb-scale));
+  }
+  .kb-top-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  .kb-lang { font-size: 11px; color: var(--text-3); font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .05em; }
+  .kb-dismiss {
+    width: calc(30px * var(--kb-scale)); height: calc(30px * var(--kb-scale)); border-radius: 8px; border: none;
+    background: var(--panel-2); color: var(--text-3); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .kb-dismiss:hover { background: #1F1F24; color: var(--text); }
+
+  .kb-row { display: flex; gap: calc(6px * var(--kb-scale)); }
+  .kb-key {
+    flex: 1; height: calc(46px * var(--kb-scale)); border-radius: calc(9px * var(--kb-scale)); border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); cursor: pointer;
+    font-size: calc(16px * var(--kb-scale)); font-family: inherit;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .1s ease, transform .06s ease;
+    user-select: none; -webkit-user-select: none;
+    position: relative;
+  }
+  .kb-key:active, .kb-key.pressed { background: #2A2A30; transform: scale(.94); }
+  .kb-key.wide { flex: 1.6; }
+  .kb-key.space { flex: 6; }
+  .kb-key.accent {
+    background: var(--accent); border-color: var(--accent); color: #1a1020; font-weight: 600;
+  }
+  .kb-key.accent:active, .kb-key.accent.pressed { background: #a679dc; }
+  .kb-key.dim { color: var(--text-3); font-size: calc(13px * var(--kb-scale)); }
+  .kb-key.shift.active { background: var(--accent); border-color: var(--accent); color: #1a1020; }
+  .kb-key svg { width: calc(18px * var(--kb-scale)); height: calc(18px * var(--kb-scale)); }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <div class="bg-ambient"></div>
+
+  <div class="header">
+    <span class="eyebrow">Demo — Ekran Klavyesi</span>
+    <h1 class="h-title">Klavye</h1>
+  </div>
+
+  <div class="demo-fields">
+    <div>
+      <div class="field-label">Ağ Adı</div>
+      <input class="demo-input" id="field1" type="text" placeholder="Bir alana dokun, klavye açılsın">
+    </div>
+    <div>
+      <div class="field-label">Not</div>
+      <input class="demo-input" id="field2" type="text" placeholder="İkinci bir alan">
+    </div>
+    <div class="demo-hint">Türkçe karakterler (ç ğ ı ö ş ü İ) ve rakam/sembol katmanları dahil.</div>
+  </div>
+
+  <div class="test-panel">
+    <div class="test-ctrl">
+      <span class="test-ctrl-label">Klavye Boyutu (test)</span>
+      <div class="size-chips" id="sizeChips">
+        <button class="size-chip" data-scale="0.85">Küçük</button>
+        <button class="size-chip active" data-scale="1">Orta</button>
+        <button class="size-chip" data-scale="1.18">Büyük</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- keyboard overlay -->
+  <div class="kb-overlay" id="kbOverlay">
+    <div class="kb">
+      <div class="kb-top-row">
+        <span class="kb-lang">TR</span>
+        <button class="kb-dismiss" id="kbDismiss" aria-label="Klavyeyi kapat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div id="kbRows"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ---------------- layout data ----------------
+  // Turkish Q keyboard. Each letter key gives its own lower/upper pair so
+  // the classic "Turkish I problem" (i -> İ, ı -> I) is handled explicitly
+  // instead of relying on locale-unaware String.toUpperCase().
+  const LETTERS = [
+    [
+      { lo: 'q', hi: 'Q' }, { lo: 'w', hi: 'W' }, { lo: 'e', hi: 'E' }, { lo: 'r', hi: 'R' }, { lo: 't', hi: 'T' },
+      { lo: 'y', hi: 'Y' }, { lo: 'u', hi: 'U' }, { lo: 'ı', hi: 'I' }, { lo: 'o', hi: 'O' }, { lo: 'p', hi: 'P' },
+      { lo: 'ğ', hi: 'Ğ' }, { lo: 'ü', hi: 'Ü' },
+    ],
+    [
+      { lo: 'a', hi: 'A' }, { lo: 's', hi: 'S' }, { lo: 'd', hi: 'D' }, { lo: 'f', hi: 'F' }, { lo: 'g', hi: 'G' },
+      { lo: 'h', hi: 'H' }, { lo: 'j', hi: 'J' }, { lo: 'k', hi: 'K' }, { lo: 'l', hi: 'L' }, { lo: 'ş', hi: 'Ş' },
+      { lo: 'i', hi: 'İ' },
+    ],
+    [
+      { lo: 'z', hi: 'Z' }, { lo: 'x', hi: 'X' }, { lo: 'c', hi: 'C' }, { lo: 'v', hi: 'V' }, { lo: 'b', hi: 'B' },
+      { lo: 'n', hi: 'N' }, { lo: 'm', hi: 'M' }, { lo: 'ö', hi: 'Ö' }, { lo: 'ç', hi: 'Ç' },
+    ],
+  ];
+  const NUMBERS_ROW = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+  const SYMBOLS_1 = [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['-', '/', ':', ';', '(', ')', '₺', '&', '@', '"'],
+    ['.', ',', '?', '!', "'", '*', '#', '+'],
+  ];
+  const SYMBOLS_2 = [
+    ['[', ']', '{', '}', '#', '%', '^', '*', '+', '='],
+    ['_', '\\', '|', '~', '<', '>', '€', '£', '¥', '·'],
+    ['.', ',', '?', '!', "'", '§', '±', '÷'],
+  ];
+
+  let mode = 'letters'; // 'letters' | 'sym1' | 'sym2'
+  let shiftOn = false;
+  let activeField = null;
+
+  const kbRows = document.getElementById('kbRows');
+  const kbOverlay = document.getElementById('kbOverlay');
+
+  function icon(name) {
+    const icons = {
+      shift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8h-5v7H9v-7H4z"/></svg>',
+      backspace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>',
+      enter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>',
+    };
+    return icons[name] || '';
+  }
+
+  function makeKey(label, opts = {}) {
+    const btn = document.createElement('button');
+    btn.className = 'kb-key' + (opts.cls ? ' ' + opts.cls : '');
+    btn.innerHTML = opts.iconName ? icon(opts.iconName) : label;
+    btn.dataset.action = opts.action || 'char';
+    if (opts.char !== undefined) btn.dataset.char = opts.char;
+    return btn;
+  }
+
+  function buildRows() {
+    kbRows.innerHTML = '';
+    kbRows.style.display = 'flex';
+    kbRows.style.flexDirection = 'column';
+    kbRows.style.gap = 'calc(8px * var(--kb-scale))';
+
+    if (mode === 'letters') {
+      const numRow = document.createElement('div');
+      numRow.className = 'kb-row';
+      NUMBERS_ROW.forEach(n => numRow.appendChild(makeKey(n, { action: 'char', char: n })));
+      kbRows.appendChild(numRow);
+
+      LETTERS.forEach((row, ri) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'kb-row';
+        if (ri === 2) {
+          rowEl.appendChild(makeKey('', { action: 'shift', cls: 'wide shift' + (shiftOn ? ' active' : ''), iconName: 'shift' }));
+        }
+        row.forEach(k => {
+          const label = shiftOn ? k.hi : k.lo;
+          rowEl.appendChild(makeKey(label, { action: 'char', char: label }));
+        });
+        if (ri === 2) {
+          rowEl.appendChild(makeKey('', { action: 'backspace', cls: 'wide', iconName: 'backspace' }));
+        }
+        kbRows.appendChild(rowEl);
+      });
+
+      const bottomRow = document.createElement('div');
+      bottomRow.className = 'kb-row';
+      bottomRow.appendChild(makeKey('123', { action: 'sym1', cls: 'wide dim' }));
+      bottomRow.appendChild(makeKey(',', { action: 'char', char: ',' }));
+      bottomRow.appendChild(makeKey('boşluk', { action: 'space', cls: 'space dim' }));
+      bottomRow.appendChild(makeKey('.', { action: 'char', char: '.' }));
+      bottomRow.appendChild(makeKey('', { action: 'enter', cls: 'wide accent', iconName: 'enter' }));
+      kbRows.appendChild(bottomRow);
+
+    } else {
+      const table = mode === 'sym1' ? SYMBOLS_1 : SYMBOLS_2;
+      table.forEach((row, ri) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'kb-row';
+        if (ri === 2) {
+          const toggleLabel = mode === 'sym1' ? '#+=' : '123';
+          rowEl.appendChild(makeKey(toggleLabel, { action: mode === 'sym1' ? 'sym2' : 'sym1', cls: 'wide dim' }));
+        }
+        row.forEach(ch => rowEl.appendChild(makeKey(ch, { action: 'char', char: ch })));
+        if (ri === 2) {
+          rowEl.appendChild(makeKey('', { action: 'backspace', cls: 'wide', iconName: 'backspace' }));
+        }
+        kbRows.appendChild(rowEl);
+      });
+
+      const bottomRow = document.createElement('div');
+      bottomRow.className = 'kb-row';
+      bottomRow.appendChild(makeKey('ABC', { action: 'letters', cls: 'wide dim' }));
+      bottomRow.appendChild(makeKey(',', { action: 'char', char: ',' }));
+      bottomRow.appendChild(makeKey('boşluk', { action: 'space', cls: 'space dim' }));
+      bottomRow.appendChild(makeKey('.', { action: 'char', char: '.' }));
+      bottomRow.appendChild(makeKey('', { action: 'enter', cls: 'wide accent', iconName: 'enter' }));
+      kbRows.appendChild(bottomRow);
+    }
+
+    kbRows.querySelectorAll('.kb-key').forEach(btn => {
+      btn.addEventListener('click', () => handleKey(btn));
+    });
+
+    // backspace: repeat while held
+    kbRows.querySelectorAll('[data-action="backspace"]').forEach(btn => {
+      let repeatTimer = null, repeatInterval = null;
+      const start = () => {
+        doBackspace();
+        repeatTimer = setTimeout(() => {
+          repeatInterval = setInterval(doBackspace, 60);
+        }, 380);
+      };
+      const stop = () => { clearTimeout(repeatTimer); clearInterval(repeatInterval); };
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('touchstart', start, { passive: true });
+      ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => btn.addEventListener(ev, stop));
+    });
+  }
+
+  function insertAtCursor(field, text) {
+    const start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? field.value.length;
+    field.value = field.value.slice(0, start) + text + field.value.slice(end);
+    field.selectionStart = field.selectionEnd = start + text.length;
+    field.focus();
+  }
+
+  function doBackspace() {
+    if (!activeField) return;
+    const start = activeField.selectionStart ?? activeField.value.length;
+    const end = activeField.selectionEnd ?? activeField.value.length;
+    if (start === end && start > 0) {
+      activeField.value = activeField.value.slice(0, start - 1) + activeField.value.slice(start);
+      activeField.selectionStart = activeField.selectionEnd = start - 1;
+    } else {
+      activeField.value = activeField.value.slice(0, start) + activeField.value.slice(end);
+      activeField.selectionStart = activeField.selectionEnd = start;
+    }
+    activeField.focus();
+  }
+
+  function handleKey(btn) {
+    const action = btn.dataset.action;
+    if (!activeField && action !== 'shift') return;
+
+    if (action === 'char') {
+      insertAtCursor(activeField, btn.dataset.char);
+    } else if (action === 'space') {
+      insertAtCursor(activeField, ' ');
+    } else if (action === 'backspace') {
+      // handled by press-and-hold listener too; single tap already covered there
+    } else if (action === 'enter') {
+      closeKeyboard();
+    } else if (action === 'shift') {
+      shiftOn = !shiftOn;
+      buildRows();
+    } else if (action === 'sym1') {
+      mode = 'sym1'; buildRows();
+    } else if (action === 'sym2') {
+      mode = 'sym2'; buildRows();
+    } else if (action === 'letters') {
+      mode = 'letters'; buildRows();
+    }
+  }
+
+  function openKeyboard(field) {
+    activeField = field;
+    mode = 'letters'; shiftOn = false;
+    buildRows();
+    kbOverlay.classList.add('open');
+  }
+  function closeKeyboard() {
+    kbOverlay.classList.remove('open');
+    if (activeField) activeField.blur();
+    activeField = null;
+  }
+
+  document.querySelectorAll('.demo-input').forEach(f => {
+    f.addEventListener('focus', () => openKeyboard(f));
+    f.readOnly = false;
+  });
+  document.getElementById('kbDismiss').addEventListener('click', closeKeyboard);
+
+  // size control (mirrors what the real Ayarlar > Klavye page will drive)
+  document.querySelectorAll('.size-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.size-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      document.getElementById('screen').style.setProperty('--kb-scale', chip.dataset.scale);
+    });
+  });
+
+  buildRows();
+</script>
+</body>
+</html>

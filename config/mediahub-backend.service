@@ -1,0 +1,13 @@
+[Unit]
+Description=CM5 Media Hub backend (FastAPI)
+After=network.target mpd.service
+
+[Service]
+User=can
+WorkingDirectory=/home/can/mediaplayer/backend
+ExecStart=/home/can/mediaplayer/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

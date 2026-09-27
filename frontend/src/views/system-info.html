@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sistem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --system: #9AA2B1;
+    --good: #4ECB71;
+    --warn: #F2A65A;
+    --bad: #E85D75;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 44px 24px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(154,162,177,.18), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(76,82,98,.16), transparent 48%),
+      linear-gradient(160deg, #17171a 0%, #131214 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+
+  .home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+  .home-btn:hover { background: rgba(255,255,255,.14); }
+  .home-btn:active { transform: scale(0.9); }
+
+  .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; }
+  .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+
+  .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 92px; overflow: hidden; }
+  .page { position: absolute; inset: 0; display: flex; gap: 22px; padding-bottom: 22px; transition: transform .38s cubic-bezier(.22,.61,.36,1); }
+  .page-1 { transform: translateX(0); }
+  .page-2 { transform: translateX(100%); }
+  .pager.on-2 .page-1 { transform: translateX(-100%); }
+  .pager.on-2 .page-2 { transform: translateX(0); }
+  .page-3 { transform: translateX(200%); }
+
+  /* ---- uzaktan erişim (telefon / bilgisayar kumandası) ---- */
+  .ra-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .ra-card .card-title { font-size: 22px; }
+  .ra-card .card-note { font-size: 15px; }
+  .ra-urls { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+  .ra-url { font-family: 'IBM Plex Mono', monospace; font-size: 22px; color: var(--accent); padding: 14px 18px; border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); word-break: break-all; }
+  .ra-steps { margin: 22px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .ra-steps li { display: flex; gap: 14px; align-items: flex-start; font-size: 17px; color: var(--text-2); line-height: 1.4; }
+  .ra-steps .n { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text); }
+  .ra-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-right: 6px; }
+  .ra-dev { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); }
+  .ra-dev .ic { width: 46px; height: 46px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ra-dev .tx { flex: 1; min-width: 0; }
+  .ra-dev .nm { font-size: 18px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ra-dev .mt { font-size: 14px; color: var(--text-3); margin-top: 2px; }
+  .ra-dev .rm { padding: 11px 16px; border-radius: 10px; border: 1px solid rgba(232,93,117,.45); background: transparent; color: var(--bad); font-size: 15px; white-space: nowrap; }
+  .ra-dev .rm.confirm { background: var(--bad); color: #fff; }
+  .ra-empty { color: var(--text-3); font-size: 16px; text-align: center; padding: 40px 10px; line-height: 1.5; }
+
+  .page-dots { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 5; display: flex; justify-content: center; gap: 8px; }
+  .page-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); cursor: pointer; transition: background .2s ease, width .2s ease; }
+  .page-dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
+
+  .card {
+    background: rgba(19,19,22,.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: flex; flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; margin-bottom: 4px; flex: none; }
+  .card-note { font-size: 12px; color: var(--text-3); line-height: 1.5; margin-bottom: 18px; flex: none; }
+
+  /* ---- hardware card ---- */
+  .hw-card { flex: 1.15; }
+
+  .device-id { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 20px; }
+  .device-id .chip-icon {
+    width: 46px; height: 46px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(155deg, #9aa2b1 0%, #5a6072 100%);
+    box-shadow: 0 8px 18px rgba(0,0,0,.35);
+  }
+  .device-id .id-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .device-id .id-name { font-size: 14.5px; color: var(--text); }
+  .device-id .id-sub { font-size: 11.5px; color: var(--text-3); }
+
+  .meter-block { margin-bottom: 18px; }
+  .meter-block:last-child { margin-bottom: 0; }
+  .meter-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .meter-label { font-size: 13px; color: var(--text-2); }
+  .meter-val { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12.5px; color: var(--text-3); }
+  .meter-track { height: 7px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); position: relative; overflow: hidden; }
+  .meter-fill { position: absolute; inset: 0; width: 0%; border-radius: 999px; background: var(--system); transition: width .4s ease; }
+  .meter-fill.good { background: var(--good); }
+  .meter-fill.warn { background: var(--warn); }
+  .meter-fill.bad { background: var(--bad); }
+  .meter-sub { font-size: 11px; color: var(--text-4); margin-top: 5px; }
+
+  .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid #1A1A1D; }
+  .spec-item { display: flex; flex-direction: column; gap: 3px; }
+  .spec-lbl { font-size: 10.5px; color: var(--text-4); letter-spacing: .05em; text-transform: uppercase; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .spec-val { font-size: 13px; color: var(--text-2); }
+
+  /* ---- software card ---- */
+  .sw-card { flex: 1; }
+  .info-list { display: flex; flex-direction: column; gap: 0; margin-bottom: 20px; }
+  .info-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 2px; }
+  .info-row + .info-row { border-top: 1px solid #1A1A1D; }
+  .info-row .k { font-size: 13px; color: var(--text-3); }
+  .info-row .v { font-size: 13px; color: var(--text); font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+  .update-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+    margin-bottom: 20px;
+  }
+  .update-text { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--good); }
+  .update-text .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+  .check-btn {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: transparent;
+    color: var(--text-2); font-size: 12px; cursor: pointer;
+  }
+  .check-btn.primary { background: var(--accent); border-color: var(--accent); color: #0B0B0D; font-weight: 500; }
+  .check-btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  .check-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .check-btn:disabled:hover { filter: none; }
+  .check-btn:hover { background: #1F1F24; }
+
+  .action-row { display: flex; gap: 10px; margin-top: auto; }
+  .action-btn {
+    flex: 1; padding: 12px 0; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text-2); font-size: 13.5px; cursor: pointer; transition: all .15s ease;
+  }
+  .action-btn:hover { background: #1F1F24; }
+  .action-btn.danger { color: var(--bad); }
+  .action-btn.danger.confirm { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+  /* DAC specs card */
+  .dac-page-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .dac-page-card .card-title { font-size: 22px; }
+  .dac-page-card .card-title .chip-name { color: var(--text-3); font-weight: 400; font-size: 16px; margin-left: 6px; }
+  .dac-page-card .card-note { font-size: 15px; }
+  /* 5 x 2 kart: sayfanın tamamını doldurur, yazılar gerektiğinde iki satıra iner */
+  .dac-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 1fr;
+    gap: 14px; margin-top: 16px; }
+  .dac-item { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 18px; min-width: 0;
+    border-radius: 16px; border: 1px solid var(--border); background: var(--panel-2); }
+  .di-icon { width: 52px; height: 52px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center;
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .di-icon svg { width: 28px; height: 28px; }
+  .di-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: auto; }
+  .di-name { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; color: var(--text); line-height: 1.15; }
+  .di-desc { font-size: 15px; color: var(--text-3); line-height: 1.35; min-height: 2.7em; }   /* iki satırlık yer: başlıklar aynı hizada */
+
+  /* ---- güncelleme durumu: güncelleme varsa turuncu ---- */
+  .update-text.has-updates { color: var(--warn); }
+  .update-text.has-updates .dot { background: var(--warn); }
+
+  /* ---- yeniden başlat / kapat: geri sayım penceresi ---- */
+  .power-modal {
+    position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .power-modal.open { opacity: 1; pointer-events: auto; }
+  .power-card {
+    width: 460px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+    background: #16161A; border: 1px solid var(--border); border-radius: 24px; padding: 34px 34px 28px;
+    box-shadow: 0 30px 70px rgba(0,0,0,.55); transform: scale(.94); transition: transform .2s ease;
+  }
+  .power-modal.open .power-card { transform: scale(1); }
+  .power-ring { position: relative; width: 170px; height: 170px; margin-bottom: 6px; }
+  .power-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .power-ring .pr-track { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 10; }
+  .power-ring .pr-fill { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  .power-modal.shutdown .pr-fill { stroke: var(--bad); }
+  .power-ring .pr-num {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 64px;
+  }
+  .power-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 26px; }
+  .power-note { font-size: 16px; color: var(--text-3); line-height: 1.45; min-height: 23px; }
+  .power-note.error { color: var(--bad); }
+  .power-actions { display: flex; gap: 12px; width: 100%; margin-top: 10px; }
+  .power-btn {
+    flex: 1; padding: 16px 0; border-radius: 14px; border: 1px solid var(--border); background: transparent;
+    color: var(--text); font-size: 18px; font-family: inherit; cursor: pointer;
+  }
+  .power-btn:active { transform: scale(.97); }
+  .power-btn.primary { background: var(--accent); border-color: var(--accent); color: #0B0B0D; font-weight: 600; }
+  .power-modal.shutdown .power-btn.primary { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .power-btn:disabled { opacity: .45; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">Sistem</h1>
+    </div>
+  </div>
+
+  <div class="pager" id="pager">
+
+    <div class="page page-1">
+      <!-- hardware + software cards go here (unchanged below) -->
+
+    <!-- hardware card -->
+    <div class="card hw-card">
+      <div class="card-title">Donanım</div>
+      <div class="card-note">Raspberry Pi Compute Module 5 üzerinde çalışıyor.</div>
+
+      <div class="device-id">
+        <div class="chip-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+        </div>
+        <div class="id-text">
+          <span class="id-name">Broadcom BCM2712</span>
+          <span class="id-sub">Quad-core Cortex-A76 @ 2.4GHz</span>
+        </div>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-head"><span class="meter-label">İşlemci Sıcaklığı</span><span class="meter-val mono" id="tempVal">52°C</span></div>
+        <div class="meter-track"><div class="meter-fill good" id="tempFill"></div></div>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-head"><span class="meter-label">İşlemci Kullanımı</span><span class="meter-val mono" id="cpuVal">23%</span></div>
+        <div class="meter-track"><div class="meter-fill" id="cpuFill"></div></div>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-head"><span class="meter-label">Bellek (RAM)</span><span class="meter-val mono" id="ramVal">1.2 / 2.0 GB</span></div>
+        <div class="meter-track"><div class="meter-fill" id="ramFill"></div></div>
+        <div class="meter-sub">LPDDR4-4267, ECC</div>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-head"><span class="meter-label">Depolama (eMMC)</span><span class="meter-val mono" id="storVal">18.4 / 32 GB</span></div>
+        <div class="meter-track"><div class="meter-fill" id="storFill"></div></div>
+        <div class="meter-sub">Harici M.2 NVMe SSD: takılı değil</div>
+      </div>
+
+      <div class="spec-grid">
+        <div class="spec-item"><span class="spec-lbl">GPU</span><span class="spec-val">VideoCore VII</span></div>
+        <div class="spec-item"><span class="spec-lbl">Ağ</span><span class="spec-val">Wi-Fi + Gigabit Eth.</span></div>
+        <div class="spec-item"><span class="spec-lbl">Ses Çıkışı</span><span class="spec-val">DAC Pro (PCM5242)</span></div>
+        <div class="spec-item"><span class="spec-lbl">Bluetooth</span><span class="spec-val">USB adaptör</span></div>
+      </div>
+    </div>
+
+    <!-- software card -->
+    <div class="card sw-card">
+      <div class="card-title">Yazılım</div>
+      <div class="card-note">Sürüm ve çalışma zamanı bilgileri.</div>
+
+      <div class="update-row">
+        <span class="update-text"><span class="dot"></span>Sistem güncel</span>
+        <div style="display:flex;gap:8px;">
+          <button class="check-btn" id="checkUpdateBtn">Güncellemeleri Denetle</button>
+          <button class="check-btn primary" id="applyUpdateBtn" disabled>Güncelle</button>
+        </div>
+      </div>
+
+      <div class="info-list">
+        <div class="info-row"><span class="k">Uygulama Sürümü</span><span class="v">v1.2.0</span></div>
+        <div class="info-row"><span class="k">İşletim Sistemi</span><span class="v">Raspberry Pi OS Lite (64-bit)</span></div>
+        <div class="info-row"><span class="k">Çekirdek</span><span class="v">6.6.51-v8+</span></div>
+        <div class="info-row"><span class="k">Node.js</span><span class="v">v20.11.0</span></div>
+        <div class="info-row"><span class="k">Ana Bilgisayar Adı</span><span class="v">cm5-player</span></div>
+        <div class="info-row"><span class="k">Çalışma Süresi</span><span class="v" id="uptimeVal">2g 14s 09dk</span></div>
+      </div>
+
+      <div class="action-row">
+        <button class="action-btn" id="restartBtn">Yeniden Başlat</button>
+        <button class="action-btn danger" id="shutdownBtn">Kapat</button>
+      </div>
+    </div>
+
+    </div>
+    <!-- /page-1 -->
+
+    <div class="page page-2">
+      <!-- DAC specs card -->
+      <div class="card dac-page-card">
+        <div class="card-title">DAC Özellikleri <span class="chip-name">Raspberry Pi DAC Pro · TI PCM5242</span></div>
+        <div class="card-note">Ses çıkış kartının teknik özellikleri.</div>
+        <div class="dac-grid">
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-4M8 20v-7M12 20V9M16 20V6M20 20V3"/></svg></span><div class="di-text"><span class="di-name">32-Bit DAC</span><span class="di-desc">32-bit ses çözünürlüğü</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-6 4-6 5 0s3 6 5 0 3-6 5 0 3 6 5 0"/></svg></span><div class="di-text"><span class="di-name">384 kHz</span><span class="di-desc">Maksimum örnekleme hızı</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></span><div class="di-text"><span class="di-name">Stereo</span><span class="di-desc">2 kanallı stereo DAC</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><div class="di-text"><span class="di-name">114 dB SNR</span><span class="di-desc">Sinyal/gürültü oranı</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><div class="di-text"><span class="di-name">I²S Audio</span><span class="di-desc">Dijital ses arabirimi</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><div class="di-text"><span class="di-name">MiniDSP</span><span class="di-desc">Dahili programlanabilir DSP</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div class="di-text"><span class="di-name">Audio PLL</span><span class="di-desc">Dahili ses PLL/clock yapısı</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9c2.5-4 5-4 7.5 0s5 4 7.5 0 3.5-2 5-1"/><path d="M2 15c2.5 4 5 4 7.5 0s5-4 7.5 0 3.5 2 5 1"/></svg></span><div class="di-text"><span class="di-name">Differential Out</span><span class="di-desc">Diferansiyel analog ses çıkışı</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></span><div class="di-text"><span class="di-name">Smart Mute</span><span class="di-desc">Akıllı/yumuşak mute</span></div></div>
+          <div class="dac-item"><span class="di-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span><div class="di-text"><span class="di-name">4.2 VRMS</span><span class="di-desc">Yüksek seviyeli analog çıkış</span></div></div>
+        </div>
+      </div>
+    </div>
+    <!-- /page-2 -->
+
+    <div class="page page-3">
+      <div class="card ra-card">
+        <div class="card-title">Telefondan Kontrol</div>
+        <div class="card-note">Aynı Wi-Fi ağındaki telefon, tablet ya da bilgisayarın tarayıcısında aç:</div>
+        <div class="ra-urls" id="raUrls"></div>
+        <ul class="ra-steps">
+          <li><span class="n">1</span><span>Adresi tarayıcıda aç, cihaza bir ad ver ve <b>Kod iste</b>'ye dokun.</span></li>
+          <li><span class="n">2</span><span>Bu ekranda çıkan 4 haneli kodu telefona yaz.</span></li>
+          <li><span class="n">3</span><span>Telefon hatırlanır. "Ana ekrana ekle" ile uygulama gibi kullanabilirsin.</span></li>
+        </ul>
+      </div>
+      <div class="card ra-card">
+        <div class="card-title">Eşleşmiş Cihazlar <span id="raCount" style="color:var(--text-3);font-weight:400;font-size:16px"></span></div>
+        <div class="card-note">Kaldırılan cihazın bağlantısı hemen kesilir; yeniden kullanmak için yeni kod gerekir.</div>
+        <div class="ra-list" id="raList"></div>
+      </div>
+    </div>
+    <!-- /page-3 -->
+
+  </div>
+
+  <div class="page-dots" id="pageDots">
+    <span class="page-dot active" data-page="0"></span>
+    <span class="page-dot" data-page="1"></span>
+    <span class="page-dot" data-page="2"></span>
+  </div>
+
+
+  <!-- yeniden başlat / kapat: geri sayım -->
+  <div class="power-modal" id="powerModal">
+    <div class="power-card">
+      <div class="power-ring">
+        <svg width="170" height="170" viewBox="0 0 170 170">
+          <circle class="pr-track" cx="85" cy="85" r="75"></circle>
+          <circle class="pr-fill" id="powerRing" cx="85" cy="85" r="75" stroke-dasharray="471.2" stroke-dashoffset="0"></circle>
+        </svg>
+        <span class="pr-num" id="powerCount">10</span>
+      </div>
+      <div class="power-title" id="powerTitle">Yeniden başlatılıyor</div>
+      <div class="power-note" id="powerNote">İptal etmek için süren var.</div>
+      <div class="power-actions">
+        <button class="power-btn" id="powerCancel">İptal</button>
+        <button class="power-btn primary" id="powerNow">Şimdi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // demo/placeholder readings — wire these to real vcgencmd / /proc / df output later
+  function setMeter(fillId, valEl, pct, level) {
+    const fill = document.getElementById(fillId);
+    fill.style.width = pct + '%';
+    fill.className = 'meter-fill' + (level ? ' ' + level : '');
+  }
+  setMeter('tempFill', 'tempVal', 43, 'good');   // 52°C on a 0-120 scale
+  setMeter('cpuFill', 'cpuVal', 23, '');
+  setMeter('ramFill', 'ramVal', 60, '');
+  setMeter('storFill', 'storVal', 57, '');
+
+  document.getElementById('checkUpdateBtn').addEventListener('click', function () {
+    this.textContent = 'Denetleniyor…';
+    this.disabled = true;
+    setTimeout(() => {
+      this.textContent = 'Güncellemeleri Denetle';
+      this.disabled = false;
+    }, 1400);
+  });
+
+  function confirmAction(btn, label, action) {
+    let armed = false;
+    btn.addEventListener('click', () => {
+      if (!armed) {
+        armed = true;
+        btn.textContent = 'Emin misiniz?';
+        btn.classList.add('confirm');
+        setTimeout(() => {
+          armed = false;
+          btn.textContent = label;
+          btn.classList.remove('confirm');
+        }, 3000);
+      } else {
+        btn.textContent = action;
+        btn.disabled = true;
+      }
+    });
+  }
+  confirmAction(document.getElementById('restartBtn'), 'Yeniden Başlat', 'Yeniden başlatılıyor…');
+  confirmAction(document.getElementById('shutdownBtn'), 'Kapat', 'Kapatılıyor…');
+
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'settings-menu.html';
+  });
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+
+  // ---------- 2-page pager: swipe or tap the dots ----------
+  const pager = document.getElementById('pager');
+  const dots = Array.from(document.querySelectorAll('.page-dot'));
+  let currentPage = 0;
+
+  function goToPage(n) {
+    currentPage = Math.max(0, Math.min(1, n));
+    pager.classList.toggle('on-2', currentPage === 1);
+    dots.forEach((d, i) => d.classList.toggle('active', i === currentPage));
+  }
+  dots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
+
+  let touchStartX = null;
+  pager.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
+  pager.addEventListener('touchend', (e) => {
+    if (touchStartX === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 50) goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
+    touchStartX = null;
+  }, { passive: true });
+
+  // mouse-drag support too, for testing on desktop
+  let mouseStartX = null;
+  pager.addEventListener('mousedown', (e) => { mouseStartX = e.clientX; });
+  window.addEventListener('mouseup', (e) => {
+    if (mouseStartX === null) return;
+    const dx = e.clientX - mouseStartX;
+    if (Math.abs(dx) > 60) goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
+    mouseStartX = null;
+  });
+</script>
+</body>
+</html>

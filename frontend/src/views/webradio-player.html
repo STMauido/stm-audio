@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Web Radyo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px;
+    height: 720px;
+    flex: none;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 40px 16px;
+    outline: 1px dashed rgba(255,255,255,.25);
+    outline-offset: -1px;
+  }
+
+  /* ambient blurred background */
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 26% 20%, rgba(120,190,220,.55), transparent 42%),
+      radial-gradient(circle at 78% 70%, rgba(90,80,190,.55), transparent 48%),
+      linear-gradient(160deg, #232a3a 0%, #1b1e2c 45%, #0e0d10 100%);
+    filter: blur(80px) saturate(1.25);
+    transform: scale(1.1);
+    z-index: 0;
+  }
+  .bg-scrim {
+    position: absolute; inset: 0;
+    background: rgba(11,11,13,.72);
+    z-index: 0;
+  }
+
+  /* center */
+  .center {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 0;
+    position: relative; z-index: 1;
+  }
+  .panel { display: flex; flex-direction: column; gap: 24px; width: 960px; }
+  .top-row { display: flex; gap: 56px; align-items: center; }
+
+  .art {
+    width: 300px; height: 300px; flex: none; border-radius: 20px;
+    background:
+      radial-gradient(circle at 28% 24%, rgba(140,200,225,.9), transparent 40%),
+      radial-gradient(circle at 78% 72%, rgba(100,85,195,.85), transparent 46%),
+      linear-gradient(160deg, #232a3a 0%, #1b1e2c 45%, #100e14 100%);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; position: relative;
+  }
+  .art::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle, transparent 0%, rgba(0,0,0,.25) 100%);
+  }
+  .art .rings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .art .rings span {
+    position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.28);
+  }
+  .art .rings span:nth-child(1) { width: 110px; height: 110px; }
+  .art .rings span:nth-child(2) { width: 175px; height: 175px; border-color: rgba(255,255,255,.18); }
+  .art .rings span:nth-child(3) { width: 240px; height: 240px; border-color: rgba(255,255,255,.10); }
+  .art .freq { position: relative; z-index: 1; text-align: center; }
+  .art .freq .num { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 46px; color: var(--text); letter-spacing: -.02em; }
+  .art .freq .unit { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: var(--text-2); letter-spacing: .12em; margin-top: 4px; }
+
+  .info-col { display: flex; flex-direction: column; gap: 24px; width: 520px; }
+  .info { display: flex; flex-direction: column; gap: 12px; }
+  .eyebrow { display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: var(--text-3); letter-spacing: .08em; text-transform: uppercase; }
+  .eyebrow .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text); animation: livePulse 1.6s ease-in-out infinite; }
+  @keyframes livePulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  .title { margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 52px; line-height: 1.1; }
+  .album { font-size: 24px; color: var(--text-2); }
+  .artist { font-size: 20px; color: var(--text-3); line-height: 1.3; }
+  .fmt-row { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px;
+    letter-spacing: .02em; color: var(--text-3); background: var(--panel);
+    cursor: pointer; user-select: none;
+  }
+  .chip.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+  /* live row (replaces seek/progress) */
+  .live-row { display: flex; align-items: center; gap: 16px; width: 100%; }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 7px; flex: none;
+    padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.08);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; letter-spacing: .08em; color: var(--text);
+  }
+  .live-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); animation: livePulse 1.6s ease-in-out infinite; }
+  .live-visualizer { flex: 1; display: flex; align-items: flex-end; gap: 3px; height: 34px; overflow: hidden; }
+  .live-visualizer span {
+    flex: 1; min-width: 2px; max-width: 5px; background: rgba(255,255,255,.45); border-radius: 2px;
+    transform-origin: bottom; animation: liveBounce 1s ease-in-out infinite;
+  }
+  .live-visualizer.paused span { animation-play-state: paused; height: 15% !important; opacity: .25; }
+  @keyframes liveBounce { 0%, 100% { transform: scaleY(.15); } 50% { transform: scaleY(1); } }
+  .live-elapsed { flex: none; font-size: 16px; color: var(--text-3); }
+
+  /* controls-row */
+  .controls-row { display: flex; align-items: center; justify-content: space-between; width: 960px; margin-top: 6px; }
+  .side-controls { display: flex; gap: 10px; width: 210px; }
+  .side-controls.end { justify-content: flex-end; }
+  .icon-btn {
+    width: 60px; height: 60px; border-radius: 14px; border: none; background: transparent;
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+  .icon-btn:hover { background: #1C1C20; }
+  .icon-btn:active { transform: scale(0.90); background: rgba(255,255,255,.18); }
+  .icon-btn.active { color: var(--text); }
+  #favBtn.active svg { fill: currentColor; }
+  /* uyku zamanlayıcısı: aktifken turuncu, altında kalan süre */
+  #sleepBtn { position: relative; }
+  #sleepBtn.active { color: var(--accent); }
+  #sleepBtn.active svg { fill: currentColor; }
+  .sleep-badge {
+    position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 22px; font-weight: 500; color: var(--accent);
+    white-space: nowrap; pointer-events: none;
+  }
+  .sleep-badge:empty { display: none; }
+  .transport-center { display: flex; align-items: center; gap: 40px; }
+  .transport-center .icon-btn { width: 72px; height: 72px; }
+  .side-controls .icon-btn svg { width: 28px; height: 28px; }
+  .transport-center .icon-btn svg { width: 40px; height: 40px; }
+  .play-big svg { width: 40px; height: 40px; }
+  .play-big {
+    width: 86px; height: 86px; border: 2px solid rgba(255,255,255,.35); border-radius: 50%;
+    background: transparent; color: var(--text);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform .1s ease, filter .15s ease;
+  }
+  .play-big:hover { filter: brightness(.85); }
+  .play-big:active { transform: scale(0.90); filter: brightness(.7); }
+
+  /* favorite station presets */
+  .favorites-strip {
+    flex: none; position: relative; z-index: 1;
+    display: flex; gap: 8px; justify-content: center;
+    padding-top: 12px;
+  }
+  .fav-preset {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    width: 104px; padding: 10px 6px; border-radius: 14px;
+    border: 1px solid var(--border); background: rgba(19,19,22,.75); backdrop-filter: blur(8px);
+    cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .fav-preset:hover { background: rgba(30,30,34,.9); }
+  .fav-preset:active { transform: scale(.96); }
+  .fav-preset.active { border-color: var(--text); background: rgba(255,255,255,.08); }
+  .fav-logo {
+    width: 48px; height: 48px; border-radius: 50%; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; color: #fff;
+    box-shadow: 0 4px 10px rgba(0,0,0,.35);
+  }
+  .fav-name {
+    font-size: 13px; color: var(--text-3); text-align: center; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  .fav-preset.active .fav-name { color: var(--text); }
+
+  .home-btn {
+    position: absolute; top: 24px; left: 24px; z-index: 20;
+    width: 54px; height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  }
+  .home-btn:hover { background: rgba(255,255,255,.12); }
+  .home-btn:active { transform: scale(0.9); }
+  .home-btn svg { width: 24px; height: 24px; }
+
+  /* station panel */
+  .queue-panel {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 100%;
+    background: #101012;
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -24px 60px rgba(0,0,0,.5);
+    transform: translateY(100%);
+    transition: transform .32s cubic-bezier(.4,0,.2,1);
+    display: flex; flex-direction: column;
+    padding: 24px 40px 20px;
+    z-index: 25;
+  }
+  .queue-panel.open { transform: translateY(0); }
+  .queue-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 16px; border-bottom: 1px solid #1A1A1D; }
+  .queue-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 28px; }
+  .queue-search { position: relative; flex: 1; max-width: 440px; }
+  .queue-search input {
+    width: 100%; height: 52px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 18px; padding: 0 50px; outline: none;
+  }
+  .queue-search input::placeholder { color: var(--text-4); }
+  .queue-search input:focus { border-color: rgba(255,255,255,.3); }
+  .queue-search .q-search-icon svg { width: 20px; height: 20px; }
+  .queue-search .q-search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-4); pointer-events: none; }
+  .queue-search .q-clear-btn {
+    position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    width: 42px; height: 42px; border-radius: 10px; border: none; background: transparent;
+    color: var(--text-3); display: none; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .queue-search .q-clear-btn:hover { background: #1C1C20; color: var(--text); }
+  .queue-search.has-value .q-clear-btn { display: flex; }
+  .queue-empty { display: none; text-align: center; color: var(--text-3); font-size: 18px; padding: 40px 0; }
+
+  .queue-tabs { display: flex; gap: 8px; }
+  .tab-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 20px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text-3); font-size: 17px; font-family: inherit;
+    cursor: pointer; transition: background .15s ease, color .15s ease;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn svg { width: 17px; height: 17px; }
+  .tab-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .queue-list {
+    flex: 1; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent;
+  }
+  .queue-list::-webkit-scrollbar { width: 24px; }
+  .queue-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+  .queue-list::-webkit-scrollbar-track { background: transparent; }
+  .queue-list::-webkit-scrollbar-track-piece { background: transparent; }
+  .queue-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; min-height: 40px; }
+  .queue-list::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.4); background-clip: padding-box; }
+  .queue-list::-webkit-scrollbar-corner { background: transparent; }
+
+  .queue-item { display: flex; align-items: center; gap: 20px; padding: 14px 8px; border-radius: 12px; cursor: pointer; }
+  .queue-item:hover { background: #1A1A1D; }
+  .queue-item.playing { background: rgba(242,166,90,.08); }
+  .queue-item.playing:hover { background: rgba(242,166,90,.13); }
+  .queue-item .q-index { width: 28px; flex: none; text-align: right; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; color: var(--text-4); }
+  .queue-item.playing .q-index { color: var(--text); }
+  .eq-bars { display: none; align-items: flex-end; justify-content: flex-end; gap: 3px; width: 28px; height: 20px; flex: none; margin-left: auto; }
+  .queue-item.playing .eq-bars { display: flex; }
+  .eq-bars span {
+    width: 4px; background: var(--text); border-radius: 2px;
+    animation: eqBounce 1.1s ease-in-out infinite; transform-origin: bottom;
+  }
+  .eq-bars span:nth-child(1) { height: 40%; animation-duration: .9s; animation-delay: -.6s; }
+  .eq-bars span:nth-child(2) { height: 100%; animation-duration: 1.2s; animation-delay: -.2s; }
+  .eq-bars span:nth-child(3) { height: 60%; animation-duration: .8s; animation-delay: -.9s; }
+  .eq-bars span:nth-child(4) { height: 90%; animation-duration: 1.05s; animation-delay: -.4s; }
+  .eq-bars span:nth-child(5) { height: 50%; animation-duration: .95s; animation-delay: -.1s; }
+  .eq-bars.eq-paused span { animation-play-state: paused; height: 25% !important; }
+  @keyframes eqBounce { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+
+  .queue-item .q-thumb {
+    width: 64px; height: 64px; border-radius: 12px; flex: none; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(140,200,225,.8), transparent 55%),
+      radial-gradient(circle at 75% 75%, rgba(100,85,195,.75), transparent 55%),
+      linear-gradient(160deg, #232a3a 0%, #1b1e2c 60%, #100e14 100%);
+    border: 1px solid var(--border);
+  }
+  .queue-item .q-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .queue-item .q-title { font-size: 20px; font-weight: 500; color: var(--text); }
+  .queue-item .q-artist { font-size: 16px; color: var(--text-3); }
+  .queue-item.playing .q-title { color: var(--accent); }
+  .queue-item .q-dur { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; color: var(--text-2); }
+  .queue-item .q-live-pill {
+    display: none; align-items: center; gap: 5px;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; letter-spacing: .06em;
+    color: var(--text); padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.1);
+  }
+  .queue-item.playing .q-live-pill { display: inline-flex; }
+  .queue-item.playing .q-dur { display: none; }
+  .queue-item .q-live-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text); animation: livePulse 1.6s ease-in-out infinite; }
+
+  .q-fav-btn {
+    flex: none; width: 48px; height: 48px; border-radius: 10px; border: none; background: transparent;
+    color: var(--text-4); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .q-fav-btn:hover { background: #1C1C20; color: var(--text-2); }
+  .q-fav-btn:active { transform: scale(0.88); }
+  .q-fav-btn svg { width: 26px; height: 26px; }
+  .q-fav-btn.favorited { color: var(--text); }
+  .q-fav-btn.favorited svg { fill: var(--text); }
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+  </button>
+
+  <!-- center -->
+  <div class="center">
+    <div class="panel">
+      <div class="top-row">
+        <div class="art">
+          <div class="rings"><span></span><span></span><span></span></div>
+          <div class="freq">
+            <div class="num">97.0</div>
+            <div class="unit">MHz FM</div>
+          </div>
+        </div>
+
+        <div class="info-col">
+          <div class="info">
+            <h1 class="title">Radyo Eksen</h1>
+            <div class="album">İstanbul · Alternatif Rock</div>
+            <div class="artist">Şimdi çalıyor: Gece Treni</div>
+            <div class="fmt-row">
+              <span class="chip">AAC</span>
+              <span class="chip">128 kbps</span>
+              <span class="chip">Stereo</span>
+              <span class="chip">44.1 kHz</span>
+            </div>
+          </div>
+
+          <div class="live-row">
+            <span class="live-badge"><span class="dot"></span><span data-i18n="live">CANLI</span></span>
+            <div class="live-visualizer" id="liveVisualizer"></div>
+            <span class="live-elapsed mono" id="liveElapsed">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="side-controls">
+          <button class="icon-btn" id="sleepBtn" aria-label="Uyku zamanlayıcısı" data-i18n-aria="sleepTimer" aria-pressed="false">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            <span class="sleep-badge" id="sleepBadge"></span>
+          </button>
+          <button class="icon-btn" id="waveBtn" aria-label="Görselleştiriciyi göster/gizle" data-i18n-aria="toggleWaveform" aria-pressed="true">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3l2-7 4 14 3-10 2 6h6"/></svg>
+          </button>
+        </div>
+
+        <div class="transport-center">
+          <button class="icon-btn" aria-label="Önceki istasyon" data-i18n-aria="previousStation" id="prevBtn">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>
+          </button>
+          <button class="play-big" id="playBtn" aria-label="Duraklat">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" id="playIcon" style="margin-left:3px;"><path d="M7 5l13 7-13 7z"/></svg>
+          </button>
+          <button class="icon-btn" aria-label="Sonraki istasyon" data-i18n-aria="nextStation" id="nextBtn">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
+          </button>
+        </div>
+
+        <div class="side-controls end">
+          <button class="icon-btn" id="favBtn" aria-label="Favori" data-i18n-aria="favorite" aria-pressed="false">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+          </button>
+          <button class="icon-btn" id="queueBtn" aria-label="İstasyonlar" data-i18n-aria="stations">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- favorite station presets -->
+  <div class="favorites-strip" id="favoritesStrip"></div>
+
+  <!-- station panel -->
+  <div class="queue-panel" id="queuePanel">
+    <div class="queue-header">
+      <div style="display:flex;align-items:center;gap:20px;flex:none;">
+        <span class="queue-title" data-i18n="stations">İstasyonlar</span>
+        <div class="queue-tabs">
+          <button class="tab-btn active" id="tabAll" data-i18n="all">Tümü</button>
+          <button class="tab-btn" id="tabFavorites">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+            <span data-i18n="favorites">Favoriler</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="queue-search" id="queueSearch">
+        <span class="q-search-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        </span>
+        <input type="text" id="queueSearchInput" placeholder="İstasyon veya tür ara…" data-i18n-placeholder="searchPlaceholder" autocomplete="off">
+        <button class="q-clear-btn" id="queueClearBtn" aria-label="Aramayı temizle" data-i18n-aria="clearSearch">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:16px;flex:none;">
+        <span class="mono" id="queueCount" style="font-size:16px;color:var(--text-3);">10 istasyon</span>
+        <button class="icon-btn" id="hideQueueBtn" aria-label="İstasyonları gizle" data-i18n-aria="hideStations">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="queue-list" id="queueList">
+      <div class="queue-item playing">
+        <span class="q-index">1</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Radyo Eksen</span><span class="q-artist">Alternatif Rock · 97.0 MHz</span></div>
+        <div class="eq-bars"><span></span><span></span><span></span><span></span><span></span></div>
+        <span class="q-dur">128 kbps</span>
+        <span class="q-live-pill"><span class="dot"></span>CANLI</span>
+        <button class="q-fav-btn" id="queueFavPlaying" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">2</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Açık Radyo</span><span class="q-artist">Kültür · Sanat · 94.9 MHz</span></div>
+        <span class="q-dur">96 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">3</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Jazz FM</span><span class="q-artist">Caz · 90.3 MHz</span></div>
+        <span class="q-dur">128 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">4</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Klasik Türk Müziği</span><span class="q-artist">Klasik · 88.4 MHz</span></div>
+        <span class="q-dur">128 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">5</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Deep House Radio</span><span class="q-artist">Elektronik · Web</span></div>
+        <span class="q-dur">160 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">6</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Spor Radyo</span><span class="q-artist">Spor · 92.3 MHz</span></div>
+        <span class="q-dur">64 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">7</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Lo-Fi Beats</span><span class="q-artist">Lo-Fi · Web</span></div>
+        <span class="q-dur">128 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">8</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Haber Türk Radyo</span><span class="q-artist">Haber · 106.4 MHz</span></div>
+        <span class="q-dur">64 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">9</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Nostalji FM</span><span class="q-artist">Türkçe Pop · 101.0 MHz</span></div>
+        <span class="q-dur">128 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-item">
+        <span class="q-index">10</span>
+        <div class="q-thumb"></div>
+        <div class="q-info"><span class="q-title">Klasik Batı Müziği</span><span class="q-artist">Klasik · 99.4 MHz</span></div>
+        <span class="q-dur">128 kbps</span>
+        <button class="q-fav-btn" aria-label="Bu istasyonu favorile" data-i18n-aria="favoriteThisStation" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+      </div>
+      <div class="queue-empty" id="queueEmpty">Eşleşen istasyon yok</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  /* ---------------------------------------------------------------
+   * i18n — same pattern as the music player. Add a language, then
+   * call window.setAppLanguage('xx') from your settings UI.
+   * ------------------------------------------------------------- */
+  const translations = {
+    tr: {
+      onAir: 'CANLI YAYIN',
+      live: 'CANLI',
+      sleepTimer: 'Uyku zamanlayıcısı',
+      toggleWaveform: 'Görselleştiriciyi göster/gizle',
+      previousStation: 'Önceki istasyon',
+      nextStation: 'Sonraki istasyon',
+      play: 'Oynat',
+      pause: 'Duraklat',
+      favorite: 'Favori',
+      stations: 'İstasyonlar',
+      hideStations: 'İstasyonları gizle',
+      all: 'Tümü',
+      favorites: 'Favoriler',
+      searchPlaceholder: 'İstasyon veya tür ara…',
+      clearSearch: 'Aramayı temizle',
+      favoriteThisStation: 'Bu istasyonu favorile',
+      station: 'istasyon',
+      stationsWord: 'istasyon',
+      noMatchingSongs: 'Eşleşen istasyon yok',
+      noFavoritesYet: 'Henüz favori istasyon yok',
+    },
+    en: {
+      onAir: 'ON AIR',
+      live: 'LIVE',
+      sleepTimer: 'Sleep timer',
+      toggleWaveform: 'Toggle visualizer',
+      previousStation: 'Previous station',
+      nextStation: 'Next station',
+      play: 'Play',
+      pause: 'Pause',
+      favorite: 'Favorite',
+      stations: 'Stations',
+      hideStations: 'Hide stations',
+      all: 'All',
+      favorites: 'Favorites',
+      searchPlaceholder: 'Search stations or genres…',
+      clearSearch: 'Clear search',
+      favoriteThisStation: 'Favorite this station',
+      station: 'station',
+      stationsWord: 'stations',
+      noMatchingSongs: 'No matching stations',
+      noFavoritesYet: 'No favorite stations yet',
+    },
+  };
+
+  let currentLang = 'tr';
+
+  function t(key) {
+    return (translations[currentLang] && translations[currentLang][key])
+      || (translations.en && translations.en[key])
+      || key;
+  }
+
+  function applyLanguage(lang) {
+    if (!translations[lang]) return;
+    currentLang = lang;
+    document.documentElement.lang = lang;
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+    });
+
+    updatePlayPauseLabel();
+    updateStationCount();
+    filterStations();
+  }
+  window.setAppLanguage = applyLanguage;
+
+  /* ------------------------------------------------------------- */
+
+  let playing = true;
+  let elapsedSec = 0;
+  let sessionTimer = null;
+  const liveElapsedEl = document.getElementById('liveElapsed');
+
+  function fmt(s) {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  }
+
+  // build the live visualizer bars once
+  const VIS_BAR_COUNT = 48;
+  const visContainer = document.getElementById('liveVisualizer');
+  for (let i = 0; i < VIS_BAR_COUNT; i++) {
+    const bar = document.createElement('span');
+    const dur = (0.6 + Math.random() * 0.8).toFixed(2);
+    const delay = (Math.random() * -1.4).toFixed(2);
+    bar.style.animationDuration = dur + 's';
+    bar.style.animationDelay = delay + 's';
+    bar.style.height = (20 + Math.random() * 80) + '%';
+    visContainer.appendChild(bar);
+  }
+
+  function updatePlayPauseLabel() {
+    document.getElementById('playBtn').setAttribute('aria-label', playing ? t('pause') : t('play'));
+  }
+
+  function setPlaying(v) {
+    playing = v;
+    document.querySelectorAll('.eq-bars').forEach(el => el.classList.toggle('eq-paused', !playing));
+    visContainer.classList.toggle('paused', !playing);
+    const icon = document.getElementById('playIcon');
+    icon.innerHTML = playing
+      ? '<path d="M8 5h4v14H8zM13 5h4v14h-4z"/>'
+      : '<path d="M7 5l13 7-13 7z"/>';
+    updatePlayPauseLabel();
+
+    if (playing) {
+      if (sessionTimer) clearInterval(sessionTimer);
+      sessionTimer = setInterval(() => {
+        elapsedSec += 1;
+        liveElapsedEl.textContent = fmt(elapsedSec);
+      }, 1000);
+    } else if (sessionTimer) {
+      clearInterval(sessionTimer);
+      sessionTimer = null;
+    }
+  }
+
+  document.getElementById('playBtn').addEventListener('click', () => setPlaying(!playing));
+  setPlaying(true);
+
+  function toggleChip(id) {
+    const el = document.getElementById(id);
+    el.addEventListener('click', () => {
+      const active = el.getAttribute('aria-pressed') === 'true';
+      el.setAttribute('aria-pressed', String(!active));
+      el.classList.toggle('active', !active);
+    });
+  }
+  ['sleepBtn', 'waveBtn', 'favBtn'].forEach(toggleChip);
+
+  const queuePanel = document.getElementById('queuePanel');
+  const hideQueueBtn = document.getElementById('hideQueueBtn');
+  const queueCountEl = document.getElementById('queueCount');
+
+  function updateStationCount() {
+    const n = document.querySelectorAll('.queue-item').length;
+    queueCountEl.textContent = n + ' ' + t('stationsWord');
+  }
+
+  const searchWrap = document.getElementById('queueSearch');
+  const searchInput = document.getElementById('queueSearchInput');
+  const clearBtn = document.getElementById('queueClearBtn');
+  const queueItems = Array.from(document.querySelectorAll('.queue-item'));
+  const queueEmpty = document.getElementById('queueEmpty');
+
+  let currentTab = 'all';
+  const tabAll = document.getElementById('tabAll');
+  const tabFav = document.getElementById('tabFavorites');
+
+  function filterStations() {
+    const q = searchInput.value.trim().toLowerCase();
+    searchWrap.classList.toggle('has-value', q.length > 0);
+    let visibleCount = 0;
+    queueItems.forEach(item => {
+      const title = item.querySelector('.q-title').textContent.toLowerCase();
+      const artist = item.querySelector('.q-artist').textContent.toLowerCase();
+      const matchesSearch = !q || title.includes(q) || artist.includes(q);
+      const matchesTab = currentTab === 'all' || item.classList.contains('favorited');
+      const match = matchesSearch && matchesTab;
+      item.style.display = match ? '' : 'none';
+      if (match) visibleCount++;
+    });
+    queueEmpty.textContent = currentTab === 'favorites' ? t('noFavoritesYet') : t('noMatchingSongs');
+    queueEmpty.style.display = visibleCount === 0 ? 'block' : 'none';
+  }
+
+  searchInput.addEventListener('input', filterStations);
+  clearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    filterStations();
+    searchInput.focus();
+  });
+
+  document.querySelectorAll('.q-fav-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const item = btn.closest('.queue-item');
+      const nowFav = !item.classList.contains('favorited');
+      item.classList.toggle('favorited', nowFav);
+      btn.classList.toggle('favorited', nowFav);
+      btn.setAttribute('aria-pressed', String(nowFav));
+      if (btn.id === 'queueFavPlaying') {
+        const mainFav = document.getElementById('favBtn');
+        mainFav.classList.toggle('active', nowFav);
+        mainFav.setAttribute('aria-pressed', String(nowFav));
+      }
+      if (currentTab === 'favorites') filterStations();
+    });
+  });
+
+  document.getElementById('favBtn').addEventListener('click', function () {
+    const nowFav = this.getAttribute('aria-pressed') === 'true';
+    const queueBtn = document.getElementById('queueFavPlaying');
+    const item = queueBtn.closest('.queue-item');
+    item.classList.toggle('favorited', nowFav);
+    queueBtn.classList.toggle('favorited', nowFav);
+    queueBtn.setAttribute('aria-pressed', String(nowFav));
+    if (currentTab === 'favorites') filterStations();
+  });
+
+  tabAll.addEventListener('click', () => {
+    currentTab = 'all';
+    tabAll.classList.add('active');
+    tabFav.classList.remove('active');
+    filterStations();
+  });
+  tabFav.addEventListener('click', () => {
+    currentTab = 'favorites';
+    tabFav.classList.add('active');
+    tabAll.classList.remove('active');
+    filterStations();
+  });
+
+  document.getElementById('queueBtn').addEventListener('click', () => {
+    queuePanel.classList.add('open');
+  });
+  hideQueueBtn.addEventListener('click', () => {
+    queuePanel.classList.remove('open');
+  });
+
+  applyLanguage(currentLang);
+
+  // favorite station preset strip (bottom of screen, quick-select)
+  const favoriteStations = [
+    { name: 'Radyo Eksen', color: '#F2A65A' },
+    { name: 'Açık Radyo', color: '#5B9BD9' },
+    { name: 'Jazz FM', color: '#B98BF0' },
+    { name: 'Klasik Türk', color: '#4ECB71' },
+    { name: 'Deep House', color: '#F26CA7' },
+    { name: 'Spor Radyo', color: '#E85D75' },
+    { name: 'Lo-Fi Beats', color: '#7B8CDE' },
+    { name: 'Haber Türk', color: '#8f97a8' },
+    { name: 'Nostalji FM', color: '#D4A85C' },
+    { name: 'Klasik Batı', color: '#3FC5C0' },
+    { name: 'Number1 Türk', color: '#FF8A65' },
+    { name: 'Radyo 7', color: '#6badea' },
+  ];
+
+  const favoritesStripEl = document.getElementById('favoritesStrip');
+  favoriteStations.forEach((st, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'fav-preset' + (i === 0 ? ' active' : '');
+    const initials = st.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    btn.innerHTML =
+      '<span class="fav-logo" style="background:' + st.color + ';">' + initials + '</span>' +
+      '<span class="fav-name">' + st.name + '</span>';
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.fav-preset').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+    favoritesStripEl.appendChild(btn);
+  });
+
+  document.getElementById('homeBtn').addEventListener('click', () => {
+    window.location.href = 'home-screen.html';
+  });
+</script>
+</body>
+</html>
