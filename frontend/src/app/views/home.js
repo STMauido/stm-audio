@@ -59,7 +59,9 @@
     '#view-home .app-tile .icon-badge { width: 140px; height: 140px; border-radius: 34px; color: #fff; }' +
     '#view-home .app-tile .icon-badge svg { width: 74%; height: 74%; }' +
     // üst çubuk: Wi-Fi / Bluetooth simgesi ve yazıları okunaklı olsun
-    '#view-home .clock { font-size: 50px; line-height: 1; }' +          // simgeler / yazılarla dengeli
+    '#view-home .clock { font-size: 50px; line-height: 1; font-variant-numeric: tabular-nums; }' +   // simgeler / yazılarla dengeli
+    // rakamlar sabit genişlikte: saat değişince (11:11 -> 20:00) yanındaki Wi-Fi / Bluetooth / USB kaymasın
+    '#view-home .status-sub.mono { display: inline-block; min-width: 8ch; }' +   // "-100 dBm" bile sığsın
     '#view-home .status-icons { gap: 14px; margin-left: 14px; }' +
     '#view-home .status-icon-btn { height: 60px; padding: 0 14px 0 10px; gap: 12px; }' +
     '#view-home .status-icon-btn svg { width: 42px; height: 42px; stroke-width: 1.8; }' +   // iki satırlık yazıyla aynı boyda
