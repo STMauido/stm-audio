@@ -729,7 +729,7 @@ HUD_JS = r"""
   const RING_C = 2 * Math.PI * 80, ARC_LEN = RING_C * 270 / 360, SEG_COUNT = 12;
   const ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
   const ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
-  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc' };
+  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro' };
   let host = null, root = null, stage = null, hideTimer = null, anim = 0;
   // YouTube "Trusted Types" ister: HTML'i kendi politikamızdan geçir
   let policy = null;
@@ -762,7 +762,15 @@ HUD_JS = r"""
       for (let i = 0; i < SEG_COUNT; i++) { const b = document.createElement('div'); b.className = 'seg-block'; stack.appendChild(b); }
     const lit = Math.round(pct / 100 * SEG_COUNT);
     [...stack.children].forEach((b, i) => b.classList.toggle('lit', i < lit));
-    stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num').forEach(el => el.textContent = String(Math.round(pct)));
+    const row = q('.rt-row');
+    if (row) {
+      if (!row.children.length)
+        for (let j = 0; j < 20; j++) { const c = document.createElement('div'); c.className = 'rt-cell'; row.appendChild(c); }
+      const on = Math.round(pct / 5);
+      [...row.children].forEach((c, i) => c.classList.toggle('lit', i < on));
+      q('.rt-label').textContent = muted ? 'Sessiz' : 'Ses';
+    }
+    stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num,.rt-num').forEach(el => el.textContent = String(Math.round(pct)));
     stage.querySelectorAll('.vb-icon,.ring-icon,.seg-icon,.pl-icon,.arc-icon').forEach(el => el.innerHTML = H(muted ? ICON_MUTED : ICON_ON));
   }
   function showShape(shape) {

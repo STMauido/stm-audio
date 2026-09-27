@@ -11,7 +11,8 @@
   var SEG_COUNT = 12;
   var ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
   var ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
-  var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc' };
+  var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro' };
+  var RETRO_COUNT = 20;                    // retro: 20 hücre, her biri %5
 
   // Ortak çizici: hem bu katman hem ayar sayfasındaki önizleme kullanır
   // volume: gösterilecek seviye (0-100); muted: sadece ikonu değiştirir (seviyeyi çağıran belirler)
@@ -33,7 +34,16 @@
     }
     var lit = Math.round(pct / 100 * SEG_COUNT);
     Array.prototype.forEach.call(stack.children, function (b, i) { b.classList.toggle('lit', i < lit); });
-    root.querySelectorAll('.vb-num, .ring-num, .seg-num, .pl-num, .arc-num').forEach(function (el) { el.textContent = text; });
+    var row = q('.rt-row');
+    if (row) {
+      if (!row.children.length) {
+        for (var j = 0; j < RETRO_COUNT; j++) { var c = document.createElement('div'); c.className = 'rt-cell'; row.appendChild(c); }
+      }
+      var on = Math.round(pct / 100 * RETRO_COUNT);
+      Array.prototype.forEach.call(row.children, function (c, i) { c.classList.toggle('lit', i < on); });
+      q('.rt-label').textContent = muted ? 'Sessiz' : 'Ses';
+    }
+    root.querySelectorAll('.vb-num, .ring-num, .seg-num, .pl-num, .arc-num, .rt-num').forEach(function (el) { el.textContent = text; });
     root.querySelectorAll('.vb-icon, .ring-icon, .seg-icon, .pl-icon, .arc-icon').forEach(function (el) {
       el.innerHTML = muted ? ICON_MUTED : ICON_ON;
     });
