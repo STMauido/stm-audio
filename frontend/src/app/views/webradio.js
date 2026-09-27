@@ -202,6 +202,108 @@
         'font-family:\'Space Grotesk\',sans-serif;font-weight:600;font-size:20px;color:#fff;';
   }
 
+  // ------------------------------------------------------------ sıralama (tutamaktan sürükle-bırak)
+  // Telefon kumandasındaki (/m) Ayarlar > İstasyonlar > Sırala ile aynı: yeni sıra PUT /api/radio/order.
+  const HANDLE_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/>' +
+    '<circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+  const sortStyle = document.createElement('style');
+  sortStyle.textContent =
+    '#view-webradio .q-handle { display: none; width: 44px; height: 56px; margin: -8px 0; flex: none; align-items: center; justify-content: center;' +
+    '  color: var(--text-3); touch-action: none; cursor: grab; }' +
+    '#view-webradio .queue-panel.sorting .q-handle { display: flex; }' +
+    '#view-webradio .queue-panel.sorting .q-index, #view-webradio .queue-panel.sorting .q-fav-btn,' +
+    '#view-webradio .queue-panel.sorting .eq-bars, #view-webradio .queue-panel.sorting .q-live-pill { display: none !important; }' +
+    '#view-webradio .queue-panel.sorting .queue-item { cursor: default; border: 1px solid transparent; }' +
+    '#view-webradio .queue-panel.sorting .queue-tabs, #view-webradio .queue-panel.sorting .queue-search { opacity: .35; pointer-events: none; }' +
+    '#view-webradio .queue-item.dragging { position: relative; z-index: 5; background: #232329 !important; border-color: var(--accent) !important;' +
+    '  box-shadow: 0 14px 30px rgba(0,0,0,.55); }' +
+    '#view-webradio .sort-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 12px;' +
+    '  border: 1px solid var(--border); background: transparent; color: var(--text-2); font-size: 16px; font-weight: 600; cursor: pointer; }' +
+    '#view-webradio .sort-btn.on { background: var(--accent); border-color: var(--accent); color: #1a1208; }';
+  document.head.appendChild(sortStyle);
+  let sorting = false, drag = null;
+  const sortBtn = document.createElement('button');
+  sortBtn.className = 'sort-btn';
+  const SORT_LABEL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Sırala';
+  sortBtn.innerHTML = SORT_LABEL;
+  queueCountEl.before(sortBtn);
+  function setSorting(on) {
+    sorting = on;
+    queuePanel.classList.toggle('sorting', on);
+    sortBtn.classList.toggle('on', on);
+    sortBtn.innerHTML = on ? 'Bitti' : SORT_LABEL;
+    if (on) {                                     // tüm liste, arama temiz
+      currentTab = 'all'; tabAll.classList.add('active'); tabFav.classList.remove('active');
+      searchInput.value = ''; if (window.OSK) window.OSK.close();
+      filterStations();
+    }
+  }
+  sortBtn.addEventListener('click', e => { e.stopPropagation(); setSorting(!sorting); });
+
+  function rows() { return Array.from(queueList.querySelectorAll('.queue-item')); }
+  function dragStart(y, handle) {
+    const item = handle.closest('.queue-item');
+    drag = { item, startY: y, off: 0, lastY: y, scroll: 0, raf: null };
+    item.classList.add('dragging');
+  }
+  function dragMove(y) {
+    if (!drag) return;
+    drag.lastY = y;
+    drag.off = y - drag.startY;
+    const it = drag.item, prev = it.previousElementSibling, next = it.nextElementSibling;
+    if (drag.off < 0 && prev && prev.classList.contains('queue-item')) {
+      const h = prev.offsetHeight;
+      if (-drag.off > h / 2) { queueList.insertBefore(it, prev); drag.startY -= h; drag.off += h; }
+    } else if (drag.off > 0 && next && next.classList.contains('queue-item')) {
+      const h = next.offsetHeight;
+      if (drag.off > h / 2) { queueList.insertBefore(next, it); drag.startY += h; drag.off -= h; }
+    }
+    it.style.transform = 'translateY(' + drag.off + 'px)';
+    // liste kenarına yaklaşınca kendiliğinden kaydır
+    const r = queueList.getBoundingClientRect(), edge = 70;
+    drag.scroll = y < r.top + edge ? -(r.top + edge - y) / 5 : y > r.bottom - edge ? (y - (r.bottom - edge)) / 5 : 0;
+    if (drag.scroll && !drag.raf) drag.raf = requestAnimationFrame(autoScroll);
+  }
+  function autoScroll() {
+    if (!drag) return;
+    drag.raf = null;
+    if (!drag.scroll) return;
+    const before = queueList.scrollTop;
+    queueList.scrollTop += drag.scroll;
+    drag.startY -= queueList.scrollTop - before;     // kaydırılan kadar başlangıç da kayar
+    dragMove(drag.lastY);
+  }
+  function dragEnd() {
+    if (!drag) return;
+    const it = drag.item;
+    drag = null;
+    it.classList.remove('dragging');
+    it.style.transform = '';
+    const ids = rows().map(el => el.dataset.id);
+    if (ids.join(',') === stations.map(st => st.id).join(',')) return;
+    stations.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    rows().forEach((el, i) => { const n = el.querySelector('.q-index'); if (n) n.textContent = i + 1; });
+    fetch('/api/radio/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })
+      .then(r => { if (!r.ok) throw new Error(); if (window.showToast) window.showToast('Sıralama kaydedildi'); })
+      .catch(() => { if (window.showToast) window.showToast('Sıralama kaydedilemedi'); loadStations(); });
+  }
+  // dokunmatik: dokunma olayları (parmak dikey kayınca işaretçi olayları iptal edilir); fare için mouse olayları
+  queueList.addEventListener('touchstart', e => {
+    const h = sorting && e.target.closest('.q-handle');
+    if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    dragStart(e.touches[0].clientY, h);
+  }, { passive: false });
+  queueList.addEventListener('touchmove', e => { if (drag) { e.preventDefault(); dragMove(e.touches[0].clientY); } }, { passive: false });
+  queueList.addEventListener('touchend', e => { if (drag) { e.preventDefault(); dragEnd(); } }, { passive: false });
+  queueList.addEventListener('touchcancel', dragEnd);
+  queueList.addEventListener('mousedown', e => {
+    const h = sorting && e.target.closest('.q-handle');
+    if (h) { e.preventDefault(); dragStart(e.clientY, h); }
+  });
+  document.addEventListener('mousemove', e => { if (drag) dragMove(e.clientY); });
+  document.addEventListener('mouseup', () => dragEnd());
+
   function renderList() {
     queueList.querySelectorAll('.queue-item').forEach(el => el.remove());
     stations.forEach((st, i) => {
@@ -210,6 +312,7 @@
       item.dataset.id = st.id;
       item.innerHTML =
         '<span class="q-index">' + (i + 1) + '</span>' +
+        '<span class="q-handle" aria-label="Sürükle">' + HANDLE_SVG + '</span>' +
         '<div class="q-thumb" style="' + thumbStyle(st) + '">' + (st.logo ? '' : esc(initials(st.name))) + '</div>' +
         '<div class="q-info"><span class="q-title">' + esc(st.name) + '</span>' +
         '<span class="q-artist">' + esc(st.genre || t('webRadio')) + '</span></div>' +
@@ -218,7 +321,7 @@
         '<span class="q-live-pill"><span class="dot"></span>' + t('live') + '</span>' +
         '<button class="q-fav-btn' + (st.favorite ? ' favorited' : '') + '" aria-pressed="' + st.favorite + '" aria-label="' +
         t('favoriteThisStation') + '">' + favIconSvg + '</button>';
-      item.addEventListener('click', () => playStation(st.id));
+      item.addEventListener('click', () => { if (!sorting) playStation(st.id); });
       item.querySelector('.q-fav-btn').addEventListener('click', e => { e.stopPropagation(); toggleFavorite(st.id); });
       queueList.insertBefore(item, queueEmpty);
     });
@@ -357,7 +460,7 @@
 
   // İstasyon paneli, arama, sekmeler (tasarımdaki gibi)
   $('queueBtn').addEventListener('click', () => queuePanel.classList.add('open'));
-  $('hideQueueBtn').addEventListener('click', () => { queuePanel.classList.remove('open'); if (window.OSK) window.OSK.close(); });
+  $('hideQueueBtn').addEventListener('click', () => { queuePanel.classList.remove('open'); setSorting(false); if (window.OSK) window.OSK.close(); });
   searchInput.addEventListener('input', filterStations);
   $('queueClearBtn').addEventListener('click', () => { searchInput.value = ''; filterStations(); searchInput.focus(); });
   const tabAll = $('tabAll'), tabFav = $('tabFavorites');
@@ -399,7 +502,7 @@
   });
 
   // istasyon eklendi / silindi / sıralandı / logo değişti (telefon kumandası /m): listeyi yenile
-  Live.on('stations', () => loadStations());
+  Live.on('stations', () => { if (!drag) loadStations(); });   // sürüklerken liste yenilenmesin
 
   let radioCfg = { autoplay_page: true };
   fetch('/api/settings/radio').then(r => r.json()).then(v => { radioCfg = v; }).catch(() => {});
@@ -412,6 +515,7 @@
       loadStations().then(() => { if (state && !state.desired && radioCfg.autoplay_page !== false) command('radio/play'); });
     } else {
       queuePanel.classList.remove('open');
+      setSorting(false);
     }
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
