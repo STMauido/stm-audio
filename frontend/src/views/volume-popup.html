@@ -69,6 +69,8 @@
   .opt-chip { padding: 10px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--text-3); font-size: 15px; cursor: pointer; }
   .opt-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
   .dock.bottom { top: auto; bottom: 24px; }
+  .color-dock { position: absolute; left: 0; right: 0; bottom: 112px; z-index: 30; display: flex; justify-content: center; pointer-events: none; }
+  .color-dock .dock-group { pointer-events: auto; gap: 14px; }
   .color-swatch {
     width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; flex: none;
     transition: transform .12s ease, border-color .12s ease;
@@ -257,6 +259,11 @@
       <button class="shape-chip" data-shape="retro">Retro</button>
       <button class="shape-chip" data-shape="card">Kart</button>
     </div>
+    <span class="wheel-hint">Önizlemek için encoder'ı çevirin</span>
+  </div>
+
+  <!-- renk: alt kartın hemen üstünde, kartın dışında, ortada -->
+  <div class="color-dock">
     <div class="dock-group">
       <span class="dock-label">Model Rengi</span>
       <button class="color-swatch active" data-color="#F2A65A" style="background:#F2A65A;"></button>
@@ -267,7 +274,6 @@
       <button class="color-swatch" data-color="#F5F4F1" style="background:#F5F4F1;"></button>
       <button class="color-swatch" data-color="#2BFF3A" style="background:#2BFF3A;"></button>
     </div>
-    <span class="wheel-hint">Önizlemek için encoder'ı çevirin</span>
   </div>
 
   <div class="dock bottom">
