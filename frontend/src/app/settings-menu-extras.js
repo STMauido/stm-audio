@@ -29,6 +29,13 @@
     if (el && text != null) el.textContent = text;
   }
   sub('rowScreen', 'Ekran · Bekleme · Klavye');
+  // Sistem kartı: gerçek uygulama sürümü (tasarımdaki sabit "v1.2.0" yerine); güncelleme varsa belirtilir
+  function version(u) {
+    if (!u) return;
+    sub('rowSystem', u.available ? 'v' + u.current + ' · güncelleme var' : 'v' + u.current);
+  }
+  fetch('/api/update').then(function (r) { return r.json(); }).then(version).catch(function () {});
+  Live.on('update', version);
   sub('rowStorage', 'M.2 SSD · USB · Dahili');
 
   Live.on('bt', function (s) {
