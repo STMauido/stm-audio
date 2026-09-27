@@ -132,7 +132,8 @@
     usbBtn.querySelector('.status-sub').textContent = free ? gb(free) + ' boş' : 'Takılı';
   }
   function loadUsb() { fetch('/api/storage').then(r => r.json()).then(renderUsb).catch(() => {}); }
-  Live.on('storage', renderUsb);            // takıldı / çıkarıldı / bağlandı: anında
+  // takıldı / çıkarıldı: olay kısa biçimde gelir ({volumes}); ayrıntıyı (ad, boş alan) hemen iste
+  Live.on('storage', loadUsb);
   loadUsb();
   setInterval(loadUsb, 60000);              // boş alan zamanla değişir
 
