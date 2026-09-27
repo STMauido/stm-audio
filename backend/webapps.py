@@ -951,21 +951,23 @@ class WebApps:
         proc, self.proc = self.proc, None
         was = self.current
         self.current = None
-        if self._ws_task:
-            self._ws_task.cancel()
+        try:
+            if self._ws_task and self._ws_task is not asyncio.current_task():
+                self._ws_task.cancel()
             self._ws_task = None
-        if proc and proc.returncode is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-                await asyncio.wait_for(proc.wait(), 4)
-            except (ProcessLookupError, asyncio.TimeoutError):
+            if proc and proc.returncode is None:
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-        if was:
-            log.info("%s kapatıldı", APPS[was]["name"])
-            hub.publish("app", self.state())
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    await asyncio.wait_for(proc.wait(), 4)
+                except (ProcessLookupError, asyncio.TimeoutError):
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+        finally:
+            if was:                     # ne olursa olsun ekranlar "uygulama kapandı" bilgisini alsın
+                log.info("%s kapatıldı", APPS[was]["name"])
+                hub.publish("app", self.state())
         return self.state()
 
     async def _watch_process(self, proc):
@@ -1063,7 +1065,9 @@ class WebApps:
 
     async def _on_page_message(self, payload):
         if payload == "home":
-            await self.close()
+            # ayrı görevde kapat: bu mesaj uygulama bağlantısının (_ws_task) içinden geliyor, close() o görevi iptal
+            # ediyor — aynı görevde çağrılırsa kendini iptal edip "kapandı" bilgisini ekrana hiç göndermiyordu
+            asyncio.get_running_loop().create_task(self.close())
         elif payload == "tick":
             await ui_sound.click()                          # klavye tuş sesi
         elif payload.startswith("mode:"):
