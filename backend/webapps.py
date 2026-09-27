@@ -100,12 +100,51 @@ OVERLAY_JS = r"""
     const fire = (e) => { e.preventDefault(); e.stopPropagation(); b.style.transform = 'scale(.9)';
                           setTimeout(() => b.style.transform = '', 120);
                           if (action === 'search') window.__mediahubSearch();
+                          else if (action === 'home') confirmExit();                // yanlışlıkla dokunmaya karşı sor
                           else if (action === 'key:back' && !window.__mediahubSwipe) history.back();   // normal web sayfası
                           else send(action); };
     b.addEventListener('touchstart', fire, { passive: false, capture: true });
     b.addEventListener('mousedown', fire, true);
     return b;
   };
+  // ---- çıkış onayı: "Uygulamadan çıkılsın mı?" (gölge DOM: sayfanın stillerinden etkilenmez; innerHTML yok: Trusted Types)
+  let exitBox = null, exitTimer = null;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const closeExit = () => { clearTimeout(exitTimer); if (exitBox) { exitBox.remove(); exitBox = null; } };
+  const confirmExit = () => {
+    if (exitBox) return;
+    exitBox = document.createElement('mediahub-ui');
+    exitBox.style.cssText = 'display:block !important;position:fixed;inset:0;z-index:2147483647;';
+    const root = exitBox.attachShadow({ mode: 'open' });
+    const bg = el('div', 'position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;touch-action:none;' +
+      'font-family:system-ui,-apple-system,"Segoe UI",sans-serif;');
+    const card = el('div', 'width:520px;max-width:88vw;padding:30px 30px 24px;border-radius:26px;background:#16161A;border:1px solid rgba(255,255,255,.12);' +
+      'box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center;color:#fff;');
+    card.appendChild(el('div', 'font:600 26px system-ui,sans-serif;margin-bottom:8px;', 'Uygulamadan çıkılsın mı?'));
+    card.appendChild(el('div', 'font-size:17px;color:rgba(255,255,255,.6);margin-bottom:26px;', 'Ana ekrana dönülecek ve çalan müzik duracak.'));
+    const row = el('div', 'display:flex;gap:14px;');
+    const btnCss = 'flex:1;padding:18px 0;border-radius:16px;font:600 20px system-ui,sans-serif;text-align:center;user-select:none;';
+    const no = el('div', btnCss + 'background:#26262c;border:1px solid rgba(255,255,255,.14);color:#fff;', 'Vazgeç');
+    const yes = el('div', btnCss + 'background:#E85D75;border:1px solid #E85D75;color:#fff;', 'Çık');
+    row.append(no, yes); card.appendChild(row); bg.appendChild(card); root.appendChild(bg);
+    // dokunuş alttaki sayfaya geçmesin; karar parmak kalkınca verilir
+    const openedAt = Date.now();
+    const act = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (Date.now() - openedAt < 350) return;           // pencereyi açan dokunuşun devamı sayılmasın
+      const path = e.composedPath();
+      if (path.includes(yes)) { closeExit(); send('home'); }
+      else if (path.includes(no) || !path.includes(card)) closeExit();     // Vazgeç ya da kartın dışı
+    };
+    ['touchstart', 'mousedown', 'click', 'pointerdown', 'pointerup'].forEach(ev =>
+      bg.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+    bg.addEventListener('touchend', act, { passive: false });
+    bg.addEventListener('mouseup', act);
+    document.body.appendChild(exitBox);
+    exitTimer = setTimeout(closeExit, 8000);                                // cevap yoksa kendiliğinden vazgeç
+  };
+  window.__mediahubConfirmExit = confirmExit;
+
   const add = () => {
     if (!document.body) return setTimeout(add, 200);
     document.body.appendChild(mk('⌂', 'Ana arayüz', 14, 'home'));
