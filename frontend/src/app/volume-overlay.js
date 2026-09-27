@@ -11,7 +11,8 @@
   var SEG_COUNT = 12;
   var ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
   var ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
-  var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro' };
+  var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card' };
+  var CARD_COUNT = 18;                     // kart: 18 hapçık
   var RETRO_COUNT = 20;                    // retro: 20 hücre, her biri %5
 
   // Ortak çizici: hem bu katman hem ayar sayfasındaki önizleme kullanır
@@ -43,10 +44,36 @@
       Array.prototype.forEach.call(row.children, function (c, i) { c.classList.toggle('lit', i < on); });
       q('.rt-label').textContent = muted ? 'Sessiz' : 'Ses';
     }
+    var krow = q('.kt-row');
+    if (krow) {
+      if (!krow.children.length) {
+        for (var k = 0; k < CARD_COUNT; k++) {          // renk sırası: yeşil -> açık yeşil -> sarı -> turuncu
+          var f = k / CARD_COUNT, cell = document.createElement('div');
+          cell.className = 'kt-cell ' + (f < .34 ? 'c1' : f < .56 ? 'c2' : f < .78 ? 'c3' : 'c4');
+          krow.appendChild(cell);
+        }
+      }
+      var kon = Math.round(pct / 100 * CARD_COUNT);
+      Array.prototype.forEach.call(krow.children, function (c, i) { c.classList.toggle('lit', i < kon); });
+      q('.kt-num').textContent = muted ? 'Sessiz' : Math.round(pct) + '%';
+      q('.kt-icon').innerHTML = muted ? ICON_MUTED : ICON_ON;
+      var src = sourceName();
+      q('.kt-label').textContent = src ? 'Çalıyor:' : '';
+      q('.kt-src').textContent = src || 'Çalan bir şey yok';
+    }
     root.querySelectorAll('.vb-num, .ring-num, .seg-num, .pl-num, .arc-num, .rt-num').forEach(function (el) { el.textContent = text; });
     root.querySelectorAll('.vb-icon, .ring-icon, .seg-icon, .pl-icon, .arc-icon').forEach(function (el) {
       el.innerHTML = muted ? ICON_MUTED : ICON_ON;
     });
+  }
+  // Kart biçimi için çalan kaynağın adı
+  function sourceName() {
+    var L = window.Live && Live.last || {}, b = L.bt, m = L.music, r = L.radio, a = L.app;
+    if (a && a.active) return a.name || 'Uygulama';
+    if (b && b.streaming) return (b.now && b.now.device) || 'Bluetooth';
+    if (m && m.active && m.state === 'play') return 'MP3 Çalar';
+    if (r && r.desired) return r.station ? r.station.name : 'Web Radyo';
+    return null;                                   // çalan bir şey yok
   }
   function showShape(root, shape) {
     Object.keys(SHAPES).forEach(function (k) {
@@ -85,6 +112,7 @@
     // açıkken dokunuşu gösterge yakalar: dokununca hemen kapanır, dokunuş alttaki düğmeye geçmez
     '#vol-overlay.open, #vol-overlay.closing { pointer-events: auto; }' +
     '#vol-overlay.open { opacity: 1; }' +
+    '#vol-overlay .popup-card.show .kt-btn { pointer-events: auto; } #vol-overlay .kt-btn:active { background: rgba(255,255,255,.2); }' +
     '#vol-overlay .vo-blur { position: absolute; inset: 0; background: rgba(8,8,10,.35);' +
     '  backdrop-filter: blur(14px) brightness(.8); -webkit-backdrop-filter: blur(14px) brightness(.8); }' +
     // gösterge açıkken alttaki ekranın animasyonları durur: bulanıklık bir kez hesaplanır, Pi yorulmaz
@@ -114,6 +142,14 @@
   overlay.addEventListener('pointerdown', function (e) {
     e.preventDefault(); e.stopPropagation();
     if (!overlay.classList.contains('open')) return;
+    var pm = e.target.closest && e.target.closest('.kt-minus, .kt-plus');
+    if (pm) {                                          // Kart: − / + sesi değiştirir, gösterge açık kalır
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(hide, cfg.popup_timeout_ms);
+      fetch('/api/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delta: pm.classList.contains('kt-plus') ? 2 : -2, source: 'remote' }) }).catch(function () {});
+      return;
+    }
     clearTimeout(hideTimer);
     overlay.classList.add('closing');                  // parmak kalkana kadar dokunuşu tutmaya devam et
     hide();

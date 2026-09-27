@@ -729,7 +729,7 @@ HUD_JS = r"""
   const RING_C = 2 * Math.PI * 80, ARC_LEN = RING_C * 270 / 360, SEG_COUNT = 12;
   const ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
   const ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
-  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro' };
+  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card' };
   let host = null, root = null, stage = null, hideTimer = null, anim = 0;
   // YouTube "Trusted Types" ister: HTML'i kendi politikamızdan geçir
   let policy = null;
@@ -769,6 +769,20 @@ HUD_JS = r"""
       const on = Math.round(pct / 5);
       [...row.children].forEach((c, i) => c.classList.toggle('lit', i < on));
       q('.rt-label').textContent = muted ? 'Sessiz' : 'Ses';
+    }
+    const krow = q('.kt-row');
+    if (krow) {
+      if (!krow.children.length)
+        for (let k = 0; k < 18; k++) {
+          const f = k / 18, c = document.createElement('div');
+          c.className = 'kt-cell ' + (f < .34 ? 'c1' : f < .56 ? 'c2' : f < .78 ? 'c3' : 'c4');
+          krow.appendChild(c);
+        }
+      const kon = Math.round(pct / 100 * 18);
+      [...krow.children].forEach((c, i) => c.classList.toggle('lit', i < kon));
+      q('.kt-num').textContent = muted ? 'Sessiz' : Math.round(pct) + '%';
+      q('.kt-icon').innerHTML = H(muted ? ICON_MUTED : ICON_ON);
+      q('.kt-src').textContent = ({ youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify' })[window.__mediahubApp] || 'Uygulama';
     }
     stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num,.rt-num').forEach(el => el.textContent = String(Math.round(pct)));
     stage.querySelectorAll('.vb-icon,.ring-icon,.seg-icon,.pl-icon,.arc-icon').forEach(el => el.innerHTML = H(muted ? ICON_MUTED : ICON_ON));

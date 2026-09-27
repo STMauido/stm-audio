@@ -182,6 +182,27 @@
     box-shadow: 0 20px 50px rgba(0,0,0,.45);
   }
   .popup-arc.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  /* Kart: gri kart, − ses% +, çalan kaynak, renkli hapçıklar */
+  .popup-card {
+    position: absolute; left: 50%; top: 50%; z-index: 40; width: 440px;
+    transform: translate(-50%, -50%) scale(.9); opacity: 0; pointer-events: none;
+    transition: transform .22s cubic-bezier(.2,.8,.3,1.3), opacity .22s ease;
+    background: rgba(146,146,150,.94); border-radius: 30px; padding: 18px 24px 22px; color: #fff; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  .popup-card.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  .popup-card .kt-top { display: flex; align-items: center; justify-content: space-between; }
+  .popup-card .kt-btn { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+    font: 300 40px 'IBM Plex Sans', system-ui, sans-serif; color: #fff; border-radius: 16px; }
+  .popup-card .kt-mid { display: flex; align-items: center; gap: 12px; }
+  .popup-card .kt-num { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 46px; line-height: 1; }
+  .popup-card .kt-label { margin-top: 12px; font-size: 13px; color: rgba(255,255,255,.75); }
+  .popup-card .kt-src { margin-top: 2px; font-size: 18px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .popup-card .kt-row { display: flex; justify-content: space-between; margin-top: 16px; }
+  .popup-card .kt-cell { width: 14px; height: 36px; border-radius: 7px; background: rgba(255,255,255,.38); transition: background .08s ease; }
+  .popup-card .kt-cell.lit.c1 { background: #7EE81A; } .popup-card .kt-cell.lit.c2 { background: #CFF5A8; }
+  .popup-card .kt-cell.lit.c3 { background: #F5B800; } .popup-card .kt-cell.lit.c4 { background: #FF7A3D; }
+
   /* Retro: "Ses" yazısı + dolu kısım dikey çubuklar, kalan kısım noktalar */
   .popup-retro {
     position: absolute; left: 50%; top: 50%; z-index: 40;
@@ -234,6 +255,7 @@
       <button class="shape-chip" data-shape="pill">Kapsül</button>
       <button class="shape-chip" data-shape="arc">Hilal</button>
       <button class="shape-chip" data-shape="retro">Retro</button>
+      <button class="shape-chip" data-shape="card">Kart</button>
     </div>
     <div class="dock-group">
       <span class="dock-label">Model Rengi</span>
@@ -284,6 +306,17 @@
   </div>
 
   <!-- Segments -->
+  <div class="popup-card" id="popupCard">
+    <div class="kt-top">
+      <span class="kt-btn kt-minus">−</span>
+      <span class="kt-mid"><svg class="kt-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="kt-num">62%</span></span>
+      <span class="kt-btn kt-plus">+</span>
+    </div>
+    <div class="kt-label">Çalıyor:</div>
+    <div class="kt-src">Web Radyo</div>
+    <div class="kt-row"></div>
+  </div>
+
   <div class="popup-retro" id="popupRetro">
     <div class="rt-head"><span class="rt-label">Ses</span><span class="rt-num mono">62</span></div>
     <div class="rt-row"></div>
