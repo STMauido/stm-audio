@@ -10,17 +10,16 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "config" / "plymouth" / "stm-audio"
-SVG = ROOT / "frontend" / "icons" / "brand" / "stm-audio-boot.svg"   # animasyonlu logo (arayüz açılışında canlı oynar)
-LOGO_W = 420                        # mantıksal (yatay 1280x720) ekranda logo kutusu (kart ~%83'ü)
-FREEZE_MS = 2950                    # animasyonun "bitmiş" anı: kart, çerçeve, çubuklar ve yazı tam görünür
+SVG = ROOT / "frontend" / "icons" / "brand" / "stm-audio-logo.svg"
+LOGO_W = 380                        # mantıksal (yatay 1280x720) ekranda logo genişliği
 BAR_W, BAR_H = 360, 5
-LOGO_CY, BAR_CY = 300, 580          # dikey merkezler (plymouth betiği ve app/boot-intro.js ile aynı olmalı)
+LOGO_CY, BAR_CY = 330, 520          # dikey merkezler (plymouth betiğiyle aynı olmalı)
 
 
 async def render_logo(width):
     svg = SVG.read_text()
-    html = ('<html><body style="margin:0;background:transparent"><style>#l svg{width:100%%;height:auto;display:block}</style>'
-            '<div id=l style="width:%dpx;color:#fff">%s</div></body></html>' % (width, svg))
+    html = ('<html><body style="margin:0;background:transparent"><div id=l style="width:%dpx;color:#fff">%s</div>'
+            '</body></html>' % (width, svg))
     v = json.loads(urllib.request.urlopen("http://127.0.0.1:9222/json/version").read())
     async with websockets.connect(v["webSocketDebuggerUrl"], max_size=None) as ws:
         n = 0
@@ -37,10 +36,6 @@ async def render_logo(width):
         await call("Emulation.setDefaultBackgroundColorOverride", {"color": {"r": 0, "g": 0, "b": 0, "a": 0}}, sid)
         await call("Page.navigate", {"url": "data:text/html;base64," + base64.b64encode(html.encode()).decode()}, sid)
         await asyncio.sleep(1)
-        # sabit resim için animasyonu "bitmiş" anında dondur (yazı ve çubuklar tam görünür)
-        await call("Runtime.evaluate", {"expression": "document.getAnimations().forEach(a => { a.pause(); a.currentTime = %d; }); 1"
-                                        % FREEZE_MS}, sid)
-        await asyncio.sleep(0.3)
         box = (await call("Runtime.evaluate", {"expression": "JSON.stringify(document.getElementById('l').getBoundingClientRect())",
                                               "returnByValue": True}, sid))["result"]["result"]["value"]
         b = json.loads(box)

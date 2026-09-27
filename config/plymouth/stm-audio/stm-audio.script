@@ -29,8 +29,8 @@ fun turn(img) {
   return img;
 }
 
-LOGO_Y = 300 * LH / 720;
-BAR_Y = 580 * LH / 720;
+LOGO_Y = 330 * LH / 720;
+BAR_Y = 520 * LH / 720;
 
 logo_img = turn(Image("logo.png"));
 logo = Sprite(logo_img);
