@@ -160,6 +160,22 @@
   $('sbSize').addEventListener('change', e => save({ standby_clock_size: +e.target.value }));
 
   fetch('/api/settings/screen').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
+
+  // ---------- Oynatma: radyonun kendiliğinden çalması (settings "radio") ----------
+  const radioResume = $('radioResume'), radioAutoplay = $('radioAutoplay');
+  function renderRadio(r) {
+    if (!r) return;
+    radioResume.checked = !!r.resume_on_boot;
+    radioAutoplay.checked = r.autoplay_page !== false;
+  }
+  function saveRadio(patch) {
+    fetch('/api/settings/radio', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+      .then(r => r.json()).then(renderRadio).catch(() => {});
+  }
+  radioResume.addEventListener('change', () => saveRadio({ resume_on_boot: radioResume.checked }));
+  radioAutoplay.addEventListener('change', () => saveRadio({ autoplay_page: radioAutoplay.checked }));
+  fetch('/api/settings/radio').then(r => r.json()).then(renderRadio).catch(() => {});
+  Live.on('settings', s => { if (s.section === 'radio') renderRadio(s.values); });
   Live.on('settings', s => { if (s.section === 'screen') { cfg = s.values; render(); } });
 
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));

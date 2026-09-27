@@ -401,10 +401,15 @@
   // istasyon eklendi / silindi / sıralandı / logo değişti (telefon kumandası /m): listeyi yenile
   Live.on('stations', () => loadStations());
 
+  let radioCfg = { autoplay_page: true };
+  fetch('/api/settings/radio').then(r => r.json()).then(v => { radioCfg = v; }).catch(() => {});
+  Live.on('settings', s => { if (s.section === 'radio') radioCfg = s.values; });
+
   // Sayfa açılınca: listeyi yenile; radyo çalmıyorsa son istasyonu başlat
   new MutationObserver(() => {
     if (__VIEW.classList.contains('active')) {
-      loadStations().then(() => { if (state && !state.desired) command('radio/play'); });
+      // son istasyonu kendiliğinden çal (Ayarlar > Genel Ayarlar > Oynatma'dan kapatılabilir)
+      loadStations().then(() => { if (state && !state.desired && radioCfg.autoplay_page !== false) command('radio/play'); });
     } else {
       queuePanel.classList.remove('open');
     }

@@ -368,6 +368,28 @@
     <div class="page" data-page="keyboard" data-title="Klavye">
       <div data-embed="keyboard"></div>
     </div>
+
+    <!-- sayfa 5: oynatma (radyonun kendiliğinden çalması) -->
+    <div class="page" data-page="playback" data-title="Oynatma">
+      <div class="card">
+        <div class="card-title">Radyo</div>
+        <div class="card-note">Radyonun kendiliğinden çalmaya başlayıp başlamayacağını seç.</div>
+        <div class="always-on-row">
+          <div class="always-on-text">
+            <span class="always-on-name">Açılışta Radyoya Devam Et</span>
+            <span class="always-on-desc">Cihaz açılınca, kapanmadan önce çalan istasyon kendiliğinden başlar</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="radioResume"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="always-on-row">
+          <div class="always-on-text">
+            <span class="always-on-name">Web Radyo Açılınca Çal</span>
+            <span class="always-on-desc">Web Radyo sayfasına girince son dinlenen istasyon kendiliğinden çalar</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="radioAutoplay"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="page-dots" id="pageDots">
@@ -375,6 +397,7 @@
     <span class="page-dot" data-page="1"></span>
     <span class="page-dot" data-page="2"></span>
     <span class="page-dot" data-page="3"></span>
+    <span class="page-dot" data-page="4"></span>
   </div>
 </div>
 

@@ -37,7 +37,7 @@ DEFAULTS = {
     # bluetooth: adaptör açık/kapalı, keşfedilebilir, görünen ad
     "bt": {"powered": True, "discoverable": False, "alias": "CM5 Media Hub"},
     # radyo: açılışta kendiliğinden devam etme (kapalı: radyo sayfası açılınca çalar)
-    "radio": {"resume_on_boot": False},
+    "radio": {"resume_on_boot": False, "autoplay_page": True},   # autoplay_page: Web Radyo sayfası açılınca son istasyonu çal
     # ses ayarları: ekolayzır + DAC Pro (PCM5242) donanım özellikleri
     "audio": {"eq_enabled": False, "eq_preset": "Düz", "eq_bands": [0.0] * 10,
               "dac_filter": "FIR interpolation with de-emphasis", "auto_mute": True, "analog_gain": 0},
