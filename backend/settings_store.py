@@ -19,7 +19,8 @@ DEFAULTS = {
               "long_press_ms": 700, "standby_hold_ms": 3000},
     # ses: sessizden çıkış/giriş geçiş süreleri + ses göstergesi (popup) görünümü
     "volume": {"fade_in_ms": 1500, "fade_out_ms": 250, "popup_enabled": True, "popup_shape": "bar",
-               "popup_color": "#F2A65A", "popup_timeout_ms": 1800},
+               "popup_color": "#F2A65A", "popup_timeout_ms": 1800,
+               "popup_unit": "percent"},      # gösterilen sayı: "percent" (0-100) ya da "db" (DAC'ın uyguladığı dB)
     # ekran: parlaklıklar (%), karartma / otomatik bekleme süreleri (sn, 0 = asla), bekleme ekranı görünümü
     "screen": {"touch_brightness": 85, "idle_brightness": 30, "standby_brightness": 12, "always_on": False,
                "dim_after_s": 30, "standby_after_s": 300, "saver": "clock", "show_time": True, "show_date": True,

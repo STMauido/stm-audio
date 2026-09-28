@@ -13,13 +13,22 @@
   var ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
   var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card' };
   var CARD_COUNT = 18;                     // kart: 18 hapçık
+  var unit = 'percent';                    // gösterilen sayı: 'percent' ya da 'db' (Ayarlar > Ses Göstergesi > Birim)
+  // MPD'nin DAC'a uyguladığı ses: dB = 60·log10(yüzde/100), 0,5 dB adımlarla yukarı yuvarlanmış
+  // (ölçülen: %25 -> -36 dB, %31 -> -30,5 dB). 0 = sessiz.
+  function dbText(pct) {
+    if (pct <= 0) return '−∞';
+    var v = Math.max(-103.5, Math.ceil(60 * Math.log10(pct / 100) * 2) / 2);
+    return v === 0 ? '0' : '−' + Math.abs(v).toString().replace('.', ',');
+  }
+  function numText(pct) { return unit === 'db' ? dbText(pct) : String(Math.round(pct)); }
   var RETRO_COUNT = 20;                    // retro: 20 hücre, her biri %5
 
   // Ortak çizici: hem bu katman hem ayar sayfasındaki önizleme kullanır
   // volume: gösterilecek seviye (0-100); muted: sadece ikonu değiştirir (seviyeyi çağıran belirler)
   function render(root, volume, muted) {
     var pct = Math.max(0, Math.min(100, volume || 0));
-    var text = String(Math.round(pct));
+    var text = numText(pct);
     var q = function (sel) { return root.querySelector(sel); };
     q('.vb-fill').style.width = pct + '%';
     q('.ring-fill').style.strokeDashoffset = RING_C - pct / 100 * RING_C;
@@ -55,13 +64,14 @@
       }
       var kon = Math.round(pct / 100 * CARD_COUNT);
       Array.prototype.forEach.call(krow.children, function (c, i) { c.classList.toggle('lit', i < kon); });
-      q('.kt-num').textContent = muted ? 'Sessiz' : Math.round(pct) + '%';
+      q('.kt-num').textContent = muted ? 'Sessiz' : unit === 'db' ? dbText(pct) + ' dB' : Math.round(pct) + '%';
       q('.kt-icon').innerHTML = muted ? ICON_MUTED : ICON_ON;
       var src = sourceName();
       q('.kt-label').textContent = src ? 'Çalıyor:' : '';
       q('.kt-src').textContent = src || 'Çalan bir şey yok';
     }
-    root.querySelectorAll('.vb-num, .ring-num, .seg-num, .pl-num, .arc-num, .rt-num').forEach(function (el) { el.textContent = text; });
+    root.querySelectorAll('.vb-num, .ring-num, .seg-num, .pl-num, .arc-num').forEach(function (el) { el.textContent = text; });
+    var rn = q('.rt-num'); if (rn) rn.textContent = unit === 'db' ? text + ' dB' : text;
     root.querySelectorAll('.vb-icon, .ring-icon, .seg-icon, .pl-icon, .arc-icon').forEach(function (el) {
       el.innerHTML = muted ? ICON_MUTED : ICON_ON;
     });
@@ -101,7 +111,8 @@
     render(root, state.muted ? 0 : state.volume, state.muted);
     return 0;
   }
-  window.VolumeHUD = { render: render, draw: draw, showShape: showShape, SHAPES: Object.keys(SHAPES) };
+  window.VolumeHUD = { render: render, draw: draw, showShape: showShape, SHAPES: Object.keys(SHAPES),
+    setUnit: function (u) { unit = u === 'db' ? 'db' : 'percent'; } };
 
   // ---- katman ----
   var style = document.createElement('style');
@@ -133,6 +144,7 @@
   function applyCfg(values) {
     Object.assign(cfg, values || {});
     overlay.style.setProperty('--accent', cfg.popup_color);
+    window.VolumeHUD.setUnit(cfg.popup_unit);
   }
   function hide() {
     overlay.classList.remove('open');

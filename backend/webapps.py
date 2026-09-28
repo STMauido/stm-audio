@@ -747,6 +747,12 @@ HUD_JS = r"""
     document.body.appendChild(host);
     return true;
   }
+  let unit = 'percent';
+  const dbText = (pct) => {                       // cihaz ekranındakiyle aynı: MPD'nin DAC'a uyguladığı dB
+    if (pct <= 0) return '−∞';
+    const v = Math.max(-103.5, Math.ceil(60 * Math.log10(pct / 100) * 2) / 2);
+    return v === 0 ? '0' : '−' + String(Math.abs(v)).replace('.', ',');
+  };
   function render(pct, muted) {
     pct = Math.max(0, Math.min(100, pct || 0));
     const q = (s) => stage.querySelector(s);
@@ -780,11 +786,13 @@ HUD_JS = r"""
         }
       const kon = Math.round(pct / 100 * 18);
       [...krow.children].forEach((c, i) => c.classList.toggle('lit', i < kon));
-      q('.kt-num').textContent = muted ? 'Sessiz' : Math.round(pct) + '%';
+      q('.kt-num').textContent = muted ? 'Sessiz' : unit === 'db' ? dbText(pct) + ' dB' : Math.round(pct) + '%';
       q('.kt-icon').innerHTML = H(muted ? ICON_MUTED : ICON_ON);
       q('.kt-src').textContent = ({ youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify' })[window.__mediahubApp] || 'Uygulama';
     }
-    stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num,.rt-num').forEach(el => el.textContent = String(Math.round(pct)));
+    const text = unit === 'db' ? dbText(pct) : String(Math.round(pct));
+    stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num').forEach(el => el.textContent = text);
+    const rn = q('.rt-num'); if (rn) rn.textContent = unit === 'db' ? text + ' dB' : text;
     stage.querySelectorAll('.vb-icon,.ring-icon,.seg-icon,.pl-icon,.arc-icon').forEach(el => el.innerHTML = H(muted ? ICON_MUTED : ICON_ON));
   }
   function showShape(shape) {
@@ -813,6 +821,7 @@ HUD_JS = r"""
     if (!build()) return;
     hookHud();
     host.style.setProperty('--accent', cfg.popup_color);
+    unit = cfg.popup_unit === 'db' ? 'db' : 'percent';
     cancelAnimationFrame(anim);
     let ms = 0;
     if (s.fade && s.fade.ms > 0) {

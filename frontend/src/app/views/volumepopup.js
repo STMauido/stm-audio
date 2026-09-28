@@ -3,7 +3,7 @@
   // Seçimler /api/settings/volume'a kaydedilir; ortak gösterge (#vol-overlay) anında uygular.
   const screenEl = $('screen');
   const stage = __VIEW.querySelector('.popup-stage');
-  let cfg = { popup_enabled: true, popup_shape: 'bar', popup_color: '#F2A65A', popup_timeout_ms: 1800, fade_in_ms: 1500 };
+  let cfg = { popup_enabled: true, popup_shape: 'bar', popup_color: '#F2A65A', popup_timeout_ms: 1800, fade_in_ms: 1500, popup_unit: 'percent' };
   let volume = { volume: 20, muted: false };
   let hideTimer = null;
 
@@ -15,6 +15,8 @@
     markActive('.color-swatch', 'color', cfg.popup_color);
     markActive('.opt-chip[data-fade]', 'fade', cfg.fade_in_ms);
     markActive('.opt-chip[data-enabled]', 'enabled', cfg.popup_enabled ? 1 : 0);
+    markActive('.opt-chip[data-unit]', 'unit', cfg.popup_unit || 'percent');
+    if (window.VolumeHUD) VolumeHUD.setUnit(cfg.popup_unit);
     screenEl.style.setProperty('--accent', cfg.popup_color);
   }
   function preview() {
@@ -41,6 +43,7 @@
   __VIEW.querySelectorAll('.shape-chip').forEach(c => c.addEventListener('click', () => update({ popup_shape: c.dataset.shape })));
   __VIEW.querySelectorAll('.color-swatch').forEach(c => c.addEventListener('click', () => update({ popup_color: c.dataset.color })));
   __VIEW.querySelectorAll('.opt-chip[data-fade]').forEach(c => c.addEventListener('click', () => update({ fade_in_ms: parseInt(c.dataset.fade, 10) })));
+  __VIEW.querySelectorAll('.opt-chip[data-unit]').forEach(c => c.addEventListener('click', () => update({ popup_unit: c.dataset.unit })));
   __VIEW.querySelectorAll('.opt-chip[data-enabled]').forEach(c => c.addEventListener('click', () => update({ popup_enabled: c.dataset.enabled === '1' })));
 
   // Bu sayfa açıkken encoder/buton: önizleme burada gösterilir (ortak gösterge kendini gizler)

@@ -109,7 +109,7 @@
   .popup-bar .vb-icon { color: var(--text-2); flex: none; }
   .popup-bar .vb-track { position: relative; width: 220px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.14); }
   .popup-bar .vb-fill { position: absolute; inset: 0; width: 0%; border-radius: 999px; background: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
-  .popup-bar .vb-num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: var(--text-2); width: 32px; text-align: right; }
+  .popup-bar .vb-num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: var(--text-2); min-width: 32px; text-align: right; white-space: nowrap; }
 
   /* =========================================================
      POPUP — Ring / Dial (center)
@@ -283,6 +283,11 @@
       <button class="opt-chip" data-fade="600">Hızlı</button>
       <button class="opt-chip active" data-fade="1500">Normal</button>
       <button class="opt-chip" data-fade="3000">Yavaş</button>
+    </div>
+    <div class="dock-group">
+      <span class="dock-label">Birim</span>
+      <button class="opt-chip active" data-unit="percent">Yüzde</button>
+      <button class="opt-chip" data-unit="db">dB</button>
     </div>
     <div class="dock-group">
       <span class="dock-label">Gösterge</span>
