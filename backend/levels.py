@@ -30,6 +30,7 @@ N_BANDS = 64
 F_LO, F_HI = 40.0, 16000.0
 DB_FLOOR = -90.0
 ACTIVE_TIMEOUT = 6            # sn: ekran bu süre "açığım" demezse hesaplama durur
+RESYNC_GAP = 0.25             # sn: bu kadar veri gelmezse akış yeniden başlamış sayılır (kare hizası sıfırlanır)
 
 
 def ensure_fifo(path):
@@ -105,7 +106,13 @@ class Levels:
             return
         if not data:
             return                                      # yazan yok (EOF): yeni yazan gelince devam
-        self.last_data[kind] = time.monotonic()
+        now = time.monotonic()
+        if now - self.last_data[kind] > RESYNC_GAP:
+            # akış durup yeniden başladı (yayın koptu, duraklatıldı...): yazan taraf yeni akışı kare başından
+            # başlatır. Eski yarım karenin artığı başa eklenirse tüm örnekler 1-3 bayt kayar ve spektrum
+            # müzikle ilgisiz, "takılı" görünür (ses yerine gürültü ölçülür).
+            self._partial[kind] = b""
+        self.last_data[kind] = now
         data = self._partial[kind] + data
         cut = len(data) - len(data) % 4
         self._partial[kind] = data[cut:]
