@@ -748,10 +748,9 @@ HUD_JS = r"""
     return true;
   }
   let unit = 'percent';
-  const dbText = (pct) => {                       // cihaz ekranındakiyle aynı: MPD'nin DAC'a uyguladığı dB
-    if (pct <= 0) return '−∞';
-    const v = Math.max(-103.5, Math.ceil(60 * Math.log10(pct / 100) * 2) / 2);
-    return v === 0 ? '0' : '−' + String(Math.abs(v)).replace('.', ',');
+  const dbText = (pct) => {                       // cihaz ekranındakiyle aynı: %100 = 0 dB, %0 = −100 dB
+    const v = Math.round(pct) - 100;
+    return v === 0 ? '0' : '−' + Math.abs(v);
   };
   function render(pct, muted) {
     pct = Math.max(0, Math.min(100, pct || 0));

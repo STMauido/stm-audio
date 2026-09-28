@@ -14,12 +14,10 @@
   var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card' };
   var CARD_COUNT = 18;                     // kart: 18 hapçık
   var unit = 'percent';                    // gösterilen sayı: 'percent' ya da 'db' (Ayarlar > Ses Göstergesi > Birim)
-  // MPD'nin DAC'a uyguladığı ses: dB = 60·log10(yüzde/100), 0,5 dB adımlarla yukarı yuvarlanmış
-  // (ölçülen: %25 -> -36 dB, %31 -> -30,5 dB). 0 = sessiz.
+  // dB gösterimi yüzdeyle birebir: %100 = 0 dB, %50 = −50 dB, %0 = −100 dB (tam sayı; yalnız gösterim)
   function dbText(pct) {
-    if (pct <= 0) return '−∞';
-    var v = Math.max(-103.5, Math.ceil(60 * Math.log10(pct / 100) * 2) / 2);
-    return v === 0 ? '0' : '−' + Math.abs(v).toString().replace('.', ',');
+    var v = Math.round(pct) - 100;
+    return v === 0 ? '0' : '−' + Math.abs(v);
   }
   function numText(pct) { return unit === 'db' ? dbText(pct) : String(Math.round(pct)); }
   var RETRO_COUNT = 20;                    // retro: 20 hücre, her biri %5
