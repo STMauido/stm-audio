@@ -301,6 +301,18 @@ class MusicPlayer:
                 pass
         return await self.publish()
 
+    async def remove(self, pos, file):
+        """Şarkıyı çalma listesinden çıkar (dosyaya dokunulmaz; klasör yeniden seçilince geri gelir)."""
+        if not await self._queue_is_music():
+            raise MusicError("Çalma listesi boş", 404)
+        found = await self._mpd("playlistinfo", str(int(pos)))
+        if not found or found[0].get("file") != file:    # liste bu arada değişmiş: dosyadan yerini bul
+            found = await self._mpd("playlistfind", "file", file)
+            if not found:
+                raise MusicError("Şarkı listede yok", 404)
+        await self._mpd("deleteid", found[0]["id"])
+        return await self.publish()
+
     async def _queue_is_music(self):
         items = await self._mpd("playlistinfo", "0:1")
         return bool(items) and _local(items[0])

@@ -32,6 +32,7 @@
   const PAUSE = '<path d="M8 5h4v14H8zM13 5h4v14h-4z"/>';
   const PLAY = '<path d="M7 5l13 7-13 7z"/>';
   const FOLDER_ICON = '<svg class="fr-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+  const TRASH = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
   const HEART = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
 
   // kapak varsa tasarımdaki yer tutucu çizim gizlenir; uzun başlık tek satırda kayar (Marquee)
@@ -43,6 +44,14 @@
     '#view-music .info .album, #view-music .info .artist { white-space: nowrap; overflow: hidden; }' +
     '#view-music .queue-item .q-info { flex: 1; }' +
     '#view-music .queue-item .q-thumb { overflow: hidden; }' +
+    // sola kaydırınca Sil
+    '#view-music .q-swipe { position: relative; flex: none; border-radius: 10px; overflow: hidden; transition: height .22s ease; }' +
+    '#view-music .q-swipe .queue-item { position: relative; z-index: 1; touch-action: pan-y; }' +
+    '#view-music .q-del { position: absolute; top: 0; bottom: 0; right: 0; width: var(--del-w, 0px); border: none; border-radius: 10px;' +
+    '  background: #E5484D; color: #fff; font-size: 17px; font-weight: 600; font-family: inherit; display: none; flex-direction: column;' +
+    '  align-items: center; justify-content: center; gap: 4px; cursor: pointer; overflow: hidden; white-space: nowrap; }' +
+    '#view-music .q-swipe.swiping .q-del { display: flex; }' +
+    '#view-music .q-del:active { background: #C73A3F; }' +
     '#view-music .queue-item .q-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }' +
     // yazılar büyük: süreler, bilgi etiketleri, klasör düğmesi, sıradakiler listesi
     '#view-music .time-row { font-size: 20px; color: var(--text-2); margin-top: 4px; }' +
@@ -275,16 +284,18 @@
       shown++;
       if (shown > 600) return;             // çok büyük klasörde listeyi sınırla (arama ile daralt)
       const playing = s.pos === cur;
-      html.push('<div class="queue-item' + (playing ? ' playing' : '') + (s.favorite ? ' favorited' : '') + '" data-pos="' + s.pos + '">' +
+      html.push('<div class="q-swipe"><button class="q-del" aria-label="Listeden çıkar">' + TRASH + '<span>Sil</span></button>' +
+        '<div class="queue-item' + (playing ? ' playing' : '') + (s.favorite ? ' favorited' : '') + '" data-pos="' + s.pos + '" data-file="' + esc(s.file) + '">' +
         '<span class="q-index">' + (s.pos + 1) + '</span>' +
         '<div class="q-thumb"><img loading="lazy" alt="" src="/api/music/thumb?file=' + encodeURIComponent(s.file) + '" onerror="this.remove()"></div>' +
         '<div class="q-info"><span class="q-title">' + esc(s.title) + '</span><span class="q-artist">' + esc(s.artist || s.album) + '</span></div>' +
         (playing ? '<div class="eq-bars' + (st.state === 'play' ? '' : ' eq-paused') + '"><span></span><span></span><span></span><span></span><span></span></div>' : '') +
         '<span class="q-dur">' + fmt(s.duration) + '</span>' +
         '<button class="q-fav-btn' + (s.favorite ? ' favorited' : '') + '" aria-label="Favori" aria-pressed="' + !!s.favorite + '" data-file="' + esc(s.file) + '">' + HEART + '</button>' +
-        '</div>');
+        '</div></div>');
     });
-    queueList.querySelectorAll('.queue-item').forEach(el => el.remove());
+    openSwipe = null;
+    queueList.querySelectorAll('.q-swipe').forEach(el => el.remove());
     queueList.insertAdjacentHTML('afterbegin', html.join(''));
     queueEmpty.textContent = !queue.length ? 'Kuyruk boş — bir klasör seçin' : currentTab === 'favorites' ? 'Henüz favori yok' : 'Eşleşen şarkı yok';
     queueEmpty.style.display = shown ? 'none' : 'block';
@@ -296,11 +307,73 @@
     else renderQueue();
   }
   queueList.addEventListener('click', e => {
+    if (swipeClick) { swipeClick = false; e.stopPropagation(); return; }      // kaydırma bitti: dokunuş sayılmasın
+    const del = e.target.closest('.q-del');
+    if (del) { e.stopPropagation(); removeRow(del.parentNode); return; }
+    if (openSwipe) { closeSwipe(); return; }                                  // açık satır varken dokunuş önce onu kapatır
     const fav = e.target.closest('.q-fav-btn');
     if (fav) { e.stopPropagation(); setFavorite(fav.dataset.file, !fav.classList.contains('favorited')); return; }
     const item = e.target.closest('.queue-item');
     if (item) run(api('play', { pos: +item.dataset.pos }));
   });
+
+  // ---- sola kaydır -> Sil (iPhone gibi): düğme satırın arkasından çıkar; sonuna kadar çekilirse hemen siler.
+  // Sil yalnız çalma listesinden çıkarır, dosyaya dokunmaz.
+  const DEL_W = 132;                                   // açık durumda görünen Sil düğmesi genişliği
+  let openSwipe = null, drag = null, swipeClick = false;
+  function rowOf(wrap) { return wrap && wrap.querySelector('.queue-item'); }
+  function setX(wrap, x, anim) {
+    const row = rowOf(wrap);
+    row.style.transition = anim ? 'transform .22s ease' : 'none';
+    row.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    wrap.classList.toggle('swiping', x < 0);
+    wrap.style.setProperty('--del-w', Math.max(0, -x) + 'px');      // düğme yalnız açılan boşluğu doldurur
+  }
+  function closeSwipe() { if (openSwipe) { setX(openSwipe, 0, true); openSwipe = null; } }
+  function removeRow(wrap) {
+    const row = rowOf(wrap);
+    if (!row || wrap.classList.contains('removing')) return;
+    wrap.classList.add('removing');
+    setX(wrap, -wrap.offsetWidth, true);
+    wrap.style.height = wrap.offsetHeight + 'px';
+    requestAnimationFrame(() => { wrap.style.height = '0px'; });
+    openSwipe = null;
+    api('remove', { pos: +row.dataset.pos, file: row.dataset.file })
+      .then(s => { if (s && 'active' in s) { st = s; render(); } return loadQueue(); })
+      .catch(e => { toast(e.message); loadQueue(); });
+  }
+  queueList.addEventListener('pointerdown', e => {
+    const wrap = e.target.closest('.q-swipe');
+    if (!wrap || e.target.closest('.q-del') || wrap.classList.contains('removing')) return;
+    if (openSwipe && openSwipe !== wrap) closeSwipe();
+    drag = { wrap, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: openSwipe === wrap ? -DEL_W : 0, on: false, x: 0 };
+  });
+  queueList.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }   // dikey: liste kaysın
+      if (Math.abs(dx) < 12) return;
+      drag.on = true;
+      try { queueList.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
+    }
+    drag.x = Math.min(0, drag.base + dx);
+    setX(drag.wrap, drag.x, false);
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.on) return;
+    swipeClick = true; setTimeout(() => { swipeClick = false; }, 350);
+    const w = d.wrap.offsetWidth;
+    if (d.x < -w * 0.55) { removeRow(d.wrap); return; }                 // sonuna kadar çekildi: hemen sil
+    if (d.x < -DEL_W / 2) { setX(d.wrap, -DEL_W, true); openSwipe = d.wrap; }
+    else { setX(d.wrap, 0, true); if (openSwipe === d.wrap) openSwipe = null; }
+  }
+  queueList.addEventListener('pointerup', endDrag);
+  queueList.addEventListener('pointercancel', endDrag);
+  queueList.addEventListener('scroll', () => { if (openSwipe && !drag) closeSwipe(); }, { passive: true });
+
   searchInput.addEventListener('input', renderQueue);
   $('queueClearBtn').addEventListener('click', () => { searchInput.value = ''; renderQueue(); });
   const tabAll = $('tabAll'), tabFav = $('tabFavorites');

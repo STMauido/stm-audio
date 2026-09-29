@@ -331,6 +331,16 @@ async def music_seek(body: SeekBody):
     return await music.seek(body.seconds)
 
 
+class RemoveBody(BaseModel):
+    pos: int
+    file: str
+
+
+@app.post("/api/music/remove")                 # {option} yolundan önce olmalı
+async def music_remove(body: RemoveBody):
+    return await music.remove(body.pos, body.file)
+
+
 @app.post("/api/music/{option}")
 async def music_option(option: str, body: OptionBody):
     return await music.set_option(option, body.on)
