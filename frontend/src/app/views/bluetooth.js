@@ -71,7 +71,7 @@
 
   function emptyRow(text) {
     const e = document.createElement('div');
-    e.style.cssText = 'text-align:center;color:var(--text-4);font-size:14px;padding:18px 0;';
+    e.style.cssText = 'text-align:center;color:var(--text-4);font-size:17px;padding:22px 0;';
     e.textContent = text;
     return e;
   }
