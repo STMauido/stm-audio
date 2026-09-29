@@ -383,7 +383,7 @@
   '{a}, {n} {b} {n2}': '{a}, {n} {b} {n2}', '{a}, {n} {b}': '{a}, {n} {b}',
   'Kod ile eşleşen telefon ve bilgisayarlar. Kaldırılan cihaz hemen bağlantısını kaybeder; yeniden bağlanmak için cihaz ekranında yeni kod gerekir.': 'Phones and computers paired with a code. A removed device loses its connection immediately; it needs a new code from the device screen to reconnect.',
   '<b>Galeriden seç:</b> telefondaki bir resmi (ekran görüntüsü de olur) seç. <b>İnternet adresinden:</b> internette logoya uzun basıp "resim adresini kopyala" de, buraya yapıştır. Kare resim en iyi görünür; büyük resimler otomatik küçültülür. Logo yoksa adın baş harfleri gösterilir.': '<b>Choose from gallery:</b> pick an image on your phone (a screenshot works too). <b>From a web address:</b> long-press a logo on the web, choose "copy image address" and paste it here. Square images look best; large images are shrunk automatically. Without a logo the name\'s initials are shown.',
-  'Dinle': 'Listen',
+  'Dinle': 'Listen', 'Türkçe': 'Turkish', 'İngilizce': 'English',
   'Ara': 'Search', 'Yazın…': 'Type…', 'Uygulamadan çıkılsın mı?': 'Exit the app?',
   'Ana ekrana dönülecek ve çalan müzik duracak.': 'You will return to the home screen and the music will stop.',
 };

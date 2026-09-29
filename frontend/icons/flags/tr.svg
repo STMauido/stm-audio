@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 48 48">
+  <path fill="#E30A17" d="M2,11.449c14.667-5.02,29.333,5.02,44,0c0,8.367,0,16.734,0,25.102c-14.667,5.02-29.333-5.02-44,0C2,28.184,2,19.816,2,11.449z" />
+  <path fill="#FFF" d="M23.803,27.319c-1.181,1.558-3.264,2.353-5.636,2.028c-3.682-0.528-6.667-3.337-6.667-6.796c0-3.47,2.985-6.282,6.667-5.755c2.372,0.322,4.455,1.862,5.636,3.817c-0.976-1.189-2.393-2.08-3.969-2.321c-2.946-0.464-5.333,1.607-5.333,4.385c0,2.769,2.388,5.191,5.333,5.656C21.41,28.576,22.826,28.177,23.803,27.319z" />
+  <path fill="#FFF" d="M28.051,24.67c0.474-0.542,0.949-1.087,1.423-1.636c-0.768,0.128-1.536,0.246-2.303,0.357c-0.475-0.691-0.949-1.384-1.423-2.078c0,0.76,0,1.52,0,2.28c-0.768,0.106-1.536,0.209-2.303,0.312c0.768,0.366,1.535,0.733,2.303,1.097c0,0.76,0,1.52,0,2.28c0.474-0.535,0.949-1.071,1.423-1.61c0.768,0.358,1.536,0.71,2.303,1.052C29,26.042,28.525,25.357,28.051,24.67z" />
+  <linearGradient id="rogKPi~y8F~_8DGGGGXRMa" x1="2" x2="46" y1="26" y2="26" gradientTransform="matrix(1 0 0 -1 0 50)" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff" stop-opacity="0" />
+    <stop offset=".263" stop-color="#fff" stop-opacity=".3" />
+    <stop offset=".432" stop-color="#fff" stop-opacity=".032" />
+    <stop offset=".452" stop-color="#fff" stop-opacity="0" />
+    <stop offset=".587" stop-color="#fff" stop-opacity="0" />
+    <stop offset=".79" stop-color="#fff" stop-opacity=".27" />
+    <stop offset=".996" stop-color="#fff" stop-opacity="0" />
+  </linearGradient>
+  <path fill="url(#rogKPi~y8F~_8DGGGGXRMa)" d="M2,11.449c14.667-5.02,29.333,5.02,44,0c0,8.367,0,16.734,0,25.102c-14.667,5.02-29.333-5.02-44,0C2,28.184,2,19.816,2,11.449z" opacity=".7" />
+  <linearGradient id="rogKPi~y8F~_8DGGGGXRMb" x1="2" x2="46" y1="26" y2="26" gradientTransform="matrix(1 0 0 -1 0 50)" gradientUnits="userSpaceOnUse">
+    <stop offset=".004" stop-opacity=".72" />
+    <stop offset=".009" stop-color="#000102" stop-opacity=".702" />
+    <stop offset=".075" stop-color="#000615" stop-opacity=".477" />
+    <stop offset=".144" stop-color="#000a20" stop-opacity=".245" />
+    <stop offset=".216" stop-color="#000b24" stop-opacity="0" />
+    <stop offset=".377" stop-color="#000b24" stop-opacity=".018" />
+    <stop offset=".483" stop-color="#00030a" stop-opacity=".27" />
+    <stop offset=".547" stop-opacity=".42" />
+    <stop offset=".61" stop-color="#000206" stop-opacity=".29" />
+    <stop offset=".697" stop-color="#000718" stop-opacity=".113" />
+    <stop offset=".743" stop-color="#000b24" stop-opacity=".018" />
+    <stop offset=".83" stop-color="#000b24" stop-opacity=".018" />
+    <stop offset=".895" stop-color="#00081a" stop-opacity=".247" />
+    <stop offset="1" stop-opacity=".62" />
+  </linearGradient>
+  <path fill="url(#rogKPi~y8F~_8DGGGGXRMb)" d="M2,11.449c14.667-5.02,29.333,5.02,44,0c0,8.367,0,16.734,0,25.102c-14.667,5.02-29.333-5.02-44,0C2,28.184,2,19.816,2,11.449z" opacity=".83" />
+</svg>

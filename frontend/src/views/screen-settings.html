@@ -151,7 +151,7 @@
   .t-chip:hover { color: var(--text-2); }
   .lang-row { gap: 14px; margin-top: 6px; }
   .lang-chip { display: inline-flex; align-items: center; gap: 14px; min-width: 240px; padding: 18px 26px; font-size: 22px; }
-  .lang-code { font: 600 15px 'IBM Plex Mono', monospace; padding: 4px 8px; border-radius: 8px; border: 1px solid currentColor; opacity: .7; }
+  .lang-flag { width: 44px; height: 44px; flex: none; }
   .t-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 
   .theme-row { display: flex; gap: 10px; }
@@ -400,9 +400,9 @@
       <div class="card">
         <div class="card-title">Dil</div>
         <div class="card-note">Cihaz ekranında ve telefon sayfasında kullanılacak dil.</div>
-        <div class="chip-row lang-row no-i18n" id="langChips">
-          <button class="t-chip lang-chip" data-val="tr"><span class="lang-code">TR</span>Türkçe</button>
-          <button class="t-chip lang-chip" data-val="en"><span class="lang-code">EN</span>English</button>
+        <div class="chip-row lang-row" id="langChips">
+          <button class="t-chip lang-chip" data-val="tr"><img class="lang-flag" src="icons/flags/tr.svg" alt=""><span>Türkçe</span></button>
+          <button class="t-chip lang-chip" data-val="en"><img class="lang-flag" src="icons/flags/en.svg" alt=""><span>İngilizce</span></button>
         </div>
       </div>
     </div>
