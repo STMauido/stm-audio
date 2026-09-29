@@ -23,7 +23,7 @@
   '{n} px': '{n} px', 'boş': 'empty', 'boşluk': 'space', 'Ayarla': 'Set', 'Uygula': 'Apply',
 
   // ------------------------------------------------------------ ana ekran / durum çubuğu
-  'Web Radyo': 'Web Radio', 'WEB RADYO': 'WEB RADIO', 'MP3 Çalar': 'MP3 Player', 'FM Radyo': 'FM Radio',
+  'Web Radyo': 'Web Radio', 'WEB RADYO': 'WEB RADIO', 'Müzik Çalar': 'Music Player', 'Müzik çalar': 'Music player', 'FM Radyo': 'FM Radio',
   'Radyo': 'Radio', 'Müzik': 'Music', 'Video': 'Video', 'Bluetooth Müzik': 'Bluetooth Music', 'Uygulamalar': 'Apps',
   'Web Uygulamaları': 'Web Apps', 'Sistem': 'System', 'Bluetooth ·': 'Bluetooth ·', 'Wi-Fi Kapalı': 'Wi-Fi Off',
   'Wi-Fi kapalı': 'Wi-Fi off', 'Kablolu': 'Wired', 'Kablolu Bağlantı': 'Wired Connection', 'Kablolu bağlantı': 'Wired connection',

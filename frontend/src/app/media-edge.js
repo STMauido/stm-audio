@@ -1,5 +1,5 @@
 /* Ana sayfada sağ kenar: bir şey çalarken ince, şeffafa yakın, nabız gibi parlayan şerit.
-   Sağ kenardan sola kaydırınca çalan medyanın sayfası açılır (telefon -> Bluetooth, MP3 -> MP3 Çalar,
+   Sağ kenardan sola kaydırınca çalan medyanın sayfası açılır (telefon -> Bluetooth, MP3 -> Müzik Çalar,
    radyo -> Web Radyo). Ekranın ortasından sola kaydırmak eskisi gibi spektrumu açar (app/viz.js). */
 (function () {
   var home = document.getElementById('view-home');

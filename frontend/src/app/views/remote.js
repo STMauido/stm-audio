@@ -70,7 +70,7 @@
   const NAMES = {
     power: 'Güç', playpause: 'Oynat / Duraklat', next: 'Sonraki', prev: 'Önceki', up: 'Yukarı', down: 'Aşağı', left: 'Sol',
     right: 'Sağ', ok: 'Tamam / Seç', list: 'Liste', favorites: 'Favoriler', search: 'Arama', home: 'Ana Sayfa', back: 'Geri', chup: 'Kanal +', chdown: 'Kanal −', volup: 'Ses +',
-    voldown: 'Ses −', mute: 'Sessiz', sleep: 'Uyku', webradio: 'Web Radyo', fmradio: 'FM Radyo', mp3: 'MP3 Çalar', bluetooth: 'Bluetooth',
+    voldown: 'Ses −', mute: 'Sessiz', sleep: 'Uyku', webradio: 'Web Radyo', fmradio: 'FM Radyo', mp3: 'Müzik Çalar', bluetooth: 'Bluetooth',
     youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify',
   };
   let functions = [];

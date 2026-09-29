@@ -79,7 +79,7 @@
     var L = window.Live && Live.last || {}, b = L.bt, m = L.music, r = L.radio, a = L.app;
     if (a && a.active) return a.name || 'Uygulama';
     if (b && b.streaming) return (b.now && b.now.device) || 'Bluetooth';
-    if (m && m.active && m.state === 'play') return 'MP3 Çalar';
+    if (m && m.active && m.state === 'play') return 'Müzik Çalar';
     if (r && r.desired) return r.station ? r.station.name : 'Web Radyo';
     return null;                                   // çalan bir şey yok
   }

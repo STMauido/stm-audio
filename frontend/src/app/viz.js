@@ -498,7 +498,7 @@
   document.addEventListener('mousedown', function (e) { swipeStart(e.clientX, e.clientY, e.target); }, true);
   document.addEventListener('mouseup', function (e) { swipeEnd(e.clientX, e.clientY); }, true);
 
-  // kendiliğinden açılma sadece bu sayfalarda: ana ekran, web radyo, MP3 çalar, Bluetooth müzik
+  // kendiliğinden açılma sadece bu sayfalarda: ana ekran, web radyo, Müzik çalar, Bluetooth müzik
   // (ayar menülerinde, videoda, bekleme ekranında açılmaz)
   var AUTO_VIEWS = ['view-home', 'view-webradio', 'view-music', 'view-btmedia'];
   function blockedView() {
