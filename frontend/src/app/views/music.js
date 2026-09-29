@@ -301,7 +301,7 @@
         '</div></div>');
     });
     openSwipe = null;
-    queueList.querySelectorAll('.q-swipe').forEach(el => el.remove());
+    queueList.querySelectorAll('.q-swipe, .queue-item').forEach(el => el.remove());   // tasarımdaki örnek satırlar da
     queueList.insertAdjacentHTML('afterbegin', html.join(''));
     queueEmpty.textContent = !queue.length ? 'Kuyruk boş — bir klasör seçin' : currentTab === 'favorites' ? 'Henüz favori yok' : 'Eşleşen şarkı yok';
     queueEmpty.style.display = shown ? 'none' : 'block';
