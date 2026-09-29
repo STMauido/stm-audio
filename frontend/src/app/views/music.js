@@ -60,12 +60,12 @@
     '#view-music .queue-item .q-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }' +
     // yazılar büyük: süreler, bilgi etiketleri, klasör düğmesi, sıradakiler listesi
     '#view-music .time-row { font-size: 20px; color: var(--text-2); margin-top: 4px; }' +
-    '#view-music .progress-top span { font-size: 16px !important; color: var(--text-3) !important; }' +
+    '#view-music .progress-top span { font-size: 20px !important; color: var(--text-2) !important; }' +
     '#view-music .track { height: 8px; }' +
     '#view-music .album { font-size: 24px; }' +
     '#view-music .artist { font-size: 20px; }' +
     '#view-music .eyebrow { font-size: 15px; }' +
-    '#view-music .chip { font-size: 15px; padding: 8px 16px; }' +
+    '#view-music .chip { font-size: 18px; padding: 10px 20px; }' +
     '#view-music .folder-select { padding-top: 10px; padding-bottom: 10px; }' +
     '#view-music .folder-select .fs-name { font-size: 17px; }' +
     '#view-music .folder-select .fs-count { font-size: 14px; color: var(--text-3); }' +
