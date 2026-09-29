@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>AUX Girişi</title>
+<style>
+  :root {
+    --accent: #F2A65A;
+    --aux: #9AA3B5;
+    --good: #3FC58A;
+    --clip: #FF4D4F;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px; height: 720px; flex: none; overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex; flex-direction: column; padding: 26px 44px 24px;
+  }
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 22% 24%, rgba(154,163,181,.22), transparent 42%),
+      radial-gradient(circle at 80% 78%, rgba(242,166,90,.14), transparent 48%),
+      linear-gradient(160deg, #16181d 0%, #121216 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2); transform: scale(1.1); z-index: 0;
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.55); z-index: 0; }
+
+  .home-btn {
+    width: 56px; height: 56px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex: none;
+  }
+  .home-btn:active { transform: scale(0.9); background: rgba(255,255,255,.14); }
+  .header { position: absolute; top: 22px; left: 24px; right: 44px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+  .h-title { margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-sub { font-size: 16px; color: var(--text-3); }
+
+  /* AUX 1 / AUX 2 seçici */
+  .input-seg { display: flex; padding: 4px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--border); gap: 4px; }
+  .input-seg button {
+    min-width: 150px; height: 52px; padding: 0 18px; border: none; border-radius: 12px; background: transparent; color: var(--text-3);
+    font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .input-seg button .n { font: 600 14px 'IBM Plex Mono', monospace; padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.08); }
+  .input-seg button.active { background: var(--text); color: var(--bg); font-weight: 600; }
+  .input-seg button.active .n { background: rgba(0,0,0,.12); }
+
+  .layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 22px; min-height: 0; margin-top: 92px; }
+  .card {
+    background: rgba(19,19,22,.82); border: 1px solid var(--border); border-radius: 20px;
+    padding: 24px 26px; display: flex; flex-direction: column; min-height: 0;
+  }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px; }
+
+  /* sol: cihaz */
+  .device-card { width: 340px; flex: none; align-items: center; text-align: center; gap: 14px; }
+  .dev-badge {
+    width: 170px; height: 170px; border-radius: 42px; margin-top: 10px; flex: none;
+    background: linear-gradient(155deg, #6b6f7a 0%, #3a3d46 100%); box-shadow: 0 16px 36px rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .dev-badge svg { width: 72%; height: 72%; }
+  .dev-num {
+    position: absolute; top: -10px; right: -10px; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 20px;
+    background: var(--accent); color: #1a1206; font: 700 21px 'IBM Plex Mono', monospace; display: flex; align-items: center; justify-content: center;
+  }
+  .dev-name { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 30px; margin-top: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-kind { font-size: 16px; color: var(--text-3); margin-top: -8px; }
+  .sig-pill {
+    display: inline-flex; align-items: center; gap: 10px; padding: 9px 18px; border-radius: 999px; font-size: 16px;
+    background: rgba(255,255,255,.06); color: var(--text-3); border: 1px solid rgba(255,255,255,.08);
+  }
+  .sig-pill .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--text-4); }
+  .sig-pill.on { color: var(--good); background: rgba(63,197,138,.12); border-color: rgba(63,197,138,.3); }
+  .sig-pill.on .dot { background: var(--good); box-shadow: 0 0 10px var(--good); }
+  .sig-pill.wait { color: var(--accent); background: rgba(242,166,90,.1); border-color: rgba(242,166,90,.25); }
+  .sig-pill.wait .dot { background: var(--accent); }
+  .edit-btn {
+    margin-top: auto; width: 100%; height: 56px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text-2); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .edit-btn:active { background: #1F1F24; }
+
+  /* sağ */
+  .right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+
+  /* seviye göstergesi */
+  .vu-card { gap: 16px; padding: 20px 26px 18px; }
+  .vu-head { display: flex; align-items: center; gap: 14px; }
+  .vu-head .card-title { flex: 1; }
+  .clip-led {
+    display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font: 600 14px 'IBM Plex Mono', monospace;
+    color: var(--text-4); border: 1px solid rgba(255,255,255,.08); letter-spacing: .08em;
+  }
+  .clip-led .dot { width: 10px; height: 10px; border-radius: 50%; background: #3a2a2a; }
+  .clip-led.on { color: var(--clip); border-color: rgba(255,77,79,.4); }
+  .clip-led.on .dot { background: var(--clip); box-shadow: 0 0 12px var(--clip); }
+  .demo-chip {
+    padding: 6px 14px; border-radius: 999px; border: 1px dashed rgba(255,255,255,.2); background: transparent; color: var(--text-3);
+    font-size: 14px; cursor: pointer;
+  }
+  .demo-chip.on { border-style: solid; border-color: var(--accent); color: var(--accent); }
+  .meter { display: flex; align-items: center; gap: 16px; }
+  .meter .ch { width: 22px; font: 600 20px 'IBM Plex Mono', monospace; color: var(--text-2); }
+  .meter .track {
+    flex: 1; height: 44px; border-radius: 8px; position: relative; overflow: hidden;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 10px, transparent 10px 13px);
+  }
+  .meter .fill {
+    position: absolute; inset: 0; width: 0%;
+    background: linear-gradient(90deg, #3FC58A 0%, #3FC58A 62%, #E8D25A 80%, #F2A65A 90%, #FF4D4F 100%);
+    background-size: 100% 100%;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+            mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+  }
+  .meter .fill-bg {
+    position: absolute; inset: 0; clip-path: inset(0 100% 0 0);
+    background: linear-gradient(90deg, #3FC58A 0%, #3FC58A 62%, #E8D25A 80%, #F2A65A 90%, #FF4D4F 100%);
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+            mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+  }
+  .meter .peak { position: absolute; top: 0; bottom: 0; width: 4px; left: 0; background: #fff; opacity: 0; border-radius: 2px; }
+  .meter .db { width: 118px; white-space: nowrap; text-align: right; font: 500 19px 'IBM Plex Mono', monospace; color: var(--text-2); }
+  .scale { display: flex; justify-content: space-between; margin: -4px 134px 0 38px; font: 13px 'IBM Plex Mono', monospace; color: var(--text-4); position: relative; height: 16px; }
+  .scale span { position: absolute; transform: translateX(-50%); }
+
+  /* ayarlar */
+  .ctl-card { flex: 1; gap: 0; padding: 12px 26px 18px; }
+  .ctl-row { display: flex; align-items: center; gap: 18px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .ctl-row:last-child { border-bottom: none; }
+  .ctl-label { width: 290px; flex: none; white-space: nowrap; display: flex; flex-direction: column; gap: 2px; }
+  .ctl-name { font-size: 18px; }
+  .ctl-desc { font-size: 14px; color: var(--text-3); }
+  .ctl-val { width: 110px; text-align: right; font: 500 18px 'IBM Plex Mono', monospace; color: var(--accent); flex: none; }
+  input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 8px; border-radius: 4px; background: var(--border); outline: none; margin: 0; }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 2px 8px rgba(0,0,0,.5); cursor: pointer;
+  }
+  input[type=range]:disabled { opacity: .35; }
+  .switch { position: relative; width: 58px; height: 34px; flex: none; margin-left: auto; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch .track { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: background .15s ease; }
+  .switch .thumb { position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--text-3); transition: transform .15s ease, background .15s ease; }
+  .switch input:checked ~ .track { background: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+  .switch input:checked ~ .thumb { transform: translateX(24px); background: var(--accent); }
+  .shortcuts { display: flex; gap: 12px; margin-top: auto; padding-top: 8px; }
+  .sc-btn {
+    flex: 1; height: 56px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-2);
+    font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .sc-btn:active { background: #1F1F24; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title" id="title">TV</h1>
+      <span class="h-sub" id="sub">AUX 1 · Hat girişi</span>
+    </div>
+    <div class="input-seg" id="inputSeg">
+      <button data-n="1" class="active"><span class="n">1</span><span class="nm no-i18n">TV</span></button>
+      <button data-n="2"><span class="n">2</span><span class="nm no-i18n">AUX 2</span></button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="card device-card">
+      <div class="dev-badge" id="devBadge"><span class="dev-num" id="devNum">1</span></div>
+      <div class="dev-name no-i18n" id="devName">TV</div>
+      <div class="dev-kind" id="devKind">AUX 1 · Hat girişi</div>
+      <div class="sig-pill wait" id="sigPill"><span class="dot"></span><span id="sigText">Ses kartı bekleniyor</span></div>
+      <button class="edit-btn" id="editBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        Ad / ikon değiştir
+      </button>
+    </div>
+
+    <div class="right">
+      <div class="card vu-card">
+        <div class="vu-head">
+          <div class="card-title">Giriş Seviyesi</div>
+          <button class="demo-chip" id="demoBtn">Demo</button>
+          <div class="clip-led" id="clipLed"><span class="dot"></span>CLIP</div>
+        </div>
+        <div class="meter" data-ch="0"><span class="ch">L</span><div class="track"><div class="fill-bg"></div><div class="peak"></div></div><span class="db">−∞ dB</span></div>
+        <div class="meter" data-ch="1"><span class="ch">R</span><div class="track"><div class="fill-bg"></div><div class="peak"></div></div><span class="db">−∞ dB</span></div>
+        <div class="scale" id="scale"></div>
+      </div>
+
+      <div class="card ctl-card">
+        <div class="ctl-row">
+          <div class="ctl-label"><span class="ctl-name">Giriş Kazancı</span><span class="ctl-desc">Kaynağın sesi kısık ya da yüksekse</span></div>
+          <input type="range" id="gain" min="-12" max="24" step="0.5" value="0">
+          <span class="ctl-val" id="gainVal">0,0 dB</span>
+        </div>
+        <div class="ctl-row">
+          <div class="ctl-label"><span class="ctl-name">Otomatik Kazanç</span><span class="ctl-desc">Seviyeyi kendiliğinden dengeler (AGC)</span></div>
+          <label class="switch"><input type="checkbox" id="agc"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="ctl-row">
+          <div class="ctl-label"><span class="ctl-name">Denge</span><span class="ctl-desc">Sol / sağ kanal</span></div>
+          <input type="range" id="balance" min="-10" max="10" step="1" value="0">
+          <span class="ctl-val" id="balVal">Orta</span>
+        </div>
+        <div class="shortcuts">
+          <button class="sc-btn" id="eqBtn">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            Ekolayzır
+          </button>
+          <button class="sc-btn" id="vizBtn">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V14M9 20V8M14 20V11M19 20V4"/></svg>
+            Spektrum
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  // tasarım önizlemesi: gerçek mantık app/views/aux.js
+</script>
+</body>
+</html>

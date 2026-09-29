@@ -553,6 +553,17 @@ async def _release_volume(vol):
     hub.publish("storage_eject", {"volume": vol})       # ekran: o birimden oynayan video durur
 
 
+@app.get("/api/aux/status")
+def aux_status():
+    """AUX girişleri: ses kartı (TLV320AIC3104 ADC) takılı mı, girişlerde sinyal var mı (kart gelince doldurulacak)."""
+    try:
+        cards = Path("/proc/asound/cards").read_text().lower()
+    except OSError:
+        cards = ""
+    present = "aic3" in cards or "tlv320" in cards
+    return {"present": present, "signal": [False, False]}
+
+
 @app.get("/api/storage/browse")
 def storage_browse(root: str, path: str = ""):
     return browse_dir(root, path)

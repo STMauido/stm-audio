@@ -48,6 +48,7 @@ VIEWS = [
     ("volumepopup", "volume-popup.html"),
     ("remote", "remote-page.html"),
     ("keyboard", "keyboard-settings.html"),
+    ("aux", "aux-page.html"),
 ]
 FILE_TO_VIEW = {f: v for v, f in VIEWS}
 

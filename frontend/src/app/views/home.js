@@ -78,7 +78,7 @@
     '  display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,.4); }' +
     '#view-home .app-tile .label { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     // AUX ad değiştirme penceresi
-    '#aux-dlg { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px;' +
+    '#aux-dlg { position: absolute; inset: 0; z-index: 900; color: #F5F4F1; font-family: \'IBM Plex Sans\', system-ui, sans-serif; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px;' +
     '  background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .2s ease; }' +
     '#aux-dlg.open { opacity: 1; pointer-events: auto; }' +
     '#aux-dlg .ad-card { width: 1200px; padding: 20px 26px 20px; border-radius: 22px; background: #16161A; border: 1px solid rgba(255,255,255,.12);' +
@@ -86,7 +86,7 @@
     '#aux-dlg .ad-top { display: flex; align-items: center; gap: 20px; }' +
     '#aux-dlg .ad-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }' +
     '#aux-dlg .ad-title { font: 600 25px "Space Grotesk", sans-serif; }' +
-    '#aux-dlg .ad-sub { font-size: 16px; color: var(--text-3); }' +
+    '#aux-dlg .ad-sub { font-size: 16px; color: #8C8C93; }' +
     '#aux-dlg .ad-mid { display: flex; align-items: center; gap: 16px; }' +
     '#aux-dlg input { flex: 1; min-width: 0; height: 64px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: #0E0E11; color: #fff;' +
     '  font: 22px "IBM Plex Sans", sans-serif; padding: 0 18px; outline: none; }' +
@@ -162,7 +162,7 @@
     '<div class="ad-mid"><input type="text" maxlength="20" autocomplete="off" placeholder="ör. TV">' +
     '<div class="ad-icons">' + Object.keys(AUX_ICONS).map(k => '<button class="ad-icon" data-icon="' + k + '"></button>').join('') + '</div></div>' +
     '<div class="ad-chips">' + AUX_SUGGEST.map(x => '<button class="ad-chip" data-tr="' + x + '">' + x + '</button>').join('') + '</div></div>';
-  (__VIEW.querySelector('.screen') || __VIEW).appendChild(auxDlg);
+  document.body.appendChild(auxDlg);                 // her sayfanın üstünde açılabilsin (AUX sayfası da kullanır)
   const auxInput = auxDlg.querySelector('input');
   let auxEditing = 0, pickIcon = 'aux';
   function renderIconPick() {
@@ -200,6 +200,7 @@
       auxInput.focus();
     }
   });
+  window.AuxDlg = { open: openAuxDlg };
   auxInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveAux(auxInput.value, pickIcon); });
 
   [1, 2].forEach(n => {
@@ -211,8 +212,7 @@
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => t.addEventListener(ev, cancel));
     t.addEventListener('click', e => {
       if (long) { e.preventDefault(); long = false; return; }            // uzun basış: tıklama sayılmasın
-      // giriş donanımı (ADC kartı) henüz yok: dokununca bilgi ver
-      if (window.showToast) window.showToast(T('{a}: AUX girişi yakında (ses kartı bekleniyor)', { a: auxName(n) }));
+      if (window.AuxPage) AuxPage.open(n);
     });
   });
 
