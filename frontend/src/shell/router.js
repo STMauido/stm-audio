@@ -1,5 +1,7 @@
   // ---------- kiosk modu (Pi ekranı: http://localhost:8000/?kiosk=1) ----------
   if (/[?&]kiosk=1\b/.test(location.search)) document.documentElement.classList.add('kiosk');
+  // uzun basınca tarayıcı menüsü (kopyala / yapıştır / incele) açılmasın; seçimi base.css kapatır
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);
 
   // ---------- SPA router ----------
   window.__viewShowCallbacks = {};

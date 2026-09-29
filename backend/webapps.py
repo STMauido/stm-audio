@@ -716,6 +716,21 @@ WEBAPP_EN = {
 }
 
 
+# uygulama sayfalarında uzun basınca yazı seçilmesin, tarayıcı menüsü açılmasın (yazı kutuları hariç)
+NO_SELECT_JS = r"""
+(() => {
+  document.addEventListener('contextmenu', e => e.preventDefault(), true);
+  const add = () => {
+    const s = document.createElement('style');
+    s.textContent = 'body *:not(input):not(textarea):not([contenteditable="true"]) { -webkit-user-select: none !important;' +
+      ' user-select: none !important; -webkit-touch-callout: none !important; }';
+    (document.head || document.documentElement).appendChild(s);
+  };
+  if (document.documentElement) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+"""
+
+
 def _i18n_js():
     lang = settings_store.get("general").get("language", "tr")
     table = WEBAPP_EN if lang == "en" else {}
@@ -1067,7 +1082,7 @@ class WebApps:
                 await self._cdp("Page.enable")
                 await self._cdp("Page.setBypassCSP", {"enabled": True})     # eklentimiz sayfa kurallarına takılmasın
                 app = APPS.get(self.current) or {}
-                page_js = (_i18n_js() + ("window.__mediahubSwipe = true;\n" if app.get("remote") else "")
+                page_js = (_i18n_js() + NO_SELECT_JS + ("window.__mediahubSwipe = true;\n" if app.get("remote") else "")
                            + (f"window.__mediahubBtnOffset = {app['btn_offset']};\n" if app.get("btn_offset") else "")
                            + (f"window.__mediahubBtnTop = {app['btn_top']};\n" if app.get("btn_top") is not None else "")
                            + (_keyboard_js() if app.get("search") else "") + (_field_keyboard_js() if app.get("keyboard") else "")

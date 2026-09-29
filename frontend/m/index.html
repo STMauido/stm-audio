@@ -17,6 +17,9 @@
   Sekmeler: Çalıyor · Radyo (istasyon ekle / düzenle / sil, logo, sürükle-bırak sıralama) · Müzik · Bluetooth.
 -->
 <style>
+  /* uzun basınca yazı seçilmesin / kopyala balonu çıkmasın (yazı kutuları hariç) */
+  body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
   :root {
     --bg: #0d0d10; --panel: #17171b; --panel-2: #1f1f25; --border: rgba(255,255,255,.09);
     --text: #f4f4f6; --text-2: #b9b9c2; --text-3: #7d7d88;

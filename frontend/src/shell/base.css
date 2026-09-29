@@ -19,6 +19,9 @@
   .view.active { opacity: 1; pointer-events: auto; transform: scale(1); z-index: 2; }
   /* kiosk modunda (?kiosk=1) fare imlecini gizle - dokunmatik ekran */
   html.kiosk, html.kiosk * { cursor: none !important; }
+  /* dokunmatik ekran: uzun basınca yazı seçilmesin, "kopyala" balonu çıkmasın; yazı kutuları hariç */
+  html, body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 
   /* ---------- Pi performans ayarları (tasarım dosyalarına dokunmadan) ----------
      1) Büyük bulanık arka plan kendi katmanında: blur bir kez hesaplanır, her karede değil.
