@@ -78,25 +78,29 @@
     '  display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,.4); }' +
     '#view-home .app-tile .label { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     // AUX ad değiştirme penceresi
-    '#aux-dlg { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding-top: 70px;' +
+    '#aux-dlg { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px;' +
     '  background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .2s ease; }' +
     '#aux-dlg.open { opacity: 1; pointer-events: auto; }' +
-    '#aux-dlg .ad-card { width: 560px; padding: 28px 30px 24px; border-radius: 24px; background: #16161A; border: 1px solid rgba(255,255,255,.12);' +
-    '  box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 16px; }' +
+    '#aux-dlg .ad-card { width: 1200px; padding: 20px 26px 20px; border-radius: 22px; background: #16161A; border: 1px solid rgba(255,255,255,.12);' +
+    '  box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 14px; }' +
+    '#aux-dlg .ad-top { display: flex; align-items: center; gap: 20px; }' +
+    '#aux-dlg .ad-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }' +
     '#aux-dlg .ad-title { font: 600 25px "Space Grotesk", sans-serif; }' +
-    '#aux-dlg .ad-sub { font-size: 16px; color: var(--text-3); margin-top: -8px; }' +
-    '#aux-dlg input { height: 60px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: #0E0E11; color: #fff;' +
+    '#aux-dlg .ad-sub { font-size: 16px; color: var(--text-3); }' +
+    '#aux-dlg .ad-mid { display: flex; align-items: center; gap: 16px; }' +
+    '#aux-dlg input { flex: 1; min-width: 0; height: 64px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: #0E0E11; color: #fff;' +
     '  font: 22px "IBM Plex Sans", sans-serif; padding: 0 18px; outline: none; }' +
     '#aux-dlg input:focus { border-color: #F2A65A; }' +
-    '#aux-dlg .ad-chips { display: flex; gap: 10px; flex-wrap: wrap; }' +
-    '#aux-dlg .ad-icons { display: flex; gap: 12px; }' +
-    '#aux-dlg .ad-icon { width: 76px; height: 76px; border-radius: 18px; border: 2px solid rgba(255,255,255,.12);' +
+    '#aux-dlg .ad-chips { display: flex; gap: 10px; flex-wrap: nowrap; }' +
+    '#aux-dlg .ad-icons { display: flex; gap: 12px; flex: none; }' +
+    '#aux-dlg .ad-icon { width: 64px; height: 64px; border-radius: 16px; border: 2px solid rgba(255,255,255,.12);' +
     '  background: linear-gradient(155deg, #6b6f7a 0%, #3a3d46 100%); display: flex; align-items: center; justify-content: center; padding: 0; }' +
     '#aux-dlg .ad-icon svg { width: 70%; height: 70%; }' +
     '#aux-dlg .ad-icon.on { border-color: #F2A65A; box-shadow: 0 0 0 3px rgba(242,166,90,.35); }' +
-    '#aux-dlg .ad-chip { padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #ddd; font-size: 17px; font-family: inherit; }' +
-    '#aux-dlg .ad-btns { display: flex; gap: 12px; margin-top: 4px; }' +
-    '#aux-dlg .ad-btns button { flex: 1; height: 58px; border-radius: 14px; font: 600 18px "IBM Plex Sans", sans-serif; border: 1px solid rgba(255,255,255,.14);' +
+    '#aux-dlg .ad-chip { padding: 10px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #ddd;' +
+    '  font-size: 17px; font-family: inherit; white-space: nowrap; }' +
+    '#aux-dlg .ad-btns { display: flex; gap: 12px; flex: none; }' +
+    '#aux-dlg .ad-btns button { width: 150px; height: 56px; border-radius: 14px; font: 600 18px "IBM Plex Sans", sans-serif; border: 1px solid rgba(255,255,255,.14);' +
     '  background: #26262c; color: #fff; }' +
     '#aux-dlg .ad-btns .ad-save { background: #F2A65A; border-color: #F2A65A; color: #1a1206; }' +
     '#view-home .app-tile { gap: 14px; }' +
@@ -151,11 +155,13 @@
 
   const auxDlg = document.createElement('div');
   auxDlg.id = 'aux-dlg';
-  auxDlg.innerHTML = '<div class="ad-card"><div class="ad-title"></div><div class="ad-sub">Bu girişe bağladığın cihazın adı; ana ekranda görünür.</div>' +
-    '<input type="text" maxlength="20" autocomplete="off" placeholder="ör. TV">' +
-    '<div class="ad-icons">' + Object.keys(AUX_ICONS).map(k => '<button class="ad-icon" data-icon="' + k + '"></button>').join('') + '</div>' +
-    '<div class="ad-chips">' + AUX_SUGGEST.map(x => '<button class="ad-chip" data-tr="' + x + '">' + x + '</button>').join('') + '</div>' +
-    '<div class="ad-btns"><button class="ad-reset">Varsayılan</button><button class="ad-cancel">İptal</button><button class="ad-save">Kaydet</button></div></div>';
+  // yatay yerleşim: ekranın üst kısmında, alçak — altta açılan klavye hiçbir yeri örtmesin
+  auxDlg.innerHTML = '<div class="ad-card">' +
+    '<div class="ad-top"><div class="ad-head"><div class="ad-title"></div><div class="ad-sub">Bu girişe bağladığın cihazın adı; ana ekranda görünür.</div></div>' +
+    '<div class="ad-btns"><button class="ad-reset">Varsayılan</button><button class="ad-cancel">İptal</button><button class="ad-save">Kaydet</button></div></div>' +
+    '<div class="ad-mid"><input type="text" maxlength="20" autocomplete="off" placeholder="ör. TV">' +
+    '<div class="ad-icons">' + Object.keys(AUX_ICONS).map(k => '<button class="ad-icon" data-icon="' + k + '"></button>').join('') + '</div></div>' +
+    '<div class="ad-chips">' + AUX_SUGGEST.map(x => '<button class="ad-chip" data-tr="' + x + '">' + x + '</button>').join('') + '</div></div>';
   (__VIEW.querySelector('.screen') || __VIEW).appendChild(auxDlg);
   const auxInput = auxDlg.querySelector('input');
   let auxEditing = 0, pickIcon = 'aux';
