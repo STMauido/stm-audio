@@ -10,7 +10,7 @@ DEFAULTS = {
     # genel: arayüz dili (tr | en) — frontend/src/i18n/<dil>.js
     "general": {"language": "tr"},
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"
-    "aux": {"names": ["", ""]},
+    "aux": {"names": ["", ""], "icons": ["aux", "aux"]},     # icons: aux | tv | pc | mobile (frontend/icons/home/aux_*.svg)
     # güç butonu kilidi: GPIO'daki röle açıkken CM5 güç butonunun hattını keser (active_high: röle modülü
     # yüksek seviye tetiklemeli; düşük seviyeli modülde False)
     "relay": {"enabled": True, "gpio": 6, "active_high": True},

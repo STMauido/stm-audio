@@ -58,7 +58,7 @@
   const TILE_ICONS = {
     tileWebRadio: 'STM.audio_Web_Radio.svg', tileMp3: 'icons8_Music.svg', tileVideo: 'icons8_video_file.svg',
     tileFmRadio: 'icons8_radio.svg', tileYoutube: 'icons8_youtube.svg', tileYtMusic: 'icons8_YouTube_Music.svg',
-    tileSpotify: 'icons8_spotify.svg', tileBluetooth: 'icons8_bluetooth_2.svg', tileAux1: 'aux_cable.svg', tileAux2: 'aux_cable.svg',
+    tileSpotify: 'icons8_spotify.svg', tileBluetooth: 'icons8_bluetooth_2.svg',
   };
   Object.keys(TILE_ICONS).forEach(id => {
     const badge = $(id) && $(id).querySelector('.icon-badge');
@@ -89,6 +89,11 @@
     '  font: 22px "IBM Plex Sans", sans-serif; padding: 0 18px; outline: none; }' +
     '#aux-dlg input:focus { border-color: #F2A65A; }' +
     '#aux-dlg .ad-chips { display: flex; gap: 10px; flex-wrap: wrap; }' +
+    '#aux-dlg .ad-icons { display: flex; gap: 12px; }' +
+    '#aux-dlg .ad-icon { width: 76px; height: 76px; border-radius: 18px; border: 2px solid rgba(255,255,255,.12);' +
+    '  background: linear-gradient(155deg, #6b6f7a 0%, #3a3d46 100%); display: flex; align-items: center; justify-content: center; padding: 0; }' +
+    '#aux-dlg .ad-icon svg { width: 70%; height: 70%; }' +
+    '#aux-dlg .ad-icon.on { border-color: #F2A65A; box-shadow: 0 0 0 3px rgba(242,166,90,.35); }' +
     '#aux-dlg .ad-chip { padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #ddd; font-size: 17px; font-family: inherit; }' +
     '#aux-dlg .ad-btns { display: flex; gap: 12px; margin-top: 4px; }' +
     '#aux-dlg .ad-btns button { flex: 1; height: 58px; border-radius: 14px; font: 600 18px "IBM Plex Sans", sans-serif; border: 1px solid rgba(255,255,255,.14);' +
@@ -123,46 +128,73 @@
 
   // ------------------------------------------------------------ AUX: ad (uzun bas) + dokununca
   const AUX_SUGGEST = ['TV', 'Telefon', 'Bilgisayar', 'Pikap', 'CD Çalar', 'Kaset Çalar', 'Oyun Konsolu'];
-  let auxNames = ['', ''];
-  function auxName(n) { return (auxNames[n - 1] || '').trim() || 'AUX ' + n; }
+  const AUX_ICONS = { aux: 'aux_cable.svg', tv: 'aux_tv.svg', pc: 'aux_pc.svg', mobile: 'aux_mobile.svg' };
+  const SUGGEST_ICON = { 'TV': 'tv', 'Telefon': 'mobile', 'Bilgisayar': 'pc' };     // öneriye dokununca ikon da seçilir
+  const iconSvg = {};                                                               // ikon adı -> svg metni
+  Object.keys(AUX_ICONS).forEach(k => fetch('/icons/home/' + AUX_ICONS[k]).then(r => r.ok ? r.text() : '')
+    .then(t => { iconSvg[k] = t.replace(/^\uFEFF?<\?xml[^>]*>\s*/, ''); renderAux(); renderIconPick(); }).catch(() => {}));
+  let aux = { names: ['', ''], icons: ['aux', 'aux'] };
+  function auxName(n) { return (aux.names[n - 1] || '').trim() || 'AUX ' + n; }
+  function auxIcon(n) { return AUX_ICONS[aux.icons && aux.icons[n - 1]] ? aux.icons[n - 1] : 'aux'; }
   function renderAux() {
-    [1, 2].forEach(n => { const t = $('tileAux' + n); if (t) t.querySelector('.label').textContent = auxName(n); });
+    [1, 2].forEach(n => {
+      const t = $('tileAux' + n);
+      if (!t) return;
+      t.querySelector('.label').textContent = auxName(n);
+      const ic = auxIcon(n), badge = t.querySelector('.icon-badge');
+      if (iconSvg[ic] && badge.dataset.icon !== ic) { badge.innerHTML = iconSvg[ic]; badge.dataset.icon = ic; }
+    });
   }
-  fetch('/api/settings/aux').then(r => r.json()).then(v => { auxNames = v.names || auxNames; renderAux(); }).catch(() => {});
-  Live.on('settings', s => { if (s.section === 'aux') { auxNames = s.values.names || auxNames; renderAux(); } });
+  function setAux(v) { aux = { names: (v && v.names) || aux.names, icons: (v && v.icons) || aux.icons }; renderAux(); }
+  fetch('/api/settings/aux').then(r => r.json()).then(setAux).catch(() => {});
+  Live.on('settings', s => { if (s.section === 'aux') setAux(s.values); });
 
   const auxDlg = document.createElement('div');
   auxDlg.id = 'aux-dlg';
   auxDlg.innerHTML = '<div class="ad-card"><div class="ad-title"></div><div class="ad-sub">Bu girişe bağladığın cihazın adı; ana ekranda görünür.</div>' +
     '<input type="text" maxlength="20" autocomplete="off" placeholder="ör. TV">' +
-    '<div class="ad-chips">' + AUX_SUGGEST.map(x => '<button class="ad-chip">' + x + '</button>').join('') + '</div>' +
+    '<div class="ad-icons">' + Object.keys(AUX_ICONS).map(k => '<button class="ad-icon" data-icon="' + k + '"></button>').join('') + '</div>' +
+    '<div class="ad-chips">' + AUX_SUGGEST.map(x => '<button class="ad-chip" data-tr="' + x + '">' + x + '</button>').join('') + '</div>' +
     '<div class="ad-btns"><button class="ad-reset">Varsayılan</button><button class="ad-cancel">İptal</button><button class="ad-save">Kaydet</button></div></div>';
   (__VIEW.querySelector('.screen') || __VIEW).appendChild(auxDlg);
   const auxInput = auxDlg.querySelector('input');
-  let auxEditing = 0;
+  let auxEditing = 0, pickIcon = 'aux';
+  function renderIconPick() {
+    auxDlg.querySelectorAll('.ad-icon').forEach(b => {
+      if (!b.innerHTML && iconSvg[b.dataset.icon]) b.innerHTML = iconSvg[b.dataset.icon];
+      b.classList.toggle('on', b.dataset.icon === pickIcon);
+    });
+  }
   function openAuxDlg(n) {
     auxEditing = n;
+    pickIcon = auxIcon(n); renderIconPick();
     auxDlg.querySelector('.ad-title').textContent = T('AUX {n} adı', { n: n });
-    auxInput.value = (auxNames[n - 1] || '').trim();
+    auxInput.value = (aux.names[n - 1] || '').trim();
     auxDlg.classList.add('open');
     setTimeout(() => auxInput.focus(), 60);
   }
   function closeAuxDlg() { auxDlg.classList.remove('open'); auxInput.blur(); if (window.OSK) OSK.close(); }
-  function saveAux(name) {
-    const names = auxNames.slice(0, 2);
-    while (names.length < 2) names.push('');
+  function saveAux(name, icon) {
+    const names = [0, 1].map(i => aux.names[i] || ''), icons = [0, 1].map(i => (aux.icons && aux.icons[i]) || 'aux');
     names[auxEditing - 1] = name.trim().slice(0, 20);
-    auxNames = names; renderAux(); closeAuxDlg();
-    fetch('/api/settings/aux', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }) }).catch(() => {});
+    icons[auxEditing - 1] = icon;
+    setAux({ names, icons }); closeAuxDlg();
+    fetch('/api/settings/aux', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names, icons }) }).catch(() => {});
   }
   auxDlg.addEventListener('click', e => {
     if (e.target === auxDlg || e.target.closest('.ad-cancel')) return closeAuxDlg();
-    if (e.target.closest('.ad-save')) return saveAux(auxInput.value);
-    if (e.target.closest('.ad-reset')) return saveAux('');
+    if (e.target.closest('.ad-save')) return saveAux(auxInput.value, pickIcon);
+    if (e.target.closest('.ad-reset')) return saveAux('', 'aux');
+    const ib = e.target.closest('.ad-icon');
+    if (ib) { pickIcon = ib.dataset.icon; renderIconPick(); return; }
     const c = e.target.closest('.ad-chip');
-    if (c) { auxInput.value = c.textContent; auxInput.focus(); }
+    if (c) {
+      auxInput.value = c.textContent;
+      if (SUGGEST_ICON[c.dataset.tr]) { pickIcon = SUGGEST_ICON[c.dataset.tr]; renderIconPick(); }
+      auxInput.focus();
+    }
   });
-  auxInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveAux(auxInput.value); });
+  auxInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveAux(auxInput.value, pickIcon); });
 
   [1, 2].forEach(n => {
     const t = $('tileAux' + n);
