@@ -38,7 +38,12 @@
   // kapak varsa tasarımdaki yer tutucu çizim gizlenir; uzun başlık tek satırda kayar (Marquee)
   const style = document.createElement('style');
   style.textContent =
-    '#view-music .art.has-cover .window, #view-music .art.has-cover .figure { display: none; }' +
+    '#view-music .art .window, #view-music .art .figure { display: none; }' +
+    // kapak yoksa STM.audio logosu (tasarımdaki yer tutucu çizim yerine)
+    '#view-music .art:not(.has-cover) { background: #030616; }' +
+    '#view-music .art:not(.has-cover)::after { display: none; }' +
+    '#view-music .art .art-logo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }' +
+    '#view-music .art.has-cover .art-logo { display: none; }' +
     '#view-music .info { min-width: 0; flex: 1; }' +
     '#view-music .info .title { white-space: nowrap; overflow: hidden; }' +
     '#view-music .info .album, #view-music .info .artist { white-space: nowrap; overflow: hidden; }' +
@@ -101,6 +106,7 @@
     '#view-music .folder-row .fr-count { font-size: 15px; }' +
     '#view-music .queue-item .q-title, #view-music .queue-item .q-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }';
   document.head.appendChild(style);
+  artEl.insertAdjacentHTML('afterbegin', '<img class="art-logo" alt="" src="icons/brand/stm-audio-cover.svg">');
 
   // karışık çalma simgesi
   shuffleBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>';
