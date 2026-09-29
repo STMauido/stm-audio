@@ -43,27 +43,74 @@
   Live.on('music', function (s) { media.music = s; render(); });
   Live.on('bt', function (s) { media.bt = s; render(); });
 
-  // kaydırma: sağ kenardan başla, sola çek. Dokunma olayları kullanılır (yatay kaydırmada tarayıcı
-  // işaretçi olayını iptal eder, pointerup gelmez).
-  var sx = null, sy = null;
+  // kaydırma: sağ kenardan başla, sola çek. Çalan medyanın sayfası sağdan parmağı izleyerek gelir, ana sayfa
+  // hafifçe sola kayar (sayfa değişiyormuş gibi). Yeterince çekilince ya da hızlı fırlatılınca sayfa açılır, yoksa geri kapanır.
+  // Dokunma olayları kullanılır (yatay kaydırmada tarayıcı işaretçi olayını iptal eder, pointerup gelmez).
+  var style2 = document.createElement('style');
+  style2.textContent = 'html.edge-swap .view { transition: none !important; }';
+  document.head.appendChild(style2);
+  var W = function () { return window.innerWidth || 1280; };
+  var EASE = 'transform .3s cubic-bezier(.22,.61,.36,1), opacity .3s ease';
+  var sx = null, sy = null, t0 = 0, drag = null;       // drag: { page, dx }
   function start(x, y) {
     sx = null;
-    if (!home.classList.contains('active') || !target()) return;
+    if (!home.classList.contains('active') || !target() || drag) return;
     if (x < window.innerWidth - EDGE_W) return;
-    sx = x; sy = y;
+    sx = x; sy = y; t0 = Date.now();
     edge.classList.add('touch');
+  }
+  function place(dx, anim) {
+    var w = W(), k = Math.min(1, -dx / w);
+    drag.page.style.transition = home.style.transition = anim ? EASE : 'none';
+    drag.page.style.transform = 'translateX(' + (w + dx) + 'px)';
+    home.style.transform = 'translateX(' + (-k * w * 0.25) + 'px)';
+    home.style.opacity = String(1 - k * 0.5);
+  }
+  function move(x, y) {
+    if (sx === null) return;
+    var dx = Math.min(0, x - sx), dy = y - sy;
+    if (!drag) {
+      if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) { sx = null; edge.classList.remove('touch'); return; }
+      if (dx > -12) return;
+      var page = document.getElementById('view-' + target());
+      if (!page) return;
+      drag = { page: page, dx: 0 };
+      page.style.display = 'block';                    // gizli sayfa kaydırma boyunca görünsün
+      page.style.opacity = '1';
+      page.style.zIndex = '3';
+      page.style.pointerEvents = 'none';
+    }
+    drag.dx = dx;
+    place(dx, false);
+  }
+  function clear(el) { ['display', 'opacity', 'zIndex', 'pointerEvents', 'transform', 'transition'].forEach(function (k) { el.style[k] = ''; }); }
+  function finish(open) {
+    var d = drag, id = d.page.id.replace('view-', '');
+    place(open ? -W() : 0, true);
+    setTimeout(function () {
+      if (open) {
+        document.documentElement.classList.add('edge-swap');   // sayfa zaten yerinde: yönlendiricinin solma geçişi olmasın
+        showView(id);
+      }
+      clear(d.page); clear(home);
+      drag = null;
+      setTimeout(function () { document.documentElement.classList.remove('edge-swap'); }, 60);
+    }, 310);
   }
   function end(x, y) {
     edge.classList.remove('touch');
     if (sx === null) return;
-    var dx = x - sx, dy = y - sy;
+    var dx = x - sx, fast = dx < -80 && Date.now() - t0 < 300;
     sx = null;
-    var t = target();
-    if (t && dx < -80 && Math.abs(dy) < Math.abs(dx)) showView(t);
+    if (!drag) return;
+    drag.dx = Math.min(0, dx);
+    finish(target() && (drag.dx < -W() * 0.3 || fast));
   }
   document.addEventListener('touchstart', function (e) { var t = e.touches[0]; start(t.clientX, t.clientY); }, { capture: true, passive: true });
+  document.addEventListener('touchmove', function (e) { var t = e.touches[0]; move(t.clientX, t.clientY); }, { capture: true, passive: true });
   document.addEventListener('touchend', function (e) { var t = e.changedTouches[0]; end(t.clientX, t.clientY); }, { capture: true, passive: true });
-  document.addEventListener('touchcancel', function () { sx = null; edge.classList.remove('touch'); }, true);
+  document.addEventListener('touchcancel', function () { if (drag) finish(false); sx = null; edge.classList.remove('touch'); }, true);
   document.addEventListener('mousedown', function (e) { start(e.clientX, e.clientY); }, true);
+  document.addEventListener('mousemove', function (e) { if (e.buttons) move(e.clientX, e.clientY); }, true);
   document.addEventListener('mouseup', function (e) { end(e.clientX, e.clientY); }, true);
 })();
