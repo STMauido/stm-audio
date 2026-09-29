@@ -178,6 +178,22 @@
   Live.on('settings', s => { if (s.section === 'radio') renderRadio(s.values); });
   Live.on('settings', s => { if (s.section === 'screen') { cfg = s.values; render(); } });
 
+  // ---------- Dil (settings "general"; çeviriyi i18n.js uygular) ----------
+  const langChips = $('langChips');
+  function renderLang(v) {
+    const l = (v && v.language) || 'tr';
+    langChips.querySelectorAll('.lang-chip').forEach(c => c.classList.toggle('active', c.dataset.val === l));
+  }
+  langChips.addEventListener('click', e => {
+    const c = e.target.closest('.lang-chip');
+    if (!c) return;
+    renderLang({ language: c.dataset.val });
+    fetch('/api/settings/general', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: c.dataset.val }) })
+      .then(r => r.json()).then(renderLang).catch(() => {});
+  });
+  fetch('/api/settings/general').then(r => r.json()).then(renderLang).catch(() => {});
+  Live.on('settings', s => { if (s.section === 'general') renderLang(s.values); });
+
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));
 

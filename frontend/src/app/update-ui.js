@@ -98,7 +98,7 @@
     if (s < 90) return 'az önce';
     if (s < 3600) return Math.round(s / 60) + ' dk önce';
     if (s < 86400) return Math.round(s / 3600) + ' saat önce';
-    return new Date(t * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+    return new Date(t * 1000).toLocaleDateString(window.I18N ? I18N.locale() : 'tr-TR', { day: 'numeric', month: 'long' });
   }
 
   // ---------------------------------------------------------------- güncelleme penceresi
@@ -167,7 +167,7 @@
     }
     if (u.available) {
       q('.upd-t').textContent = 'Yeni sürüm: v' + latest.version;
-      q('.upd-s').textContent = 'Şu anki sürüm: v' + u.current + (latest.published ? ' · ' + new Date(latest.published).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+      q('.upd-s').textContent = 'Şu anki sürüm: v' + u.current + (latest.published ? ' · ' + new Date(latest.published).toLocaleDateString(window.I18N ? I18N.locale() : 'tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
       q('.upd-body').innerHTML = md(latest.notes);
       foot([{ a: 'close', label: 'Sonra', cls: 'ghost' }, { a: 'install', label: 'Şimdi güncelle', cls: 'primary' }]);
       return;

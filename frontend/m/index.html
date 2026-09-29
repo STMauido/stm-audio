@@ -401,6 +401,8 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="/src/i18n/en.js"></script>
+<script src="/src/shell/i18n.js"></script>
 <script>
 (function () {
   'use strict';
@@ -480,7 +482,8 @@
   var ws = null, wsTimer = null;
   function connect() {
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return; }
-    ws.onopen = function () { $('conn').classList.add('on'); $('conn').querySelector('span').textContent = 'Bağlı'; refreshAll(); };
+    ws.onopen = function () { $('conn').classList.add('on'); $('conn').querySelector('span').textContent = 'Bağlı'; refreshAll();
+      fetch('/api/settings/general').then(function (r) { return r.json(); }).then(function (v) { I18N.set(v.language); }).catch(function () {}); };
     ws.onclose = function (e) {
       $('conn').classList.remove('on'); $('conn').querySelector('span').textContent = 'Bağlantı yok';
       if (e.code === 4401) { showPair(); return; }
@@ -496,6 +499,7 @@
       else if (m.type === 'update') { S.update = s; renderUpdate(); }
       else if (m.type === 'volume') { if (!S.volTouch) { S.vol.volume = s.volume; S.vol.muted = s.muted; renderVol(); } }
       else if (m.type === 'stations') { if (!dragging) loadStations(); }
+      else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) I18N.set(s.values.language); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
       else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
     };

@@ -192,12 +192,14 @@
   learnBtn.addEventListener('click', () => (learning ? cancelLearning() : startLearning()));
 
   $('resetBtn').addEventListener('click', function () {
-    if (this.textContent === 'Emin misiniz?') {
+    if (this.dataset.confirm) {                         // yazıya bakılmaz: dil değişince de çalışsın
       fetch('/api/remote', { method: 'DELETE' }).then(r => r.json()).then(d => { st = d; build(); currentIndex = 0; renderAll(); });
+      delete this.dataset.confirm;
       this.textContent = 'Tüm Eşleşmeleri Sıfırla';
     } else {
+      this.dataset.confirm = '1';
       this.textContent = 'Emin misiniz?';
-      setTimeout(() => { this.textContent = 'Tüm Eşleşmeleri Sıfırla'; }, 3000);
+      setTimeout(() => { delete this.dataset.confirm; this.textContent = 'Tüm Eşleşmeleri Sıfırla'; }, 3000);
     }
   });
 

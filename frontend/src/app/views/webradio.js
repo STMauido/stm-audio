@@ -153,7 +153,7 @@
       if (state.codec) chips.push(state.codec);
       if (state.bitrate) chips.push(state.bitrate + ' kbps');
       if (state.channels) chips.push(state.channels === 1 ? 'Mono' : 'Stereo');
-      if (state.samplerate) chips.push((state.samplerate / 1000).toLocaleString('tr', { maximumFractionDigits: 1 }) + ' kHz');
+      if (state.samplerate) chips.push((state.samplerate / 1000).toLocaleString(window.I18N ? I18N.locale() : 'tr-TR', { maximumFractionDigits: 1 }) + ' kHz');
     }
     fmtRow.innerHTML = chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('');
 

@@ -7,6 +7,8 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
 DEFAULTS = {
+    # genel: arayüz dili (tr | en) — frontend/src/i18n/<dil>.js
+    "general": {"language": "tr"},
     # güç butonu kilidi: GPIO'daki röle açıkken CM5 güç butonunun hattını keser (active_high: röle modülü
     # yüksek seviye tetiklemeli; düşük seviyeli modülde False)
     "relay": {"enabled": True, "gpio": 6, "active_high": True},

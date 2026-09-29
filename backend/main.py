@@ -97,7 +97,9 @@ app = FastAPI(title="CM5 Media Hub", lifespan=lifespan)
 async def lan_auth(request, call_next):
     """Ağdaki cihazlar (telefon / bilgisayar) API'yi ancak eşleştikten sonra kullanır. Cihazın kendisi serbest."""
     path = request.url.path
-    if path.startswith("/api/") and not path.startswith("/api/pair/"):
+    # arayüz dili herkese açık: eşleşme ekranı da seçili dilde görünsün
+    public = path.startswith("/api/pair/") or (path == "/api/settings/general" and request.method == "GET")
+    if path.startswith("/api/") and not public:
         host = request.client.host if request.client else ""
         if not pairing.allowed(host, request.cookies.get(COOKIE)):
             return JSONResponse({"error": "Eşleştirme gerekli", "pair": True}, status_code=401)

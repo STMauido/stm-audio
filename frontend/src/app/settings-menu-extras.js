@@ -28,7 +28,7 @@
     var el = menu.querySelector('#' + row + ' .m-sub');
     if (el && text != null) el.textContent = text;
   }
-  sub('rowScreen', 'Ekran · Klavye · Oynatma');
+  sub('rowScreen', 'Ekran · Klavye · Dil');
   // Sistem kartı: gerçek uygulama sürümü (tasarımdaki sabit "v1.2.0" yerine); güncelleme varsa belirtilir
   function version(u) {
     if (!u) return;

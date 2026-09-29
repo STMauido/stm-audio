@@ -120,12 +120,12 @@ OVERLAY_JS = r"""
       'font-family:system-ui,-apple-system,"Segoe UI",sans-serif;');
     const card = el('div', 'width:520px;max-width:88vw;padding:30px 30px 24px;border-radius:26px;background:#16161A;border:1px solid rgba(255,255,255,.12);' +
       'box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center;color:#fff;');
-    card.appendChild(el('div', 'font:600 26px system-ui,sans-serif;margin-bottom:8px;', 'Uygulamadan çıkılsın mı?'));
-    card.appendChild(el('div', 'font-size:17px;color:rgba(255,255,255,.6);margin-bottom:26px;', 'Ana ekrana dönülecek ve çalan müzik duracak.'));
+    card.appendChild(el('div', 'font:600 26px system-ui,sans-serif;margin-bottom:8px;', __T('Uygulamadan çıkılsın mı?')));
+    card.appendChild(el('div', 'font-size:17px;color:rgba(255,255,255,.6);margin-bottom:26px;', __T('Ana ekrana dönülecek ve çalan müzik duracak.')));
     const row = el('div', 'display:flex;gap:14px;');
     const btnCss = 'flex:1;padding:18px 0;border-radius:16px;font:600 20px system-ui,sans-serif;text-align:center;user-select:none;';
-    const no = el('div', btnCss + 'background:#26262c;border:1px solid rgba(255,255,255,.14);color:#fff;', 'Vazgeç');
-    const yes = el('div', btnCss + 'background:#E85D75;border:1px solid #E85D75;color:#fff;', 'Çık');
+    const no = el('div', btnCss + 'background:#26262c;border:1px solid rgba(255,255,255,.14);color:#fff;', __T('Vazgeç'));
+    const yes = el('div', btnCss + 'background:#E85D75;border:1px solid #E85D75;color:#fff;', __T('Çık'));
     row.append(no, yes); card.appendChild(row); bg.appendChild(card); root.appendChild(bg);
     // dokunuş alttaki sayfaya geçmesin; karar parmak kalkınca verilir
     const openedAt = Date.now();
@@ -147,7 +147,7 @@ OVERLAY_JS = r"""
 
   const add = () => {
     if (!document.body) return setTimeout(add, 200);
-    document.body.appendChild(mk('⌂', 'Ana arayüz', 14, 'home'));
+    document.body.appendChild(mk('⌂', __T('Ana arayüz'), 14, 'home'));
     document.body.appendChild(mk('‹', 'Geri', 82, 'key:back'));
     if (window.__mediahubSearch) {                          // arama: büyük klavyemizi aç/kapat (sayfa içinde)
       const b = mk('', 'Ara', 150, 'search');
@@ -283,14 +283,14 @@ KEYBOARD_JS = r"""
         if (ri === 2) { keys.unshift(key('shift', 'shift', 'wide shift' + (shift ? ' active' : ''))); keys.push(key('backspace', 'backspace', 'wide')); }
         rowsEl.appendChild(row(keys));
       });
-      rowsEl.appendChild(row([key('123', 'symbols', 'wide dim'), key('boşluk', 'space', 'space dim'), key('Ara', 'enter', 'wide accent')]));
+      rowsEl.appendChild(row([key('123', 'symbols', 'wide dim'), key(__T('boşluk'), 'space', 'space dim'), key(__T('Ara'), 'enter', 'wide accent')]));
     } else {
       SYMBOLS.forEach((chars, ri) => {
         const keys = chars.map(c => key(c, 'char', '', c));
         if (ri === 2) keys.push(key('backspace', 'backspace', 'wide'));
         rowsEl.appendChild(row(keys));
       });
-      rowsEl.appendChild(row([key('ABC', 'letters', 'wide dim'), key('boşluk', 'space', 'space dim'), key('Ara', 'enter', 'wide accent')]));
+      rowsEl.appendChild(row([key('ABC', 'letters', 'wide dim'), key(__T('boşluk'), 'space', 'space dim'), key(__T('Ara'), 'enter', 'wide accent')]));
     }
   }
   function render() {
@@ -456,15 +456,15 @@ FIELD_KEYBOARD_JS = r"""
         if (ri === 2) { keys.unshift(key(SHIFT, 'shift', 'wide shift' + (shift ? ' active' : ''))); keys.push(key(BS, 'backspace', 'wide')); }
         rowsEl.appendChild(row(keys));
       });
-      rowsEl.appendChild(row([key('123', 'symbols', 'wide dim'), key('@', 'char', '', '@'), key('boşluk', 'space', 'space dim'),
-        key('.', 'char', '', '.'), key('Tamam', 'enter', 'wide accent')]));
+      rowsEl.appendChild(row([key('123', 'symbols', 'wide dim'), key('@', 'char', '', '@'), key(__T('boşluk'), 'space', 'space dim'),
+        key('.', 'char', '', '.'), key(__T('Tamam'), 'enter', 'wide accent')]));
     } else {
       SYMBOLS.forEach((chars, ri) => {
         const keys = chars.map(c => key(c, 'char', '', c));
         if (ri === 2) keys.push(key(BS, 'backspace', 'wide'));
         rowsEl.appendChild(row(keys));
       });
-      rowsEl.appendChild(row([key('ABC', 'letters', 'wide dim'), key('boşluk', 'space', 'space dim'), key('Tamam', 'enter', 'wide accent')]));
+      rowsEl.appendChild(row([key('ABC', 'letters', 'wide dim'), key(__T('boşluk'), 'space', 'space dim'), key(__T('Tamam'), 'enter', 'wide accent')]));
     }
   }
   // üstteki önizleme: alanın içeriği (şifre noktalı)
@@ -473,7 +473,7 @@ FIELD_KEYBOARD_JS = r"""
     const f = document.activeElement;
     let v = f && editable(f) ? (f.isContentEditable ? f.textContent : f.value) || '' : '';
     if (f && f.type === 'password') v = '•'.repeat(v.length);
-    const ph = f && (f.getAttribute('placeholder') || f.getAttribute('aria-label')) || 'Yazın…';
+    const ph = f && (f.getAttribute('placeholder') || f.getAttribute('aria-label')) || __T('Yazın…');
     prevEl.textContent = v || ph;
     prevEl.classList.toggle('empty', !v);
   }
@@ -708,6 +708,21 @@ NAV_JS = r"""
 """
 
 
+# Uygulama sayfalarına eklenen arayüzün (çıkış onayı, klavye, ses göstergesi) çevirileri; dil: settings "general"
+WEBAPP_EN = {
+    "Uygulamadan çıkılsın mı?": "Exit the app?", "Ana ekrana dönülecek ve çalan müzik duracak.": "You will return to the home screen and the music will stop.",
+    "Vazgeç": "Cancel", "Çık": "Exit", "Ana arayüz": "Home", "boşluk": "space", "Ara": "Search", "Tamam": "Done", "Yazın…": "Type…",
+    "Sessiz": "Muted", "Ses": "Volume", "Uygulama": "App", "Çalıyor:": "Playing:",
+}
+
+
+def _i18n_js():
+    lang = settings_store.get("general").get("language", "tr")
+    table = WEBAPP_EN if lang == "en" else {}
+    return ("window.__mhT = " + json.dumps(table, ensure_ascii=False) + ";\n"
+            "window.__T = window.__T || (s => (window.__mhT || {})[s] || s);\n")
+
+
 def _hud_js():
     """Ses göstergesi (volume-popup.html tasarımı) uygulama sayfasında: gölge DOM içinde, sayfa stilinden bağımsız."""
     try:
@@ -716,6 +731,8 @@ def _hud_js():
         body = html[html.index('<div class="popup-stage">'):html.index("<script>")].rstrip()
         stage = body[:body.rindex("</div>")].rstrip()      # sondaki .screen kapanışını at
         stage = re.sub(r'\s+id="[^"]*"', "", stage)
+        if settings_store.get("general").get("language") == "en":       # tasarımdaki sabit yazılar
+            stage = re.sub(r">([^<>]+)<", lambda m: ">" + WEBAPP_EN.get(m.group(1).strip(), m.group(1)) + "<", stage)
     except (OSError, AttributeError, ValueError) as e:
         log.warning("ses göstergesi tasarımı okunamadı: %s", e)
         return ""
@@ -773,7 +790,7 @@ HUD_JS = r"""
         for (let j = 0; j < 20; j++) { const c = document.createElement('div'); c.className = 'rt-cell'; row.appendChild(c); }
       const on = Math.round(pct / 5);
       [...row.children].forEach((c, i) => c.classList.toggle('lit', i < on));
-      q('.rt-label').textContent = muted ? 'Sessiz' : 'Ses';
+      q('.rt-label').textContent = __T(muted ? 'Sessiz' : 'Ses');
     }
     const krow = q('.kt-row');
     if (krow) {
@@ -785,9 +802,9 @@ HUD_JS = r"""
         }
       const kon = Math.round(pct / 100 * 18);
       [...krow.children].forEach((c, i) => c.classList.toggle('lit', i < kon));
-      q('.kt-num').textContent = muted ? 'Sessiz' : unit === 'db' ? dbText(pct) + ' dB' : Math.round(pct) + '%';
+      q('.kt-num').textContent = muted ? __T('Sessiz') : unit === 'db' ? dbText(pct) + ' dB' : Math.round(pct) + '%';
       q('.kt-icon').innerHTML = H(muted ? ICON_MUTED : ICON_ON);
-      q('.kt-src').textContent = ({ youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify' })[window.__mediahubApp] || 'Uygulama';
+      q('.kt-src').textContent = ({ youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify' })[window.__mediahubApp] || __T('Uygulama');
     }
     const text = unit === 'db' ? dbText(pct) : String(Math.round(pct));
     stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num').forEach(el => el.textContent = text);
@@ -1050,7 +1067,7 @@ class WebApps:
                 await self._cdp("Page.enable")
                 await self._cdp("Page.setBypassCSP", {"enabled": True})     # eklentimiz sayfa kurallarına takılmasın
                 app = APPS.get(self.current) or {}
-                page_js = (("window.__mediahubSwipe = true;\n" if app.get("remote") else "")
+                page_js = (_i18n_js() + ("window.__mediahubSwipe = true;\n" if app.get("remote") else "")
                            + (f"window.__mediahubBtnOffset = {app['btn_offset']};\n" if app.get("btn_offset") else "")
                            + (f"window.__mediahubBtnTop = {app['btn_top']};\n" if app.get("btn_top") is not None else "")
                            + (_keyboard_js() if app.get("search") else "") + (_field_keyboard_js() if app.get("keyboard") else "")

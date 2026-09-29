@@ -249,6 +249,8 @@ def build():
 {(shell / "router.js").read_text(encoding="utf-8")}
 {(shell / "keyboard.js").read_text(encoding="utf-8")}
 {(shell / "live.js").read_text(encoding="utf-8")}
+{chr(10).join(f.read_text(encoding="utf-8") for f in sorted((SRC / "i18n").glob("*.js")))}
+{(shell / "i18n.js").read_text(encoding="utf-8")}
 
   // ---------- per-view scripts (each wrapped in its own closure) ----------
 {chr(10).join(js_parts)}

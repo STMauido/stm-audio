@@ -184,7 +184,7 @@
       if (st.bits && /^\d+$/.test(st.bits)) chips.push(st.bits + ' bit');
       fmtRow.innerHTML = chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('');
       pcmEl.textContent = st.samplerate ? (song.format === 'DSF' || song.format === 'DFF' ? 'DSD' : 'PCM') + ' · ' +
-        (st.samplerate / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' kHz' : '';
+        (st.samplerate / 1000).toLocaleString(window.I18N ? I18N.locale() : 'tr-TR', { maximumFractionDigits: 1 }) + ' kHz' : '';
     }
     playIcon.innerHTML = playing ? PAUSE : PLAY;
     playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');

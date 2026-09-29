@@ -76,7 +76,7 @@
     '  box-shadow: 0 12px 40px rgba(0,0,0,.6); border: 2px solid rgba(255,255,255,.08); }' +
     '#viz-overlay .vz-card.current .th { border-color: #F26CA7; }' +
     '#viz-overlay .vz-card .nm { color: #fff; font: 600 24px "IBM Plex Sans", system-ui, sans-serif; }' +
-    '#viz-overlay .vz-card.current .nm::after { content: " · seçili"; color: #F26CA7; font-weight: 500; }' +
+    '#viz-overlay .vz-card.current .nm::after { content: " · " var(--sel-txt, "seçili"); color: #F26CA7; font-weight: 500; }' +
     '#viz-overlay .vz-dots { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }' +
     '#viz-overlay .vz-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.25); transition: all .2s ease; }' +
     '#viz-overlay .vz-dots i.on { background: #fff; width: 26px; border-radius: 5px; }' +
