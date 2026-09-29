@@ -23,8 +23,132 @@
     '#view-storage .eject-btn { font-size: 16px; min-height: 52px; }' +
     '#view-storage .eject-btn.err { color: #F2A65A; }' +
     '#view-storage .empty-msg .e-title { font-size: 18px; }' +
-    '#view-storage .empty-msg .e-sub { font-size: 15px; }';
+    '#view-storage .empty-msg .e-sub { font-size: 15px; }' +
+    '#view-storage .browse-btn { margin-top: auto; }' +
+    '#view-storage .browse-btn + .eject-btn { margin-top: 10px; }' +
+    // dosya gezgini
+    '#fb { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; padding: 24px 44px 20px;' +
+    '  background: #0B0B0D; opacity: 0; pointer-events: none; transform: translateY(16px);' +
+    '  transition: opacity .22s ease, transform .22s ease; color: var(--text, #F5F4F1); }' +
+    '#fb.open { opacity: 1; pointer-events: auto; transform: none; }' +
+    '#fb .fb-head { display: flex; align-items: center; gap: 16px; flex: none; }' +
+    '#fb .fb-btn { width: 56px; height: 56px; flex: none; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);' +
+    '  background: rgba(255,255,255,.06); color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }' +
+    '#fb .fb-btn:active { transform: scale(.92); background: rgba(255,255,255,.14); }' +
+    '#fb .fb-btn:disabled { opacity: .3; }' +
+    '#fb .fb-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }' +
+    '#fb .fb-name { font: 600 26px "Space Grotesk", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#fb .fb-crumbs { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; font-size: 16px; color: var(--text-3, #8C8C93); }' +
+    '#fb .fb-crumbs span { white-space: nowrap; cursor: pointer; } #fb .fb-crumbs span.sep { cursor: default; opacity: .5; }' +
+    '#fb .fb-crumbs span:last-child { color: var(--text-2, #C9C8C4); }' +
+    '#fb .fb-sum { flex: none; font: 15px "IBM Plex Mono", monospace; color: var(--text-3, #8C8C93); margin: 16px 2px 10px; }' +
+    '#fb .fb-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px; }' +
+    '#fb .fb-list::-webkit-scrollbar { width: 18px; } #fb .fb-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3); border-radius: 9px; border: 5px solid transparent; background-clip: padding-box; }' +
+    '#fb .fb-row { display: flex; align-items: center; gap: 18px; padding: 12px 18px; min-height: 72px; border-radius: 14px; flex: none;' +
+    '  background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); }' +
+    '#fb .fb-row.dir { cursor: pointer; } #fb .fb-row.dir:active { background: rgba(255,255,255,.1); }' +
+    '#fb .fb-ic { width: 48px; height: 48px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; }' +
+    '#fb .fb-ic svg { width: 26px; height: 26px; }' +
+    '#fb .t-dir .fb-ic { background: rgba(242,166,90,.16); color: #F2A65A; }' +
+    '#fb .t-audio .fb-ic { background: rgba(63,197,192,.15); color: #3FC5C0; }' +
+    '#fb .t-video .fb-ic { background: rgba(155,110,240,.18); color: #A98BF5; }' +
+    '#fb .t-image .fb-ic { background: rgba(91,155,217,.18); color: #6FB0EE; }' +
+    '#fb .t-text .fb-ic, #fb .t-archive .fb-ic, #fb .t-other .fb-ic { background: rgba(255,255,255,.07); color: #B8B7B3; }' +
+    '#fb .fb-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }' +
+    '#fb .fb-n { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#fb .fb-m { font-size: 14.5px; color: var(--text-3, #8C8C93); }' +
+    '#fb .fb-r { flex: none; font: 16px "IBM Plex Mono", monospace; color: var(--text-2, #C9C8C4); }' +
+    '#fb .fb-chev { flex: none; color: var(--text-4, #5A5A60); }' +
+    '#fb .fb-empty { text-align: center; color: var(--text-3, #8C8C93); font-size: 18px; padding: 60px 0; }';
   document.head.appendChild(style);
+
+  const svg = d => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const FOLDER_SVG = svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
+  const FB_ICONS = {
+    dir: FOLDER_SVG,
+    audio: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+    video: svg('<rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3z"/>'),
+    image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>'),
+    text: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>'),
+    archive: svg('<path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>'),
+    other: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'),
+  };
+  const TYPE_NAMES = { audio: 'Müzik', video: 'Video', image: 'Resim', text: 'Belge', archive: 'Arşiv', other: 'Dosya' };
+
+  // ---- dosya gezgini: diskin içinde klasör klasör gez (yalnız görüntüleme)
+  const Browser = (() => {
+    const host = layout.closest('.screen') || __VIEW;
+    const el = document.createElement('div');
+    el.id = 'fb';
+    el.innerHTML =
+      '<div class="fb-head">' +
+      '<button class="fb-btn fb-up" aria-label="Üst klasör">' + svg('<path d="M15 18l-6-6 6-6"/>') + '</button>' +
+      '<div class="fb-title"><div class="fb-name"></div><div class="fb-crumbs"></div></div>' +
+      '<button class="fb-btn fb-close" aria-label="Kapat">' + svg('<path d="M18 6L6 18M6 6l12 12"/>') + '</button></div>' +
+      '<div class="fb-sum"></div><div class="fb-list"></div>';
+    host.appendChild(el);
+    const q = c => el.querySelector(c);
+    let root = null, title = '', path = '', seq = 0;
+    function size(b) {
+      if (b == null) return '';
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return Math.round(b / 1024) + ' KB';
+      if (b < 1073741824) return (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+      return (b / 1073741824).toFixed(1).replace('.', ',') + ' GB';
+    }
+    function date(t) {
+      return t ? new Date(t * 1000).toLocaleDateString(window.I18N ? I18N.locale() : 'tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    }
+    function crumbs() {
+      const parts = path ? path.split('/') : [];
+      const html = ['<span data-p="">' + esc(title) + '</span>'];
+      parts.forEach((p, i) => html.push('<span class="sep">›</span><span data-p="' + esc(parts.slice(0, i + 1).join('/')) + '">' + esc(p) + '</span>'));
+      q('.fb-crumbs').innerHTML = html.join('');
+      q('.fb-name').textContent = parts.length ? parts[parts.length - 1] : title;
+      q('.fb-up').disabled = !parts.length;
+    }
+    function load(p) {
+      path = p; crumbs();
+      const my = ++seq;
+      q('.fb-sum').textContent = 'Yükleniyor…';
+      fetch('/api/storage/browse?root=' + encodeURIComponent(root) + '&path=' + encodeURIComponent(p))
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
+        .then(d => {
+          if (my !== seq) return;
+          const sum = [];
+          if (d.dirs) sum.push(d.dirs + ' klasör');
+          if (d.files) sum.push(d.files + ' dosya', size(d.size));
+          q('.fb-sum').textContent = sum.join(' · ') || 'Boş klasör';
+          q('.fb-list').innerHTML = d.entries.length ? d.entries.map(e => {
+            const dir = e.type === 'dir';
+            const meta = dir ? (e.count == null ? '' : e.count ? e.count + ' öğe' : 'Boş') : (TYPE_NAMES[e.type] || 'Dosya') + (e.ext ? ' · ' + e.ext.toUpperCase() : '');
+            return '<div class="fb-row t-' + e.type + (dir ? ' dir' : '') + '"' + (dir ? ' data-name="' + esc(e.name) + '"' : '') + '>' +
+              '<div class="fb-ic">' + FB_ICONS[e.type] + '</div>' +
+              '<div class="fb-info"><span class="fb-n no-i18n">' + esc(e.name) + '</span><span class="fb-m">' + esc(meta) + ' · ' + esc(date(e.mtime)) + '</span></div>' +
+              (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
+              '</div>';
+          }).join('') + (d.truncated ? '<div class="fb-empty">İlk 2000 öğe gösteriliyor</div>' : '')
+            : '<div class="fb-empty">Bu klasör boş</div>';
+          q('.fb-list').scrollTop = 0;
+        })
+        .catch(err => { if (my === seq) { q('.fb-sum').textContent = '⚠ ' + err.message; q('.fb-list').innerHTML = ''; } });
+    }
+    function up() { if (path) load(path.split('/').slice(0, -1).join('/')); }
+    function close() { el.classList.remove('open'); seq++; }
+    q('.fb-up').addEventListener('click', up);
+    q('.fb-close').addEventListener('click', close);
+    q('.fb-crumbs').addEventListener('click', e => { const c = e.target.closest('span[data-p]'); if (c) load(c.dataset.p); });
+    q('.fb-list').addEventListener('click', e => {
+      const r = e.target.closest('.fb-row.dir');
+      if (r) load((path ? path + '/' : '') + r.dataset.name);
+    });
+    return {
+      open(r, t) { root = r; title = t; q('.fb-list').innerHTML = ''; el.classList.add('open'); load(''); },
+      close, isOpen: () => el.classList.contains('open'),
+      back() { if (path) up(); else close(); },
+    };
+  })();
+  window.StorageBrowser = Browser;
 
   let counts = {};            // birim adı -> {songs, videos}
 
@@ -51,6 +175,8 @@
         '<div class="cap-label"><span class="used">' + gb(opts.used) + ' kullanıldı</span><span>' + gb(opts.total) + '</span></div>';
     }
     if (opts.rows && opts.rows.length) html += '<div class="detail-list">' + opts.rows.join('') + '</div>';
+    if (opts.browse) html += '<button class="eject-btn browse-btn" data-root="' + esc(opts.browse.root) + '" data-title="' + esc(opts.browse.title) + '">' +
+      FOLDER_SVG + ' ' + esc('Göz at') + '</button>';
     if (opts.button) html += '<button class="eject-btn" data-act="' + opts.button.act + '" data-part="' + esc(opts.button.part) + '">' +
       (opts.button.act === 'eject' ? EJECT_ICON + ' ' : '') + esc(opts.button.label) + '</button>';
     el.innerHTML = html;
@@ -82,7 +208,8 @@
     layout.appendChild(card({ icon: 'internal', type: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
       total: i.total, used: i.used,
       rows: [row('Boş Alan', gb(i.free)), row('Dosya Sistemi', i.fs_name), row('İçerik', contentText('__internal') || '—'),
-             row('Müzik Klasörü', '~/Music · ~/Videos')] }));
+             row('Müzik Klasörü', '~/Music · ~/Videos')],
+      browse: { root: 'internal', title: 'Dahili Hafıza' } }));
   }
 
   function deviceCard(x) {
@@ -101,10 +228,13 @@
       total: x.total, used: x.used,
       rows: [row('Boş Alan', gb(x.free)), row('Dosya Sistemi', x.fs_name || '—'),
              row('İçerik', contentText(x.volume) || '…'), row('Bağlama Noktası', x.mountpoint), row('Aygıt', x.dev)],
+      browse: x.mountpoint ? { root: x.mountpoint, title: x.label || x.model || type } : null,
       button: x.managed ? { act: 'eject', part: x.part, label: 'Güvenle Çıkar' } : null });
   }
 
   layout.addEventListener('click', e => {
+    const br = e.target.closest('.browse-btn');
+    if (br) { Browser.open(br.dataset.root, br.dataset.title); return; }
     const b = e.target.closest('.eject-btn[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
@@ -149,5 +279,6 @@
     if (__VIEW.classList.contains('active')) { load(); loadCounts().then(load); }
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
-  $('backBtn').addEventListener('click', () => showView('settingsmenu'));
-  $('homeBtn').addEventListener('click', () => showView('home'));
+  // gezgin açıkken Geri: üst klasöre (kökteyse gezgini kapatır)
+  $('backBtn').addEventListener('click', () => { if (Browser.isOpen()) Browser.back(); else showView('settingsmenu'); });
+  $('homeBtn').addEventListener('click', () => { Browser.close(); showView('home'); });

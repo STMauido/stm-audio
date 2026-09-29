@@ -383,7 +383,11 @@
   '{a}, {n} {b} {n2}': '{a}, {n} {b} {n2}', '{a}, {n} {b}': '{a}, {n} {b}',
   'Kod ile eşleşen telefon ve bilgisayarlar. Kaldırılan cihaz hemen bağlantısını kaybeder; yeniden bağlanmak için cihaz ekranında yeni kod gerekir.': 'Phones and computers paired with a code. A removed device loses its connection immediately; it needs a new code from the device screen to reconnect.',
   '<b>Galeriden seç:</b> telefondaki bir resmi (ekran görüntüsü de olur) seç. <b>İnternet adresinden:</b> internette logoya uzun basıp "resim adresini kopyala" de, buraya yapıştır. Kare resim en iyi görünür; büyük resimler otomatik küçültülür. Logo yoksa adın baş harfleri gösterilir.': '<b>Choose from gallery:</b> pick an image on your phone (a screenshot works too). <b>From a web address:</b> long-press a logo on the web, choose "copy image address" and paste it here. Square images look best; large images are shrunk automatically. Without a logo the name\'s initials are shown.',
-  'Dinle': 'Listen', 'Listeden çıkar': 'Remove from list', 'Şarkı listede yok': 'Song is not in the list', 'Türkçe': 'Turkish', 'İngilizce': 'English',
+  'Dinle': 'Listen', 'Göz at': 'Browse', 'Üst klasör': 'Parent folder', 'Boş klasör': 'Empty folder', 'Bu klasör boş': 'This folder is empty',
+  '{n} klasör': '{n} folders', '{n} dosya': '{n} files', '{n} öğe': '{n} items', 'Boş': 'Empty', 'Belge': 'Document', 'Arşiv': 'Archive', 'Dosya': 'File',
+  'Müzik · {a}': 'Music · {a}', 'Video · {a}': 'Video · {a}', 'Resim · {a}': 'Image · {a}', 'Belge · {a}': 'Document · {a}', 'Arşiv · {a}': 'Archive · {a}', 'Dosya · {a}': 'File · {a}',
+  'İlk 2000 öğe gösteriliyor': 'Showing the first 2000 items', 'Bu disk takılı değil': 'This disk is not connected', 'Geçersiz klasör': 'Invalid folder',
+  'Klasör bulunamadı': 'Folder not found', 'Bu klasörü açma izni yok': 'No permission to open this folder', 'Klasör okunamadı: {a}': 'Could not read folder: {a}', 'Listeden çıkar': 'Remove from list', 'Şarkı listede yok': 'Song is not in the list', 'Türkçe': 'Turkish', 'İngilizce': 'English',
   'Ara': 'Search', 'Yazın…': 'Type…', 'Uygulamadan çıkılsın mı?': 'Exit the app?',
   'Ana ekrana dönülecek ve çalan müzik duracak.': 'You will return to the home screen and the music will stop.',
 };

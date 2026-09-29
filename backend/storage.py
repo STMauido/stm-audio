@@ -58,6 +58,73 @@ def mounted():
     return found
 
 
+# ---------------------------------------------------------------- dosya gezgini (Depolama sayfası: "Göz at")
+BROWSE_INTERNAL = Path.home()                       # dahili hafızada gezilebilen yer: kullanıcı klasörü
+BROWSE_LIMIT = 2000
+FILE_TYPES = {
+    "audio": {"mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "wma", "alac", "aiff", "aif", "dsf", "dff", "ape", "wv"},
+    "video": {"mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "3gp", "vob"},
+    "image": {"jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg", "tif", "tiff"},
+    "text": {"txt", "md", "pdf", "doc", "docx", "odt", "rtf", "csv", "json", "xml", "log", "nfo", "cue", "m3u", "m3u8", "pls"},
+    "archive": {"zip", "rar", "7z", "tar", "gz", "xz", "bz2", "deb", "iso", "img"},
+}
+EXT_TYPE = {e: t for t, exts in FILE_TYPES.items() for e in exts}
+
+
+def browse_roots():
+    """Gezilebilen kökler: dahili hafıza (kullanıcı klasörü) + takılı diskler."""
+    roots = {"internal": str(BROWSE_INTERNAL)}
+    for v in mounted().values():
+        roots[v["path"]] = v["path"]
+    return roots
+
+
+def browse(root, rel=""):
+    """Bir klasörün içeriği. root: "internal" ya da takılı bir diskin bağlama noktası; rel: kökten göreli yol.
+    Kökün dışına çıkılamaz (.. ve bağlantılar denetlenir); gizli dosyalar gösterilmez."""
+    roots = browse_roots()
+    if root not in roots:
+        raise StorageError("Bu disk takılı değil", 404)
+    base = os.path.realpath(roots[root])
+    target = os.path.realpath(os.path.join(base, rel.strip("/")))
+    if target != base and not target.startswith(base + os.sep):
+        raise StorageError("Geçersiz klasör", 400)
+    if not os.path.isdir(target):
+        raise StorageError("Klasör bulunamadı", 404)
+    entries, total_size, n_dirs, n_files = [], 0, 0, 0
+    try:
+        with os.scandir(target) as it:
+            items = [e for e in it if not e.name.startswith(".")]
+    except PermissionError:
+        raise StorageError("Bu klasörü açma izni yok", 403)
+    except OSError as e:
+        raise StorageError("Klasör okunamadı: " + (e.strerror or str(e)), 500)
+    for e in items:
+        try:
+            is_dir = e.is_dir()
+            st = e.stat()
+        except OSError:
+            continue
+        if is_dir:
+            n_dirs += 1
+            try:
+                with os.scandir(e.path) as sub:
+                    count = sum(1 for x in sub if not x.name.startswith("."))
+            except OSError:
+                count = None
+            entries.append({"name": e.name, "type": "dir", "count": count, "mtime": st.st_mtime})
+        else:
+            n_files += 1
+            total_size += st.st_size
+            ext = e.name.rsplit(".", 1)[-1].lower() if "." in e.name else ""
+            entries.append({"name": e.name, "type": EXT_TYPE.get(ext, "other"), "ext": ext, "size": st.st_size,
+                            "mtime": st.st_mtime})
+    entries.sort(key=lambda x: (x["type"] != "dir", x["name"].casefold()))
+    rel_out = os.path.relpath(target, base)
+    return {"root": root, "path": "" if rel_out == "." else rel_out, "dirs": n_dirs, "files": n_files,
+            "size": total_size, "truncated": len(entries) > BROWSE_LIMIT, "entries": entries[:BROWSE_LIMIT]}
+
+
 FS_NAMES = {"vfat": "FAT32", "exfat": "exFAT", "ntfs": "NTFS", "ext4": "ext4", "ext3": "ext3", "btrfs": "Btrfs",
             "xfs": "XFS", "f2fs": "F2FS", "hfsplus": "HFS+", "iso9660": "ISO 9660"}
 

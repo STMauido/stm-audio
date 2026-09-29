@@ -35,7 +35,7 @@ from radio import RadioError, load_stations, public_station, radio
 from sleep_timer import SleepTimer
 from screen import Screen
 from standby import Standby
-from storage import Storage, StorageError
+from storage import Storage, StorageError, browse as browse_dir
 from video import VideoLibrary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -551,6 +551,11 @@ async def _release_volume(vol):
     if (song.get("file") or "").startswith(vol + "/"):
         await radio._mpd("stop")
     hub.publish("storage_eject", {"volume": vol})       # ekran: o birimden oynayan video durur
+
+
+@app.get("/api/storage/browse")
+def storage_browse(root: str, path: str = ""):
+    return browse_dir(root, path)
 
 
 @app.post("/api/storage/eject")
