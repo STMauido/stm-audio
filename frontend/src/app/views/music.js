@@ -204,6 +204,7 @@
     }
     playIcon.innerHTML = playing ? PAUSE : PLAY;
     playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');
+    playBtn.classList.toggle('spinning', !!playing);           // çalarken çemberde dönen buzlu yay
     repeatBtn.classList.toggle('active', !!(st && st.repeat));
     repeatBtn.dataset.label = st && st.repeat ? 'Tekrar açık' : 'Tekrar';
     shuffleBtn.dataset.label = st && st.random ? 'Karışık açık' : 'Karışık';

@@ -175,6 +175,7 @@
     playIcon.innerHTML = on ? '<path d="M8 5h4v14H8zM13 5h4v14h-4z"/>' : '<path d="M7 5l13 7-13 7z"/>';
     playIcon.style.marginLeft = on ? '0' : '3px';   // üçgen görsel olarak ortalı dursun
     playBtn.setAttribute('aria-label', on ? t('pause') : t('play'));
+    playBtn.classList.toggle('spinning', !!on);                // çalarken çemberde dönen buzlu yay
     visContainer.classList.toggle('paused', !playing);
     __VIEW.querySelectorAll('.eq-bars').forEach(el => el.classList.toggle('eq-paused', !playing));
 
