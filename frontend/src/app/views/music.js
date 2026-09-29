@@ -154,13 +154,14 @@
   }
   setInterval(() => { if (__VIEW.classList.contains('active')) tickProgress(); }, 500);
 
+  const LOGO_BG = "url('icons/brand/stm-audio-cover.svg') center/cover no-repeat";
   let shownCover;
   function setCover(file) {
     if (shownCover === file) return;
     shownCover = file;
     const reset = () => {
       artEl.style.background = ''; artEl.classList.remove('has-cover');
-      ambient.style.background = '';
+      ambient.style.background = LOGO_BG;           // kapak yok: arka plan logonun renklerini alır
     };
     if (!file) return reset();
     const url = coverUrl(file);
