@@ -19,7 +19,8 @@
   const modeCard = $('modeCard');
   const whenList = $('whenList');
   const delayChips = $('delayChips');
-  const barCard = __VIEW.querySelector('.bar-card');
+  const barCard = __VIEW.querySelector('.bar-card:not(.ice-card)');
+  const iceCard = __VIEW.querySelector('.ice-card');
   const ranges = { bars: ['barsCountRange', 'barsCountVal'], segments: ['segCountRange', 'segCountVal'], fall_speed: ['fallSpeedRange', 'fallSpeedVal'] };
 
   function render() {
@@ -32,6 +33,11 @@
     delayChips.classList.toggle('disabled', !specEnable.checked || cfg.when === 'always');
     delayChips.querySelectorAll('.t-chip').forEach(c => c.classList.toggle('active', +c.dataset.val === +cfg.delay_s));
     barCard.style.display = cfg.mode === 'bar' ? '' : 'none';
+    const isIce = String(cfg.mode || '').indexOf('ice-') === 0;
+    iceCard.style.display = isIce ? '' : 'none';
+    iceCard.querySelectorAll('#icePalette .t-chip').forEach(c => c.classList.toggle('active', c.dataset.val === (cfg.ice_palette || 'ice')));
+    if (cfg.ice_sens != null) { $('iceSensRange').value = cfg.ice_sens; $('iceSensVal').textContent = (+cfg.ice_sens).toFixed(1); }
+    $('iceAutoSwitch').checked = !!cfg.ice_auto;
     Object.keys(ranges).forEach(k => {
       if (cfg[k] == null) return;
       $(ranges[k][0]).value = cfg[k];
@@ -60,6 +66,10 @@
     r.addEventListener('change', () => save({ [k]: +r.value }));
   });
   $('sideMetersSwitch').addEventListener('change', e => save({ side_meters: e.target.checked }));
+  $('icePalette').addEventListener('click', e => { const c = e.target.closest('.t-chip'); if (c) save({ ice_palette: c.dataset.val }); });
+  $('iceSensRange').addEventListener('input', e => { $('iceSensVal').textContent = (+e.target.value).toFixed(1); });
+  $('iceSensRange').addEventListener('change', e => save({ ice_sens: +e.target.value }));
+  $('iceAutoSwitch').addEventListener('change', e => save({ ice_auto: e.target.checked }));
 
   fetch('/api/settings/spectrum').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
   Live.on('settings', s => { if (s.section === 'spectrum') { cfg = s.values; render(); } });

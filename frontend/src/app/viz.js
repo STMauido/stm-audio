@@ -12,13 +12,20 @@
   var NEEDLE_CLIP = { emerald: 505, tube: 505 };
   var MODE_MAP = { black: 'black-white', 'white-red-needle': 'white-red' };   // tasarım adı -> meters.json
   var ORDER = ['amp-gold', 'amp-black-white', 'amp-black-blue', 'amp-emerald', 'amp-orange', 'amp-crystal',
-    'gold', 'black', 'blue', 'dash', 'emerald', 'gas', 'orange', 'red', 'tube', 'vertical-linear', 'white-red-needle', 'bar'];
+    'gold', 'black', 'blue', 'dash', 'emerald', 'gas', 'orange', 'red', 'tube', 'vertical-linear', 'white-red-needle', 'bar',
+    // Buz Kristali (app/ice-viz.js): canvas görselleştirici, 8 mod
+    'ice-kristal', 'ice-duman', 'ice-halka', 'ice-sarkit', 'ice-tunel', 'ice-yildirim', 'ice-aurora', 'ice-kure'];
   var MODE_NAMES = { bar: 'Çubuk', black: 'Siyah', blue: 'Mavi', dash: 'Kesikli', emerald: 'Zümrüt', gas: 'Gaz', gold: 'Altın',
     orange: 'Turuncu', red: 'Kırmızı', tube: 'Tüp', 'vertical-linear': 'Dikey Doğrusal', 'white-red-needle': 'Beyaz-Kırmızı İbre',
     'amp-gold': 'Altın Amfi', 'amp-black-white': 'Siyah Amfi', 'amp-black-blue': 'Mavi Amfi', 'amp-emerald': 'Zümrüt Amfi',
     'amp-orange': 'Turuncu Amfi', 'amp-crystal': 'Kristal' };
+  var ICE_NAMES = { kristal: 'Kristal', duman: 'Duman', halka: 'Dalga Halkaları', sarkit: 'Sarkıtlar', tunel: 'Kar Tüneli',
+    yildirim: 'Yıldırım', aurora: 'Aurora', kure: 'Küre' };
+  Object.keys(ICE_NAMES).forEach(function (k) { MODE_NAMES['ice-' + k] = 'Buz · ' + ICE_NAMES[k]; });
 
-  var cfg = { enabled: true, mode: 'gold', when: 'idle', delay_s: 30, bars: 48, segments: 22, fall_speed: 4, side_meters: true };
+  var cfg = { enabled: true, mode: 'gold', when: 'idle', delay_s: 30, bars: 48, segments: 22, fall_speed: 4, side_meters: true,
+    ice_palette: 'ice', ice_sens: 1.2, ice_auto: false };
+  var ice = null;              // IceViz (Buz Kristali modları)
   var meters = null;           // meters.json
   var open = false;
   var engine = null;           // SpectrumEngine (Çubuk modu)
@@ -44,6 +51,13 @@
     '#viz-overlay .vz-spec { position: absolute; inset: 0; display: flex; gap: 24px; padding: 90px 40px 40px; box-sizing: border-box;' +
     '  background: radial-gradient(circle at 50% 30%, #15151c, #050507 70%); }' +
     '#viz-overlay .vz-spec canvas { flex: 1; min-width: 0; height: 100%; }' +
+    // Buz Kristali: tam ekran canvas; sol altta mod adı, sağ altta bas / orta / tiz
+    '#viz-overlay .vz-ice { position: absolute; inset: 0; background: #02060f; }' +
+    '#viz-overlay .vz-ice canvas { position: absolute; inset: 0; width: 1280px; height: 720px; }' +
+    '#viz-overlay .vz-ice-brand, #viz-overlay .vz-ice-read { position: absolute; bottom: 20px; pointer-events: none;' +
+    '  font: 600 15px "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }' +
+    '#viz-overlay .vz-ice-brand { left: 26px; color: #bfe9ff; text-shadow: 0 0 14px rgba(63,169,255,.7); }' +
+    '#viz-overlay .vz-ice-read { right: 26px; color: #7fa3c7; font-weight: 500; letter-spacing: .06em; font-variant-numeric: tabular-nums; }' +
     '#viz-overlay .vz-meter { width: 44px; display: flex; flex-direction: column; align-items: center; }' +
     '#viz-overlay .vz-title { position: absolute; left: 0; right: 0; top: 22px; text-align: center; color: rgba(255,255,255,.75);' +
     '  font: 500 22px "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 60px;' +
@@ -114,10 +128,12 @@
   // ---------------------------------------------------------------- tema kurulumu
   function build(mode) {
     if (engine) { engine.destroy(); engine = null; }
+    if (ice) { ice.destroy(); ice = null; }
     stage.innerHTML = '';
     needles = []; linear = []; info = null;
     overlay.classList.remove('amp');
     if (mode === 'bar') return buildSpectrum();
+    if (String(mode).indexOf('ice-') === 0) return buildIce(mode.slice(4));
     var def = meters && meters[MODE_MAP[mode] || mode];
     if (!def) return buildSpectrum();
     // amfi (1280x720 "genişletilmiş") temaları: ölçek yok, ibre / çubuk konumu göstergenin köşesine göre
@@ -273,6 +289,25 @@
       probe.src = url;
     }
   }
+  function buildIce(id) {
+    var wrap = document.createElement('div');
+    wrap.className = 'vz-ice';
+    wrap.innerHTML = '<canvas></canvas><div class="vz-ice-brand"></div><div class="vz-ice-read"></div>';
+    stage.appendChild(wrap);
+    if (!window.IceViz) return;
+    var brand = wrap.querySelector('.vz-ice-brand'), read = wrap.querySelector('.vz-ice-read');
+    var setBrand = function (m) { brand.textContent = T(MODE_NAMES['ice-' + m] || m); };
+    var n = 0;
+    ice = IceViz.create(wrap.querySelector('canvas'), {
+      mode: id, palette: cfg.ice_palette, sens: cfg.ice_sens, auto: cfg.ice_auto,
+      onMode: function (m) { setBrand(m); toast(T(MODE_NAMES['ice-' + m] || m)); },    // otomatik mod geçişi
+      onLevels: function (b, m, h) {
+        if (++n % 4) return;                                               // yazı saniyede ~10 kez yeter
+        read.textContent = T('BAS {a} · ORTA {b} · TİZ {c}', { a: Math.round(b * 100), b: Math.round(m * 100), c: Math.round(h * 100) });
+      },
+    });
+    setBrand(id);
+  }
   function buildSpectrum() {
     var wrap = document.createElement('div');
     wrap.className = 'vz-spec';
@@ -322,6 +357,7 @@
   }
   Live.on('levels', function (s) {
     levels = s;
+    if (ice && open) ice.feed(s);
     if (engine && open) {
       engine.feedBars(s.bands || []);
       engine.feedStereo(Math.max(0, (s.pl + 60) / 60), Math.max(0, (s.pr + 60) / 60));
@@ -368,6 +404,7 @@
       if (open) return;
       cancelAnimationFrame(raf); raf = null;
       if (engine) { engine.destroy(); engine = null; }
+      if (ice) { ice.destroy(); ice = null; }
       stage.innerHTML = '';
     }, 400);
     idleSince = Date.now();
@@ -385,7 +422,7 @@
   function setMode(next) {
     cfg.mode = next;
     build(next);
-    toast(MODE_NAMES[next] || next);
+    toast(T(MODE_NAMES[next] || next));
     fetch('/api/settings/spectrum', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: next }) })
       .catch(function () {});
   }
@@ -539,6 +576,7 @@
     var prevMode = cfg.mode;
     Object.assign(cfg, v || {});
     if (engine) engine.setOptions({ bars: cfg.bars, segments: cfg.segments, fallSpeed: cfg.fall_speed, sideMeters: cfg.side_meters });
+    if (ice) ice.setOptions({ palette: cfg.ice_palette, sens: cfg.ice_sens, auto: cfg.ice_auto });
     if (open && cfg.mode !== prevMode) build(cfg.mode);
   }
   fetch('/api/settings/spectrum').then(function (r) { return r.json(); }).then(applyCfg).catch(function () {});

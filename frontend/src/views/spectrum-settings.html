@@ -234,6 +234,38 @@
             <div class="mode-swatch sw-bar"></div>
             <span class="m-name">Çubuk</span>
           </button>
+          <button class="mode-tile" data-mode="ice-kristal">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Kristal</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-duman">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Duman</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-halka">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Dalga Halkaları</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-sarkit">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Sarkıtlar</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-tunel">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Kar Tüneli</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-yildirim">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Yıldırım</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-aurora">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Aurora</span>
+          </button>
+          <button class="mode-tile" data-mode="ice-kure">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Buz · Küre</span>
+          </button>
           <button class="mode-tile" data-mode="amp-gold">
             <div class="mode-swatch"></div>
             <span class="m-name">Altın Amfi</span>
@@ -347,6 +379,38 @@
           <button class="t-chip" data-val="300">5 dk</button>
           <button class="t-chip" data-val="600">10 dk</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Buz Kristali ayarları (ice-* temaları seçiliyken görünür) -->
+    <div class="card bar-card ice-card" style="display:none">
+      <div class="card-title">Buz Kristali Ayarları</div>
+      <div class="card-note">Buz temalarının rengi, sese tepkisi ve kendiliğinden mod değiştirmesi.</div>
+
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Renk</span></div>
+        <div class="chip-row" id="icePalette">
+          <button class="t-chip" data-val="ice">Buz mavisi</button>
+          <button class="t-chip" data-val="aurora">Aurora yeşili</button>
+          <button class="t-chip" data-val="amethyst">Ametist</button>
+          <button class="t-chip" data-val="lava">Lav</button>
+          <button class="t-chip" data-val="rainbow">Gökkuşağı</button>
+        </div>
+      </div>
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Hassasiyet</span><span class="bar-ctrl-val mono" id="iceSensVal">1.2</span></div>
+        <input type="range" id="iceSensRange" min="0.5" max="2.5" step="0.1" value="1.2">
+      </div>
+
+      <div class="bar-toggle-row">
+        <div class="bar-toggle-text">
+          <span class="tt-name">Otomatik Mod Geçişi</span>
+          <span class="tt-sub">20 saniyede bir sonraki buz moduna geçer</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="iceAutoSwitch">
+          <span class="track"></span><span class="thumb"></span>
+        </label>
       </div>
     </div>
 

@@ -5,7 +5,8 @@ Sesin bir kopyası iki kanaldan (FIFO) gelir:
   data/viz-bt.fifo   Bluetooth (bluealsa-aplay -> asound.conf mediahub_bt) — 44100 Hz, 16 bit, stereo
 Kanallar sürekli okunur (okunmazsa Bluetooth sesi durur); hesaplama sadece ekranda gösterge açıkken yapılır
 ve "levels" olayı ile saniyede ~30 kez yayınlanır:
-  {"l": dBFS, "r": dBFS, "pl": tepe dBFS, "pr": tepe dBFS, "bands": [0..1, ...], "src": "mpd" | "bt" | None}
+  {"l": dBFS, "r": dBFS, "pl": tepe dBFS, "pr": tepe dBFS, "bands": [0..1, ...], "wave": [-1..1, ...], "src": "mpd" | "bt" | None}
+"wave": son pencerenin 128 noktalık tek kanal dalga biçimi (Buz Kristali görselleştiricisi, app/ice-viz.js)
 """
 import asyncio
 import logging
@@ -27,6 +28,7 @@ FPS = 40
 WINDOW = 1024                 # FFT penceresi (~23 ms: kısa pencere = sese daha yakın)
 BUF = RATE                    # kanal başına saklanan örnek (1 sn)
 N_BANDS = 64
+WAVE_POINTS = 128             # dalga biçimi noktası (WINDOW'u tam bölmeli)
 F_LO, F_HI = 40.0, 16000.0
 DB_FLOOR = -90.0
 ACTIVE_TIMEOUT = 6            # sn: ekran bu süre "açığım" demezse hesaplama durur
@@ -150,12 +152,15 @@ class Levels:
     def compute(self):
         src = self.source()
         if not src:
-            return {"l": DB_FLOOR, "r": DB_FLOOR, "pl": DB_FLOOR, "pr": DB_FLOOR, "bands": [0.0] * N_BANDS, "src": None}
+            return {"l": DB_FLOOR, "r": DB_FLOOR, "pl": DB_FLOOR, "pr": DB_FLOOR, "bands": [0.0] * N_BANDS,
+                "wave": [0.0] * WAVE_POINTS, "src": None}
         block = self._latest(src, WINDOW).astype(np.float32) / 32768.0
         vu = block[-RATE // FPS:]                        # son kare süresi (~33 ms)
         rms = np.sqrt(np.mean(vu * vu, axis=0) + 1e-12)
         peak = np.max(np.abs(vu), axis=0) + 1e-12
-        mono = block.mean(axis=1) * self.window
+        raw = block.mean(axis=1)
+        wave = raw[::WINDOW // WAVE_POINTS][:WAVE_POINTS]
+        mono = raw * self.window
         mag = np.abs(np.fft.rfft(mono)) / (WINDOW / 4)
         db = 20 * np.log10(np.array([mag[idx].max() for idx in self.band_idx]) + 1e-9)
         # müzikte kalın sesler baskındır: oktav başına +3 dB eğim (1 kHz'e göre) çubukları dengeler
@@ -163,7 +168,8 @@ class Levels:
         return {
             "l": round(float(20 * np.log10(rms[0])), 1), "r": round(float(20 * np.log10(rms[1])), 1),
             "pl": round(float(20 * np.log10(peak[0])), 1), "pr": round(float(20 * np.log10(peak[1])), 1),
-            "bands": [round(float(b), 3) for b in bands], "src": src, "t": round(time.time(), 3),
+            "bands": [round(float(b), 3) for b in bands], "wave": [round(float(x), 3) for x in wave],
+            "src": src, "t": round(time.time(), 3),
         }
 
     def keepalive(self):
