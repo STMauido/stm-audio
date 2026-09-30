@@ -51,13 +51,9 @@
     '#viz-overlay .vz-spec { position: absolute; inset: 0; display: flex; gap: 24px; padding: 90px 40px 40px; box-sizing: border-box;' +
     '  background: radial-gradient(circle at 50% 30%, #15151c, #050507 70%); }' +
     '#viz-overlay .vz-spec canvas { flex: 1; min-width: 0; height: 100%; }' +
-    // Buz Kristali: tam ekran canvas; sol altta mod adı, sağ altta bas / orta / tiz
+    // Buz Kristali: tam ekran canvas (yazı yok)
     '#viz-overlay .vz-ice { position: absolute; inset: 0; background: #02060f; }' +
     '#viz-overlay .vz-ice canvas { position: absolute; inset: 0; width: 1280px; height: 720px; }' +
-    '#viz-overlay .vz-ice-brand, #viz-overlay .vz-ice-read { position: absolute; bottom: 20px; pointer-events: none;' +
-    '  font: 600 15px "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }' +
-    '#viz-overlay .vz-ice-brand { left: 26px; color: #bfe9ff; text-shadow: 0 0 14px rgba(63,169,255,.7); }' +
-    '#viz-overlay .vz-ice-read { right: 26px; color: #7fa3c7; font-weight: 500; letter-spacing: .06em; font-variant-numeric: tabular-nums; }' +
     '#viz-overlay .vz-meter { width: 44px; display: flex; flex-direction: column; align-items: center; }' +
     '#viz-overlay .vz-title { position: absolute; left: 0; right: 0; top: 22px; text-align: center; color: rgba(255,255,255,.75);' +
     '  font: 500 22px "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 60px;' +
@@ -292,21 +288,13 @@
   function buildIce(id) {
     var wrap = document.createElement('div');
     wrap.className = 'vz-ice';
-    wrap.innerHTML = '<canvas></canvas><div class="vz-ice-brand"></div><div class="vz-ice-read"></div>';
+    wrap.innerHTML = '<canvas></canvas>';
     stage.appendChild(wrap);
     if (!window.IceViz) return;
-    var brand = wrap.querySelector('.vz-ice-brand'), read = wrap.querySelector('.vz-ice-read');
-    var setBrand = function (m) { brand.textContent = T(MODE_NAMES['ice-' + m] || m); };
-    var n = 0;
     ice = IceViz.create(wrap.querySelector('canvas'), {
       mode: id, palette: cfg.ice_palette, sens: cfg.ice_sens, auto: cfg.ice_auto,
-      onMode: function (m) { setBrand(m); toast(T(MODE_NAMES['ice-' + m] || m)); },    // otomatik mod geçişi
-      onLevels: function (b, m, h) {
-        if (++n % 4) return;                                               // yazı saniyede ~10 kez yeter
-        read.textContent = T('BAS {a} · ORTA {b} · TİZ {c}', { a: Math.round(b * 100), b: Math.round(m * 100), c: Math.round(h * 100) });
-      },
+      // otomatik mod geçişinde ekrana yazı çıkmaz
     });
-    setBrand(id);
   }
   function buildSpectrum() {
     var wrap = document.createElement('div');
