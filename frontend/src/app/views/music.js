@@ -353,6 +353,7 @@
   queueList.addEventListener('pointerdown', e => {
     const wrap = e.target.closest('.q-swipe');
     if (!wrap || e.target.closest('.q-del') || wrap.classList.contains('removing')) return;
+    if (queueList.classList.contains('grid')) return;          // ızgara diziliminde kaydırıp silme yok (app/list-layout.js)
     if (openSwipe && openSwipe !== wrap) closeSwipe();
     drag = { wrap, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: openSwipe === wrap ? -DEL_W : 0, on: false, x: 0 };
   });
