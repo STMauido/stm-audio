@@ -190,6 +190,60 @@
   .when-text { display: flex; flex-direction: column; gap: 2px; }
   .when-name { font-size: 13px; color: var(--text); }
   .when-desc { font-size: 11px; color: var(--text-3); }
+
+  /* ---------- yerleşim: solda temalar, sağda geniş sütun (üstte Zamanlama, altta seçili temanın ayarları);
+     kartların içeriği yatay dizilir, yazılar dokunmatik ekranda okunaklı ---------- */
+  .mode-card { flex: 0 0 470px; }
+  .mode-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .right-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
+  .right-col .card { flex: none; padding: 18px 22px; }
+  /* Zamanlama: üç seçenek yan yana, altında etkinleşme süreleri tek sırada */
+  .right-col .timing-card .card-note { display: none; }
+  .right-col .timing-card .card-title { margin-bottom: 12px; }
+  .right-col .timing-card .section-block { margin-bottom: 16px; }
+  .right-col .timing-card .section-block:last-child { margin-bottom: 0; }
+  .right-col .when-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .right-col .when-row { align-items: flex-start; }
+  .right-col .when-radio { margin-top: 2px; }
+  .right-col .timing-card .chip-row { flex-wrap: nowrap; }
+  /* ayar kartları: denetimler yan yana */
+  .right-col .bar-card { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 26px; row-gap: 14px; align-content: start; }
+  .right-col .bar-card .card-title, .right-col .bar-card .card-note, .right-col .bar-card .bar-toggle-row { grid-column: 1 / -1; }
+  .right-col .bar-card .card-title { margin-bottom: 0; }
+  .right-col .bar-card .card-note { margin-bottom: 0; margin-top: -8px; }
+  .right-col .bar-card .bar-ctrl { margin-bottom: 0; }
+  .right-col .bar-toggle-row { margin-top: 0; padding-top: 12px; }
+  .right-col .ice-card { grid-template-columns: 1fr 1fr; }
+  .right-col .ice-card .bar-ctrl:has(#icePalette) { grid-column: 1 / -1; }
+  .right-col .ice-card .card-note { display: none; }
+  .right-col .ice-card .chip-row { flex-wrap: nowrap; }
+  .right-col .ice-card .t-chip { padding: 10px 16px; font-size: 15.5px; white-space: nowrap; }
+  .right-col .ice-card .bar-toggle-row { grid-column: auto; border-top: none; padding-top: 0; align-self: center; }
+
+  .card-title { font-size: 21px; }
+  .card-note { font-size: 14.5px; margin-bottom: 16px; }
+  .enable-row { padding: 14px 16px; }
+  .enable-name { font-size: 17px; }
+  .enable-desc { font-size: 14px; }
+  .section-name { font-size: 14px; }
+  .when-list { gap: 8px; }
+  .when-row { padding: 13px 16px; gap: 14px; }
+  .when-radio { width: 20px; height: 20px; }
+  .when-row.active .when-radio::after { inset: 3.5px; }
+  .when-name { font-size: 17px; }
+  .when-desc { font-size: 14px; }
+  .t-chip { font-size: 16px; padding: 11px 20px; }
+  .chip-row { gap: 10px; }
+  .bar-ctrl-label { font-size: 16px; }
+  .bar-ctrl-val { font-size: 16px; color: var(--text-2); }
+  .bar-toggle-text .tt-name { font-size: 17px; color: var(--text); }
+  .bar-toggle-text .tt-sub { font-size: 14px; color: var(--text-3); }
+  .switch { width: 52px; height: 30px; }
+  .switch .thumb { top: 3px; left: 3px; width: 24px; height: 24px; }
+  .switch input:checked ~ .thumb { transform: translateX(22px); }
+  input[type="range"] { height: 40px; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; }
+  input[type="range"]::-webkit-slider-thumb { width: 18px; height: 34px; border-radius: 7px; margin-top: -14px; }
 </style>
 </head>
 <body>
@@ -339,6 +393,7 @@
     </div>
 
     <!-- timing card -->
+    <div class="right-col">
     <div class="card timing-card">
       <div class="card-title">Zamanlama</div>
       <div class="card-note">"Spektrumu Etkinleştir" açıkken geçerlidir.</div>
@@ -442,6 +497,7 @@
           <span class="track"></span><span class="thumb"></span>
         </label>
       </div>
+    </div>
     </div>
 
   </div>
