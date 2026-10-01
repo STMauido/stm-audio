@@ -122,6 +122,7 @@
   let st = null;             // son müzik durumu
   let queue = [];            // kuyruk (şarkılar)
   let queueVersion = null;
+  let queueVirtual = null;          // çalma listesi boşken gösterilen son klasör (backend _folder_list): dokununca klasörden çalar
   let currentTab = 'all';
   let folders = null;        // son klasör listesi
 
@@ -277,6 +278,7 @@
     return fetch('/api/music/queue').then(r => r.json()).then(q => {
       queue = q.items || [];
       queueVersion = q.version;
+      queueVirtual = q.virtual ? q.folder : null;
       renderQueue();
     }).catch(() => {});
   }
@@ -311,7 +313,7 @@
   }
   function renderQueueState() {
     if (st && st.active && st.queue_version !== queueVersion) loadQueue();
-    else if (st && !st.active && queue.length && queueVersion !== null) { queue = []; queueVersion = null; renderQueue(); }
+    else if (st && !st.active && queueVersion !== null) { queueVersion = null; loadQueue(); }   // çalma bitti: son klasörün listesi
     else renderQueue();
   }
   queueList.addEventListener('click', e => {
@@ -322,6 +324,7 @@
     const fav = e.target.closest('.q-fav-btn');
     if (fav) { e.stopPropagation(); setFavorite(fav.dataset.file, !fav.classList.contains('favorited')); return; }
     const item = e.target.closest('.queue-item');
+    if (item && queueVirtual != null) { run(api('folder', { path: queueVirtual, file: item.dataset.file })).then(() => loadQueue()); return; }
     if (item) run(api('play', { pos: +item.dataset.pos }));
   });
 
@@ -353,7 +356,7 @@
   queueList.addEventListener('pointerdown', e => {
     const wrap = e.target.closest('.q-swipe');
     if (!wrap || e.target.closest('.q-del') || wrap.classList.contains('removing')) return;
-    if (queueList.classList.contains('grid')) return;          // ızgara diziliminde kaydırıp silme yok (app/list-layout.js)
+    if (queueList.classList.contains('grid') || queueVirtual != null) return;   // ızgara / sanal listede kaydırıp silme yok          // ızgara diziliminde kaydırıp silme yok (app/list-layout.js)
     if (openSwipe && openSwipe !== wrap) closeSwipe();
     drag = { wrap, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: openSwipe === wrap ? -DEL_W : 0, on: false, x: 0 };
   });
@@ -434,8 +437,9 @@
 
   // ---------------------------------------------------------------- canlı
   Live.on('music', s => { st = s; render(); });
-  Live.on('music_library', () => { loadFolders(); });
-  Live.on('storage', () => { loadFolders(); });
+  // USB takılıp kütüphane güncellenince: klasörler ve (çalmıyorsa) son klasörün listesi yenilensin
+  Live.on('music_library', () => { loadFolders(); if (!st || !st.active) loadQueue(); });
+  Live.on('storage', () => { loadFolders(); if (!st || !st.active) loadQueue(); });
   Live.on('music_favorites', f => {
     queue.forEach(q => { if (q.file === f.file) q.favorite = f.favorite; });
     renderQueue();
@@ -445,7 +449,7 @@
   new MutationObserver(() => {
     if (__VIEW.classList.contains('active')) {
       loadFolders();
-      if (st && st.active) loadQueue();
+      loadQueue();                       // çalmıyorsa son klasörün şarkıları (çalmaya başlamaz)
       if (window.Marquee) setTimeout(() => [titleEl, albumEl, artistEl].forEach(el => Marquee.refresh(el)), 350);
     } else {
       queuePanel.classList.remove('open');

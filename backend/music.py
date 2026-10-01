@@ -225,16 +225,34 @@ class MusicPlayer:
 
     async def queue(self):
         if not _local(self.radio.last_song) and not self.radio.last_status.get("state") in (None, "stop"):
-            return {"items": [], "version": None}
+            return await self._folder_list()                 # radyo çalıyor: hatırlanan klasörü göster
         items = await self._mpd("playlistinfo")
-        if items and not _local(items[0]):
-            return {"items": [], "version": None}
+        if not items or not _local(items[0]):
+            return await self._folder_list()                 # çalma listesi boş (ör. USB çıkarılıp takıldı)
         out = []
         for s in items:
             song = _song(s)
             song["favorite"] = song["file"] in self.favorites
             out.append(song)
         return {"items": out, "version": self.radio.last_status.get("playlist")}
+
+    async def _folder_list(self):
+        """MPD'nin çalma listesi müzik değilken son klasörün şarkıları ("virtual"): liste boş görünmesin.
+        Bir şarkıya dokunmak klasörü o şarkıdan başlatır (POST /api/music/folder). Çalma listesine dokunulmaz."""
+        empty = {"items": [], "version": None}
+        if self.folder is None:
+            return empty
+        try:
+            found = await self._mpd("find", f"(base {_quote(self.folder)})")
+        except Exception:  # noqa: BLE001 — birim takılı değil
+            return empty
+        out = []
+        for i, s in enumerate(f for f in found if f.get("file")):
+            song = _song(s)
+            song["pos"] = i
+            song["favorite"] = song["file"] in self.favorites
+            out.append(song)
+        return {"items": out, "version": None, "virtual": True, "folder": self.folder}
 
     # ---------------------------------------------------------------- çalma
     async def _take_over(self):
