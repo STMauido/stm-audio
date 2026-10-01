@@ -362,7 +362,11 @@
     '#view-webradio .favorites-strip { justify-content: flex-start; overflow-x: auto; scroll-behavior: smooth;' +
     '  scrollbar-width: none; padding: 12px 0 2px; touch-action: pan-x; overscroll-behavior-x: contain; }' +
     '#view-webradio .favorites-strip::-webkit-scrollbar { display: none; }' +
-    '#view-webradio .favorites-strip .fav-preset { flex: none; width: 100px; }' +
+    // ekranda ~8 favori: geniş ve biraz yüksek düğmeler, büyük logo / yazı
+    '#view-webradio .favorites-strip { gap: 10px; }' +
+    '#view-webradio .favorites-strip .fav-preset { flex: none; width: 140px; padding: 13px 8px 12px; gap: 8px; border-radius: 16px; }' +
+    '#view-webradio .favorites-strip .fav-logo { width: 62px; height: 62px; font-size: 20px; }' +
+    '#view-webradio .favorites-strip .fav-name { font-size: 15.5px; }' +
     // az favori varken ortada dursun
     '#view-webradio .favorites-strip .fav-preset:first-child { margin-left: auto; }' +
     '#view-webradio .favorites-strip .fav-preset:last-child { margin-right: auto; }' +
