@@ -51,59 +51,58 @@
   }
   .demo-chip.on { border-style: solid; border-color: var(--warn); color: var(--warn); }
 
-  /* ---------- CD: ekranın solundan yarısı görünür, kopyalarken döner ---------- */
-  .disc-wrap { position: absolute; left: -250px; top: 50%; width: 640px; height: 640px; transform: translateY(-46%); z-index: 1; }
+  /* ---------- CD: ekranın solundan yarısı görünür, kopyalarken döner (koyu, mat yansımalı) ---------- */
+  .disc-wrap { position: absolute; left: -190px; top: 132px; width: 520px; height: 520px; z-index: 1; }
   .disc {
     position: absolute; inset: 0; border-radius: 50%;
     background:
-      radial-gradient(circle, #0b0b0d 0 8.5%, #cfd4dc 8.6% 9.6%, #9aa1ab 9.7% 15%, rgba(255,255,255,.0) 15.1%),
-      radial-gradient(circle, transparent 0 15%, #c7ccd4 15.1% 16%, #e9ecf1 16.1% 97%, #9aa1ab 97.1% 100%);
-    box-shadow: 0 30px 80px rgba(0,0,0,.65), inset 0 0 0 2px rgba(255,255,255,.25);
+      radial-gradient(circle, #050608 0 8.5%, #3a414d 8.6% 9.6%, #252a33 9.7% 15%, rgba(0,0,0,0) 15.1%),
+      radial-gradient(circle, transparent 0 15%, #2c323d 15.1% 16%, #161a22 16.1% 97%, #3a414d 97.1% 100%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.7), inset 0 0 0 2px rgba(255,255,255,.08);
   }
-  /* dönen katman: baskı izleri (dönüşün görünmesi için asimetrik) */
+  /* dönen katman: ince izler + logo (dönüş görünsün diye asimetrik) */
   .disc-print {
     position: absolute; inset: 0; border-radius: 50%;
     background:
-      repeating-radial-gradient(circle, rgba(0,0,0,.035) 0 2px, transparent 2px 6px),
-      conic-gradient(from 0deg, rgba(40,60,90,.0) 0 40deg, rgba(40,60,90,.22) 40deg 46deg, transparent 46deg 160deg,
-        rgba(40,60,90,.16) 160deg 163deg, transparent 163deg 250deg, rgba(40,60,90,.28) 250deg 258deg, transparent 258deg);
+      repeating-radial-gradient(circle, rgba(255,255,255,.025) 0 1px, transparent 1px 5px),
+      conic-gradient(from 0deg, transparent 0 40deg, rgba(111,176,238,.10) 40deg 46deg, transparent 46deg 160deg,
+        rgba(111,176,238,.07) 160deg 163deg, transparent 163deg 250deg, rgba(111,176,238,.12) 250deg 258deg, transparent 258deg);
     -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96%, transparent 96.2%);
             mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96%, transparent 96.2%);
     animation: discSpin 1.6s linear infinite; animation-play-state: paused;
   }
   .disc-print .disc-logo {
-    position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 700 30px 'Space Grotesk', sans-serif;
-    letter-spacing: .06em; color: rgba(30,45,70,.55);
+    position: absolute; left: 55%; top: 60%; width: 27%; height: 27%; border-radius: 16%;
+    box-shadow: 0 6px 18px rgba(0,0,0,.5); opacity: .92;
   }
-  .disc-print .disc-logo b { color: rgba(40,140,210,.7); }
-  /* duran katman: ışık yansıması (gökkuşağı parıltısı gerçek CD'deki gibi ışığa göre sabit kalır) */
+  /* duran katman: koyu yüzeyde hafif gökkuşağı yansıması */
   .disc-sheen {
-    position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: multiply;
-    background: conic-gradient(from 200deg, #ffd1dc, #c9f0ff, #d4ffd6, #fff3c4, #ffd1f0, #c9dcff, #d6fff6, #ffe2c4, #ffd1dc);
+    position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: screen;
+    background: conic-gradient(from 200deg, #3b2a55, #1d4a6b, #1f5a4a, #5a4a22, #4a2245, #23335f, #1f5550, #5a3a24, #3b2a55);
     -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
             mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
-    opacity: .85;
+    opacity: .55;
   }
   .disc-glare {
     position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 45%, transparent 58%);
+    background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.10) 45%, transparent 56%);
     -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
             mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
   }
   .disc-wrap.spin .disc-print { animation-play-state: running; }
-  .disc-wrap.empty .disc, .disc-wrap.empty .disc-sheen, .disc-wrap.empty .disc-print, .disc-wrap.empty .disc-glare { opacity: .18; filter: grayscale(1); }
+  .disc-wrap.empty .disc, .disc-wrap.empty .disc-sheen, .disc-wrap.empty .disc-print, .disc-wrap.empty .disc-glare { opacity: .25; filter: grayscale(1); }
   .disc-wrap.nodrive .disc { background: transparent; box-shadow: none; border: 3px dashed rgba(255,255,255,.18); }
   .disc-wrap.nodrive .disc-sheen, .disc-wrap.nodrive .disc-print, .disc-wrap.nodrive .disc-glare { display: none; }
   @keyframes discSpin { to { transform: rotate(360deg); } }
   /* ilerleme halkası: CD'nin çevresinde */
-  .ring { position: absolute; inset: -18px; transform: rotate(-90deg); }
+  .ring { position: absolute; inset: -16px; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 8; }
   .ring .r-bg { stroke: rgba(255,255,255,.06); }
   .ring .r-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .4s ease; filter: drop-shadow(0 0 8px rgba(111,176,238,.6)); }
   .disc-wrap.done .ring .r-fg { stroke: var(--good); filter: drop-shadow(0 0 8px rgba(63,197,138,.6)); }
 
   /* ---------- sağ panel ---------- */
-  .panel { position: absolute; left: 430px; right: 40px; top: 104px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; gap: 16px; }
+  .panel { position: absolute; left: 400px; right: 40px; top: 104px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; gap: 16px; }
   .card {
     background: rgba(19,19,22,.86); border: 1px solid var(--border); border-radius: 20px; padding: 22px 26px;
     display: flex; flex-direction: column; gap: 14px; min-height: 0;
@@ -187,7 +186,7 @@
   <div class="disc-wrap nodrive" id="discWrap">
     <svg class="ring" viewBox="0 0 676 676"><circle class="r-bg" cx="338" cy="338" r="330"/><circle class="r-fg" id="ringFg" cx="338" cy="338" r="330"/></svg>
     <div class="disc"></div>
-    <div class="disc-print"><div class="disc-logo">STM<b>.audio</b></div></div>
+    <div class="disc-print"><img class="disc-logo" src="icons/brand/stm-audio-cover.svg" alt=""></div>
     <div class="disc-sheen"></div>
     <div class="disc-glare"></div>
   </div>
