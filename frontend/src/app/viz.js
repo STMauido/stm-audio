@@ -433,9 +433,10 @@
   }
 
   // ---------------------------------------------------------------- tema seçici (basılı tut)
-  var picking = false;
+  var picking = false, pickIdx = 0;
   function openPicker() {
     picking = true;
+    pickIdx = Math.max(0, ORDER.indexOf(cfg.mode));
     strip.innerHTML = ORDER.map(function (m) {
       return '<div class="vz-card' + (m === cfg.mode ? ' current' : '') + '" data-mode="' + m + '">' +
         '<div class="th" style="background-image:url(\'/meters/thumbs/' + m + '.jpg?v=2\')"></div>' +
@@ -447,6 +448,10 @@
     var i = Math.max(0, ORDER.indexOf(cfg.mode));
     strip.style.scrollSnapType = 'none';
     strip.scrollLeft = i * cardStep();
+    for (var k = 0; k < strip.children.length; k++) {                // ortadaki kart hemen işaretli olsun
+      strip.children[k].classList.toggle('center', k === i);
+      if (dots.children[k]) dots.children[k].classList.toggle('on', k === i);
+    }
     requestAnimationFrame(function () {
       strip.scrollLeft = i * cardStep();
       strip.style.scrollSnapType = '';
@@ -457,6 +462,7 @@
   function cardStep() { var c = strip.children[0]; return c ? c.offsetWidth + 36 : 856; }
   function markCenter() {
     var i = Math.round(strip.scrollLeft / cardStep());
+    if (!strip.__remoteScroll) pickIdx = Math.max(0, Math.min(ORDER.length - 1, i));
     for (var k = 0; k < strip.children.length; k++) {
       strip.children[k].classList.toggle('center', k === i);
       if (dots.children[k]) dots.children[k].classList.toggle('on', k === i);
@@ -588,7 +594,49 @@
   fetch('/api/settings/spectrum').then(function (r) { return r.json(); }).then(applyCfg).catch(function () {});
   Live.on('settings', function (s) { if (s.section === 'spectrum') applyCfg(s.values); });
 
+  // ---------------------------------------------------------------- kumanda (Spektrum tuşu, yön tuşları, Tamam, Geri)
+  // kumandayla seçicideki konum ayrıca tutulur (kaydırma animasyonu bitmeden okunan konum yanıltır)
+  function pickerIndex() { return pickIdx; }
+  function pickerGo(i) {
+    pickIdx = (i + ORDER.length) % ORDER.length;
+    strip.__remoteScroll = true;                        // animasyon sırasındaki kaydırma olayları sayacı bozmasın
+    clearTimeout(strip.__rsT); strip.__rsT = setTimeout(function () { strip.__remoteScroll = false; }, 600);
+    strip.scrollTo({ left: pickIdx * cardStep(), behavior: 'smooth' });
+    for (var k = 0; k < strip.children.length; k++) {
+      strip.children[k].classList.toggle('center', k === pickIdx);
+      if (dots.children[k]) dots.children[k].classList.toggle('on', k === pickIdx);
+    }
+  }
+  function remoteSpectrum() {
+    if (picking) { closePicker(); return true; }
+    if (open) { openPicker(); return true; }
+    if (!show('remote')) return false;                                 // çalan bir şey yok
+    setTimeout(function () { if (open) openPicker(); }, 500);         // tema kurulsun, sonra seçici
+    return true;
+  }
+  function remoteKey(key) {
+    if (!open) return false;
+    if (picking) {
+      if (key === 'left' || key === 'right') pickerGo(pickerIndex() + (key === 'right' ? 1 : -1));
+      else if (key === 'ok') {
+        var m = ORDER[pickerIndex()];
+        closePicker();
+        if (m && m !== cfg.mode) setMode(m);
+      } else if (key === 'back') closePicker();
+      return true;                                                    // seçici açıkken diğer tuşlar sayfaya gitmesin
+    }
+    if (key === 'left' || key === 'right') {
+      var i = ORDER.indexOf(cfg.mode);
+      setMode(ORDER[(i + (key === 'right' ? 1 : -1) + ORDER.length) % ORDER.length]);
+      return true;
+    }
+    if (key === 'ok') { openPicker(); return true; }
+    if (key === 'back') { hide(); return true; }
+    return false;
+  }
+
   window.Viz = { show: show, hide: hide, isOpen: function () { return open; }, MODE_NAMES: MODE_NAMES,
+    remoteSpectrum: remoteSpectrum, remoteKey: remoteKey,
     // çalan bir şey var ve spektrum açık: ekran koruyucu yerine spektrum devreye girer
     willTakeOver: function () { return cfg.enabled && playing(); } };
 })();

@@ -41,7 +41,8 @@ PROTOCOLS = {2: "RC-5", 3: "RC-5X", 4: "RC-5 (SZ)", 5: "JVC", 6: "Sony SIRC", 7:
              19: "RC-6 (MCE)", 20: "Sharp", 21: "XMP"}
 
 # Ayarlar > Kumanda'daki tuşlar (tasarımdaki sıra)
-FUNCTIONS = ["power", "playpause", "next", "prev", "up", "down", "left", "right", "ok", "list", "favorites", "search", "home", "back",
+FUNCTIONS = ["power", "playpause", "next", "prev", "up", "down", "left", "right", "ok", "list", "favorites", "search", "spectrum",
+             "home", "back",
              "chup", "chdown", "volup", "voldown", "mute", "sleep", "webradio", "fmradio", "mp3", "bluetooth",
              "youtube", "ytmusic", "spotify"] + [f"num{n}" for n in range(10)]
 PAGES = {"webradio": "webradio", "fmradio": "fmradio", "mp3": "music", "bluetooth": "btmedia"}
@@ -232,6 +233,10 @@ class Remote:
             st = self.sleep_timer.cycle()
             hub.publish("remote", {"action": "toast", "icon": "moon", "t": time.time(),
                                    "text": f"Uyku: {st['minutes']} dk" if st["minutes"] else "Uyku zamanlayıcısı kapalı"})
+        elif func == "spectrum":
+            # spektrum + tema seçici (ekran: app/viz.js); uygulama açıkken spektrum açılmaz
+            if not webapp:
+                hub.publish("remote", {"action": "spectrum", "t": time.time()})
         elif webapp and func in ("playpause", "next", "prev", "chup", "chdown"):
             await self.webapps.media({"playpause": "toggle", "next": "next", "chup": "next"}.get(func, "prev"))
         elif webapp and func == "search":

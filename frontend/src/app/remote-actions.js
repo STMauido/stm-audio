@@ -240,6 +240,12 @@
   Live.on('remote', function (e) {
     if (!e || !e.action || e.__seen) return;
     e.__seen = true;                                  // Live.on son olayı yeniden çağırabilir: bir kez işle
+    // Spektrum tuşu: spektrum + tema seçici; spektrum açıkken yön / Tamam / Geri temayı seçer (app/viz.js)
+    if (e.action === 'spectrum') {
+      if (window.Viz && !Viz.remoteSpectrum()) show(T('Çalan bir şey yok'), 1800);
+      return;
+    }
+    if (window.Viz && Viz.isOpen() && (e.action === 'nav' || e.action === 'back') && Viz.remoteKey(e.action === 'back' ? 'back' : e.key)) return;
     if (e.action === 'nav') nav(e.key);
     else if (e.action === 'search') search();
     else if (e.action === 't9') t9Type(e.digit);

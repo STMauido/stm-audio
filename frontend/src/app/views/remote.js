@@ -62,14 +62,15 @@
     sleep: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
     favorites: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
     list: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+    spectrum: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M4 20v-6M9 20V8M14 20v-9M19 20V4"/></svg>',
   });
-  ['ok', 'list', 'favorites', 'search', 'sleep', 'webradio', 'fmradio', 'mp3'].forEach(k => {
+  ['ok', 'list', 'favorites', 'search', 'spectrum', 'sleep', 'webradio', 'fmradio', 'mp3'].forEach(k => {
     if (!smallIcons[k]) smallIcons[k] = svgIcons[k].replace(/width="\d+" height="\d+"/, 'width="14" height="14"').replace(/#fff/g, 'currentColor');
   });
 
   const NAMES = {
     power: 'Güç', playpause: 'Oynat / Duraklat', next: 'Sonraki', prev: 'Önceki', up: 'Yukarı', down: 'Aşağı', left: 'Sol',
-    right: 'Sağ', ok: 'Tamam / Seç', list: 'Liste', favorites: 'Favoriler', search: 'Arama', home: 'Ana Sayfa', back: 'Geri', chup: 'Kanal +', chdown: 'Kanal −', volup: 'Ses +',
+    right: 'Sağ', ok: 'Tamam / Seç', list: 'Liste', favorites: 'Favoriler', search: 'Arama', spectrum: 'Spektrum', home: 'Ana Sayfa', back: 'Geri', chup: 'Kanal +', chdown: 'Kanal −', volup: 'Ses +',
     voldown: 'Ses −', mute: 'Sessiz', sleep: 'Uyku', webradio: 'Web Radyo', fmradio: 'FM Radyo', mp3: 'Müzik Çalar', bluetooth: 'Bluetooth',
     youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify',
   };
