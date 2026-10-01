@@ -52,7 +52,7 @@
   .demo-chip.on { border-style: solid; border-color: var(--warn); color: var(--warn); }
 
   /* ---------- CD: ekranın solundan yarısı görünür, kopyalarken döner (koyu, mat yansımalı) ---------- */
-  .disc-wrap { position: absolute; left: -125px; top: 132px; width: 520px; height: 520px; z-index: 1; }
+  .disc-wrap { position: absolute; left: -45px; top: 132px; width: 520px; height: 520px; z-index: 1; }
   .disc {
     position: absolute; inset: 0; border-radius: 50%;
     background:
@@ -60,26 +60,17 @@
       radial-gradient(circle, transparent 0 15%, #2c323d 15.1% 16%, #161a22 16.1% 97%, #3a414d 97.1% 100%);
     box-shadow: 0 30px 80px rgba(0,0,0,.7), inset 0 0 0 2px rgba(255,255,255,.08);
   }
-  /* dönen katman: ince izler + logo (dönüş görünsün diye asimetrik) */
+  /* dönen katman: CD'nin tüm yüzeyine basılmış logo (deliğin çevresi ve kenar halkası baskısız) + ince izler */
   .disc-print {
     position: absolute; inset: 0; border-radius: 50%;
-    background:
-      repeating-radial-gradient(circle, rgba(255,255,255,.025) 0 1px, transparent 1px 5px),
-      conic-gradient(from 0deg, transparent 0 40deg, rgba(111,176,238,.10) 40deg 46deg, transparent 46deg 160deg,
-        rgba(111,176,238,.07) 160deg 163deg, transparent 163deg 250deg, rgba(111,176,238,.12) 250deg 258deg, transparent 258deg);
-    -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96%, transparent 96.2%);
-            mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96%, transparent 96.2%);
-    animation: discSpin 1.6s linear infinite; animation-play-state: paused;
+    background: #0e1220 url("icons/brand/stm-audio-cover.svg") center / 104% 104% no-repeat;
+    -webkit-mask: radial-gradient(circle, transparent 0 16.5%, #000 16.7% 95.5%, transparent 95.7%);
+            mask: radial-gradient(circle, transparent 0 16.5%, #000 16.7% 95.5%, transparent 95.7%);
+    animation: discSpin 2.4s linear infinite; animation-play-state: paused;
   }
-  /* üstte yazı, deliğin altında ortada logo */
-  .disc-print .disc-text {
-    position: absolute; left: 50%; top: 24%; transform: translateX(-50%); white-space: nowrap;
-    font: 700 34px 'Space Grotesk', sans-serif; letter-spacing: .04em; color: rgba(225,232,245,.82);
-  }
-  .disc-print .disc-text b { color: #46e8ff; font-weight: 700; }
-  .disc-print .disc-logo {
-    position: absolute; left: 50%; top: 62%; width: 24%; height: 24%; transform: translateX(-50%); border-radius: 16%;
-    box-shadow: 0 6px 18px rgba(0,0,0,.5); opacity: .95;
+  .disc-print::after {                               /* baskının üstünde ince iz halkaları: plastik / kayıt hissi */
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-radial-gradient(circle, rgba(255,255,255,.035) 0 1px, transparent 1px 5px);
   }
   /* duran katman: koyu yüzeyde hafif gökkuşağı yansıması */
   .disc-sheen {
@@ -87,7 +78,7 @@
     background: conic-gradient(from 200deg, #3b2a55, #1d4a6b, #1f5a4a, #5a4a22, #4a2245, #23335f, #1f5550, #5a3a24, #3b2a55);
     -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
             mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
-    opacity: .55;
+    opacity: .28;
   }
   .disc-glare {
     position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
@@ -108,7 +99,7 @@
   .disc-wrap.done .ring .r-fg { stroke: var(--good); filter: drop-shadow(0 0 8px rgba(63,197,138,.6)); }
 
   /* ---------- sağ panel ---------- */
-  .panel { position: absolute; left: 430px; right: 40px; top: 104px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; gap: 16px; }
+  .panel { position: absolute; left: 510px; right: 40px; top: 104px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; gap: 16px; }
   .card {
     background: rgba(19,19,22,.86); border: 1px solid var(--border); border-radius: 20px; padding: 22px 26px;
     display: flex; flex-direction: column; gap: 14px; min-height: 0;
@@ -192,7 +183,7 @@
   <div class="disc-wrap nodrive" id="discWrap">
     <svg class="ring" viewBox="0 0 676 676"><circle class="r-bg" cx="338" cy="338" r="330"/><circle class="r-fg" id="ringFg" cx="338" cy="338" r="330"/></svg>
     <div class="disc"></div>
-    <div class="disc-print"><div class="disc-text no-i18n">STM<b>.audio</b></div><img class="disc-logo" src="icons/brand/stm-audio-cover.svg" alt=""></div>
+    <div class="disc-print"></div>
     <div class="disc-sheen"></div>
     <div class="disc-glare"></div>
   </div>
