@@ -14,8 +14,15 @@
 
   const style = document.createElement('style');
   style.textContent =
-    '#view-storage .layout { overflow-x: auto; }' +
-    '#view-storage .card { min-width: 300px; }' +
+    // sayfalı yerleşim: her sayfada en fazla 3 kart, alttaki noktalar / kaydırma
+    '#view-storage .layout { overflow: hidden; margin-bottom: 22px; display: block; touch-action: pan-y; }' +
+    '#view-storage .st-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.22,.61,.36,1); }' +
+    '#view-storage .st-page { flex: 0 0 100%; display: flex; gap: 20px; min-width: 0; height: 100%; }' +
+    '#view-storage .st-page .card { flex: 1; min-width: 0; max-width: 620px; }' +
+    '#view-storage .st-dots { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; display: flex; justify-content: center; gap: 10px; }' +
+    '#view-storage .st-dots .page-dot { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.25); cursor: pointer; transition: all .2s ease; }' +
+    '#view-storage .st-dots .page-dot.active { width: 28px; background: #F2A65A; }' +
+    '#view-storage .h-sub { font-size: 16px; color: var(--text-3); }' +
     '#view-storage .dev-type { font-size: 15px; }' +
     '#view-storage .dev-name { font-size: 20px; }' +
     '#view-storage .cap-label { font-size: 15px; }' +
@@ -193,35 +200,83 @@
     return [c.songs ? c.songs + ' şarkı' : null, c.videos ? c.videos + ' video' : null].filter(Boolean).join(' · ') || 'Müzik / video yok';
   }
 
+  // ---- sayfalar: 1) Dahili depolama (M.2 SSD + dahili hafıza)  2) Çıkarılabilir (USB'ler + CD / DVD); 3'ten fazla kart yeni sayfaya
+  let page = 0, pageCount = 1, pageNames = [];
   function render(d) {
-    layout.innerHTML = '';
     const ssds = d.devices.filter(x => x.kind === 'ssd');
     const usbs = d.devices.filter(x => x.kind !== 'ssd');
+    const fixed = [], removable = [];
     // M.2 SSD
     if (!ssds.length) {
-      layout.appendChild(card({ icon: 'ssd', type: 'M.2 NVMe SSD', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
+      fixed.push(card({ icon: 'ssd', type: 'M.2 NVMe SSD', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
         empty: ['SSD algılanmadı', 'IO Board M-Key yuvasına takıldığında burada görünecek'] }));
     }
-    ssds.concat(usbs).forEach(x => layout.appendChild(deviceCard(x)));
-    if (!usbs.length) {
-      layout.appendChild(card({ icon: 'usb', type: 'USB Depolama', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
-        empty: ['USB bellek takılı değil', 'Taktığında birkaç saniye içinde burada ve müzik / video listelerinde görünür'] }));
-    }
-    // CD / DVD sürücüsü (M.2 -> SATA): kopyalama sayfası
-    const dc = disc && disc.disc;
-    layout.appendChild(card({ icon: 'disc', type: 'CD / DVD', name: !disc || !disc.drive ? 'Sürücü yok' : dc ? (dc.kind === 'audio' ? 'Ses CD\'si' : dc.kind === 'data' ? (dc.label || 'Veri diski') : 'Boş disk') : 'Disk yok',
-      status: disc && disc.drive ? (dc ? 'Disk takılı' : 'Sürücü hazır') : 'Bağlı Değil', off: !disc || !disc.drive,
-      empty: !dc ? [!disc || !disc.drive ? 'DVD sürücüsü bağlı değil' : 'Sürücüde disk yok', 'Diskteki müzikleri SSD\'ye ya da USB\'ye kopyala'] : null,
-      rows: dc ? [row('Tür', dc.kind === 'audio' ? 'Ses CD\'si' : 'Veri diski')].concat(dc.kind === 'audio' ? [row('Parça', String(dc.tracks.length))] : [row('Dosya', String(dc.files)), row('Boyut', gb(dc.size))]) : [],
-      button: { act: 'disc', part: '', label: 'CD / DVD Kopyala' } }));
+    ssds.forEach(x => fixed.push(deviceCard(x)));
     // dahili hafıza (eMMC, sistem diski)
     const i = d.internal;
-    layout.appendChild(card({ icon: 'internal', type: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
+    fixed.push(card({ icon: 'internal', type: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
       total: i.total, used: i.used,
       rows: [row('Boş Alan', gb(i.free)), row('Dosya Sistemi', i.fs_name), row('İçerik', contentText('__internal') || '—'),
              row('Müzik Klasörü', '~/Music · ~/Videos')],
       browse: { root: 'internal', title: 'Dahili Hafıza' } }));
+    usbs.forEach(x => removable.push(deviceCard(x)));
+    if (!usbs.length) {
+      removable.push(card({ icon: 'usb', type: 'USB Depolama', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
+        empty: ['USB bellek takılı değil', 'Taktığında birkaç saniye içinde burada ve müzik / video listelerinde görünür'] }));
+    }
+    // CD / DVD sürücüsü (M.2 -> SATA): kopyalama sayfası
+    const dc = disc && disc.disc;
+    removable.push(card({ icon: 'disc', type: 'CD / DVD', name: !disc || !disc.drive ? 'Sürücü yok' : dc ? (dc.kind === 'audio' ? 'Ses CD\'si' : dc.kind === 'data' ? (dc.label || 'Veri diski') : 'Boş disk') : 'Disk yok',
+      status: disc && disc.drive ? (dc ? 'Disk takılı' : 'Sürücü hazır') : 'Bağlı Değil', off: !disc || !disc.drive,
+      empty: !dc ? [!disc || !disc.drive ? 'DVD sürücüsü bağlı değil' : 'Sürücüde disk yok', 'Diskteki müzikleri SSD\'ye ya da USB\'ye kopyala'] : null,
+      rows: dc ? [row('Tür', dc.kind === 'audio' ? 'Ses CD\'si' : 'Veri diski')].concat(dc.kind === 'audio' ? [row('Parça', String(dc.tracks.length))] : [row('Dosya', String(dc.files)), row('Boyut', gb(dc.size))]) : [],
+      button: { act: 'disc', part: '', label: 'CD / DVD Kopyala' } }));
+    const pages = [{ name: 'Dahili Depolama', cards: fixed }];
+    for (let k = 0; k < removable.length; k += 3) pages.push({ name: 'Çıkarılabilir', cards: removable.slice(k, k + 3) });
+    const track = document.createElement('div');
+    track.className = 'st-track';
+    pages.forEach(pg => {
+      const el = document.createElement('div');
+      el.className = 'st-page';
+      pg.cards.forEach(c => el.appendChild(c));
+      track.appendChild(el);
+    });
+    layout.innerHTML = '';
+    layout.appendChild(track);
+    pageCount = pages.length; pageNames = pages.map(pg => pg.name);
+    dotsEl.innerHTML = pages.map(() => '<span class="page-dot"></span>').join('');
+    goToPage(page, true);
   }
+  function goToPage(n, instant) {
+    page = Math.max(0, Math.min(pageCount - 1, n));
+    const track = layout.querySelector('.st-track');
+    if (track) {
+      track.style.transition = instant ? 'none' : '';
+      track.style.transform = 'translateX(' + (-page * 100) + '%)';
+    }
+    dotsEl.querySelectorAll('.page-dot').forEach((d, k) => d.classList.toggle('active', k === page));
+    subEl.textContent = pageNames[page] || '';
+  }
+  const subEl = document.createElement('span');
+  subEl.className = 'h-sub';
+  __VIEW.querySelector('.header-text').appendChild(subEl);
+  const dotsEl = document.createElement('div');
+  dotsEl.className = 'st-dots';
+  layout.after(dotsEl);
+  dotsEl.addEventListener('click', e => {
+    const d = e.target.closest('.page-dot');
+    if (d) goToPage(Array.prototype.indexOf.call(dotsEl.children, d));
+  });
+  // sağa / sola kaydır: sayfa değiştir (düğmelere dokunmak kaydırma sayılmaz)
+  let swipeX = null, swipeY = null;
+  layout.addEventListener('pointerdown', e => { swipeX = e.clientX; swipeY = e.clientY; });
+  layout.addEventListener('pointerup', e => {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX, dy = e.clientY - swipeY;
+    swipeX = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) goToPage(page + (dx < 0 ? 1 : -1));
+  });
+  layout.addEventListener('pointercancel', () => { swipeX = null; });
 
   function deviceCard(x) {
     const isSsd = x.kind === 'ssd';
