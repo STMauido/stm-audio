@@ -203,18 +203,148 @@
   window.AuxDlg = { open: openAuxDlg };
   auxInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveAux(auxInput.value, pickIcon); });
 
+  // AUX: dokununca AUX sayfası; ad / ikon düzenleme modunda köşedeki kalemle (basılı tut -> kutucuklar titrer)
   [1, 2].forEach(n => {
     const t = $('tileAux' + n);
     if (!t) return;
-    let timer = null, long = false;
-    const cancel = () => { clearTimeout(timer); timer = null; };
-    t.addEventListener('pointerdown', () => { long = false; cancel(); timer = setTimeout(() => { long = true; openAuxDlg(n); }, 650); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => t.addEventListener(ev, cancel));
-    t.addEventListener('click', e => {
-      if (long) { e.preventDefault(); long = false; return; }            // uzun basış: tıklama sayılmasın
-      if (window.AuxPage) AuxPage.open(n);
-    });
+    t.insertAdjacentHTML('beforeend', '<span class="tile-edit" role="button" aria-label="Ad / ikon değiştir">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>');
+    t.addEventListener('click', () => { if (window.AuxPage) AuxPage.open(n); });
   });
+
+  // ------------------------------------------------------------ kutucukları yeniden sırala (telefonlardaki gibi)
+  // Basılı tut -> kutucuklar titrer; sürükle-bırak ile yer değiştir; "Bitti" ya da boş yere dokun -> kaydet (settings "home")
+  const grid = __VIEW.querySelector('.app-grid');
+  const editStyle = document.createElement('style');
+  editStyle.textContent =
+    '@keyframes tileJiggle { 0% { transform: rotate(-1.6deg); } 100% { transform: rotate(1.6deg); } }' +
+    '#view-home .app-grid.editing .app-tile { animation: tileJiggle .26s ease-in-out infinite alternate; touch-action: none; }' +
+    '#view-home .app-grid.editing .app-tile .icon-badge { transform: none !important; }' +
+    '#view-home .app-tile.drag-ghost { opacity: .18; animation: none !important; }' +
+    '#home-drag { position: absolute; z-index: 80; pointer-events: none; transform: scale(1.12); filter: drop-shadow(0 18px 30px rgba(0,0,0,.6)); }' +
+    '#home-drag .tile-edit { display: none !important; }' +
+    '#view-home .tile-edit { position: absolute; top: -4px; left: calc(50% - 86px); width: 38px; height: 38px; border-radius: 50%; z-index: 3;' +
+    '  background: #F5F4F1; color: #111; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.5); }' +
+    '#view-home .app-grid.editing .tile-edit { display: flex; }' +
+    '#view-home .home-done { position: absolute; top: 26px; right: 30px; z-index: 30; height: 56px; padding: 0 30px; border-radius: 16px; border: none;' +
+    '  background: #F2A65A; color: #1a1206; font: 700 20px "IBM Plex Sans", sans-serif; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.45); }' +
+    '#view-home .home-done.show { display: block; }';
+  document.head.appendChild(editStyle);
+  const doneBtn = document.createElement('button');
+  doneBtn.className = 'home-done';
+  doneBtn.textContent = 'Bitti';
+  screenEl.appendChild(doneBtn);
+  const tiles = () => Array.from(grid.querySelectorAll('.app-tile'));
+  let editing = false;
+
+  function applyOrder(order) {
+    if (!order || !order.length) return;
+    const all = tiles(), byId = {};
+    all.forEach(t => { byId[t.id] = t; });
+    order.forEach(id => { if (byId[id]) grid.appendChild(byId[id]); });
+    all.forEach(t => { if (order.indexOf(t.id) < 0) grid.appendChild(t); });   // yeni eklenen kutucuklar sona
+  }
+  function saveOrder() {
+    fetch('/api/settings/home', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order: tiles().map(t => t.id) }) }).catch(() => {});
+  }
+  fetch('/api/settings/home').then(r => r.json()).then(v => applyOrder(v.order)).catch(() => {});
+  Live.on('settings', st => { if (st.section === 'home' && !editing) applyOrder(st.values.order); });
+
+  function enterEdit() {
+    if (editing) return;
+    editing = true;
+    tiles().forEach(t => { t.style.animationDelay = (-Math.random() * 0.26).toFixed(2) + 's'; });   // hepsi aynı anda sallanmasın
+    grid.classList.add('editing');
+    doneBtn.classList.add('show');
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+  function exitEdit() {
+    if (!editing) return;
+    editing = false;
+    grid.classList.remove('editing');
+    doneBtn.classList.remove('show');
+    saveOrder();
+  }
+  doneBtn.addEventListener('click', e => { e.stopPropagation(); exitEdit(); });
+  // kutucukların dışına (üst çubuk, boşluk) dokununca da düzenleme biter
+  screenEl.addEventListener('pointerdown', e => {
+    if (editing && !e.target.closest('.app-grid') && !e.target.closest('.home-done') && !e.target.closest('#aux-dlg')) exitEdit();
+  }, true);
+
+  // FLIP: DOM sırası değişince kutucuklar eski yerlerinden yeni yerlerine kayarak gitsin
+  function moveTile(el, before) {
+    const list = tiles().filter(t => t !== el), first = new Map(list.map(t => [t, t.getBoundingClientRect()]));
+    grid.insertBefore(el, before);
+    list.forEach(t => {
+      const a = first.get(t), b = t.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (!dx && !dy) return;
+      t.style.translate = dx + 'px ' + dy + 'px';
+      t.style.transition = 'none';
+      requestAnimationFrame(() => { t.style.transition = 'translate .22s ease'; t.style.translate = '0 0'; });
+    });
+  }
+
+  let press = null, drag = null;
+  grid.addEventListener('pointerdown', e => {
+    const tile = e.target.closest('.app-tile');
+    if (!tile) { if (editing) exitEdit(); return; }
+    press = { tile, id: e.pointerId, x: e.clientX, y: e.clientY, timer: null };
+    if (!editing) press.timer = setTimeout(() => { press && (press.long = true); enterEdit(); }, 600);
+  });
+  grid.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (!editing) { if (Math.hypot(dx, dy) > 12) { clearTimeout(press.timer); press = null; } return; }
+    if (!drag) {
+      if (Math.hypot(dx, dy) < 10 || e.target.closest('.tile-edit')) return;
+      const r = press.tile.getBoundingClientRect(), host = screenEl.getBoundingClientRect();
+      const ghost = press.tile.cloneNode(true);
+      ghost.id = 'home-drag';
+      ghost.style.left = (r.left - host.left) + 'px'; ghost.style.top = (r.top - host.top) + 'px'; ghost.style.width = r.width + 'px';
+      screenEl.appendChild(ghost);
+      press.tile.classList.add('drag-ghost');
+      drag = { ghost, ox: r.left - press.x, oy: r.top - press.y, host };
+      try { grid.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
+    }
+    drag.ghost.style.left = (e.clientX + drag.ox - drag.host.left) + 'px';
+    drag.ghost.style.top = (e.clientY + drag.oy - drag.host.top) + 'px';
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const target = under && under.closest && under.closest('#view-home .app-tile');
+    if (target && target !== press.tile && target.id !== 'home-drag') {
+      const list = tiles(), from = list.indexOf(press.tile), to = list.indexOf(target);
+      moveTile(press.tile, to > from ? target.nextSibling : target);
+    }
+  });
+  function endPress(e) {
+    if (!press || (e && e.pointerId !== press.id)) return;
+    clearTimeout(press.timer);
+    if (drag) {
+      drag.ghost.remove();
+      press.tile.classList.remove('drag-ghost');
+      drag = null;
+      press.dragged = true;
+    }
+    lastPress = press;
+    press = null;
+  }
+  let lastPress = null;
+  grid.addEventListener('pointerup', endPress);
+  grid.addEventListener('pointercancel', endPress);
+  // düzenleme modunda dokunuşlar kutucuğu açmaz; kalem AUX ad / ikon penceresini açar
+  grid.addEventListener('click', e => {
+    const lp = lastPress; lastPress = null;
+    if (!editing && !(lp && lp.long)) return;
+    e.stopPropagation(); e.preventDefault();
+    const pen = e.target.closest('.tile-edit');
+    if (pen && !(lp && lp.dragged)) {
+      const t = pen.closest('.app-tile');
+      if (t && t.dataset.aux) openAuxDlg(+t.dataset.aux);
+    }
+  }, true);
+  // sayfadan çıkınca düzenleme biter
+  new MutationObserver(() => { if (!__VIEW.classList.contains('active')) exitEdit(); })
+    .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   const appTiles = { tileYoutube: 'youtube', tileYtMusic: 'ytmusic', tileSpotify: 'spotify' };
   // Ayarlar > Uygulamalar'da "ana ekranda gizli" yapılan uygulamaların kutucukları saklanır

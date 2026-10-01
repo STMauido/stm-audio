@@ -9,6 +9,8 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 DEFAULTS = {
     # genel: arayüz dili (tr | en) — frontend/src/i18n/<dil>.js
     "general": {"language": "tr"},
+    # ana ekran: kutucukların sırası (kimlikler; basılı tutup sürükleyerek değiştirilir), boşsa varsayılan sıra
+    "home": {"order": []},
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"
     # icons: aux | tv | pc | mobile (frontend/icons/home/aux_*.svg); gain: giriş kazancı dB (−12…+24), agc: otomatik kazanç,
     # balance: −10 (sol) … +10 (sağ). Ses kartı (TLV320AIC3104) takılınca uygulanır.
