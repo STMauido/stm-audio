@@ -36,6 +36,7 @@ from sleep_timer import SleepTimer
 from screen import Screen
 from standby import Standby
 from storage import Storage, StorageError, browse as browse_dir
+from disc import DiscManager
 from video import VideoLibrary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,7 +52,8 @@ async def lifespan(_app):
              asyncio.create_task(audio.restore()), asyncio.create_task(bluetooth.start()),
              asyncio.create_task(webapps.cleanup_orphans()), asyncio.create_task(screen.run()),
              asyncio.create_task(storage.run()), asyncio.create_task(levels.run()),
-             asyncio.create_task(remote.run()), asyncio.create_task(updater.run())]
+             asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
+             asyncio.create_task(disc.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -79,6 +81,7 @@ screen.bt = bluetooth
 screen.webapps = webapps
 standby.screen = screen
 storage = Storage(radio)
+disc = DiscManager(radio, storage)
 music = MusicPlayer(radio, storage)
 videos = VideoLibrary(radio, storage)
 levels = Levels()
@@ -551,6 +554,56 @@ async def _release_volume(vol):
     if (song.get("file") or "").startswith(vol + "/"):
         await radio._mpd("stop")
     hub.publish("storage_eject", {"volume": vol})       # ekran: o birimden oynayan video durur
+
+
+# ---------------------------------------------------------------- CD / DVD kopyalama (backend/disc.py)
+class DiscStartBody(BaseModel):
+    dest: str
+    folder: Optional[str] = None
+    format: str = "flac"
+    tracks: Optional[list[int]] = None
+
+
+class DiscDemoBody(BaseModel):
+    kind: Optional[str] = None
+
+
+def _disc_err(e):
+    return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.get("/api/disc")
+async def disc_info():
+    return await disc.info()
+
+
+@app.post("/api/disc/start")
+async def disc_start(body: DiscStartBody):
+    try:
+        return await disc.start(body.dest, body.folder, body.format, body.tracks)
+    except ValueError as e:
+        return _disc_err(e)
+
+
+@app.post("/api/disc/{action}")
+async def disc_action(action: str, body: Optional[DiscDemoBody] = None):
+    try:
+        if action == "pause":
+            return disc.pause()
+        if action == "resume":
+            return disc.resume()
+        if action == "cancel":
+            return disc.cancel()
+        if action == "clear":
+            disc.clear()
+            return await disc.info()
+        if action == "eject":
+            return await disc.eject()
+        if action == "demo":
+            return await disc.set_demo(body.kind if body else None)
+    except ValueError as e:
+        return _disc_err(e)
+    return JSONResponse({"error": "Bilinmeyen işlem"}, status_code=404)
 
 
 @app.get("/api/aux/status")

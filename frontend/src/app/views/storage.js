@@ -7,6 +7,7 @@
     ssd: tplCards[0].querySelector('.dev-icon').innerHTML,
     usb: tplCards[1].querySelector('.dev-icon').innerHTML,
     internal: tplCards[2].querySelector('.dev-icon').innerHTML,
+    disc: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" stroke-linecap="round"/></svg>',
   };
   const EJECT_ICON = (tplCards[1].querySelector('.eject-btn svg') || { outerHTML: '' }).outerHTML;
   const CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
@@ -150,7 +151,10 @@
   })();
   window.StorageBrowser = Browser;
 
-  let counts = {};            // birim adı -> {songs, videos}
+  let counts = {};
+  let disc = null;            // CD / DVD sürücüsü (/api/disc)
+  function loadDisc() { return fetch('/api/disc').then(r => r.json()).then(d => { disc = d; }).catch(() => {}); }
+  Live.on('disc', d => { disc = d; if (__VIEW.classList.contains('active')) load(); });            // birim adı -> {songs, videos}
 
   function esc(t) { const e = document.createElement('div'); e.textContent = t == null ? '' : t; return e.innerHTML; }
   function gb(b) {
@@ -203,6 +207,13 @@
       layout.appendChild(card({ icon: 'usb', type: 'USB Depolama', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
         empty: ['USB bellek takılı değil', 'Taktığında birkaç saniye içinde burada ve müzik / video listelerinde görünür'] }));
     }
+    // CD / DVD sürücüsü (M.2 -> SATA): kopyalama sayfası
+    const dc = disc && disc.disc;
+    layout.appendChild(card({ icon: 'disc', type: 'CD / DVD', name: !disc || !disc.drive ? 'Sürücü yok' : dc ? (dc.kind === 'audio' ? 'Ses CD\'si' : dc.kind === 'data' ? (dc.label || 'Veri diski') : 'Boş disk') : 'Disk yok',
+      status: disc && disc.drive ? (dc ? 'Disk takılı' : 'Sürücü hazır') : 'Bağlı Değil', off: !disc || !disc.drive,
+      empty: !dc ? [!disc || !disc.drive ? 'DVD sürücüsü bağlı değil' : 'Sürücüde disk yok', 'Diskteki müzikleri SSD\'ye ya da USB\'ye kopyala'] : null,
+      rows: dc ? [row('Tür', dc.kind === 'audio' ? 'Ses CD\'si' : 'Veri diski')].concat(dc.kind === 'audio' ? [row('Parça', String(dc.tracks.length))] : [row('Dosya', String(dc.files)), row('Boyut', gb(dc.size))]) : [],
+      button: { act: 'disc', part: '', label: 'CD / DVD Kopyala' } }));
     // dahili hafıza (eMMC, sistem diski)
     const i = d.internal;
     layout.appendChild(card({ icon: 'internal', type: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
@@ -233,6 +244,7 @@
   }
 
   layout.addEventListener('click', e => {
+    if (e.target.closest('.eject-btn[data-act="disc"]')) { if (window.DiscPage) DiscPage.open(); return; }
     const br = e.target.closest('.browse-btn');
     if (br) { Browser.open(br.dataset.root, br.dataset.title); return; }
     const b = e.target.closest('.eject-btn[data-act]');
@@ -271,7 +283,7 @@
   }
 
   function load() {
-    fetch('/api/storage').then(r => r.json()).then(render).catch(() => {});
+    Promise.all([fetch('/api/storage').then(r => r.json()), loadDisc()]).then(([d]) => render(d)).catch(() => {});
   }
   Live.on('storage', () => { if (__VIEW.classList.contains('active')) loadCounts().then(load); });
 

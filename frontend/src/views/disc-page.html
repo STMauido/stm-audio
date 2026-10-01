@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>CD / DVD Kopyala</title>
+<style>
+  :root {
+    --accent: #6FB0EE;
+    --good: #3FC58A;
+    --warn: #F2A65A;
+    --bad: #FF6B6B;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px; height: 720px; flex: none; overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+  .bg-ambient {
+    position: absolute; inset: -80px;
+    background:
+      radial-gradient(circle at 18% 50%, rgba(111,176,238,.20), transparent 45%),
+      radial-gradient(circle at 85% 20%, rgba(169,139,245,.14), transparent 45%),
+      linear-gradient(160deg, #13161c 0%, #111115 45%, #0b0a0c 100%);
+    filter: blur(80px); z-index: 0;
+  }
+
+  .header { position: absolute; top: 22px; left: 24px; right: 40px; z-index: 20; display: flex; align-items: center; gap: 14px; }
+  .home-btn {
+    width: 56px; height: 56px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+    color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+  }
+  .home-btn:active { transform: scale(.9); background: rgba(255,255,255,.14); }
+  .header-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .h-title { margin: 0; font: 600 28px 'Space Grotesk', sans-serif; }
+  .h-sub { font-size: 16px; color: var(--text-3); }
+  .demo-chip {
+    height: 46px; padding: 0 18px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.22); background: transparent;
+    color: var(--text-3); font-size: 16px; cursor: pointer;
+  }
+  .demo-chip.on { border-style: solid; border-color: var(--warn); color: var(--warn); }
+
+  /* ---------- CD: ekranın solundan yarısı görünür, kopyalarken döner ---------- */
+  .disc-wrap { position: absolute; left: -250px; top: 50%; width: 640px; height: 640px; transform: translateY(-46%); z-index: 1; }
+  .disc {
+    position: absolute; inset: 0; border-radius: 50%;
+    background:
+      radial-gradient(circle, #0b0b0d 0 8.5%, #cfd4dc 8.6% 9.6%, #9aa1ab 9.7% 15%, rgba(255,255,255,.0) 15.1%),
+      radial-gradient(circle, transparent 0 15%, #c7ccd4 15.1% 16%, #e9ecf1 16.1% 97%, #9aa1ab 97.1% 100%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.65), inset 0 0 0 2px rgba(255,255,255,.25);
+  }
+  /* dönen katman: baskı izleri (dönüşün görünmesi için asimetrik) */
+  .disc-print {
+    position: absolute; inset: 0; border-radius: 50%;
+    background:
+      repeating-radial-gradient(circle, rgba(0,0,0,.035) 0 2px, transparent 2px 6px),
+      conic-gradient(from 0deg, rgba(40,60,90,.0) 0 40deg, rgba(40,60,90,.22) 40deg 46deg, transparent 46deg 160deg,
+        rgba(40,60,90,.16) 160deg 163deg, transparent 163deg 250deg, rgba(40,60,90,.28) 250deg 258deg, transparent 258deg);
+    -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96%, transparent 96.2%);
+            mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96%, transparent 96.2%);
+    animation: discSpin 1.6s linear infinite; animation-play-state: paused;
+  }
+  .disc-print .disc-logo {
+    position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 700 30px 'Space Grotesk', sans-serif;
+    letter-spacing: .06em; color: rgba(30,45,70,.55);
+  }
+  .disc-print .disc-logo b { color: rgba(40,140,210,.7); }
+  /* duran katman: ışık yansıması (gökkuşağı parıltısı gerçek CD'deki gibi ışığa göre sabit kalır) */
+  .disc-sheen {
+    position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: multiply;
+    background: conic-gradient(from 200deg, #ffd1dc, #c9f0ff, #d4ffd6, #fff3c4, #ffd1f0, #c9dcff, #d6fff6, #ffe2c4, #ffd1dc);
+    -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
+            mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
+    opacity: .85;
+  }
+  .disc-glare {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 45%, transparent 58%);
+    -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
+            mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%);
+  }
+  .disc-wrap.spin .disc-print { animation-play-state: running; }
+  .disc-wrap.empty .disc, .disc-wrap.empty .disc-sheen, .disc-wrap.empty .disc-print, .disc-wrap.empty .disc-glare { opacity: .18; filter: grayscale(1); }
+  .disc-wrap.nodrive .disc { background: transparent; box-shadow: none; border: 3px dashed rgba(255,255,255,.18); }
+  .disc-wrap.nodrive .disc-sheen, .disc-wrap.nodrive .disc-print, .disc-wrap.nodrive .disc-glare { display: none; }
+  @keyframes discSpin { to { transform: rotate(360deg); } }
+  /* ilerleme halkası: CD'nin çevresinde */
+  .ring { position: absolute; inset: -18px; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 8; }
+  .ring .r-bg { stroke: rgba(255,255,255,.06); }
+  .ring .r-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .4s ease; filter: drop-shadow(0 0 8px rgba(111,176,238,.6)); }
+  .disc-wrap.done .ring .r-fg { stroke: var(--good); filter: drop-shadow(0 0 8px rgba(63,197,138,.6)); }
+
+  /* ---------- sağ panel ---------- */
+  .panel { position: absolute; left: 430px; right: 40px; top: 104px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; gap: 16px; }
+  .card {
+    background: rgba(19,19,22,.86); border: 1px solid var(--border); border-radius: 20px; padding: 22px 26px;
+    display: flex; flex-direction: column; gap: 14px; min-height: 0;
+  }
+  .pill { align-self: flex-start; padding: 6px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; background: rgba(111,176,238,.15); color: var(--accent); }
+  .pill.data { background: rgba(169,139,245,.16); color: #B9A0F7; }
+  .disc-title { font: 600 28px 'Space Grotesk', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .disc-sub { font-size: 18px; color: var(--text-2); margin-top: -8px; }
+  .stats { display: flex; gap: 22px; font-size: 16px; color: var(--text-3); flex-wrap: wrap; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .row-label { font: 14px 'IBM Plex Mono', monospace; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip {
+    padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-2);
+    font-size: 16px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: left;
+  }
+  .chip small { font-size: 13px; color: var(--text-3); }
+  .chip.on { border-color: var(--accent); background: rgba(111,176,238,.12); color: var(--text); }
+  .chips.fmt { flex-wrap: nowrap; }
+  .chips.fmt .chip { flex: 1; min-width: 0; padding: 10px 14px; }
+  .chips.fmt .chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name-input {
+    height: 54px; border-radius: 14px; border: 1px solid var(--border); background: #0E0E11; color: var(--text);
+    font: 19px 'IBM Plex Sans', sans-serif; padding: 0 16px; outline: none; width: 100%;
+  }
+  .name-input:focus { border-color: var(--accent); }
+  .warn-box { padding: 14px 16px; border-radius: 14px; background: rgba(242,166,90,.1); border: 1px solid rgba(242,166,90,.3); color: var(--warn); font-size: 15.5px; line-height: 1.45; }
+  .warn-box code { font: 15px 'IBM Plex Mono', monospace; color: var(--text); background: rgba(0,0,0,.35); padding: 2px 8px; border-radius: 6px; }
+  .actions { display: flex; gap: 12px; margin-top: auto; flex: none; }
+  .btn {
+    height: 62px; padding: 0 26px; border-radius: 16px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    font-size: 19px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .btn.primary { flex: 1; background: var(--accent); border-color: var(--accent); color: #07121e; }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .4; }
+  .btn:active { transform: scale(.97); }
+
+  /* iş sürerken */
+  .big-pct { font: 600 72px 'Space Grotesk', sans-serif; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big-pct small { font-size: 30px; color: var(--text-3); margin-left: 4px; }
+  .phase { font-size: 18px; color: var(--accent); }
+  .bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #4f8fd8, #8fd0ff); transition: width .3s ease; }
+  .current { font-size: 17px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 6px; }
+  .log::-webkit-scrollbar { width: 14px; } .log::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 7px; border: 4px solid transparent; background-clip: padding-box; }
+  .log-row { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.03); font-size: 15.5px; flex: none; }
+  .log-row .ic { width: 22px; flex: none; text-align: center; font-weight: 700; color: var(--good); }
+  .log-row.bad .ic { color: var(--bad); }
+  .log-row .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-row .sz { font: 14px 'IBM Plex Mono', monospace; color: var(--text-3); flex: none; }
+  .log-row.bad .sz { color: var(--bad); font-family: inherit; }
+  .result-title { font: 600 30px 'Space Grotesk', sans-serif; }
+  .result-title.ok { color: var(--good); } .result-title.bad { color: var(--bad); } .result-title.cancel { color: var(--warn); }
+
+  .empty-state { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+  .empty-state .t { font: 600 28px 'Space Grotesk', sans-serif; }
+  .empty-state .d { font-size: 17px; color: var(--text-3); line-height: 1.5; max-width: 620px; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="bg-ambient"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Geri">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title">CD / DVD Kopyala</h1>
+      <span class="h-sub" id="hSub">Diskteki müzikleri SSD'ye, USB'ye ya da dahili hafızaya kopyala</span>
+    </div>
+    <button class="demo-chip" id="demoAudio">Demo · Ses CD'si</button>
+    <button class="demo-chip" id="demoData">Demo · MP3 diski</button>
+  </div>
+
+  <div class="disc-wrap nodrive" id="discWrap">
+    <svg class="ring" viewBox="0 0 676 676"><circle class="r-bg" cx="338" cy="338" r="330"/><circle class="r-fg" id="ringFg" cx="338" cy="338" r="330"/></svg>
+    <div class="disc"></div>
+    <div class="disc-print"><div class="disc-logo">STM<b>.audio</b></div></div>
+    <div class="disc-sheen"></div>
+    <div class="disc-glare"></div>
+  </div>
+
+  <div class="panel" id="panel"></div>
+</div>
+<script>
+  // tasarım önizlemesi: gerçek mantık app/views/disc.js
+</script>
+</body>
+</html>

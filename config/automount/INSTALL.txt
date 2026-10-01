@@ -1,0 +1,7 @@
+Kurulum (bir kez, sudo ile):
+  sudo install -m 755 config/automount/mediahub-automount /usr/local/sbin/mediahub-automount
+  sudo install -m 644 config/automount/mediahub-mount@.service /etc/systemd/system/
+  sudo install -m 644 config/automount/99-mediahub-automount.rules /etc/udev/rules.d/
+  sudo systemctl daemon-reload && sudo udevadm control --reload
+CD / DVD kopyalama araçları:
+  sudo apt install -y cdparanoia flac lame

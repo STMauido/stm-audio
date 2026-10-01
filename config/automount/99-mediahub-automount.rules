@@ -2,3 +2,8 @@
 # mmcblk0 (dahili eMMC, sistem diski) hariç.
 ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", KERNEL=="sd[a-z]*|mmcblk[1-9]*|nvme[0-9]n[0-9]*", \
     TAG+="systemd", ENV{SYSTEMD_WANTS}+="mediahub-mount@%k.service"
+
+# CD / DVD (M.2 -> SATA sürücü): dosya sistemi olan disk takılınca salt okunur bağlanır (ses CD'sinin dosya sistemi yoktur,
+# backend/disc.py onu cdparanoia ile okur). Disk değişince udev "change" olayı gelir.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sr[0-9]*", ENV{ID_CDROM_MEDIA}=="1", ENV{ID_FS_USAGE}=="filesystem", \
+    TAG+="systemd", ENV{SYSTEMD_WANTS}+="mediahub-mount@%k.service"

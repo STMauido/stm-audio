@@ -33,6 +33,7 @@ MP="$BASE/$NAME"
 mkdir -p "$MP"
 
 case "$FS" in
+    iso9660|udf) OPTS="ro,noatime,uid=$UID_,gid=$GID_"; TYPE="$FS" ;;     # CD / DVD: salt okunur
     vfat)  OPTS="rw,noatime,uid=$UID_,gid=$GID_,fmask=0133,dmask=0022,utf8,flush"; TYPE=vfat ;;
     exfat) OPTS="rw,noatime,uid=$UID_,gid=$GID_,fmask=0133,dmask=0022,iocharset=utf8"; TYPE=exfat ;;
     ntfs)  OPTS="rw,noatime,uid=$UID_,gid=$GID_,fmask=0133,dmask=0022,iocharset=utf8"; TYPE=ntfs3 ;;
