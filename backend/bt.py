@@ -266,6 +266,8 @@ class Bluetooth:
             except Exception as e:  # noqa: BLE001
                 log.warning("radyo durdurulamadı: %s", e)
             await self._kill_strays()
+            if getattr(self, "dac_keeper", None):
+                await self.dac_keeper.release(hold=6.0)     # DAC'ı uyanık tutan sessizlik çalarını çek
             await self._wait_dac_free()
             self.aplay = await asyncio.create_subprocess_exec(
                 "bluealsa-aplay", f"--pcm={self._pcm()}", "--single-audio",

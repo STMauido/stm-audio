@@ -193,6 +193,7 @@
   // ------------------------------------------------------------ DAC
   const filterListEl = $('filterList');
   const autoMute = $('autoMute');
+  const dacKeepalive = $('dacKeepalive');
   const gainBtns = Array.from(__VIEW.querySelectorAll('.gain-btn'));
   let filtersBuilt = false;
 
@@ -216,12 +217,14 @@
     }
     markFilter(dac.filter);
     autoMute.checked = !!dac.auto_mute;
+    dacKeepalive.checked = dac.keepalive !== false;
     gainBtns.forEach(b => b.classList.toggle('active', parseInt(b.dataset.gain, 10) === dac.gain));
   }
   function markFilter(id) {
     filterListEl.querySelectorAll('.filter-row').forEach(r => r.classList.toggle('active', r.dataset.id === id));
   }
   autoMute.addEventListener('change', () => put('dac', { auto_mute: autoMute.checked }).catch(e => note('⚠ ' + e.message)));
+  dacKeepalive.addEventListener('change', () => put('dac', { keepalive: dacKeepalive.checked }).catch(e => note('⚠ ' + e.message)));
   gainBtns.forEach(btn => btn.addEventListener('click', () => {
     gainBtns.forEach(b => b.classList.toggle('active', b === btn));
     put('dac', { gain: parseInt(btn.dataset.gain, 10) }).catch(e => note('⚠ ' + e.message));

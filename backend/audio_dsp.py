@@ -206,12 +206,14 @@ class AudioDSP:
         except (RuntimeError, OSError, asyncio.TimeoutError) as e:
             log.warning("DAC okunamadı: %s", e)
             return None
-        return {"filter": prog.group(1) if prog else None,
+        return {"filter": prog.group(1) if prog else None, "keepalive": bool(self.cfg.get("dac_keepalive", True)),
                 "auto_mute": bool(mute and mute.group(1) == "on"),
                 "gain": 0 if gain and gain.group(1) == "1" else -6}
 
-    async def set_dac(self, filter=None, auto_mute=None, gain=None):
+    async def set_dac(self, filter=None, auto_mute=None, gain=None, keepalive=None):
         patch = {}
+        if keepalive is not None:
+            patch["dac_keepalive"] = bool(keepalive)
         if filter is not None:
             if filter not in {f["id"] for f in FILTERS}:
                 raise ValueError("Bilinmeyen filtre")
@@ -250,6 +252,11 @@ class AudioDSP:
             await self.set_dac(filter=cfg["dac_filter"], auto_mute=cfg["auto_mute"], gain=cfg["analog_gain"])
         except Exception as e:  # noqa: BLE001
             log.warning("DAC ayarları uygulanamadı: %s", e)
+        try:
+            # saat sinyali kesilince DAC 1 sn sonra uyuyordu (uyanırken "pat"): 8 sn bekle (dac_keeper.py ile birlikte)
+            await _run("amixer", "-c", CARD, "-q", "sset", "Clock Missing Period", "8s")
+        except Exception as e:  # noqa: BLE001
+            log.warning("DAC uyku süresi ayarlanamadı: %s", e)
         self._route_default(cfg["eq_enabled"])
         if await self.eq_controls():
             try:

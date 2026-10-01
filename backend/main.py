@@ -37,6 +37,7 @@ from screen import Screen
 from standby import Standby
 from storage import Storage, StorageError, browse as browse_dir
 from disc import DiscManager
+from dac_keeper import DacKeeper
 from video import VideoLibrary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,7 +54,7 @@ async def lifespan(_app):
              asyncio.create_task(webapps.cleanup_orphans()), asyncio.create_task(screen.run()),
              asyncio.create_task(storage.run()), asyncio.create_task(levels.run()),
              asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
-             asyncio.create_task(disc.run())]
+             asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -82,6 +83,10 @@ screen.webapps = webapps
 standby.screen = screen
 storage = Storage(radio)
 disc = DiscManager(radio, storage)
+dac_keeper = DacKeeper(radio)
+dac_keeper.bt = bluetooth
+radio.dac_keeper = dac_keeper
+bluetooth.dac_keeper = dac_keeper
 music = MusicPlayer(radio, storage)
 videos = VideoLibrary(radio, storage)
 levels = Levels()
@@ -970,6 +975,7 @@ class DacBody(BaseModel):
     filter: Optional[str] = None
     auto_mute: Optional[bool] = None
     gain: Optional[int] = None
+    keepalive: Optional[bool] = None
 
 
 def _audio_error(e):
@@ -992,7 +998,7 @@ async def audio_eq(body: EqBody):
 @app.put("/api/audio/dac")
 async def audio_dac(body: DacBody):
     try:
-        return await audio.set_dac(body.filter, body.auto_mute, body.gain)
+        return await audio.set_dac(body.filter, body.auto_mute, body.gain, body.keepalive)
     except (RuntimeError, ValueError) as e:
         return _audio_error(e)
 

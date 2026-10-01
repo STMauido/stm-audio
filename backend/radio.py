@@ -191,10 +191,20 @@ class RadioController:
         await self._ensure(self.cmd)
         return await fn(self.cmd)
 
+    async def _free_dac(self):
+        """DAC'ı uyanık tutan bekletici (dac_keeper.py) varsa çek: MPD DAC'ı tek başına açacak."""
+        keeper = getattr(self, "dac_keeper", None)
+        if keeper:
+            await keeper.release()
+
     async def _mpd(self, name, *args):
+        if name == "play" or (name == "pause" and args and str(args[0]) == "0"):
+            await self._free_dac()
         return await self._locked(lambda c: getattr(c, name)(*args))
 
     async def _load_url(self, url):
+        await self._free_dac()
+
         async def run(c):
             await c.clear()
             await c.add(url)
