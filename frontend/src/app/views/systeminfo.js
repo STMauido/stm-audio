@@ -191,7 +191,7 @@
     currentPage = Math.max(0, Math.min(pages.length - 1, n));
     pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - currentPage) * 100) + '%)'; });
     dots.forEach((d, i) => d.classList.toggle('active', i === currentPage));
-    if (currentPage === 2) loadRemote();
+    if (pages[currentPage] && pages[currentPage].classList.contains('page-3')) loadRemote();   // Telefondan Kontrol sayfası
   }
 
   // ------------------------------------------------------------ uzaktan erişim: adresler + eşleşmiş cihazlar
@@ -239,7 +239,7 @@
       .then(() => { if (window.showToast) window.showToast(row.querySelector('.nm').textContent + ' kaldırıldı'); loadRemote(); })
       .catch(loadRemote);
   });
-  Live.on('clients', () => { if (currentPage === 2) loadRemote(); });
+  Live.on('clients', () => { if (pages[currentPage] && pages[currentPage].classList.contains('page-3')) loadRemote(); });
   dots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
   let swipeX = null;
   pager.style.touchAction = 'pan-y';

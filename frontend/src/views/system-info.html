@@ -260,6 +260,33 @@
   .check-btn { padding: 10px 13px; font-size: 14.5px; border-radius: 10px; white-space: nowrap; }
   .update-text { font-size: 15.5px; white-space: nowrap; min-width: 0; }
   .action-btn { padding: 15px 0; font-size: 17px; border-radius: 14px; }
+
+  /* ---------- sayfa 1: Donanım (sol) + Bileşenler ve güç düğmeleri (sağ); sayfa 2: Yazılım ---------- */
+  .page-sw { transform: translateX(100%); }
+  .page-1 .hw-card { flex: 1.25; }
+  .page-1 .hw-card .device-id { padding: 14px 16px; margin-bottom: 22px; }
+  .page-1 .hw-card .meter-block { margin-bottom: 22px; }
+  .page-1 .hw-card .meter-head { margin-bottom: 9px; }
+  .page-1 .hw-card .meter-label { font-size: 19px; }
+  .page-1 .hw-card .meter-val { font-size: 18px; }
+  .page-1 .hw-card .meter-track { height: 10px; }
+  .page-1 .hw-card .meter-sub { font-size: 14.5px; margin-top: 6px; }
+  .pw-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .pw-card .spec-grid { grid-template-columns: 1fr; gap: 16px; margin-top: 4px; padding-top: 0; border-top: none; }
+  .pw-card .spec-lbl { font-size: 13.5px; }
+  .pw-card .spec-val { font-size: 21px; color: var(--text); }
+  .pw-card .action-row { margin-top: auto; }
+  .pw-card .action-btn { padding: 18px 0; font-size: 19px; }
+  .page-sw .sw-card { flex: 1; }
+  .page-sw .card-title { font-size: 24px; }
+  .page-sw .card-note { font-size: 16px; }
+  .page-sw .update-row { padding: 18px 22px; }
+  .page-sw .update-text { font-size: 20px; }
+  .page-sw .update-text .dot { width: 10px; height: 10px; }
+  .page-sw .check-btn { font-size: 17px; padding: 13px 20px; border-radius: 12px; }
+  .page-sw .info-row { padding: 12px 4px; }
+  .page-sw .info-row .k { font-size: 20px; }
+  .page-sw .info-row .v { font-size: 20px; }
 </style>
 </head>
 <body>
@@ -322,15 +349,29 @@
         <div class="meter-sub">Harici M.2 NVMe SSD: takılı değil</div>
       </div>
 
+    </div>
+
+    <!-- bileşenler + güç (sayfa 1, sağ) -->
+    <div class="card pw-card">
+      <div class="card-title">Bileşenler</div>
+      <div class="card-note">Ses, görüntü ve bağlantı donanımı.</div>
       <div class="spec-grid">
         <div class="spec-item"><span class="spec-lbl">GPU</span><span class="spec-val">VideoCore VII</span></div>
         <div class="spec-item"><span class="spec-lbl">Ağ</span><span class="spec-val">Wi-Fi + Gigabit Eth.</span></div>
         <div class="spec-item"><span class="spec-lbl">Ses Çıkışı</span><span class="spec-val">DAC Pro (PCM5242)</span></div>
         <div class="spec-item"><span class="spec-lbl">Bluetooth</span><span class="spec-val">USB adaptör</span></div>
       </div>
+      <div class="action-row">
+        <button class="action-btn" id="restartBtn">Yeniden Başlat</button>
+        <button class="action-btn danger" id="shutdownBtn" data-i18n-ctx="power">Kapat</button>
+      </div>
     </div>
 
-    <!-- software card -->
+    </div>
+    <!-- /page-1 -->
+
+    <!-- sayfa 2: yazılım -->
+    <div class="page page-sw">
     <div class="card sw-card">
       <div class="card-title">Yazılım</div>
       <div class="card-note">Sürüm ve çalışma zamanı bilgileri.</div>
@@ -352,14 +393,9 @@
         <div class="info-row"><span class="k">Çalışma Süresi</span><span class="v" id="uptimeVal">2g 14s 09dk</span></div>
       </div>
 
-      <div class="action-row">
-        <button class="action-btn" id="restartBtn">Yeniden Başlat</button>
-        <button class="action-btn danger" id="shutdownBtn" data-i18n-ctx="power">Kapat</button>
-      </div>
     </div>
-
     </div>
-    <!-- /page-1 -->
+    <!-- /page-sw -->
 
     <div class="page page-2">
       <!-- DAC specs card -->
@@ -407,6 +443,7 @@
     <span class="page-dot active" data-page="0"></span>
     <span class="page-dot" data-page="1"></span>
     <span class="page-dot" data-page="2"></span>
+    <span class="page-dot" data-page="3"></span>
   </div>
 
 
