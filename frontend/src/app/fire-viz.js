@@ -32,11 +32,13 @@
     '  heat += (detail - 0.5) * 1.7 * smoothstep(0.0, 0.8, y);',
     '  heat -= smoothstep(0.55, 1.3, y) * (1.0 - detail) * 0.8;',
     '  heat = clamp(heat, 0.0, 1.0); heat = smoothstep(0.0, 1.0, heat); heat = pow(heat, 1.25) * (0.85 + 0.2 * uEnergy);',
+    // tabanda en sıcak bölge beyaza yakın, çok parlıyordu: alt kısımda ısı biraz kısılır (sarı -> turuncu-sarı)
+    '  heat *= 1.0 - 0.22 * smoothstep(0.30, 0.0, uv.y);',
     '  vec3 col = firePalette(heat);',
     '  float glow = exp(-max(0.0, y - 0.6) * 2.2) * (0.06 + 0.12 * uEnergy);',
     '  col += vec3(0.9, 0.25, 0.03) * glow * smoothstep(1.0, 0.0, uv.y);',
     '  float bed = smoothstep(0.035, 0.0, uv.y) * (0.6 + 0.4 * noise(vec2(uv.x * 60.0, t * 3.0)));',
-    '  col += firePalette(0.7 + 0.2 * bed) * bed * 0.25;',
+    '  col += firePalette(0.6 + 0.15 * bed) * bed * 0.12;',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'].join('\n');
 
