@@ -712,7 +712,7 @@ NAV_JS = r"""
 WEBAPP_EN = {
     "Uygulamadan çıkılsın mı?": "Exit the app?", "Ana ekrana dönülecek ve çalan müzik duracak.": "You will return to the home screen and the music will stop.",
     "Vazgeç": "Cancel", "Çık": "Exit", "Ana arayüz": "Home", "boşluk": "space", "Ara": "Search", "Tamam": "Done", "Yazın…": "Type…",
-    "Sessiz": "Muted", "Ses": "Volume", "Uygulama": "App", "Çalıyor:": "Playing:",
+    "Sessiz": "Muted", "Ses": "Volume", "Uygulama": "App", "Çalıyor:": "Playing:", "SESSİZ": "MUTED",
 }
 
 
@@ -761,7 +761,8 @@ HUD_JS = r"""
   const RING_C = 2 * Math.PI * 80, ARC_LEN = RING_C * 270 / 360, SEG_COUNT = 12;
   const ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
   const ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
-  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card' };
+  const SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card',
+    knob: '.popup-knob' };
   let host = null, root = null, stage = null, hideTimer = null, anim = 0;
   // YouTube "Trusted Types" ister: HTML'i kendi politikamızdan geçir
   let policy = null;
@@ -820,6 +821,24 @@ HUD_JS = r"""
       q('.kt-num').textContent = muted ? __T('Sessiz') : unit === 'db' ? dbText(pct) + ' dB' : Math.round(pct) + '%';
       q('.kt-icon').innerHTML = H(muted ? ICON_MUTED : ICON_ON);
       q('.kt-src').textContent = ({ youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify' })[window.__mediahubApp] || __T('Uygulama');
+    }
+    const kring = q('.kn-ring');
+    if (kring) {                                   // düğme: 270°'lik yayda 31 LED (ana arayüzdeki volume-overlay.js ile aynı)
+      const hue = t => 4 + t * 116;
+      if (!kring.children.length)
+        for (let n = 0; n < 31; n++) {
+          const t = n / 30, a = -135 + t * 270, r = a * Math.PI / 180, led = document.createElement('span');
+          led.className = 'kn-led';
+          led.style.left = (136 * Math.sin(r)) + 'px'; led.style.top = (-136 * Math.cos(r)) + 'px';
+          led.style.setProperty('--a', (a + 90) + 'deg'); led.style.setProperty('--h', hue(t));
+          kring.appendChild(led);
+        }
+      const kt = pct / 100, klit = Math.round(kt * 30);
+      [...kring.children].forEach((el, i) => el.classList.toggle('on', pct > 0 && i <= klit));
+      const rotor = q('.kn-rotor');
+      rotor.style.setProperty('--rot', (-135 + kt * 270) + 'deg'); rotor.style.setProperty('--ih', hue(kt));
+      q('.popup-knob').classList.toggle('muted', !!muted);
+      q('.kn-value').textContent = muted ? __T('SESSİZ') : unit === 'db' ? dbText(pct) + ' dB' : '%' + Math.round(pct);
     }
     const text = unit === 'db' ? dbText(pct) : String(Math.round(pct));
     stage.querySelectorAll('.vb-num,.ring-num,.seg-num,.pl-num,.arc-num').forEach(el => el.textContent = text);

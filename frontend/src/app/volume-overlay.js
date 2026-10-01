@@ -11,7 +11,11 @@
   var SEG_COUNT = 12;
   var ICON_ON = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
   var ICON_MUTED = '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/>';
-  var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card' };
+  var SHAPES = { bar: '.popup-bar', ring: '.popup-ring', seg: '.popup-seg', pill: '.popup-pill', arc: '.popup-arc', retro: '.popup-retro', card: '.popup-card',
+    knob: '.popup-knob' };
+  // düğme: 270°'lik yayda 31 LED (kırmızı -> sarı -> yeşil), yarıçap 136 px
+  var KNOB = { leds: 31, radius: 136, sweep: 270 };
+  function knobHue(t) { return 4 + t * 116; }
   var CARD_COUNT = 18;                     // kart: 18 hapçık
   var unit = 'percent';                    // gösterilen sayı: 'percent' ya da 'db' (Ayarlar > Ses Göstergesi > Birim)
   // dB gösterimi yüzdeyle birebir: %100 = 0 dB, %50 = −50 dB, %0 = −100 dB (tam sayı; yalnız gösterim)
@@ -68,6 +72,27 @@
       q('.kt-label').textContent = src ? 'Çalıyor:' : '';
       q('.kt-src').textContent = src || 'Çalan bir şey yok';
     }
+    var kring = q('.kn-ring');
+    if (kring) {
+      if (!kring.children.length) {
+        for (var n = 0; n < KNOB.leds; n++) {
+          var tt = n / (KNOB.leds - 1), a = -KNOB.sweep / 2 + tt * KNOB.sweep, r = a * Math.PI / 180, led = document.createElement('span');
+          led.className = 'kn-led';
+          led.style.left = (KNOB.radius * Math.sin(r)) + 'px';
+          led.style.top = (-KNOB.radius * Math.cos(r)) + 'px';
+          led.style.setProperty('--a', (a + 90) + 'deg');
+          led.style.setProperty('--h', knobHue(tt));
+          kring.appendChild(led);
+        }
+      }
+      var kt = pct / 100, klit = Math.round(kt * (KNOB.leds - 1));
+      Array.prototype.forEach.call(kring.children, function (el, i) { el.classList.toggle('on', pct > 0 && i <= klit); });
+      var rotor = q('.kn-rotor');
+      rotor.style.setProperty('--rot', (-KNOB.sweep / 2 + kt * KNOB.sweep) + 'deg');
+      rotor.style.setProperty('--ih', knobHue(kt));
+      q('.popup-knob').classList.toggle('muted', !!muted);
+      q('.kn-value').textContent = muted ? (window.T ? T('SESSİZ') : 'SESSİZ') : unit === 'db' ? dbText(pct) + ' dB' : '%' + Math.round(pct);
+    }
     root.querySelectorAll('.vb-num, .ring-num, .seg-num, .pl-num, .arc-num').forEach(function (el) { el.textContent = text; });
     var rn = q('.rt-num'); if (rn) rn.textContent = unit === 'db' ? text + ' dB' : text;
     root.querySelectorAll('.vb-icon, .ring-icon, .seg-icon, .pl-icon, .arc-icon').forEach(function (el) {
@@ -122,6 +147,9 @@
     '#vol-overlay.open, #vol-overlay.closing { pointer-events: auto; }' +
     '#vol-overlay.open { opacity: 1; }' +
     '#vol-overlay .popup-card.show .kt-btn { pointer-events: auto; } #vol-overlay .kt-btn:active { background: rgba(255,255,255,.2); }' +
+    // düğme: parmakla çevrilebilir; bu şekilde arka plan daha koyu (opak)
+    '#vol-overlay .popup-knob.show .kn-knob { pointer-events: auto; cursor: grab; }' +
+    '#vol-overlay.knob .vo-blur { background: rgba(0,0,0,.62); }' +
     '#vol-overlay .vo-blur { position: absolute; inset: 0; background: rgba(8,8,10,.35);' +
     '  backdrop-filter: blur(14px) brightness(.8); -webkit-backdrop-filter: blur(14px) brightness(.8); }' +
     // gösterge açıkken alttaki ekranın animasyonları durur: bulanıklık bir kez hesaplanır, Pi yorulmaz
@@ -149,9 +177,44 @@
     document.documentElement.classList.remove('vol-open');
     showShape(stage, null);
   }
+  // ---- düğmeyi çevirmek: açısal sürükleme, 2.7° = %1 (kaynak tasarımdaki gibi); değişiklik toplanıp ~12 kez/sn gönderilir
+  var knobDrag = null;
+  function keepOpen() { clearTimeout(hideTimer); hideTimer = setTimeout(hide, cfg.popup_timeout_ms + 600); }
+  function knobAngle(e, el) {
+    var r = el.getBoundingClientRect();
+    return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI;
+  }
+  function knobFlush() {
+    if (!knobDrag || !knobDrag.pending) return;
+    var d = knobDrag.pending; knobDrag.pending = 0;
+    fetch('/api/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delta: d, source: 'remote' }) }).catch(function () {});
+  }
+  overlay.addEventListener('pointermove', function (e) {
+    if (!knobDrag || e.pointerId !== knobDrag.id) return;
+    var a = knobAngle(e, knobDrag.el), d = a - knobDrag.last;
+    if (d > 180) d -= 360; else if (d < -180) d += 360;
+    knobDrag.last = a; knobDrag.acc += d;
+    var ticks = Math.trunc(knobDrag.acc / 2.7);
+    if (ticks) { knobDrag.acc -= ticks * 2.7; knobDrag.pending += ticks; }
+    keepOpen();
+  });
+  function knobEnd(e) {
+    if (!knobDrag || (e && e.pointerId !== knobDrag.id)) return;
+    knobFlush(); clearInterval(knobDrag.timer); knobDrag = null;
+    keepOpen();
+  }
+
   overlay.addEventListener('pointerdown', function (e) {
     e.preventDefault(); e.stopPropagation();
     if (!overlay.classList.contains('open')) return;
+    var kn = e.target.closest && e.target.closest('.popup-knob.show .kn-knob');
+    if (kn) {
+      knobDrag = { id: e.pointerId, el: kn, last: knobAngle(e, kn), acc: 0, pending: 0, timer: setInterval(knobFlush, 80) };
+      try { overlay.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
+      keepOpen();
+      return;
+    }
     var pm = e.target.closest && e.target.closest('.kt-minus, .kt-plus');
     if (pm) {                                          // Kart: − / + sesi değiştirir, gösterge açık kalır
       clearTimeout(hideTimer);
@@ -166,15 +229,19 @@
   });
   overlay.addEventListener('pointerup', function (e) {
     e.preventDefault(); e.stopPropagation();
+    if (knobDrag) { knobEnd(e); return; }
     setTimeout(function () { overlay.classList.remove('closing'); }, 450);
   });
+  overlay.addEventListener('pointercancel', knobEnd);
   ['click', 'touchend', 'mouseup', 'touchstart'].forEach(function (ev) {
     overlay.addEventListener(ev, function (e) { if (ev !== 'touchstart') e.preventDefault(); e.stopPropagation(); });
   });
 
   function show(state) {
+    if (knobDrag) { render(stage, state.muted ? 0 : state.volume, state.muted); keepOpen(); return; }   // çevirirken gelen sesi doğrudan çiz
     var fadeMs = draw(stage, state);
     showShape(stage, cfg.popup_shape);
+    overlay.classList.toggle('knob', cfg.popup_shape === 'knob');
     overlay.classList.add('open');
     document.documentElement.classList.add('vol-open');
     clearTimeout(hideTimer);
