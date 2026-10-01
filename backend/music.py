@@ -294,6 +294,14 @@ class MusicPlayer:
     async def play(self, pos=None):
         """Oynat: kuyruktan bir şarkı (pos) ya da kaldığı yerden devam."""
         status = await self._mpd("status")
+        if status.get("state") != "play":
+            await self.radio.duck(0)                 # yumuşak başlangıç (radio.duck): ses akınca açılır
+        try:
+            return await self._play(status, pos)
+        finally:
+            self.radio.unduck_when_playing()
+
+    async def _play(self, status, pos):
         if _local(self.radio.last_song) or (pos is not None and await self._queue_is_music()):
             if pos is not None:
                 await self._take_over()
@@ -337,7 +345,9 @@ class MusicPlayer:
 
     async def pause(self):
         if _local(self.radio.last_song) and self.radio.last_status.get("state") == "play":
+            await self.radio.duck()                  # kısa kısılarak duraklat (DAC "pat" yapmasın)
             await self._mpd("pause", 1)
+            await self.radio.unduck_now()
         return await self.publish()
 
     async def toggle(self):

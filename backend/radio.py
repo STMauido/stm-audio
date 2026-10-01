@@ -105,6 +105,13 @@ def _int(value, minimum=None):
     return None if minimum is not None and n < minimum else n
 
 
+def _float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def split_title(raw):
     """ICY başlığı 'SANATÇI - ŞARKI' ise ikiye ayırır."""
     raw = re.sub(r"\s+", " ", raw or "").strip()
@@ -128,6 +135,8 @@ class RadioController:
         self._vol_task = None
         self._sent_volume = None        # MPD'ye en son gönderilen ses
         self._vol_changed_at = 0.0      # sesi en son bizim değiştirdiğimiz an (monotonic)
+        self._ducked = False            # oynat / duraklat geçişinde ses geçici olarak en kısıkta (duck / unduck)
+        self._duck_seq = 0
         self._fade = None               # kademeli geçiş: (başlangıç, bitiş, başlama zamanı, süre sn)
         saved = _read_json(STATE_FILE, {})
         self.current_id = saved.get("current_id")
@@ -255,7 +264,7 @@ class RadioController:
         # ses dışarıdan değiştiyse (ör. mpc) takip et; biz uygularken karışma.
         # Durum okuması (amixer dahil) yavaş: okuma sürerken kumanda/encoder sesi değiştirdiyse elimizdeki
         # değer eskidir — onu hedefe yazmak sonraki encoder adımında sesi birden düşürüyordu.
-        if (state["volume"] is not None and not self._applying_volume() and not self.muted
+        if (state["volume"] is not None and not self._applying_volume() and not self.muted and not self._ducked
                 and self._vol_changed_at < read_at and state["volume"] != self.volume_target):
             log.info("ses dışarıdan değişmiş: %s -> %s", self.volume_target, state["volume"])
             self.volume_target = state["volume"]
@@ -285,7 +294,10 @@ class RadioController:
         self.message = None
         self.started_at = time.time()
         self._save_state()
+        if self.last_status.get("state") != "play":
+            await self.duck(0)                       # sessizlikten başlıyor: önce en kısık, ses akınca açılır
         await self._load_url(st["url"])
+        self.unduck_when_playing()
         await self._notify()
         return self.last_state
 
@@ -295,7 +307,12 @@ class RadioController:
         self.message = None
         self.started_at = None
         self._save_state()
+        playing = self.last_status.get("state") == "play"
+        if playing:
+            await self.duck()
         await self._mpd("stop")
+        if playing:
+            await self.unduck_now()
         await self._notify()
         return self.last_state
 
@@ -339,6 +356,68 @@ class RadioController:
     def _from_hw(self, v):
         # DAC'ta HW_MIN varken hedef 0 ise (sessiz ya da en kısık) 0 göster
         return 0 if v is not None and 0 <= v <= self.HW_MIN and (self.volume_target or 0) == 0 else v
+
+    # ---- yumuşak oynat / duraklat ----
+    # DAC, ses akışı durunca çıkışı kısar; akış yeniden başlayınca ~2 ms'de tam sese açar: hoparlörden "pat".
+    # Bu yüzden: duraklatmadan önce ses kısa sürede en kısığa iner (duck), duraklatılır, ses seviyesi geri yazılır
+    # (akış yok, duyulmaz). Oynatmadan önce ses en kısığa alınır, ses gerçekten akmaya başlayınca yumuşakça açılır.
+    async def duck(self, ms=150):
+        if self.muted or self._applying_volume():
+            return
+        cur = await self._current_volume()
+        if cur <= 0:
+            return
+        self._ducked = True
+        self._duck_seq += 1
+        steps = max(1, int(ms / 30))
+        for i in range(1, steps + 1):
+            try:
+                await self._mpd("setvol", self._to_hw(round(cur * (1 - i / steps))))
+            except Exception:  # noqa: BLE001
+                break
+            if ms:
+                await asyncio.sleep(ms / 1000 / steps)
+        self._sent_volume = 0
+
+    async def unduck_now(self):
+        """Duraklatma / durdurma bitti: ses seviyesini geri yaz (akış yok, duyulmaz)."""
+        if not self._ducked:
+            return
+        self._ducked = False
+        if self.muted:
+            return
+        try:
+            await self._mpd("setvol", self._to_hw(self.volume_target))
+            self._sent_volume = self.volume_target
+        except Exception as e:  # noqa: BLE001
+            log.warning("ses geri yazılamadı: %s", e)
+
+    def unduck_when_playing(self, ms=400, timeout=12):
+        """Oynatma başladı: ses akmaya başlayınca en kısıktan hedefe yumuşakça çık (radyo tamponlarken bekler)."""
+        if not self._ducked:
+            return
+        seq = self._duck_seq
+
+        async def run():
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline and seq == self._duck_seq:
+                try:
+                    st = await self._mpd("status")
+                except Exception:  # noqa: BLE001
+                    break
+                if st.get("state") == "play" and (_float(st.get("elapsed")) or 0) > 0.12:
+                    break
+                if st.get("state") == "stop" and time.monotonic() > deadline - timeout + 2:
+                    break
+                await asyncio.sleep(0.08)
+            if seq != self._duck_seq or not self._ducked:
+                return
+            self._ducked = False
+            if self.muted:
+                return
+            self._sent_volume = 0
+            self._apply("duck", fade_ms=ms)
+        asyncio.get_running_loop().create_task(run())
 
     def _applying_volume(self):
         return self._vol_task is not None and not self._vol_task.done()
