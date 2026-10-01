@@ -19,8 +19,9 @@
   const modeCard = $('modeCard');
   const whenList = $('whenList');
   const delayChips = $('delayChips');
-  const barCard = __VIEW.querySelector('.bar-card:not(.ice-card)');
+  const barCard = __VIEW.querySelector('.bar-card:not(.ice-card):not(.fire-card)');
   const iceCard = __VIEW.querySelector('.ice-card');
+  const fireCard = __VIEW.querySelector('.fire-card');
   const ranges = { bars: ['barsCountRange', 'barsCountVal'], segments: ['segCountRange', 'segCountVal'], fall_speed: ['fallSpeedRange', 'fallSpeedVal'] };
 
   function render() {
@@ -38,6 +39,11 @@
     iceCard.querySelectorAll('#icePalette .t-chip').forEach(c => c.classList.toggle('active', c.dataset.val === (cfg.ice_palette || 'ice')));
     if (cfg.ice_sens != null) { $('iceSensRange').value = cfg.ice_sens; $('iceSensVal').textContent = (+cfg.ice_sens).toFixed(1); }
     $('iceAutoSwitch').checked = !!cfg.ice_auto;
+    fireCard.style.display = cfg.mode === 'fire' ? '' : 'none';
+    [['fire_sens', 'fireSens'], ['fire_speed', 'fireSpeed'], ['fire_height', 'fireHeight']].forEach(([k, id]) => {
+      if (cfg[k] != null) { $(id + 'Range').value = cfg[k]; $(id + 'Val').textContent = (+cfg[k]).toFixed(k === 'fire_height' ? 2 : 1); }
+    });
+    $('fireSparksSwitch').checked = cfg.fire_sparks !== false;
     Object.keys(ranges).forEach(k => {
       if (cfg[k] == null) return;
       $(ranges[k][0]).value = cfg[k];
@@ -70,6 +76,11 @@
   $('iceSensRange').addEventListener('input', e => { $('iceSensVal').textContent = (+e.target.value).toFixed(1); });
   $('iceSensRange').addEventListener('change', e => save({ ice_sens: +e.target.value }));
   $('iceAutoSwitch').addEventListener('change', e => save({ ice_auto: e.target.checked }));
+  [['fire_sens', 'fireSens', 1], ['fire_speed', 'fireSpeed', 1], ['fire_height', 'fireHeight', 2]].forEach(([k, id, d]) => {
+    $(id + 'Range').addEventListener('input', e => { $(id + 'Val').textContent = (+e.target.value).toFixed(d); });
+    $(id + 'Range').addEventListener('change', e => save({ [k]: +e.target.value }));
+  });
+  $('fireSparksSwitch').addEventListener('change', e => save({ fire_sparks: e.target.checked }));
 
   fetch('/api/settings/spectrum').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
   Live.on('settings', s => { if (s.section === 'spectrum') { cfg = s.values; render(); } });

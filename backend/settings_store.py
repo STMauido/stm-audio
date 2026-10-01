@@ -40,7 +40,9 @@ DEFAULTS = {
     "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30,
                  "bars": 48, "segments": 22, "fall_speed": 4, "side_meters": True,
                  # Buz Kristali modları (app/ice-viz.js): renk paleti, hassasiyet (0.5–2.5), 20 sn'de bir mod değiştir
-                 "ice_palette": "ice", "ice_sens": 1.2, "ice_auto": False},
+                 "ice_palette": "ice", "ice_sens": 1.2, "ice_auto": False,
+                 # Alev (app/fire-viz.js): hassasiyet (0.5–2.5), akış hızı (0.3–2.5), alev boyu (0.5–1.4), kıvılcımlar
+                 "fire_sens": 1.2, "fire_speed": 1.0, "fire_height": 1.0, "fire_sparks": True},
     # saat: 12/24 saat, tarih biçimi (dmy | mdy | ymd) — ekranlardaki saat ve tarih buna göre yazılır
     "clock": {"hour_format": "24", "date_format": "dmy"},
     # bluetooth: adaptör açık/kapalı, keşfedilebilir, görünen ad

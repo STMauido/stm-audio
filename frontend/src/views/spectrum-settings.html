@@ -288,6 +288,10 @@
             <div class="mode-swatch sw-bar"></div>
             <span class="m-name">Çubuk</span>
           </button>
+          <button class="mode-tile" data-mode="fire">
+            <div class="mode-swatch"></div>
+            <span class="m-name">Alev</span>
+          </button>
           <button class="mode-tile" data-mode="ice-kristal">
             <div class="mode-swatch"></div>
             <span class="m-name">Buz · Kristal</span>
@@ -434,6 +438,31 @@
           <button class="t-chip" data-val="300">5 dk</button>
           <button class="t-chip" data-val="600">10 dk</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Alev ayarları ("fire" teması seçiliyken görünür) -->
+    <div class="card bar-card fire-card" style="display:none">
+      <div class="card-title">Alev Ayarları</div>
+      <div class="card-note">Alevin sese tepkisi, hızı ve boyu.</div>
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Hassasiyet</span><span class="bar-ctrl-val mono" id="fireSensVal">1.2</span></div>
+        <input type="range" id="fireSensRange" min="0.5" max="2.5" step="0.1" value="1.2">
+      </div>
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Hız</span><span class="bar-ctrl-val mono" id="fireSpeedVal">1.0</span></div>
+        <input type="range" id="fireSpeedRange" min="0.3" max="2.5" step="0.1" value="1">
+      </div>
+      <div class="bar-ctrl">
+        <div class="bar-ctrl-head"><span class="bar-ctrl-label">Yükseklik</span><span class="bar-ctrl-val mono" id="fireHeightVal">1.0</span></div>
+        <input type="range" id="fireHeightRange" min="0.5" max="1.4" step="0.05" value="1">
+      </div>
+      <div class="bar-toggle-row">
+        <div class="bar-toggle-text">
+          <span class="tt-name">Kıvılcımlar</span>
+          <span class="tt-sub">Alevlerden yükselen kıvılcımlar</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="fireSparksSwitch" checked><span class="track"></span><span class="thumb"></span></label>
       </div>
     </div>
 

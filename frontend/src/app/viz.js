@@ -13,6 +13,7 @@
   var MODE_MAP = { black: 'black-white', 'white-red-needle': 'white-red' };   // tasarım adı -> meters.json
   var ORDER = ['amp-gold', 'amp-black-white', 'amp-black-blue', 'amp-emerald', 'amp-orange', 'amp-crystal',
     'gold', 'black', 'blue', 'dash', 'emerald', 'gas', 'orange', 'red', 'tube', 'vertical-linear', 'white-red-needle', 'bar',
+    'fire',                                       // Alev (app/fire-viz.js, WebGL)
     // Buz Kristali (app/ice-viz.js): canvas görselleştirici, 8 mod
     'ice-kristal', 'ice-duman', 'ice-halka', 'ice-sarkit', 'ice-tunel', 'ice-yildirim', 'ice-aurora', 'ice-kure'];
   var MODE_NAMES = { bar: 'Çubuk', black: 'Siyah', blue: 'Mavi', dash: 'Kesikli', emerald: 'Zümrüt', gas: 'Gaz', gold: 'Altın',
@@ -22,10 +23,12 @@
   var ICE_NAMES = { kristal: 'Kristal', duman: 'Duman', halka: 'Dalga Halkaları', sarkit: 'Sarkıtlar', tunel: 'Kar Tüneli',
     yildirim: 'Yıldırım', aurora: 'Aurora', kure: 'Küre' };
   Object.keys(ICE_NAMES).forEach(function (k) { MODE_NAMES['ice-' + k] = 'Buz · ' + ICE_NAMES[k]; });
+  MODE_NAMES.fire = 'Alev';
 
   var cfg = { enabled: true, mode: 'gold', when: 'idle', delay_s: 30, bars: 48, segments: 22, fall_speed: 4, side_meters: true,
-    ice_palette: 'ice', ice_sens: 1.2, ice_auto: false };
+    ice_palette: 'ice', ice_sens: 1.2, ice_auto: false, fire_sens: 1.2, fire_speed: 1, fire_height: 1, fire_sparks: true };
   var ice = null;              // IceViz (Buz Kristali modları)
+  var fire = null;             // FireViz (Alev)
   var meters = null;           // meters.json
   var open = false;
   var engine = null;           // SpectrumEngine (Çubuk modu)
@@ -125,11 +128,13 @@
   function build(mode) {
     if (engine) { engine.destroy(); engine = null; }
     if (ice) { ice.destroy(); ice = null; }
+    if (fire) { fire.destroy(); fire = null; }
     stage.innerHTML = '';
     needles = []; linear = []; info = null;
     overlay.classList.remove('amp');
     if (mode === 'bar') return buildSpectrum();
     if (String(mode).indexOf('ice-') === 0) return buildIce(mode.slice(4));
+    if (mode === 'fire') return buildFire();
     var def = meters && meters[MODE_MAP[mode] || mode];
     if (!def) return buildSpectrum();
     // amfi (1280x720 "genişletilmiş") temaları: ölçek yok, ibre / çubuk konumu göstergenin köşesine göre
@@ -285,6 +290,16 @@
       probe.src = url;
     }
   }
+  function buildFire() {
+    var wrap = document.createElement('div');
+    wrap.className = 'vz-ice';                    // aynı tam ekran kutu
+    wrap.style.background = '#050302';
+    stage.appendChild(wrap);
+    if (!window.FireViz) return;
+    try {
+      fire = FireViz.create(wrap, { sens: cfg.fire_sens, speed: cfg.fire_speed, height: cfg.fire_height, sparks: cfg.fire_sparks });
+    } catch (e) { fire = null; }
+  }
   function buildIce(id) {
     var wrap = document.createElement('div');
     wrap.className = 'vz-ice';
@@ -346,6 +361,7 @@
   Live.on('levels', function (s) {
     levels = s;
     if (ice && open) ice.feed(s);
+    if (fire && open) fire.feed(s);
     if (engine && open) {
       engine.feedBars(s.bands || []);
       engine.feedStereo(Math.max(0, (s.pl + 60) / 60), Math.max(0, (s.pr + 60) / 60));
@@ -393,6 +409,7 @@
       cancelAnimationFrame(raf); raf = null;
       if (engine) { engine.destroy(); engine = null; }
       if (ice) { ice.destroy(); ice = null; }
+      if (fire) { fire.destroy(); fire = null; }
       stage.innerHTML = '';
     }, 400);
     idleSince = Date.now();
@@ -565,6 +582,7 @@
     Object.assign(cfg, v || {});
     if (engine) engine.setOptions({ bars: cfg.bars, segments: cfg.segments, fallSpeed: cfg.fall_speed, sideMeters: cfg.side_meters });
     if (ice) ice.setOptions({ palette: cfg.ice_palette, sens: cfg.ice_sens, auto: cfg.ice_auto });
+    if (fire) fire.setOptions({ sens: cfg.fire_sens, speed: cfg.fire_speed, height: cfg.fire_height, sparks: cfg.fire_sparks });
     if (open && cfg.mode !== prevMode) build(cfg.mode);
   }
   fetch('/api/settings/spectrum').then(function (r) { return r.json(); }).then(applyCfg).catch(function () {});
