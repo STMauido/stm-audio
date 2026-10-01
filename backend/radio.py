@@ -236,7 +236,7 @@ class RadioController:
             "bits": bits or None,
             "channels": _int(channels),
             "codec": guess_codec(st["url"]) if st else None,
-            "volume": _int(status.get("volume"), minimum=0),   # -1 = ses kontrolü yok
+            "volume": self._from_hw(_int(status.get("volume"), minimum=0)),   # -1 = ses kontrolü yok
             "muted": self.muted,
             "volume_db": await self._volume_db(),
             "started_at": self.started_at,
@@ -328,6 +328,18 @@ class RadioController:
     #  - sessizden çıkarken ses kademeli yükselir (fade), sessize alırken kısaca kısılır
     #  - geçiş sırasında encoder çevrilirse geçiş bırakılır, yeni değer hemen uygulanır
     # MPD komutları asla yarıda iptal edilmez (bağlantı protokolü bozulmasın diye).
+    # DAC Pro'da (PCM5242) %0 "tam susturma"dır: çip analog çıkışı kapatır, ses açılınca yeniden açarken hoparlörden
+    # "pat" duyulur. Bu yüzden %0 DAC'a en düşük ses kademesi (HW_MIN, ~ -100 dB, duyulmaz) olarak gönderilir;
+    # ekranda yine 0 / Sessiz görünür.
+    HW_MIN = 1
+
+    def _to_hw(self, v):
+        return max(self.HW_MIN, v) if v is not None else v
+
+    def _from_hw(self, v):
+        # DAC'ta HW_MIN varken hedef 0 ise (sessiz ya da en kısık) 0 göster
+        return 0 if v is not None and 0 <= v <= self.HW_MIN and (self.volume_target or 0) == 0 else v
+
     def _applying_volume(self):
         return self._vol_task is not None and not self._vol_task.done()
 
@@ -371,7 +383,7 @@ class RadioController:
                 value = self.volume_target
             if value != self._sent_volume:
                 try:
-                    await self._mpd("setvol", value)
+                    await self._mpd("setvol", self._to_hw(value))
                     self._sent_volume = value
                 except Exception as e:  # noqa: BLE001
                     log.warning("ses ayarlanamadı: %s", e)
