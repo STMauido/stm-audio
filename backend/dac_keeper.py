@@ -38,7 +38,7 @@ class DacKeeper:
         self._lock = asyncio.Lock()
 
     def enabled(self):
-        return bool(settings_store.get("audio").get("dac_keepalive", True))
+        return bool(settings_store.get("audio").get("dac_keepalive", False))
 
     def _busy(self):
         """Biri DAC'ı açmak üzere: radyo çalmak istiyor, MPD çalıyor ya da telefon sesi geliyor."""

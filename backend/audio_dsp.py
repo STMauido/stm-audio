@@ -206,7 +206,7 @@ class AudioDSP:
         except (RuntimeError, OSError, asyncio.TimeoutError) as e:
             log.warning("DAC okunamadı: %s", e)
             return None
-        return {"filter": prog.group(1) if prog else None, "keepalive": bool(self.cfg.get("dac_keepalive", True)),
+        return {"filter": prog.group(1) if prog else None, "keepalive": bool(self.cfg.get("dac_keepalive", False)),
                 "auto_mute": bool(mute and mute.group(1) == "on"),
                 "gain": 0 if gain and gain.group(1) == "1" else -6}
 
