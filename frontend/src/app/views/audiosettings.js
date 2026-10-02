@@ -263,19 +263,7 @@
     pageDots.forEach((d, i) => d.classList.toggle('active', i === curPage));
   }
   pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-  let swipeX = null, swipeY = null;
-  pager.addEventListener('pointerdown', e => {
-    // EQ sürgüleri ve düğmeler kaydırmayı başlatmaz
-    swipeX = e.target.closest('.eq-bands, button, .switch, .filter-row') ? null : e.clientX;
-    swipeY = e.clientY;
-  });
-  pager.addEventListener('pointerup', e => {
-    if (swipeX === null) return;
-    const dx = e.clientX - swipeX, dy = e.clientY - swipeY;
-    swipeX = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goToPage(curPage + (dx < 0 ? 1 : -1));
-  });
-  pager.addEventListener('pointercancel', () => { swipeX = null; });
+  PageSwipe(__VIEW, { next: () => goToPage(curPage + 1), prev: () => goToPage(curPage - 1), ignore: '.eq-bands' });   // EQ sürgüleri kendi sürüklenir
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })     // her girişte EQ sayfası
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 

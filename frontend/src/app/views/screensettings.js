@@ -218,15 +218,7 @@
   }
   pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
 
-  let swipeX = null;
-  pager.addEventListener('pointerdown', e => { swipeX = e.target.closest('input, textarea') ? null : e.clientX; });
-  pager.addEventListener('pointerup', e => {
-    if (swipeX === null) return;
-    const dx = e.clientX - swipeX;
-    swipeX = null;
-    if (Math.abs(dx) > 60) goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
-  });
-  pager.addEventListener('pointercancel', () => { swipeX = null; });
+  PageSwipe(screenEl, { next: () => goToPage(currentPage + 1), prev: () => goToPage(currentPage - 1) });
 
   if (hostView) {
     new MutationObserver(() => {

@@ -241,15 +241,7 @@
   });
   Live.on('clients', () => { if (pages[currentPage] && pages[currentPage].classList.contains('page-3')) loadRemote(); });
   dots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-  let swipeX = null;
-  pager.style.touchAction = 'pan-y';
-  pager.addEventListener('pointerdown', e => { swipeX = e.clientX; });
-  pager.addEventListener('pointerup', e => {
-    if (swipeX === null) return;
-    const dx = e.clientX - swipeX;
-    swipeX = null;
-    if (Math.abs(dx) > 60) goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
-  });
+  PageSwipe(__VIEW, { next: () => goToPage(currentPage + 1), prev: () => goToPage(currentPage - 1) });
 
   // ------------------------------------------------------------ sayfa açık/kapalı
   function onVisibility() {

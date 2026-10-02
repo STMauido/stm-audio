@@ -249,6 +249,7 @@ def build():
 
 <script>
 {(shell / "router.js").read_text(encoding="utf-8")}
+{(shell / "page-swipe.js").read_text(encoding="utf-8")}
 {(shell / "keyboard.js").read_text(encoding="utf-8")}
 {(shell / "live.js").read_text(encoding="utf-8")}
 {chr(10).join(f.read_text(encoding="utf-8") for f in sorted((SRC / "i18n").glob("*.js")))}

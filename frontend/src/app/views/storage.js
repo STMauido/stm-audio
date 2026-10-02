@@ -509,15 +509,8 @@
     if (d) goToPage(Array.prototype.indexOf.call(dotsEl.children, d));
   });
   // sağa / sola kaydır: sayfa değiştir (düğmelere dokunmak kaydırma sayılmaz)
-  let swipeX = null, swipeY = null;
-  layout.addEventListener('pointerdown', e => { swipeX = e.clientX; swipeY = e.clientY; });
-  layout.addEventListener('pointerup', e => {
-    if (swipeX === null) return;
-    const dx = e.clientX - swipeX, dy = e.clientY - swipeY;
-    swipeX = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) goToPage(page + (dx < 0 ? 1 : -1));
-  });
-  layout.addEventListener('pointercancel', () => { swipeX = null; });
+  PageSwipe(__VIEW, { next: () => goToPage(page + 1), prev: () => goToPage(page - 1),
+                     enabled: () => !Browser.isOpen() });   // dosya gezgini açıkken değil
 
   function deviceCard(x) {
     const isSsd = x.kind === 'ssd';
