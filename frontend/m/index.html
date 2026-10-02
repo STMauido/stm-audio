@@ -316,6 +316,47 @@
     .vol { margin-top: 4px; } .sources { margin-top: 6px; } .source { padding: 5px; }
     .tabs .in { grid-auto-rows: minmax(40px, calc((100dvh - 12px) / 5)); } .tabs button { font-size: 10px; }
   }
+
+  /* ================= tam ekran EQ düzenleyici (cihaz ekranındaki gibi; yatay kullanım için) ================= */
+  .eqx { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: none; flex-direction: column; gap: 6px;
+    padding: calc(var(--safe-t) + 6px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 10px); touch-action: none; }
+  .eqx.open { display: flex; }
+  .eqx-head { display: flex; align-items: center; gap: 8px; flex: none; }
+  .eqx-head .back { width: 36px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); display: flex; align-items: center; justify-content: center; }
+  .eqx-head .seg { margin: 0; flex: 1; max-width: 340px; } .eqx-head .seg button { padding: 6px; font-size: 13px; }
+  .eqx-head .sp { flex: 1; }
+  .eqx-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .eqx-body.dim > * { opacity: .4; }
+  .gx-curve { flex: none; height: 17%; min-height: 34px; position: relative; }
+  .gx-curve svg, .px-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .gx-bands { flex: 1; min-height: 0; display: flex; }
+  .gx-band { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+  .gx-band .gv { font-size: 11px; color: var(--accent); font-variant-numeric: tabular-nums; height: 14px; }
+  .gx-band .gl { font-size: 11.5px; color: var(--text-2); }
+  .gx-band .gt { flex: 1; width: 100%; max-width: 64px; position: relative; }
+  .gx-band .gt::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: rgba(255,255,255,.09); }
+  .gx-band .gt::after { content: ""; position: absolute; left: 20%; right: 20%; top: 50%; height: 1px; background: rgba(255,255,255,.2); }
+  .gx-band .gf { position: absolute; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); opacity: .6; }
+  .gx-band .gh { position: absolute; left: 50%; width: 34px; height: 16px; margin: -8px 0 0 -17px; border-radius: 8px; background: var(--text); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px rgba(255,255,255,.16); z-index: 1; }
+  .gx-band.drag .gh { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--accent), 0 0 14px rgba(242,166,90,.6); }
+  .eqx .chips { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; gap: 6px; }
+  .eqx .chips::-webkit-scrollbar { display: none; } .eqx .chip { flex: none; white-space: nowrap; padding: 6px 11px; }
+  .px-tabs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; flex: none; }
+  .px-tab { border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 5px 0; font-size: 12px; color: var(--text-2); display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+  .px-tab i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+  .px-tab.flat i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+  .px-tab.on { border-color: var(--c); color: var(--text); background: var(--panel-2); }
+  .px-graph { flex: 1; min-height: 0; position: relative; background: rgba(0,0,0,.28); border-radius: 10px; }
+  .px-ctl { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; }
+  .px-ctl .chips { flex: none; max-width: 100%; }
+  .px-st { flex: 1 1 150px; display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .px-st .k { font-size: 12px; color: var(--text-3); width: 30px; flex: none; }
+  .px-st button { width: 38px; height: 34px; flex: none; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); font-size: 20px; line-height: 1; }
+  .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .sc .curve { cursor: pointer; }
+  .gx-bands { padding-top: 6px; } .gx-band .gt { margin: 6px 0; }
+  @media (max-width: 560px) { .px-tabs { grid-template-columns: repeat(5, 1fr); } .eqx-head .seg button { white-space: nowrap; font-size: 12px; padding: 6px 2px; } }
 </style>
 </head>
 <body>
@@ -517,6 +558,18 @@
   <div class="msg">STM.audio beklemede</div>
   <div class="note">Radyo, müzik ve Bluetooth durduruldu; ekran kapalı.</div>
   <button class="wake" id="sbWake"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>Aç</button>
+</div>
+
+<!-- tam ekran EQ düzenleyici -->
+<div class="eqx" id="eqx">
+  <div class="eqx-head">
+    <button class="back" id="eqxBack" aria-label="Geri"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="seg"><button data-eqt="g">Grafik EQ</button><button data-eqt="p">Parametrik EQ</button></div>
+    <span class="sp"></span>
+    <button class="btn" id="eqxReset" style="padding:6px 10px;font-size:12.5px">Sıfırla</button>
+    <label class="sw"><input type="checkbox" id="eqxOn"><i></i></label>
+  </div>
+  <div class="eqx-body" id="eqxBody"></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1379,7 +1432,7 @@
     h += card('Grafik EQ', '<div class="' + (eq.enabled ? '' : 'dim') + '">' + curveSvg(geqDb, '#F2A65A') +
       '<div class="chips tight" id="eqPresets" style="padding-bottom:6px">' + names.map(function (n) { return '<button class="chip' + (n === eq.preset ? ' on' : '') + (EQ_PRESETS[n] ? '' : ' no-i18n') + '" data-name="' + esc(n) + '">' + esc(EQ_PRESETS[n] ? T(n) : n) + '</button>'; }).join('') + '</div>' +
       eq.bands.map(function (v, i) { return '<div class="sl" style="padding:3px 0"><span class="k">' + EQ_F[i] + '</span><input type="range" data-geq="' + i + '" min="-12" max="12" step="1" value="' + Math.round(v) + '"><span class="v">' + (v > 0 ? '+' : '') + Math.round(v) + ' dB</span></div>'; }).join('') +
-      '</div>', sw('@eq', 'enabled', eq.enabled, !eq.available), 'eqc');
+      '</div>', OPENEQ('g') + sw('@eq', 'enabled', eq.enabled, !eq.available), 'eqc');
     if (pq.available) {
       var b = pq.bands[peqSel] || pq.bands[0];
       h += card('Parametrik EQ', '<div class="' + (pq.enabled ? '' : 'dim') + '">' + curveSvg(peqDbAll, '#A77BF3') +
@@ -1390,7 +1443,7 @@
         '<div class="sl" style="padding:3px 0"><span class="k">F</span><input type="range" data-peq="f" min="0" max="1000" step="1" value="' + Math.round(Math.log(b.f / 20) / Math.log(1000) * 1000) + '"><span class="v">' + fmtF(b.f) + ' Hz</span></div>' +
         '<div class="sl" style="padding:3px 0"><span class="k">Gain</span><input type="range" data-peq="gain" min="-12" max="12" step="0.5" value="' + b.gain + '"><span class="v">' + (b.gain > 0 ? '+' : '') + (+b.gain).toFixed(1) + ' dB</span></div>' +
         '<div class="sl" style="padding:3px 0 8px"><span class="k">Q</span><input type="range" data-peq="q" min="0" max="100" step="1" value="' + Math.round(Math.log(b.q / 0.1) / Math.log(200) * 100) + '"><span class="v">' + (+b.q).toFixed(2) + '</span></div>' +
-        '</div>', sw('@peq', 'enabled', pq.enabled), 'eqc');
+        '</div>', OPENEQ('p') + sw('@peq', 'enabled', pq.enabled), 'eqc');
     }
     h += card('DAC', '<div class="sr col"><div class="l"><b>' + esc(T('Filtre')) + '</b></div><div class="chips tight" id="dacFilter">' + (dac.filters || []).map(function (f) {
         return '<button class="chip' + (f.id === dac.filter ? ' on' : '') + '" data-id="' + esc(f.id) + '">' + esc(T(f.name)) + '</button>'; }).join('') + '</div></div>' +
@@ -1398,13 +1451,14 @@
       rowT('Sessizlikte Otomatik Sustur', 'Sinyal yokken çıkışı susturur', sw('@dac', 'auto_mute', !!dac.auto_mute)));
     $('setAudio').innerHTML = h;
   }
-  function audPut(path, body, quiet) { return api('audio/' + path, { method: 'PUT', body: body }).then(function (st) { SETX.audio = st; if (!quiet && !setBusy) renderAudio(); }).catch(fail); }
+  function OPENEQ(t) { return '<button class="open-eq" data-eqx="' + t + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/></svg>' + esc(T('Tam ekran')) + '</button>'; }
+  function audPut(path, body, quiet) { return api('audio/' + path, { method: 'PUT', body: body }).then(function (st) { SETX.audio = st; if (!quiet && !setBusy) { renderAudio(); renderEqx(); } }).catch(fail); }
   function audThrottle(path, body) {                    // sürüklerken anında duyulsun, saniyede en çok ~8 istek
     audPending = [path, body];
     if (audT) return;
     audT = setTimeout(function () { audT = null; var p = audPending; audPending = null; api('audio/' + p[0], { method: 'PUT', body: p[1] }).catch(fail); if (audPending) audThrottle(audPending[0], audPending[1]); }, 120);
   }
-  function onLiveAudio(st) { if (!st) return; if (setBusy || audT) return; SETX.audio = st; if (curTab === 'settings' && sseg === 'audio') renderAudio(); }
+  function onLiveAudio(st) { if (!st) return; if (setBusy || audT) return; SETX.audio = st; if (curTab === 'settings' && sseg === 'audio') renderAudio(); renderEqx(); }
   (function () {
     var root = $('setAudio');
     root.addEventListener('input', function (e) {
@@ -1436,6 +1490,7 @@
     });
     root.addEventListener('click', function (e) {
       var A = SETX.audio, t = e.target, c; if (!A) return;
+      if ((c = t.closest('[data-eqx]')) || (c = t.closest('.eqc .curve'))) { eqxOpen(c.dataset && c.dataset.eqx ? c.dataset.eqx : (c.closest('.sc').querySelector('[data-eqx]') || {dataset: {eqx: 'g'}}).dataset.eqx); return; }
       if ((c = t.closest('[data-pre]'))) { audPut('eq', { preamp_db: Math.max(-12, Math.min(0, Math.round((A.eq.preamp_manual + (+c.dataset.pre)) * 2) / 2)) }); return; }
       if ((c = t.closest('#eqPresets .chip'))) {
         var n = c.dataset.name, src = EQ_PRESETS[n] || ((A.eq.user_presets || []).filter(function (u) { return u.name === n; })[0] || {}).bands;
@@ -1446,6 +1501,158 @@
       if ((c = t.closest('#dacFilter .chip'))) { audPut('dac', { filter: c.dataset.id }); return; }
       if ((c = t.closest('#dacGain .chip'))) { audPut('dac', { gain: +c.dataset.g }); return; }
     });
+  })();
+
+  // ---------------------------------------------------------------- tam ekran EQ düzenleyici (cihaz ekranındaki gibi)
+  var eqx = { open: false, tab: 'g', drag: null, rep: null };
+  function eqxOpen(tab) {
+    if (!SETX.audio) return;
+    eqx.tab = tab === 'p' && SETX.audio.peq && SETX.audio.peq.available ? 'p' : 'g';
+    eqx.open = true; $('eqx').classList.add('open'); renderEqx();
+  }
+  function eqxClose() { eqx.open = false; $('eqx').classList.remove('open'); setBusy = false; api('audio').then(function (st) { SETX.audio = st; renderAudio(); }).catch(function () {}); }
+  function gxY(db, H) { return (1 - (Math.max(-13, Math.min(13, db)) + 13) / 26) * H; }
+  function gxCurve() {
+    var box = $('gxCurve'); if (!box) return;
+    var r = box.getBoundingClientRect(), W = r.width, Hh = r.height, d = '', o;
+    for (o = -0.5; o <= 9.5001; o += 0.1) d += (d ? 'L' : 'M') + ((o + 0.5) / 10 * W).toFixed(1) + ' ' + gxY(geqDb(31.25 * Math.pow(2, Math.min(o, 9.3))), Hh).toFixed(1) + ' ';
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '"><line x1="0" x2="' + W + '" y1="' + Hh / 2 + '" y2="' + Hh / 2 + '" stroke="rgba(255,255,255,.14)"/>' +
+      '<path d="' + d + 'L' + W + ' ' + Hh + ' L0 ' + Hh + 'Z" fill="#F2A65A" opacity=".13"/><path d="' + d + '" fill="none" stroke="#F2A65A" stroke-width="2"/></svg>';
+  }
+  function gxBand(i) {
+    var el = $('gxBands').children[i], v = Math.round(SETX.audio.eq.bands[i]), top = (12 - v) / 24 * 100, f = el.querySelector('.gf');
+    el.querySelector('.gh').style.top = top + '%';
+    el.querySelector('.gv').textContent = (v > 0 ? '+' : '') + v;
+    if (top <= 50) { f.style.top = top + '%'; f.style.height = (50 - top) + '%'; } else { f.style.top = '50%'; f.style.height = (top - 50) + '%'; }
+  }
+  function pxGeom() { var r = $('pxGraph').getBoundingClientRect(); return { W: r.width, H: r.height, L: 30, T: 8, PW: r.width - 30 - 8, PH: r.height - 8 - 18, left: r.left, top: r.top }; }
+  function pxDraw() {
+    var A = SETX.audio, bands = A.peq.bands, g = pxGeom(), h = '', i, N = 140, fs = [];
+    if (!g.W) return;
+    function X(f) { return g.L + Math.log(f / 20) / Math.log(1000) * g.PW; }
+    function Y(db) { return g.T + (1 - (Math.max(-13, Math.min(13, db)) + 13) / 26) * g.PH; }
+    [-12, -6, 0, 6, 12].forEach(function (db) { h += '<line x1="' + g.L + '" x2="' + (g.L + g.PW) + '" y1="' + Y(db) + '" y2="' + Y(db) + '" stroke="rgba(255,255,255,' + (db ? .07 : .2) + ')"/>' +
+      '<text x="' + (g.L - 5) + '" y="' + (Y(db) + 4) + '" text-anchor="end" fill="#7d7d88" font-size="10">' + (db > 0 ? '+' : '') + db + '</text>'; });
+    [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(function (f) { h += '<line x1="' + X(f) + '" x2="' + X(f) + '" y1="' + g.T + '" y2="' + (g.T + g.PH) + '" stroke="rgba(255,255,255,.05)"/>' +
+      '<text x="' + X(f) + '" y="' + (g.H - 4) + '" text-anchor="middle" fill="#7d7d88" font-size="10">' + fmtF(f) + '</text>'; });
+    for (i = 0; i <= N; i++) fs.push(20 * Math.pow(1000, i / N));
+    function path(fn) { return fs.map(function (f, k) { return (k ? 'L' : 'M') + X(f).toFixed(1) + ' ' + Y(fn(f)).toFixed(1); }).join(' '); }
+    bands.forEach(function (b, k) { if (b.type === 'off' || Math.abs(b.gain) < 0.01) return;
+      h += '<path d="' + path(function (f) { return bqDb(b.type, b.f, b.gain, b.q, f); }) + '" fill="none" stroke="' + PEQ_COL[k] + '" stroke-width="' + (k === peqSel ? 1.8 : 1) + '" opacity="' + (k === peqSel ? .95 : .5) + '"/>'; });
+    h += '<path d="' + path(peqDbAll) + '" fill="none" stroke="#f4f4f6" stroke-width="2.5" stroke-linejoin="round"/>';
+    bands.forEach(function (b, k) { var sel = k === peqSel;
+      h += '<circle cx="' + X(b.f) + '" cy="' + Y(b.type === 'off' ? 0 : b.gain) + '" r="' + (sel ? 9 : 6) + '" fill="' + (b.type === 'off' ? '#17171b' : PEQ_COL[k]) + '" stroke="' + (sel ? '#fff' : PEQ_COL[k]) + '" stroke-width="' + (sel ? 2.5 : 1.5) + '"/>'; });
+    $('pxGraph').innerHTML = '<svg viewBox="0 0 ' + g.W + ' ' + g.H + '">' + h + '</svg>';
+    [].forEach.call($('pxTabs').children, function (t, k) { var b = bands[k];
+      t.classList.toggle('on', k === peqSel); t.classList.toggle('flat', b.type === 'off' || Math.abs(b.gain) < 0.01); t.lastChild.textContent = fmtF(b.f); });
+    var b = bands[peqSel];
+    $('pxF').textContent = fmtF(b.f) + ' Hz'; $('pxG').textContent = (b.gain > 0 ? '+' : '') + (+b.gain).toFixed(1) + ' dB'; $('pxQ').textContent = (+b.q).toFixed(2);
+    [].forEach.call($('pxType').children, function (c) { c.classList.toggle('on', c.dataset.type === b.type); });
+  }
+  function pxSet(patch) {
+    var b = SETX.audio.peq.bands[peqSel]; Object.keys(patch).forEach(function (k) { b[k] = patch[k]; });
+    b.f = Math.max(20, Math.min(20000, b.f)); b.gain = Math.max(-12, Math.min(12, Math.round(b.gain * 4) / 4)); b.q = Math.max(0.1, Math.min(20, +(+b.q).toFixed(2)));
+    pxDraw(); audThrottle('peq', { band: { i: peqSel, type: b.type, f: b.f, gain: b.gain, q: b.q } });
+  }
+  function pxStep(k, d) {
+    var b = SETX.audio.peq.bands[peqSel], f;
+    if (k === 'gain') pxSet({ gain: b.gain + d * 0.5 });
+    else if (k === 'q') pxSet({ q: d > 0 ? b.q * 1.1 + 0.005 : b.q / 1.1 - 0.005 });
+    else { f = b.f * Math.pow(2, d / 24); pxSet({ f: +(f >= 1000 ? Math.round(f / 10) * 10 : f >= 100 ? Math.round(f) : f.toFixed(1)) }); }
+  }
+  function renderEqx() {
+    var A = SETX.audio; if (!eqx.open || !A || eqx.drag) return;
+    var isP = eqx.tab === 'p', on = isP ? A.peq.enabled : A.eq.enabled, body = $('eqxBody'), h;
+    [].forEach.call(document.querySelectorAll('[data-eqt]'), function (b) { b.classList.toggle('on', b.dataset.eqt === eqx.tab); b.classList.toggle('hidden', b.dataset.eqt === 'p' && !(A.peq && A.peq.available)); });
+    $('eqxOn').checked = !!on; body.classList.toggle('dim', !on);
+    $('eqxReset').classList.toggle('hidden', false);
+    if (!isP) {
+      var names = Object.keys(EQ_PRESETS).concat((A.eq.user_presets || []).map(function (u) { return u.name; }));
+      h = '<div class="gx-curve" id="gxCurve"></div><div class="gx-bands" id="gxBands">' + EQ_F.map(function (f, i) {
+        return '<div class="gx-band" data-i="' + i + '"><span class="gv"></span><div class="gt"><i class="gf"></i><b class="gh"></b></div><span class="gl">' + f + '</span></div>'; }).join('') + '</div>' +
+        '<div class="chips" id="gxPresets">' + names.map(function (n) { return '<button class="chip' + (n === A.eq.preset ? ' on' : '') + (EQ_PRESETS[n] ? '' : ' no-i18n') + '" data-name="' + esc(n) + '">' + esc(EQ_PRESETS[n] ? T(n) : n) + '</button>'; }).join('') + '</div>';
+      body.innerHTML = h;
+      for (var i = 0; i < 10; i++) gxBand(i);
+      gxCurve();
+    } else {
+      h = '<div class="px-tabs" id="pxTabs">' + A.peq.bands.map(function (b, k) { return '<button class="px-tab" data-i="' + k + '" style="--c:' + PEQ_COL[k] + '"><i></i><span></span></button>'; }).join('') + '</div>' +
+        '<div class="px-graph" id="pxGraph"></div><div class="px-ctl"><div class="chips" id="pxType">' + [['peak', 'Tepe'], ['lowshelf', 'Alçak raf'], ['highshelf', 'Yüksek raf'], ['off', 'Kapalı']].map(function (o) {
+          return '<button class="chip" data-type="' + o[0] + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div>' +
+        [['f', 'F', 'pxF'], ['gain', 'Gain', 'pxG'], ['q', 'Q', 'pxQ']].map(function (x) {
+          return '<div class="px-st" data-k="' + x[0] + '"><span class="k">' + x[1] + '</span><button data-d="-1">−</button><span class="v" id="' + x[2] + '"></span><button data-d="1">+</button></div>'; }).join('') + '</div>';
+      body.innerHTML = h;
+      pxDraw();
+    }
+  }
+  (function () {
+    var root = $('eqx'), body = $('eqxBody');
+    $('eqxBack').addEventListener('click', eqxClose);
+    root.querySelectorAll('[data-eqt]').forEach(function (b) { b.addEventListener('click', function () { eqx.tab = b.dataset.eqt; renderEqx(); }); });
+    $('eqxOn').addEventListener('change', function (e) { if (eqx.tab === 'p') audPut('peq', { enabled: e.target.checked }); else audPut('eq', { enabled: e.target.checked }); });
+    $('eqxReset').addEventListener('click', function (e) {
+      var b = e.currentTarget;
+      if (!b.classList.contains('danger')) { b.classList.add('danger'); b.textContent = T('Emin misin?'); setTimeout(function () { b.classList.remove('danger'); b.textContent = T('Sıfırla'); }, 3000); return; }
+      b.classList.remove('danger'); b.textContent = T('Sıfırla');
+      if (eqx.tab === 'p') audPut('peq', { reset: true }); else audPut('eq', { bands: EQ_PRESETS['Düz'], preset: 'Düz' });
+    });
+    function gxMove(e) {
+      var d = eqx.drag, r = d.track.getBoundingClientRect(), v = Math.round(12 - (e.clientY - r.top) / r.height * 24);
+      v = Math.max(-12, Math.min(12, v));
+      if (SETX.audio.eq.bands[d.i] === v) return;
+      SETX.audio.eq.bands[d.i] = v; SETX.audio.eq.preset = 'Özel';
+      gxBand(d.i); gxCurve();
+      [].forEach.call($('gxPresets').children, function (c) { c.classList.remove('on'); });
+      audThrottle('eq', { bands: SETX.audio.eq.bands.slice(), preset: 'Özel' });
+    }
+    function pxPoint(e) { var g = pxGeom(); return { f: 20 * Math.pow(1000, Math.max(0, Math.min(1, (e.clientX - g.left - g.L) / g.PW))), db: (1 - (e.clientY - g.top - g.T) / g.PH) * 26 - 13 }; }
+    body.addEventListener('pointerdown', function (e) {
+      var A = SETX.audio, t = e.target, c;
+      if ((c = t.closest('.gx-band'))) {
+        eqx.drag = { kind: 'g', i: +c.dataset.i, track: c.querySelector('.gt') }; c.classList.add('drag'); setBusy = true;
+        try { body.setPointerCapture(e.pointerId); } catch (err) {}
+        gxMove(e); return;
+      }
+      if (t.closest('#pxGraph')) {
+        var g = pxGeom(), best = -1, bd = 46;
+        A.peq.bands.forEach(function (b, k) {
+          var x = g.left + g.L + Math.log(b.f / 20) / Math.log(1000) * g.PW, y = g.top + g.T + (1 - ((b.type === 'off' ? 0 : b.gain) + 13) / 26) * g.PH;
+          var dist = Math.hypot(e.clientX - x, e.clientY - y) - (k === peqSel ? 10 : 0);
+          if (dist < bd) { bd = dist; best = k; }
+        });
+        if (best < 0) return;
+        peqSel = best; eqx.drag = { kind: 'p' }; setBusy = true;
+        try { body.setPointerCapture(e.pointerId); } catch (err) {}
+        pxDraw(); return;
+      }
+      if ((c = t.closest('.px-st button'))) {
+        var k = c.parentNode.dataset.k, d = +c.dataset.d;
+        pxStep(k, d); clearTimeout(eqx.rep); clearInterval(eqx.rep);
+        eqx.rep = setTimeout(function () { eqx.rep = setInterval(function () { pxStep(k, d); }, 70); }, 450);
+      }
+    });
+    body.addEventListener('pointermove', function (e) {
+      if (!eqx.drag) return;
+      if (eqx.drag.kind === 'g') { gxMove(e); return; }
+      var p = pxPoint(e), b = SETX.audio.peq.bands[peqSel], f = p.f >= 1000 ? Math.round(p.f / 10) * 10 : p.f >= 100 ? Math.round(p.f) : +p.f.toFixed(1);
+      pxSet(b.type === 'off' ? { f: f } : { f: f, gain: Math.round(p.db * 2) / 2 });
+    });
+    function end() {
+      clearTimeout(eqx.rep); clearInterval(eqx.rep); eqx.rep = null;
+      if (!eqx.drag) return;
+      eqx.drag = null; setBusy = false;
+      [].forEach.call(body.querySelectorAll('.gx-band.drag'), function (x) { x.classList.remove('drag'); });
+    }
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { body.addEventListener(ev, end); });
+    body.addEventListener('click', function (e) {
+      var A = SETX.audio, c;
+      if ((c = e.target.closest('#gxPresets .chip'))) {
+        var n = c.dataset.name, src = EQ_PRESETS[n] || ((A.eq.user_presets || []).filter(function (u) { return u.name === n; })[0] || {}).bands;
+        if (src) audPut('eq', { bands: src, preset: n }); return;
+      }
+      if ((c = e.target.closest('.px-tab'))) { peqSel = +c.dataset.i; pxDraw(); return; }
+      if ((c = e.target.closest('#pxType .chip'))) { pxSet({ type: c.dataset.type }); }
+    });
+    window.addEventListener('resize', function () { if (eqx.open) renderEqx(); });
   })();
 
   var SETPAGES = {
