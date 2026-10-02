@@ -1067,6 +1067,29 @@ async def audio_eq(body: EqBody):
         return _audio_error(e)
 
 
+@app.post("/api/audio/reload")
+async def audio_reload():
+    try:
+        return await audio.reload()
+    except (RuntimeError, ValueError) as e:
+        return _audio_error(e)
+
+
+class PeqBody(BaseModel):
+    enabled: Optional[bool] = None
+    bands: Optional[list[dict]] = None
+    band: Optional[dict] = None
+    reset: Optional[bool] = None
+
+
+@app.put("/api/audio/peq")
+async def audio_peq(body: PeqBody):
+    try:
+        return await audio.set_peq(body.enabled, body.bands, body.band, body.reset)
+    except (RuntimeError, ValueError, KeyError, TypeError) as e:
+        return _audio_error(e)
+
+
 @app.put("/api/audio/dac")
 async def audio_dac(body: DacBody):
     try:

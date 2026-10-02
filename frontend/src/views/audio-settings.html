@@ -299,6 +299,46 @@
   .nd-input { height: 58px; border-radius: 14px; border: 1px solid var(--border); background: #0E0E11; color: #fff; font: 20px 'IBM Plex Sans', sans-serif; padding: 0 16px; outline: none; }
   .nd-input:focus { border-color: var(--accent); }
   .nd-btns { display: flex; justify-content: flex-end; gap: 12px; }
+
+  /* ---- dört kartlı ana sayfa + Parametrik EQ sayfası ---- */
+  .page-hub { gap: 16px; }
+  .page-peq { transform: translateX(200%); }
+  .page-2 { transform: translateX(300%); }
+  .hub-card { padding: 20px 20px; }
+  .hub-card .card-title { font-size: 20px; white-space: nowrap; }
+  .hub-big { font-size: 60px; margin-top: 20px; }
+  .hub-big small { font-size: 22px; }
+  .hub-toggle .toggle-desc { display: none; }
+  .hub-foot-name { font-size: 18px; } .hub-foot-desc { font-size: 13.5px; }
+  .hub-item { padding: 11px 14px; } .hub-v { font-size: 17px; } .hub-k { font-size: 13px; }
+  .hub-card.off .hub-curve { opacity: .3; }
+  .peq-card { flex: 1; padding: 16px 22px 14px; gap: 10px; }
+  .peq-card .card-head { margin-bottom: 0; }
+  .peq-card .card-title { font-size: 22px; }
+  .peq-head-r { display: flex; align-items: center; gap: 16px; }
+  .peq-card .switch { width: 58px; height: 32px; }
+  .peq-card .switch .thumb { width: 26px; height: 26px; top: 3px; left: 3px; }
+  .peq-card .switch input:checked ~ .thumb { transform: translateX(26px); }
+  .peq-tabs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; flex: none; }
+  .peq-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text-2); cursor: pointer; font-family: inherit; }
+  .peq-tab .pf { font: 500 17px 'IBM Plex Mono', monospace; display: flex; align-items: center; gap: 6px; }
+  .peq-tab .pf i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+  .peq-tab .pt { font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
+  .peq-tab.active { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--panel-2)); color: var(--text); }
+  .peq-tab.flat .pf i { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+  .peq-graph { flex: 1; min-height: 0; position: relative; border-radius: 12px; background: rgba(0,0,0,.25); touch-action: none; }
+  .peq-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .peq-card.disabled .peq-graph, .peq-card.disabled .peq-tabs, .peq-card.disabled .peq-ctl { opacity: .35; pointer-events: none; }
+  .peq-ctl { display: flex; align-items: center; gap: 14px; flex: none; }
+  .peq-types { display: flex; gap: 6px; }
+  .t-btn { height: 52px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-3); font: 15.5px 'IBM Plex Sans', sans-serif; cursor: pointer; white-space: nowrap; }
+  .t-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .peq-step { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ps-l { font-size: 16px; color: var(--text-3); margin-right: 2px; }
+  .ps-b { width: 54px; height: 52px; flex: none; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
+  .ps-b:active { border-color: var(--accent); transform: scale(.94); }
+  .ps-v { flex: 1; min-width: 0; text-align: center; font: 500 18px 'IBM Plex Mono', monospace; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -346,8 +386,19 @@
       </svg>
       <div class="hub-foot"><div class="hub-foot-text"><span class="hub-foot-name" id="hubPreset">Düz</span><span class="hub-foot-desc">10 bant · 31 Hz – 16 kHz</span></div><span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>
     </div>
+    <!-- Parametrik EQ -->
+    <div class="card hub-card hub-link" id="hubPeq" data-go="2">
+      <div class="card-head"><span class="card-title">Parametrik EQ</span>
+        <label class="switch"><input type="checkbox" id="hubPeqEnable"><span class="track"></span><span class="thumb"></span></label></div>
+      <svg class="hub-curve" viewBox="0 0 300 150" preserveAspectRatio="none">
+        <line x1="0" y1="75" x2="300" y2="75" stroke="rgba(255,255,255,.14)" stroke-width="1"/>
+        <path id="hubPeqFill" fill="rgba(167,123,243,.16)" stroke="none"/>
+        <path id="hubPeqPath" fill="none" stroke="#A77BF3" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="hub-foot"><div class="hub-foot-text"><span class="hub-foot-name" id="hubPeqName" style="color:#A77BF3">10 bant</span><span class="hub-foot-desc" id="hubPeqDesc">Frekans · Kazanç · Q</span></div><span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>
+    </div>
     <!-- DAC -->
-    <div class="card hub-card hub-link" id="hubDac" data-go="2">
+    <div class="card hub-card hub-link" id="hubDac" data-go="3">
       <div class="card-head"><span class="card-title">DAC</span></div>
       <div class="hub-list">
         <div class="hub-item"><span class="hub-k">Filtre</span><span class="hub-v" id="hubFilter">—</span></div>
@@ -402,6 +453,30 @@
     </div>
 
   </div>
+  <div class="page page-peq">
+    <div class="card peq-card" id="peqCard">
+      <div class="card-head">
+        <span class="card-title">Parametrik EQ</span>
+        <div class="peq-head-r">
+          <button class="reset-btn" id="peqReset">Sıfırla</button>
+          <label class="switch"><input type="checkbox" id="peqEnable"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+      </div>
+      <div class="peq-tabs" id="peqTabs"></div>
+      <div class="peq-graph" id="peqGraph"><svg id="peqSvg"></svg></div>
+      <div class="peq-ctl">
+        <div class="peq-types" id="peqTypes">
+          <button class="t-btn" data-type="peak">Tepe</button>
+          <button class="t-btn" data-type="lowshelf">Alçak raf</button>
+          <button class="t-btn" data-type="highshelf">Yüksek raf</button>
+          <button class="t-btn" data-type="off">Kapalı</button>
+        </div>
+        <div class="peq-step" data-k="f"><span class="ps-l no-i18n">F</span><button class="ps-b" data-d="-1">−</button><span class="ps-v no-i18n" id="peqF">—</span><button class="ps-b" data-d="1">+</button></div>
+        <div class="peq-step" data-k="gain"><span class="ps-l no-i18n">Gain</span><button class="ps-b" data-d="-1">−</button><span class="ps-v no-i18n" id="peqG">—</span><button class="ps-b" data-d="1">+</button></div>
+        <div class="peq-step" data-k="q"><span class="ps-l no-i18n">Q</span><button class="ps-b" data-d="-1">−</button><span class="ps-v no-i18n" id="peqQ">—</span><button class="ps-b" data-d="1">+</button></div>
+      </div>
+    </div>
+  </div>
   <div class="page page-2">
     <!-- DAC hardware filter -->
     <div class="card dac-card">
@@ -448,7 +523,7 @@
     </div>
   </div>
   </div>
-  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span><span class="page-dot" data-page="2"></span></div>
+  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span><span class="page-dot" data-page="2"></span><span class="page-dot" data-page="3"></span></div>
   <div class="name-dlg" id="presetDlg"><div class="nd-card">
     <div class="nd-title">Ayarı kaydet</div>
     <input class="nd-input" id="presetName" maxlength="24" autocomplete="off" placeholder="Ad">

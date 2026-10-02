@@ -6,7 +6,9 @@ DAC özellikleri (filtre, otomatik susturma, analog kazanç) ALSA kontrolleriyle
 Tüm seçimler data/settings.json'da ("audio") saklanır ve açılışta yeniden uygulanır.
 """
 import asyncio
+import cmath
 import logging
+import math
 import re
 from pathlib import Path
 
@@ -25,6 +27,22 @@ PRESET_MAX = 8                                      # kullanıcının kaydedebil
 PREAMP_MARGIN_DB = 1.0                              # ön kazanç: en yüksek bant artışı + bu pay kadar kısılır
 # EQ açıkken Bluetooth/YouTube gibi "varsayılan çıkış" kullananlar da EQ'dan geçsin: kullanıcı ALSA ayarı
 ASOUNDRC = Path.home() / ".asoundrc"
+ROOT = Path(__file__).resolve().parent.parent
+# EQ motoru: "mh" = kendi eklentimiz (ön kazanç + 10 bant grafik + 10 bant parametrik), "caps" = eski Eq10 (yalnız grafik)
+MH_LIB = ROOT / "native" / "mh_eq" / "mh_eq.so"
+SYS_CONF = Path("/etc/asound.conf")
+ENGINES = {
+    "mh": {"controls": str(ROOT / "data" / "mheq.bin"), "library": str(MH_LIB), "module": "MhEq"},
+    "caps": {"controls": str(ROOT / "data" / "alsaequal.bin"), "library": "/usr/lib/ladspa/caps.so", "module": "Eq10"},
+}
+MH_NG, MH_NP = 10, 10                               # mh_eq.c ile aynı olmalı
+MH_GAIN = 12.5                                      # bant kazancı denetim aralığı: ±12.5 dB (0.25 dB adım)
+MH_PRE_MIN = -25.0
+GRAPHIC_F = [31.25 * 2 ** i for i in range(10)]
+GRAPHIC_Q = 1.41
+PEQ_DEFAULT_F = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+PEQ_TYPES = {"off": 0, "peak": 1, "lowshelf": 2, "highshelf": 3}
+FS = 48000
 # Varsayılan ses (YouTube / Spotify / YouTube Music penceresi, ekran) her zaman dmix üzerinden: DAC aynı anda tek akış
 # kabul eder; tarayıcı bir akış kapanmadan yenisini açınca (reklam -> şarkı) açamaz ve o şarkıyı SESSİZ çalar.
 # dmix birden fazla akışı birleştirir. EQ açıkken ekolayzır dmix'ten önce. (Radyo / MP3 = MPD doğrudan DAC'a gider.)
@@ -45,9 +63,9 @@ pcm.mh_dmix {
 pcm.mh_eq {
     type equal
     slave.pcm { type plug slave { pcm "mh_dmix" rate 48000 channels 2 } }
-    controls "/home/can/mediaplayer/data/alsaequal.bin"
-    library "/usr/lib/ladspa/caps.so"
-    module "Eq10"
+    controls "%(controls)s"
+    library "%(library)s"
+    module "%(module)s"
 }
 """
 ASOUNDRC_DEFAULT = """pcm.!default {
@@ -79,9 +97,43 @@ async def _run(*args, stdin=None):
     return out.decode()
 
 
+def _biquad(kind, f, gain, q):
+    """mh_eq.c ile aynı süzgeç katsayıları (RBJ): eğri ve otomatik ön kazanç hesabı için."""
+    A = 10 ** (gain / 40); w = 2 * math.pi * min(f, FS * 0.45) / FS
+    cs, sn = math.cos(w), math.sin(w); al = sn / (2 * max(q, 0.05))
+    if kind == 1:
+        return (1 + al * A, -2 * cs, 1 - al * A), (1 + al / A, -2 * cs, 1 - al / A)
+    sq = 2 * math.sqrt(A) * al
+    if kind == 2:
+        return ((A * ((A + 1) - (A - 1) * cs + sq), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - sq)),
+                ((A + 1) + (A - 1) * cs + sq, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - sq))
+    return ((A * ((A + 1) + (A - 1) * cs + sq), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - sq)),
+            ((A + 1) - (A - 1) * cs + sq, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - sq))
+
+
+def peak_response_db(sections):
+    """Süzgeç zincirinin 20 Hz - 20 kHz arasındaki en yüksek kazancı (dB). sections: [(tür, f, kazanç, Q)]"""
+    secs = [_biquad(*x) for x in sections if x[0] and abs(x[2]) >= 0.01]
+    if not secs:
+        return 0.0
+    best = -99.0
+    for i in range(241):                                     # 1/24 oktav adım
+        z = cmath.exp(-1j * 2 * math.pi * 20 * 2 ** (i / 24) / FS)
+        h = 1.0
+        for b, a in secs:
+            h *= (b[0] + b[1] * z + b[2] * z * z) / (a[0] + a[1] * z + a[2] * z * z)
+        best = max(best, 20 * math.log10(max(abs(h), 1e-9)))
+    return best
+
+
+def peq_default():
+    return [{"type": "peak", "f": f, "gain": 0.0, "q": 1.0} for f in PEQ_DEFAULT_F]
+
+
 class AudioDSP:
     def __init__(self, radio):
         self.radio = radio
+        self._sys_sig, self._sys_mh = None, False
         self.on_route_change = []       # EQ açılıp kapanınca çağrılır (ör. Bluetooth ses yolunu yeniden kurar)
         radio.on_connect.append(self.ensure_outputs)
 
@@ -98,20 +150,65 @@ class AudioDSP:
             return []
         return re.findall(r"Simple mixer control '([^']+)'", out)
 
+    @property
+    def engine(self):
+        """MPD ~/.asoundrc okumaz, ekolayzır aygıtını /etc/asound.conf'tan açar: motoru o dosya belirler
+        (config/audio/install-eq.sh kurar). Orada yeni eklenti yoksa her yerde eski Eq10 kullanılır."""
+        try:
+            st = SYS_CONF.stat()
+            if self._sys_sig != (st.st_mtime, st.st_size):
+                self._sys_sig = (st.st_mtime, st.st_size)
+                self._sys_mh = "mh_eq.so" in SYS_CONF.read_text(errors="replace")
+        except OSError:
+            self._sys_mh = False
+        return "mh" if self._sys_mh and MH_LIB.is_file() and self.cfg.get("eq_engine", "mh") == "mh" else "caps"
+
+    def peq_bands(self):
+        bands = self.cfg.get("peq_bands") or []
+        return bands if len(bands) == MH_NP else peq_default()
+
+    def sections(self):
+        """Etkin süzgeçler: [(tür, f, kazanç, Q)] — grafik (açıksa) + parametrik (açıksa)."""
+        cfg = self.cfg
+        out = []
+        if cfg["eq_enabled"]:
+            out += [(1, f, float(g), GRAPHIC_Q) for f, g in zip(GRAPHIC_F, cfg["eq_bands"])]
+        if cfg.get("peq_enabled") and self.engine == "mh":
+            out += [(PEQ_TYPES.get(b["type"], 0), float(b["f"]), float(b["gain"]), float(b["q"])) for b in self.peq_bands()]
+        return out
+
     @staticmethod
     def _db_to_ctl(db):
         db = max(EQ_MIN_DB, min(EQ_MAX_DB, float(db)))
         return round((db - EQ_MIN_DB) / (EQ_MAX_DB - EQ_MIN_DB) * 100)
 
-    async def _write_bands(self, bands):
+    async def _apply(self):
+        """Kayıtlı ayarları (ön kazanç, grafik, parametrik) ekolayzır denetimlerine yazar; çalarken anında etkili."""
         names = await self.eq_controls()
-        if len(names) < len(bands):
-            raise RuntimeError("Ekolayzır eklentisi kurulu değil")
-        # ön kazanç: yükseltilen bant sinyali sınırın üstüne taşıyıp yırtmasın diye tüm bantlar
-        # aynı miktarda aşağı kaydırılır (EQ'nun şekli aynı kalır, sadece toplam seviye düşer)
-        pre = self.effective_preamp(bands)
-        # tek amixer süreciyle tüm bantlar (amixer -s: komutları stdin'den okur)
-        script = "".join(f"sset '{n}' {self._db_to_ctl(v + pre)}\n" for n, v in zip(names, bands))
+        cfg = self.cfg
+        bands = cfg["eq_bands"]
+        if self.engine == "caps":
+            if len(names) < len(bands):
+                raise RuntimeError("Ekolayzır eklentisi kurulu değil")
+            # Eq10'da ayrı ön kazanç yok: tüm bantlar aynı miktarda aşağı kaydırılır (şekil aynı kalır)
+            pre = self.effective_preamp()
+            vals = [self._db_to_ctl(v + pre) for v in bands]
+        else:
+            if len(names) < 1 + MH_NG + MH_NP * 5:
+                raise RuntimeError("Ekolayzır eklentisi yüklenemedi")
+            def pct(v, lo, hi):
+                return max(0, min(100, round((v - lo) / (hi - lo) * 100)))
+            vals = [pct(self.effective_preamp(), MH_PRE_MIN, 0)]
+            vals += [pct(float(g) if cfg["eq_enabled"] else 0.0, -MH_GAIN, MH_GAIN) for g in bands]
+            for b in self.peq_bands():
+                on = cfg.get("peq_enabled") and b["type"] in PEQ_TYPES
+                x = 10 * math.log2(max(20.0, min(20000.0, float(b["f"]))) / 20)
+                coarse = max(0, min(100, round(x)))
+                vals += [pct(PEQ_TYPES[b["type"]] if on else 0, 0, 3), coarse, pct(x - coarse, -0.5, 0.5),
+                         pct(float(b["gain"]), -MH_GAIN, MH_GAIN),
+                         pct(100 * math.log(max(0.1, min(20.0, float(b["q"]))) / 0.1) / math.log(200), 0, 100)]
+        # tek amixer süreciyle tüm denetimler (amixer -s: komutları stdin'den okur)
+        script = "".join(f"sset '{n}' {v}\n" for n, v in zip(names, vals))
         await _run("amixer", "-D", EQ_DEVICE, "-s", "-q", stdin=script)
 
     @staticmethod
@@ -119,18 +216,29 @@ class AudioDSP:
         peak = max(0.0, max(float(b) for b in bands))
         return -(peak + PREAMP_MARGIN_DB) if peak > 0 else 0.0
 
-    def effective_preamp(self, bands):
-        """Ön kazanç: otomatikse en yüksek bant artışı kadar kısılır; değilse kullanıcının seçtiği değer (-12..0 dB)."""
+    def effective_preamp(self):
+        """Ön kazanç: otomatikse eğrinin en yüksek noktası kadar kısılır (ses yırtılmasın); değilse kullanıcının değeri."""
         cfg = self.cfg
-        if cfg.get("eq_preamp_auto", True):
-            return self.preamp_db(bands)
-        return max(-PREAMP_LIMIT, min(0.0, float(cfg.get("eq_preamp_db", 0.0))))
+        if not cfg.get("eq_preamp_auto", True):
+            return max(-PREAMP_LIMIT, min(0.0, float(cfg.get("eq_preamp_db", 0.0))))
+        if self.engine == "caps":
+            return self.preamp_db(cfg["eq_bands"])
+        peak = peak_response_db(self.sections())
+        return max(MH_PRE_MIN, -(math.ceil(peak * 4) / 4 + PREAMP_MARGIN_DB)) if peak > 0.05 else 0.0
+
+    @property
+    def active(self):
+        """Ses ekolayzır yolundan geçmeli mi (grafik ya da parametrik açık)."""
+        return bool(self.cfg["eq_enabled"] or (self.cfg.get("peq_enabled") and self.engine == "mh"))
 
     # ---- varsayılan ses çıkışı: EQ açıkken ekolayzır yolu ----
     def _route_default(self, eq_on):
         """Varsayılan ses: EQ açıkken ekolayzır -> dmix -> DAC, kapalıyken dmix -> DAC (bkz. ASOUNDRC_BASE)."""
         try:
-            ASOUNDRC.write_text(ASOUNDRC_BASE + ASOUNDRC_DEFAULT % ("mh_eq" if eq_on else "mh_dmix"))
+            eng = ENGINES[self.engine]
+            text = ASOUNDRC_BASE % eng + ASOUNDRC_DEFAULT % ("mh_eq" if eq_on else "mh_dmix")
+            if not ASOUNDRC.exists() or ASOUNDRC.read_text() != text:
+                ASOUNDRC.write_text(text)
         except OSError as e:
             log.warning("varsayılan ses yolu ayarlanamadı: %s", e)
 
@@ -171,26 +279,43 @@ class AudioDSP:
     async def ensure_outputs(self):
         """MPD yeniden başladıysa çıkışlar kayıtlı ayara uymayabilir (ikisi de kapalı kalabiliyor): düzelt."""
         outs = await self._mpd_outputs()
-        want = OUT_EQ if self.cfg["eq_enabled"] else OUT_DIRECT
+        want = OUT_EQ if self.active else OUT_DIRECT
         if want in outs and (outs[want]["outputenabled"] != "1" or any(
                 o["outputenabled"] == "1" for n, o in outs.items() if n in (OUT_EQ, OUT_DIRECT) and n != want)):
             log.info("MPD ses çıkışı düzeltiliyor: %s", want)
-            await self._use_eq_output(self.cfg["eq_enabled"])
+            await self._use_eq_output(self.active)
         viz = outs.get("Görselleştirici")
         if viz and viz["outputenabled"] != "1":
             await self.radio._mpd("enableoutput", viz["outputid"])
 
+    async def _commit(self, patch, was_active):
+        """Ayarları kaydet, denetimlere yaz; ekolayzır yolu açılıp kapanıyorsa ses yolunu değiştir."""
+        settings_store.put("audio", patch)
+        if self.active:
+            await self._apply()                              # açmadan önce denetimler hazır olsun
+        if self.active != was_active:
+            await self._use_eq_output(self.active)
+            self._route_default(self.active)
+            for fn in self.on_route_change:
+                try:
+                    await fn()
+                except Exception as e:  # noqa: BLE001
+                    log.warning("ses yolu yenilenemedi: %s", e)
+        return await self.publish()
+
     async def set_eq(self, enabled=None, preset=None, bands=None, preamp_auto=None, preamp_db=None,
                      save_preset=None, delete_preset=None):
-        patch = {}
-        if preamp_auto is not None or preamp_db is not None:
-            if preamp_auto is not None:
-                patch["eq_preamp_auto"] = bool(preamp_auto)
-            if preamp_db is not None:
-                patch["eq_preamp_db"] = max(-PREAMP_LIMIT, min(0.0, float(preamp_db)))
-            settings_store.put("audio", patch)               # _write_bands yeni ön kazancı okusun
-            if bands is None:
-                await self._write_bands(self.cfg["eq_bands"])
+        patch, was = {}, self.active
+        if preamp_auto is not None:
+            patch["eq_preamp_auto"] = bool(preamp_auto)
+        if preamp_db is not None:
+            patch["eq_preamp_db"] = max(-PREAMP_LIMIT, min(0.0, float(preamp_db)))
+        if bands is not None:
+            if len(bands) != 10:
+                raise ValueError("10 bant değeri gerekli")
+            patch["eq_bands"] = [max(-EQ_LIMIT, min(EQ_LIMIT, float(b))) for b in bands]
+        if preset is not None:
+            patch["eq_preset"] = str(preset)
         if save_preset is not None:
             name = str(save_preset).strip()[:24]
             if not name:
@@ -198,33 +323,60 @@ class AudioDSP:
             user = [p for p in self.cfg.get("eq_user_presets", []) if p.get("name") != name]
             if len(user) >= PRESET_MAX:
                 raise ValueError(f"En fazla {PRESET_MAX} ayar kaydedilebilir")
-            user.append({"name": name, "bands": [float(b) for b in (bands or self.cfg["eq_bands"])]})
+            user.append({"name": name, "bands": patch.get("eq_bands") or self.cfg["eq_bands"]})
             patch["eq_user_presets"] = user
             patch["eq_preset"] = name
         if delete_preset is not None:
             patch["eq_user_presets"] = [p for p in self.cfg.get("eq_user_presets", []) if p.get("name") != delete_preset]
             if self.cfg.get("eq_preset") == delete_preset:
                 patch["eq_preset"] = "Özel"
-        if bands is not None:
-            if len(bands) != 10:
-                raise ValueError("10 bant değeri gerekli")
-            bands = [max(-EQ_LIMIT, min(EQ_LIMIT, float(b))) for b in bands]
-            await self._write_bands(bands)
-            patch["eq_bands"] = bands
-        if preset is not None:
-            patch["eq_preset"] = str(preset)
         if enabled is not None:
-            if enabled:
-                await self._write_bands(bands or self.cfg["eq_bands"])   # açmadan önce bantlar hazır olsun
-            await self._use_eq_output(bool(enabled))
-            self._route_default(bool(enabled))
             patch["eq_enabled"] = bool(enabled)
+        return await self._commit(patch, was)
+
+    async def set_peq(self, enabled=None, bands=None, band=None, reset=None):
+        """Parametrik EQ. bands: 10 bandın tamamı; band: {"i": sıra, "type"/"f"/"gain"/"q": ...} tek bant."""
+        if self.engine != "mh":
+            raise RuntimeError("Parametrik EQ bu ekolayzır motorunda yok")
+        patch, was = {}, self.active
+        cur = [dict(b) for b in self.peq_bands()]
+        if reset:
+            cur = peq_default()
+        if bands is not None:
+            if len(bands) != MH_NP:
+                raise ValueError(f"{MH_NP} bant gerekli")
+            cur = [dict(c, **b) for c, b in zip(cur, bands)]
+        if band is not None:
+            i = int(band.get("i", -1))
+            if not 0 <= i < MH_NP:
+                raise ValueError("Geçersiz bant")
+            cur[i].update({k: band[k] for k in ("type", "f", "gain", "q") if band.get(k) is not None})
+        for b in cur:
+            if b["type"] not in PEQ_TYPES:
+                raise ValueError("Bilinmeyen süzgeç türü")
+            b["f"] = round(max(20.0, min(20000.0, float(b["f"]))), 1)
+            b["gain"] = round(max(-EQ_LIMIT, min(EQ_LIMIT, float(b["gain"]))) * 4) / 4
+            b["q"] = round(max(0.1, min(20.0, float(b["q"]))), 2)
+        patch["peq_bands"] = cur
+        if enabled is not None:
+            patch["peq_enabled"] = bool(enabled)
+        return await self._commit(patch, was)
+
+    async def reload(self):
+        """Ekolayzır motoru değişti (/etc/asound.conf güncellendi): ayarları yeniden yaz, açık ses aygıtlarını yeniden aç."""
+        self._sys_sig = None
+        await self.restore()
+        if self.active:
+            outs = await self._mpd_outputs()
+            if OUT_EQ in outs and outs[OUT_EQ]["outputenabled"] == "1":
+                await self.radio._mpd("disableoutput", outs[OUT_EQ]["outputid"])
+                await self._wait_dac_free()
+                await self.radio._mpd("enableoutput", outs[OUT_EQ]["outputid"])
             for fn in self.on_route_change:
                 try:
                     await fn()
                 except Exception as e:  # noqa: BLE001
                     log.warning("ses yolu yenilenemedi: %s", e)
-        settings_store.put("audio", patch)
         return await self.publish()
 
     # ---------------------------------------------------------------- DAC
@@ -266,9 +418,12 @@ class AudioDSP:
     async def state(self):
         cfg = self.cfg
         return {
+            "engine": self.engine,
+            "peq": {"available": self.engine == "mh", "enabled": bool(cfg.get("peq_enabled")), "bands": self.peq_bands(),
+                    "limit": EQ_LIMIT},
             "eq": {"available": len(await self.eq_controls()) >= 10, "enabled": cfg["eq_enabled"],
                    "preset": cfg["eq_preset"], "bands": cfg["eq_bands"], "limit": EQ_LIMIT,
-                   "preamp_db": self.effective_preamp(cfg["eq_bands"]),
+                   "preamp_db": self.effective_preamp(),
                    "preamp_auto": bool(cfg.get("eq_preamp_auto", True)), "preamp_manual": float(cfg.get("eq_preamp_db", 0.0)),
                    "preamp_limit": PREAMP_LIMIT, "user_presets": cfg.get("eq_user_presets", [])},
             "dac": {**(await self.dac_state() or {}), "filters": FILTERS},
@@ -291,10 +446,10 @@ class AudioDSP:
             await _run("amixer", "-c", CARD, "-q", "sset", "Clock Missing Period", "8s")
         except Exception as e:  # noqa: BLE001
             log.warning("DAC uyku süresi ayarlanamadı: %s", e)
-        self._route_default(cfg["eq_enabled"])
+        self._route_default(self.active)
         if await self.eq_controls():
             try:
-                await self._write_bands(cfg["eq_bands"])
-                await self._use_eq_output(cfg["eq_enabled"])
+                await self._apply()
+                await self._use_eq_output(self.active)
             except Exception as e:  # noqa: BLE001
                 log.warning("EQ uygulanamadı: %s", e)

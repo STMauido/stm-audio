@@ -124,7 +124,30 @@
     const dr = q.a0 + q.a1 * c1 + q.a2 * c2, di = -q.a1 * s1 - q.a2 * s2, d = dr * dr + di * di;
     return [(nr * dr + ni * di) / d, (ni * dr - nr * di) / d];
   }
+  // ---- kendi eklentimizin (mh_eq) süzgeçleri: RBJ ikinci derece; [tür, f, kazanç, Q] -> dB
+  let engineMh = false;
+  function biquadDb(type, f0, gain, Q, f) {
+    if (!type || type === 'off' || Math.abs(gain) < 0.01) return 0;
+    const A = Math.pow(10, gain / 40), w0 = 2 * Math.PI * Math.min(f0, FS * 0.45) / FS, cs = Math.cos(w0), al = Math.sin(w0) / (2 * Math.max(Q, 0.05));
+    let b, a;
+    if (type === 'peak') { b = [1 + al * A, -2 * cs, 1 - al * A]; a = [1 + al / A, -2 * cs, 1 - al / A]; }
+    else {
+      const sq = 2 * Math.sqrt(A) * al;
+      if (type === 'lowshelf') {
+        b = [A * ((A + 1) - (A - 1) * cs + sq), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - sq)];
+        a = [(A + 1) + (A - 1) * cs + sq, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - sq];
+      } else {
+        b = [A * ((A + 1) + (A - 1) * cs + sq), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - sq)];
+        a = [(A + 1) - (A - 1) * cs + sq, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - sq];
+      }
+    }
+    const w = 2 * Math.PI * f / FS, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    const num = Math.pow(b[0] + b[1] * c1 + b[2] * c2, 2) + Math.pow(b[1] * s1 + b[2] * s2, 2);
+    const den = Math.pow(a[0] + a[1] * c1 + a[2] * c2, 2) + Math.pow(a[1] * s1 + a[2] * s2, 2);
+    return 10 * Math.log10(Math.max(1e-12, num / den));
+  }
   function respDb(f, vals) {
+    if (engineMh) { let d = 0; for (let k = 0; k < vals.length; k++) d += biquadDb('peak', F0 * Math.pow(2, k), vals[k], 1.41, f); return d; }
     let re = 0, im = 0, r0 = 0, i0 = 0;
     for (let k = 0; k < bp.length; k++) {
       const h = bandResp(k, f), g = Math.pow(10, vals[k] / 20);
@@ -294,7 +317,7 @@
   function renderGain() {
     $('gainVal').textContent = (pre.value > 0 ? '+' : '') + pre.value.toFixed(1);
     $('gainAuto').checked = pre.auto;
-    $('gainSub').textContent = !eqEnable.checked ? 'Grafik EQ kapalı: uygulanmıyor' : pre.auto ? 'Otomatik' : 'Elle ayarlı';
+    $('gainSub').textContent = !eqEnable.checked && !(peq.available && peq.enabled) ? 'EQ kapalı: uygulanmıyor' : pre.auto ? 'Otomatik' : 'Elle ayarlı';
     $('gainMinus').disabled = pre.auto || pre.manual <= -pre.limit;
     $('gainPlus').disabled = pre.auto || pre.manual >= 0;
   }
@@ -332,6 +355,172 @@
     renderGain();
   }
 
+  // ------------------------------------------------------------ Parametrik EQ (kendi eklentimiz; /api/audio/peq)
+  const PEQ_COL = ['#4F8BFF', '#3FC5B0', '#7BC96F', '#D9B44A', '#F2A65A', '#E8705D', '#E85D9C', '#A77BF3', '#6FA8FF', '#9AA3B2'];
+  const TYPE_SHORT = { peak: 'Tepe', lowshelf: 'Alçak raf', highshelf: 'Yüksek raf', off: 'Kapalı' };
+  const peqCard = $('peqCard'), peqTabs = $('peqTabs'), peqSvg = $('peqSvg'), peqGraph = $('peqGraph'), peqEnable = $('peqEnable'), hubPeqEnable = $('hubPeqEnable');
+  let peq = { available: false, enabled: false, bands: [] }, peqSel = 0, peqDrag = false, peqSendT = null, peqPending = false;
+  const PR = 13, FMIN = 20, FMAX = 20000;           // grafik: ±13 dB, 20 Hz - 20 kHz
+  function fmtF(f) { return f >= 10000 ? (f / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : f >= 1000 ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + 'k' : (f >= 100 ? Math.round(f) : +f.toFixed(1)) + ''; }
+  function peqDb(f, only) {
+    let d = 0;
+    peq.bands.forEach((b, i) => { if (only == null || only === i) d += biquadDb(b.type, b.f, b.gain, b.q, f); });
+    return d;
+  }
+  function peqGeom() {
+    const r = peqGraph.getBoundingClientRect(), L = 46, T = 10, R = 12, B = 26;
+    return { W: r.width, H: r.height, L, T, PW: r.width - L - R, PH: r.height - T - B, left: r.left, top: r.top };
+  }
+  function renderPeqGraph() {
+    const g = peqGeom();
+    if (!g.W) return;
+    const X = f => g.L + Math.log(f / FMIN) / Math.log(FMAX / FMIN) * g.PW;
+    const Y = db => g.T + (1 - (Math.max(-PR, Math.min(PR, db)) + PR) / (2 * PR)) * g.PH;
+    let h = '';
+    [-12, -6, 0, 6, 12].forEach(db => {
+      h += '<line x1="' + g.L + '" x2="' + (g.L + g.PW) + '" y1="' + Y(db) + '" y2="' + Y(db) + '" stroke="rgba(255,255,255,' + (db ? .07 : .2) + ')"/>' +
+        '<text x="' + (g.L - 8) + '" y="' + (Y(db) + 5) + '" text-anchor="end" fill="#8C8C93" font-size="13" font-family="IBM Plex Mono">' + (db > 0 ? '+' : '') + db + '</text>';
+    });
+    [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(f => {
+      h += '<line x1="' + X(f) + '" x2="' + X(f) + '" y1="' + g.T + '" y2="' + (g.T + g.PH) + '" stroke="rgba(255,255,255,.05)"/>' +
+        '<text x="' + X(f) + '" y="' + (g.H - 7) + '" text-anchor="middle" fill="#8C8C93" font-size="13" font-family="IBM Plex Mono">' + fmtF(f) + '</text>';
+    });
+    const N = 160, fs = [];
+    for (let i = 0; i <= N; i++) fs.push(FMIN * Math.pow(FMAX / FMIN, i / N));
+    const path = fn => fs.map((f, i) => (i ? 'L' : 'M') + X(f).toFixed(1) + ' ' + Y(fn(f)).toFixed(1)).join(' ');
+    peq.bands.forEach((b, i) => {
+      if (b.type === 'off' || Math.abs(b.gain) < 0.01) return;
+      h += '<path d="' + path(f => peqDb(f, i)) + '" fill="none" stroke="' + PEQ_COL[i] + '" stroke-width="' + (i === peqSel ? 2 : 1.2) + '" opacity="' + (i === peqSel ? .95 : .55) + '"/>';
+    });
+    h += '<path d="' + path(f => peqDb(f)) + '" fill="none" stroke="#F5F4F1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+    peq.bands.forEach((b, i) => {
+      const sel = i === peqSel;
+      h += '<circle cx="' + X(b.f) + '" cy="' + Y(b.type === 'off' ? 0 : b.gain) + '" r="' + (sel ? 11 : 7) + '" fill="' + (b.type === 'off' ? '#131316' : PEQ_COL[i]) + '" stroke="' + (sel ? '#fff' : PEQ_COL[i]) + '" stroke-width="' + (sel ? 3 : 2) + '"/>';
+    });
+    peqSvg.setAttribute('viewBox', '0 0 ' + g.W + ' ' + g.H);
+    peqSvg.innerHTML = h;
+  }
+  function renderPeqHub() {
+    let d = '';
+    for (let i = 0; i <= 100; i++) {
+      const db = Math.max(-12, Math.min(12, peqDb(FMIN * Math.pow(FMAX / FMIN, i / 100))));
+      d += (i ? ' L ' : 'M ') + (i * 3) + ' ' + (75 - db / 12 * 68).toFixed(1);
+    }
+    $('hubPeqPath').setAttribute('d', d);
+    $('hubPeqFill').setAttribute('d', d + ' L 300 150 L 0 150 Z');
+    const used = peq.bands.filter(b => b.type !== 'off' && Math.abs(b.gain) >= 0.01).length;
+    $('hubPeqName').textContent = !peq.available ? T('Kurulum bekliyor') : used ? T('{n} bant etkin', { n: used }) : T('Düz');
+    $('hubPeq').classList.toggle('off', !peq.available || !peq.enabled);
+    hubPeqEnable.checked = peqEnable.checked = peq.available && peq.enabled;
+    hubPeqEnable.disabled = peqEnable.disabled = !peq.available;
+    peqCard.classList.toggle('disabled', !peq.available || !peq.enabled);
+  }
+  function renderPeq() {
+    if (peq.bands.length && peqTabs.children.length !== peq.bands.length) {
+      peqTabs.innerHTML = peq.bands.map((b, i) => '<button class="peq-tab" data-i="' + i + '" style="--c:' + PEQ_COL[i] + '"><span class="pf no-i18n"><i></i><b></b></span><span class="pt"></span></button>').join('');
+    }
+    peq.bands.forEach((b, i) => {
+      const t = peqTabs.children[i];
+      t.classList.toggle('active', i === peqSel);
+      t.classList.toggle('flat', b.type === 'off' || Math.abs(b.gain) < 0.01);
+      t.querySelector('b').textContent = fmtF(b.f);
+      const pt = t.querySelector('.pt'), txt = TYPE_SHORT[b.type] || '';
+      if (pt.dataset.k !== txt) { pt.dataset.k = txt; pt.textContent = txt; }
+    });
+    const b = peq.bands[peqSel];
+    if (b) {
+      $('peqF').textContent = fmtF(b.f) + ' Hz';
+      $('peqG').textContent = (b.gain > 0 ? '+' : '') + b.gain.toFixed(1) + ' dB';
+      $('peqQ').textContent = b.q.toFixed(2);
+      __VIEW.querySelectorAll('#peqTypes .t-btn').forEach(x => x.classList.toggle('active', x.dataset.type === b.type));
+    }
+    renderPeqGraph();
+    renderPeqHub();
+  }
+  function sendPeq() {                                 // sürüklerken anında duyulsun ama saniyede en çok ~8 istek
+    peqPending = true;
+    if (peqSendT) return;
+    peqSendT = setTimeout(() => {
+      peqSendT = null; peqPending = false;
+      put('peq', { bands: peq.bands }).then(st => { if (!peqPending && !peqDrag) { renderGainFrom(st); } }).catch(e => note('⚠ ' + e.message));
+      if (peqPending) sendPeq();
+    }, 120);
+  }
+  function setBand(patch) {
+    const b = peq.bands[peqSel];
+    if (!b) return;
+    Object.assign(b, patch);
+    b.f = Math.max(20, Math.min(20000, b.f));
+    b.gain = Math.max(-12, Math.min(12, Math.round(b.gain * 4) / 4));
+    b.q = Math.max(0.1, Math.min(20, +b.q.toFixed(2)));
+    renderPeq();
+    sendPeq();
+  }
+  function stepBand(k, d) {
+    const b = peq.bands[peqSel];
+    if (!b) return;
+    if (k === 'gain') setBand({ gain: b.gain + d * 0.5 });
+    else if (k === 'q') setBand({ q: d > 0 ? b.q * 1.1 + 0.005 : b.q / 1.1 - 0.005 });
+    else { const f = b.f * Math.pow(2, d / 24); setBand({ f: +(f >= 1000 ? Math.round(f / 10) * 10 : f >= 100 ? Math.round(f) : f.toFixed(1)) }); }
+  }
+  peqTabs.addEventListener('click', e => { const t = e.target.closest('.peq-tab'); if (t) { peqSel = +t.dataset.i; renderPeq(); } });
+  $('peqTypes').addEventListener('click', e => { const t = e.target.closest('.t-btn'); if (t) setBand({ type: t.dataset.type }); });
+  // − / + : dokun = bir adım, basılı tut = hızlı tekrar
+  let repT = null;
+  __VIEW.querySelectorAll('.peq-step .ps-b').forEach(btn => {
+    const k = btn.parentNode.dataset.k, d = +btn.dataset.d;
+    const stop = () => { clearTimeout(repT); clearInterval(repT); repT = null; };
+    btn.addEventListener('pointerdown', () => { stop(); stepBand(k, d); repT = setTimeout(() => { repT = setInterval(() => stepBand(k, d), 70); }, 450); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+  });
+  // grafikte nokta sürükle: yatay = frekans, dikey = kazanç (en yakın bant seçilir)
+  function graphPoint(e) {
+    const g = peqGeom();
+    const f = FMIN * Math.pow(FMAX / FMIN, Math.max(0, Math.min(1, (e.clientX - g.left - g.L) / g.PW)));
+    const db = (1 - (e.clientY - g.top - g.T) / g.PH) * 2 * PR - PR;
+    return { f, db, g };
+  }
+  peqGraph.addEventListener('pointerdown', e => {
+    if (!peq.bands.length) return;
+    const g = peqGeom(); let best = -1, bd = 60;
+    peq.bands.forEach((b, i) => {
+      const x = g.left + g.L + Math.log(b.f / FMIN) / Math.log(FMAX / FMIN) * g.PW;
+      const y = g.top + g.T + (1 - ((b.type === 'off' ? 0 : b.gain) + PR) / (2 * PR)) * g.PH;
+      const dist = Math.hypot(e.clientX - x, e.clientY - y) - (i === peqSel ? 12 : 0);      // seçili banda öncelik
+      if (dist < bd) { bd = dist; best = i; }
+    });
+    if (best < 0) return;
+    peqSel = best; peqDrag = true;
+    try { peqGraph.setPointerCapture(e.pointerId); } catch (err) { /* yok say */ }
+    renderPeq();
+  });
+  peqGraph.addEventListener('pointermove', e => {
+    if (!peqDrag) return;
+    const p = graphPoint(e), b = peq.bands[peqSel];
+    const f = p.f >= 1000 ? Math.round(p.f / 10) * 10 : p.f >= 100 ? Math.round(p.f) : +p.f.toFixed(1);
+    setBand(b.type === 'off' ? { f } : { f, gain: Math.round(p.db * 2) / 2 });
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => peqGraph.addEventListener(ev, () => { peqDrag = false; }));
+  function togglePeq(on) {
+    peq.enabled = on; renderPeqHub();
+    put('peq', { enabled: on }).then(renderAll).catch(e => { note('⚠ ' + e.message); load(); });
+  }
+  peqEnable.addEventListener('change', () => togglePeq(peqEnable.checked));
+  hubPeqEnable.addEventListener('change', () => togglePeq(hubPeqEnable.checked));
+  hubPeqEnable.closest('.switch').addEventListener('click', e => e.stopPropagation());
+  let peqResetArmed = null;
+  $('peqReset').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (!peqResetArmed) { b.textContent = T('Emin misin?'); peqResetArmed = setTimeout(() => { peqResetArmed = null; b.textContent = T('Sıfırla'); }, 3000); return; }
+    clearTimeout(peqResetArmed); peqResetArmed = null; b.textContent = T('Sıfırla');
+    put('peq', { reset: true }).then(renderAll).catch(err => note('⚠ ' + err.message));
+  });
+  function renderGainFrom(st) {                        // yalnız ön kazanç göstergesi (sürükleme sırasında bantların üstüne yazmadan)
+    if (!st || !st.eq) return;
+    pre.value = +st.eq.preamp_db || 0;
+    renderGain();
+  }
+
   // ------------------------------------------------------------ ayarı kaydet / sil
   const presetDlg = $('presetDlg'), presetName = $('presetName');
   function closeDlg() { presetDlg.classList.remove('open'); presetName.blur(); if (window.OSK) OSK.close(); }
@@ -366,6 +555,8 @@
   // ------------------------------------------------------------ durum
   function renderAll(s) {
     const eq = s.eq;
+    engineMh = s.engine === 'mh';
+    if (s.peq && !peqDrag && !peqSendT) { peq = s.peq; renderPeq(); }
     userPresets = eq.user_presets || [];
     buildPresets();
     pre = { auto: eq.preamp_auto !== false, manual: +eq.preamp_manual || 0, value: +eq.preamp_db || 0, limit: eq.preamp_limit || 12 };
@@ -388,6 +579,7 @@
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) load(); })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', renderEQ);
+  window.addEventListener('resize', renderPeqGraph);
   load();
 
   // ------------------------------------------------------------ sayfalar: 1) EQ  2) DAC (kaydır ya da noktalara dokun)
@@ -401,10 +593,11 @@
     pageDots.forEach((d, i) => d.classList.toggle('active', i === curPage));
   }
   pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-  PageSwipe(__VIEW, { next: () => goToPage(curPage + 1), prev: () => goToPage(curPage - 1), ignore: '.eq-bands, .presets-row',
+  PageSwipe(__VIEW, { next: () => goToPage(curPage + 1), prev: () => goToPage(curPage - 1), ignore: '.eq-bands, .presets-row, .peq-graph, .peq-step',
                      enabled: () => !presetDlg.classList.contains('open') });   // EQ sürgüleri kendi sürüklenir
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })     // her girişte ana sayfa
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
+  goToPage(0);
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));
