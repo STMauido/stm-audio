@@ -67,7 +67,46 @@
     '#fb .fb-m { font-size: 14.5px; color: var(--text-3, #8C8C93); }' +
     '#fb .fb-r { flex: none; font: 16px "IBM Plex Mono", monospace; color: var(--text-2, #C9C8C4); }' +
     '#fb .fb-chev { flex: none; color: var(--text-4, #5A5A60); }' +
-    '#fb .fb-empty { text-align: center; color: var(--text-3, #8C8C93); font-size: 18px; padding: 60px 0; }';
+    '#fb .fb-empty { text-align: center; color: var(--text-3, #8C8C93); font-size: 18px; padding: 60px 0; }' +
+    // dosya yöneticisi: araçlar, seçim, alt çubuk, iş paneli, pencereler
+    '#fb .fb-tool { height: 56px; padding: 0 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);' +
+    '  color: inherit; display: flex; align-items: center; gap: 10px; font-size: 17px; cursor: pointer; flex: none; }' +
+    '#fb .fb-tool.on { background: #F2A65A; border-color: #F2A65A; color: #1a1206; }' +
+    '#fb .fb-tool:active { transform: scale(.95); }' +
+    '#fb .fb-check { display: none; width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); align-items: center; justify-content: center; }' +
+    '#fb .fb-check svg { width: 20px; height: 20px; }' +
+    '#fb.mode-select .fb-check { display: flex; }' +
+    '#fb .fb-row.sel { background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.55); }' +
+    '#fb .fb-row.sel .fb-check { background: #F2A65A; border-color: #F2A65A; color: #1a1206; }' +
+    '#fb .fb-row { cursor: pointer; } #fb .fb-row.disabled { opacity: .4; }' +
+    '#fb.mode-pick .fb-sel { display: none; }' +
+    '#fb .fb-bar { display: none; flex: none; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px;' +
+    '  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }' +
+    '#fb.has-bar .fb-bar { display: flex; }' +
+    '#fb .fb-count { font-size: 17px; color: #F5F4F1; padding: 0 6px; white-space: nowrap; }' +
+    '#fb .fb-gap { flex: 1; }' +
+    '#fb .fb-act { height: 52px; padding: 0 18px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16); background: #1d1d22; color: #F5F4F1;' +
+    '  font: 500 16.5px "IBM Plex Sans", sans-serif; cursor: pointer; white-space: nowrap; }' +
+    '#fb .fb-act:disabled { opacity: .35; } #fb .fb-act.danger { color: #FF7A7A; }' +
+    '#fb .fb-act.primary { background: #F2A65A; border-color: #F2A65A; color: #1a1206; font-weight: 700; }' +
+    '#fb .fb-job { flex: none; } #fb.has-job .fb-job { margin-top: 14px; padding: 14px 18px; border-radius: 16px; background: rgba(111,176,238,.08); border: 1px solid rgba(111,176,238,.3); }' +
+    '#fb .fbj-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }' +
+    '#fb .fbj-t { font-size: 18px; } #fb .fbj-t.ok { color: #3FC58A; } #fb .fbj-t.bad { color: #F2A65A; }' +
+    '#fb .fbj-p { font: 600 22px "Space Grotesk", sans-serif; }' +
+    '#fb .fbj-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); margin: 10px 0; overflow: hidden; }' +
+    '#fb .fbj-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4f8fd8, #8fd0ff); transition: width .3s ease; }' +
+    '#fb .fbj-bot { display: flex; align-items: center; gap: 12px; }' +
+    '#fb .fbj-cur { flex: 1; min-width: 0; font-size: 15px; color: #C9C9CE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#fb .fbj-st { font: 14px "IBM Plex Mono", monospace; color: #8C8C93; white-space: nowrap; }' +
+    '#fb .fbj-err { margin-top: 8px; font-size: 14px; color: #F2A65A; }' +
+    '#fb .fb-dlg { position: absolute; inset: 0; z-index: 5; display: none; align-items: flex-start; justify-content: center; padding-top: 40px; background: rgba(0,0,0,.6); }' +
+    '#fb .fb-dlg.open { display: flex; }' +
+    '#fb .fb-dlg-card { width: 640px; padding: 26px 28px 22px; border-radius: 22px; background: #16161A; border: 1px solid rgba(255,255,255,.12);' +
+    '  box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 14px; }' +
+    '#fb .fb-dlg-title { font: 600 23px "Space Grotesk", sans-serif; } #fb .fb-dlg-note { font-size: 16px; color: #8C8C93; }' +
+    '#fb .fb-input { height: 58px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: #0E0E11; color: #fff; font: 20px "IBM Plex Sans", sans-serif; padding: 0 16px; outline: none; }' +
+    '#fb .fb-input:focus { border-color: #F2A65A; }' +
+    '#fb .fb-dlg-btns { display: flex; gap: 12px; justify-content: flex-end; }';
   document.head.appendChild(style);
 
   const svg = d => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
@@ -88,15 +127,25 @@
     const host = layout.closest('.screen') || __VIEW;
     const el = document.createElement('div');
     el.id = 'fb';
+    const ICON_NEW = svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>');
+    const ICON_SEL = svg('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>');
     el.innerHTML =
       '<div class="fb-head">' +
       '<button class="fb-btn fb-up" aria-label="Üst klasör">' + svg('<path d="M15 18l-6-6 6-6"/>') + '</button>' +
       '<div class="fb-title"><div class="fb-name"></div><div class="fb-crumbs"></div></div>' +
+      '<button class="fb-tool fb-new">' + ICON_NEW + '<span>Yeni klasör</span></button>' +
+      '<button class="fb-tool fb-sel">' + ICON_SEL + '<span>Seç</span></button>' +
       '<button class="fb-btn fb-close" aria-label="Kapat">' + svg('<path d="M18 6L6 18M6 6l12 12"/>') + '</button></div>' +
-      '<div class="fb-sum"></div><div class="fb-list"></div>';
+      '<div class="fb-job"></div>' +
+      '<div class="fb-sum"></div><div class="fb-list"></div>' +
+      '<div class="fb-bar"></div>' +
+      '<div class="fb-dlg"><div class="fb-dlg-card"></div></div>';
     host.appendChild(el);
     const q = c => el.querySelector(c);
-    let root = null, title = '', path = '', seq = 0;
+    // mode: 'browse' | 'select' | 'pick' (kopyala / taşı hedefi seçiliyor)
+    let root = null, title = '', path = '', seq = 0, entries = [], mode = 'browse', selected = new Set(), roots = [];
+    let pickOp = null, pickSrc = null, pickRoot = null, pickTitle = '';
+    let job = null;
     function size(b) {
       if (b == null) return '';
       if (b < 1024) return b + ' B';
@@ -104,56 +153,248 @@
       if (b < 1073741824) return (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
       return (b / 1073741824).toFixed(1).replace('.', ',') + ' GB';
     }
+    function dur(sec) {
+      if (sec == null || !isFinite(sec)) return '';
+      sec = Math.round(sec);
+      return sec >= 60 ? T('{m} dk {s} sn', { m: Math.floor(sec / 60), s: sec % 60 }) : T('{s} sn', { s: sec });
+    }
     function date(t) {
       return t ? new Date(t * 1000).toLocaleDateString(window.I18N ? I18N.locale() : 'tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     }
+    function post(url, body) {
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || d.detail || 'Hata'); return d; }));
+    }
+    function toast(m) { if (window.showToast) window.showToast(m); }
+    function rel(name) { return (path ? path + '/' : '') + name; }
+
+    // ---------------------------------------------------------------- liste
     function crumbs() {
       const parts = path ? path.split('/') : [];
-      const html = ['<span data-p="">' + esc(title) + '</span>'];
-      parts.forEach((p, i) => html.push('<span class="sep">›</span><span data-p="' + esc(parts.slice(0, i + 1).join('/')) + '">' + esc(p) + '</span>'));
+      const head = mode === 'pick' ? (pickRoot ? pickTitle : T('Hedef seç')) : title;
+      const html = ['<span data-p="">' + esc(head) + '</span>'];
+      if (mode !== 'pick' || pickRoot) parts.forEach((p, i) => html.push('<span class="sep">›</span><span data-p="' + esc(parts.slice(0, i + 1).join('/')) + '">' + esc(p) + '</span>'));
       q('.fb-crumbs').innerHTML = html.join('');
-      q('.fb-name').textContent = parts.length ? parts[parts.length - 1] : title;
-      q('.fb-up').disabled = !parts.length;
+      q('.fb-name').textContent = mode === 'pick' ? T(pickOp === 'move' ? 'Nereye taşınsın?' : 'Nereye kopyalansın?') : parts.length ? parts[parts.length - 1] : title;
+      q('.fb-up').disabled = mode === 'pick' ? !pickRoot : !parts.length;
+      el.classList.toggle('mode-select', mode === 'select');
+      el.classList.toggle('mode-pick', mode === 'pick');
+      q('.fb-sel').classList.toggle('on', mode === 'select');
+    }
+    function curRoot() { return mode === 'pick' ? pickRoot : root; }
+    function renderRows() {
+      const list = q('.fb-list');
+      if (mode === 'pick' && !pickRoot) {                  // hedef: disk seçimi
+        list.innerHTML = roots.map(r => '<div class="fb-row t-dir dir pick-root' + (r.writable ? '' : ' disabled') + '" data-root="' + esc(r.id) + '" data-title="' + esc(r.name) + '">' +
+          '<div class="fb-ic">' + (FB_ICONS.dir) + '</div><div class="fb-info"><span class="fb-n no-i18n">' + esc(r.kind === 'internal' ? T('Dahili Hafıza') : r.name) + '</span>' +
+          '<span class="fb-m">' + esc((r.kind === 'ssd' ? 'M.2 SSD · ' : r.kind === 'usb' ? 'USB · ' : '') + (r.writable ? T('{a} boş', { a: size(r.free) }) : T('Salt okunur'))) + '</span></div>' +
+          '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span></div>').join('');
+        q('.fb-sum').textContent = T('{n} öğe seçili', { n: pickSrc.paths.length });
+        return;
+      }
+      const shown = mode === 'pick' ? entries.filter(e => e.type === 'dir') : entries;
+      list.innerHTML = shown.length ? shown.map(e => {
+        const dir = e.type === 'dir', on = selected.has(e.name);
+        const meta = dir ? (e.count == null ? '' : e.count ? T('{n} öğe', { n: e.count }) : T('Boş')) : (TYPE_NAMES[e.type] || 'Dosya') + (e.ext ? ' · ' + e.ext.toUpperCase() : '');
+        return '<div class="fb-row t-' + e.type + (dir ? ' dir' : '') + (on ? ' sel' : '') + '" data-name="' + esc(e.name) + '">' +
+          '<span class="fb-check">' + (on ? svg('<path d="M6 12l4 4 8-9"/>') : '') + '</span>' +
+          '<div class="fb-ic">' + FB_ICONS[e.type] + '</div>' +
+          '<div class="fb-info"><span class="fb-n no-i18n">' + esc(e.name) + '</span><span class="fb-m">' + esc(meta) + ' · ' + esc(date(e.mtime)) + '</span></div>' +
+          (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
+          '</div>';
+      }).join('') : '<div class="fb-empty">' + esc(T('Bu klasör boş')) + '</div>';
+      renderBar();
     }
     function load(p) {
       path = p; crumbs();
+      if (mode === 'pick' && !pickRoot) { renderRows(); renderBar(); return; }
       const my = ++seq;
-      q('.fb-sum').textContent = 'Yükleniyor…';
-      fetch('/api/storage/browse?root=' + encodeURIComponent(root) + '&path=' + encodeURIComponent(p))
+      q('.fb-sum').textContent = T('Yükleniyor…');
+      fetch('/api/storage/browse?root=' + encodeURIComponent(curRoot()) + '&path=' + encodeURIComponent(p))
         .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
         .then(d => {
           if (my !== seq) return;
+          entries = d.entries;
           const sum = [];
-          if (d.dirs) sum.push(d.dirs + ' klasör');
-          if (d.files) sum.push(d.files + ' dosya', size(d.size));
-          q('.fb-sum').textContent = sum.join(' · ') || 'Boş klasör';
-          q('.fb-list').innerHTML = d.entries.length ? d.entries.map(e => {
-            const dir = e.type === 'dir';
-            const meta = dir ? (e.count == null ? '' : e.count ? e.count + ' öğe' : 'Boş') : (TYPE_NAMES[e.type] || 'Dosya') + (e.ext ? ' · ' + e.ext.toUpperCase() : '');
-            return '<div class="fb-row t-' + e.type + (dir ? ' dir' : '') + '"' + (dir ? ' data-name="' + esc(e.name) + '"' : '') + '>' +
-              '<div class="fb-ic">' + FB_ICONS[e.type] + '</div>' +
-              '<div class="fb-info"><span class="fb-n no-i18n">' + esc(e.name) + '</span><span class="fb-m">' + esc(meta) + ' · ' + esc(date(e.mtime)) + '</span></div>' +
-              (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
-              '</div>';
-          }).join('') + (d.truncated ? '<div class="fb-empty">İlk 2000 öğe gösteriliyor</div>' : '')
-            : '<div class="fb-empty">Bu klasör boş</div>';
+          if (d.dirs) sum.push(T('{n} klasör', { n: d.dirs }));
+          if (d.files) sum.push(T('{n} dosya', { n: d.files }), size(d.size));
+          q('.fb-sum').textContent = (sum.join(' · ') || T('Boş klasör')) + (d.truncated ? ' · ' + T('İlk 2000 öğe gösteriliyor') : '');
+          renderRows();
           q('.fb-list').scrollTop = 0;
         })
-        .catch(err => { if (my === seq) { q('.fb-sum').textContent = '⚠ ' + err.message; q('.fb-list').innerHTML = ''; } });
+        .catch(err => { if (my === seq) { q('.fb-sum').textContent = '⚠ ' + err.message; entries = []; q('.fb-list').innerHTML = ''; renderBar(); } });
     }
-    function up() { if (path) load(path.split('/').slice(0, -1).join('/')); }
-    function close() { el.classList.remove('open'); seq++; }
+    function reload() { load(path); }
+
+    // ---------------------------------------------------------------- alt çubuk
+    function renderBar() {
+      const bar = q('.fb-bar');
+      if (mode === 'select') {
+        const n = selected.size;
+        bar.innerHTML = '<span class="fb-count">' + esc(T('{n} seçili', { n })) + '</span>' +
+          '<button class="fb-act" data-a="all">' + esc(T(n === entries.length && n ? 'Seçimi kaldır' : 'Tümünü seç')) + '</button>' +
+          '<span class="fb-gap"></span>' +
+          '<button class="fb-act" data-a="copy"' + (n ? '' : ' disabled') + '>' + esc(T('Kopyala')) + '</button>' +
+          '<button class="fb-act" data-a="move"' + (n ? '' : ' disabled') + '>' + esc(T('Taşı')) + '</button>' +
+          '<button class="fb-act" data-a="rename"' + (n === 1 ? '' : ' disabled') + '>' + esc(T('Yeniden adlandır')) + '</button>' +
+          '<button class="fb-act danger" data-a="delete"' + (n ? '' : ' disabled') + '>' + esc(T('Sil')) + '</button>' +
+          '<button class="fb-act" data-a="done">' + esc(T('Bitti')) + '</button>';
+      } else if (mode === 'pick') {
+        bar.innerHTML = '<span class="fb-count">' + esc(T(pickOp === 'move' ? '{n} öğe taşınacak' : '{n} öğe kopyalanacak', { n: pickSrc.paths.length })) + '</span>' +
+          '<span class="fb-gap"></span><button class="fb-act" data-a="cancel-pick">' + esc(T('İptal')) + '</button>' +
+          '<button class="fb-act primary" data-a="here"' + (pickRoot ? '' : ' disabled') + '>' + esc(T(pickOp === 'move' ? 'Buraya taşı' : 'Buraya kopyala')) + '</button>';
+      } else bar.innerHTML = '';
+      el.classList.toggle('has-bar', mode !== 'browse');
+    }
+
+    // ---------------------------------------------------------------- pencereler (ad gir / onay)
+    function dialog(html, onOk, okText, danger) {
+      const dlg = q('.fb-dlg'), card = q('.fb-dlg-card');
+      card.innerHTML = html + '<div class="fb-dlg-btns"><button class="fb-act" data-d="no">' + esc(T('İptal')) + '</button>' +
+        '<button class="fb-act ' + (danger ? 'danger' : 'primary') + '" data-d="ok">' + esc(T(okText || 'Tamam')) + '</button></div>';
+      dlg.classList.add('open');
+      const input = card.querySelector('input');
+      if (input) { setTimeout(() => input.focus(), 50); input.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); }); }
+      function done(ok) {
+        dlg.classList.remove('open');
+        if (input) input.blur();
+        if (window.OSK) OSK.close();
+        if (ok) onOk(input ? input.value.trim() : true);
+      }
+      card.onclick = e => { const b = e.target.closest('[data-d]'); if (b) done(b.dataset.d === 'ok'); };
+    }
+    function askName(titleText, value, cb) {
+      dialog('<div class="fb-dlg-title">' + esc(titleText) + '</div><input class="fb-input" maxlength="200" autocomplete="off" value="' + esc(value || '') + '">',
+        v => { if (v) cb(v); });
+    }
+
+    // ---------------------------------------------------------------- işlemler
+    function newFolder() {
+      const r = curRoot();
+      if (!r) return;
+      askName(T('Yeni klasör adı'), '', name => post('/api/files/mkdir', { root: r, path, name })
+        .then(() => { toast(T('"{a}" oluşturuldu', { a: name })); reload(); }).catch(e => toast(e.message)));
+    }
+    function startPick(op) {
+      pickOp = op; pickSrc = { root, paths: Array.from(selected).map(rel), title, path };
+      mode = 'pick'; pickRoot = null; selected.clear();
+      fetch('/api/files/roots').then(r => r.json()).then(rs => { roots = rs; load(''); }).catch(() => {});
+    }
+    function endPick(reloadSrc) {
+      mode = 'browse'; root = pickSrc.root; title = pickSrc.title; const back = pickSrc.path;
+      pickOp = pickSrc = pickRoot = null;
+      load(reloadSrc ? back : back);
+    }
+    function doBar(a) {
+      if (a === 'all') {
+        if (selected.size === entries.length) selected.clear(); else entries.forEach(e => selected.add(e.name));
+        renderRows();
+      } else if (a === 'done') { mode = 'browse'; selected.clear(); crumbs(); renderRows(); }
+      else if (a === 'copy' || a === 'move') startPick(a);
+      else if (a === 'rename') {
+        const old = Array.from(selected)[0];
+        askName(T('Yeni ad'), old, name => post('/api/files/rename', { root, path: rel(old), name })
+          .then(() => { selected.clear(); mode = 'browse'; crumbs(); reload(); }).catch(e => toast(e.message)));
+      } else if (a === 'delete') {
+        const n = selected.size;
+        dialog('<div class="fb-dlg-title">' + esc(T('{n} öğe silinsin mi?', { n })) + '</div><div class="fb-dlg-note">' +
+          esc(T('Silinen dosyalar geri alınamaz.')) + '</div>', () => post('/api/files/delete', { root, paths: Array.from(selected).map(rel) })
+          .then(d => { if (d.errors && d.errors.length) toast(d.errors[0]); else toast(T('{n} öğe silindi', { n: d.deleted })); selected.clear(); mode = 'browse'; crumbs(); reload(); })
+          .catch(e => toast(e.message)), 'Sil', true);
+      } else if (a === 'cancel-pick') endPick();
+      else if (a === 'here') {
+        post('/api/files/transfer', { op: pickOp, src_root: pickSrc.root, paths: pickSrc.paths, dst_root: pickRoot, dst_path: path })
+          .then(j => { setJob(j); endPick(true); }).catch(e => toast(e.message));
+      }
+    }
+
+    // ---------------------------------------------------------------- kopyalama işi paneli
+    function setJob(j) { job = j; renderJob(); }
+    function renderJob() {
+      const box = q('.fb-job');
+      if (!job) { box.innerHTML = ''; el.classList.remove('has-job'); return; }
+      el.classList.add('has-job');
+      const j = job, op = j.op === 'move' ? T('Taşınıyor') : T('Kopyalanıyor');
+      if (j.running) {
+        box.innerHTML = '<div class="fbj-top"><span class="fbj-t">' + esc(j.paused ? T('Duraklatıldı') : op) + ' → <span class="no-i18n">' + esc(j.dest) + '</span></span>' +
+          '<span class="fbj-p">' + Math.floor(j.percent || 0) + '%</span></div>' +
+          '<div class="fbj-bar"><i style="width:' + (j.percent || 0) + '%"></i></div>' +
+          '<div class="fbj-bot"><span class="fbj-cur no-i18n">' + esc(j.current || '') + '</span>' +
+          '<span class="fbj-st">' + j.done_items + ' / ' + j.total_items + (j.speed && !j.paused ? ' · ' + esc(size(j.speed)) + '/' + esc(T('sn')) : '') +
+          (j.eta != null && !j.paused ? ' · ' + esc(T('kalan {a}', { a: dur(j.eta) })) : '') + '</span>' +
+          '<button class="fb-act" data-j="' + (j.paused ? 'resume' : 'pause') + '">' + esc(j.paused ? T('Devam') : T('Duraklat')) + '</button>' +
+          '<button class="fb-act danger" data-j="cancel">' + esc(T('İptal')) + '</button></div>';
+      } else {
+        const ok = j.phase === 'done' && !j.errors.length;
+        const msg = j.phase === 'done' ? (j.errors.length ? T('Tamamlandı, {n} hata', { n: j.errors.length }) : T('Tamamlandı'))
+          : j.phase === 'cancelled' ? T('İptal edildi') : T('Başarısız');
+        box.innerHTML = '<div class="fbj-top"><span class="fbj-t ' + (ok ? 'ok' : 'bad') + '">' + esc(msg) + ' · <span class="no-i18n">' + esc(j.dest) + '</span></span>' +
+          '<button class="fb-act" data-j="clear">' + esc(T('Kapat')) + '</button></div>' +
+          (j.errors.length ? '<div class="fbj-err no-i18n">' + esc(j.errors.slice(0, 3).join(' · ')) + '</div>' : '');
+      }
+    }
+    q('.fb-job').addEventListener('click', e => {
+      const b = e.target.closest('[data-j]');
+      if (!b) return;
+      post('/api/files/job/' + b.dataset.j).then(d => { setJob(d.job); if (b.dataset.j === 'clear') reload(); }).catch(err => toast(err.message));
+    });
+    let lastPhase = null;
+    Live.on('files_job', j => {
+      job = j; renderJob();
+      if (j && !j.running && lastPhase === 'running' && el.classList.contains('open')) reload();   // bitti: listeyi tazele
+      lastPhase = j && j.running ? 'running' : null;
+    });
+    fetch('/api/files/job').then(r => r.json()).then(d => setJob(d.job)).catch(() => {});
+
+    // ---------------------------------------------------------------- dokunuşlar
+    function up() {
+      if (mode === 'pick' && pickRoot && !path) { pickRoot = null; load(''); return; }
+      if (path) load(path.split('/').slice(0, -1).join('/'));
+    }
+    function close() { el.classList.remove('open'); seq++; mode = 'browse'; selected.clear(); }
     q('.fb-up').addEventListener('click', up);
     q('.fb-close').addEventListener('click', close);
-    q('.fb-crumbs').addEventListener('click', e => { const c = e.target.closest('span[data-p]'); if (c) load(c.dataset.p); });
+    q('.fb-new').addEventListener('click', newFolder);
+    q('.fb-sel').addEventListener('click', () => { if (mode === 'pick') return; mode = mode === 'select' ? 'browse' : 'select'; selected.clear(); crumbs(); renderRows(); renderBar(); });
+    q('.fb-bar').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) doBar(b.dataset.a); });
+    q('.fb-crumbs').addEventListener('click', e => {
+      const c = e.target.closest('span[data-p]');
+      if (!c) return;
+      if (mode === 'pick' && !c.dataset.p && !path) { pickRoot = null; load(''); return; }
+      load(c.dataset.p);
+    });
+    // basılı tut: seçim modu (o satır seçili)
+    let holdT = null, held = false;
+    q('.fb-list').addEventListener('pointerdown', e => {
+      const r = e.target.closest('.fb-row[data-name]');
+      held = false; clearTimeout(holdT);
+      if (!r || mode !== 'browse') return;
+      holdT = setTimeout(() => { held = true; mode = 'select'; selected.clear(); selected.add(r.dataset.name); crumbs(); renderRows(); }, 600);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => q('.fb-list').addEventListener(ev, () => clearTimeout(holdT)));
     q('.fb-list').addEventListener('click', e => {
-      const r = e.target.closest('.fb-row.dir');
-      if (r) load((path ? path + '/' : '') + r.dataset.name);
+      if (held) { held = false; return; }
+      const pr = e.target.closest('.pick-root');
+      if (pr) { if (pr.classList.contains('disabled')) return; pickRoot = pr.dataset.root; pickTitle = pr.dataset.title === 'Dahili Hafıza' ? T('Dahili Hafıza') : pr.dataset.title; load(''); return; }
+      const r = e.target.closest('.fb-row[data-name]');
+      if (!r) return;
+      if (mode === 'select') {
+        const n = r.dataset.name;
+        if (selected.has(n)) selected.delete(n); else selected.add(n);
+        renderRows();
+        return;
+      }
+      if (r.classList.contains('dir')) load(rel(r.dataset.name));
     });
     return {
-      open(r, t) { root = r; title = t; q('.fb-list').innerHTML = ''; el.classList.add('open'); load(''); },
+      open(r, t) { root = r; title = t; mode = 'browse'; selected.clear(); q('.fb-list').innerHTML = ''; el.classList.add('open'); load(''); },
       close, isOpen: () => el.classList.contains('open'),
-      back() { if (path) up(); else close(); },
+      back() {
+        if (q('.fb-dlg').classList.contains('open')) { q('.fb-dlg').classList.remove('open'); return; }
+        if (mode === 'pick') { if (pickRoot || path) up(); else endPick(); return; }
+        if (mode === 'select') { mode = 'browse'; selected.clear(); crumbs(); renderRows(); return; }
+        if (path) up(); else close();
+      },
     };
   })();
   window.StorageBrowser = Browser;

@@ -38,6 +38,7 @@ from standby import Standby
 from storage import Storage, StorageError, browse as browse_dir
 from disc import DiscManager
 from dac_keeper import DacKeeper
+import files as file_ops
 from video import VideoLibrary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -83,6 +84,7 @@ screen.webapps = webapps
 standby.screen = screen
 storage = Storage(radio)
 disc = DiscManager(radio, storage)
+file_jobs = file_ops.FileJobs(storage)
 dac_keeper = DacKeeper(radio)
 dac_keeper.bt = bluetooth
 radio.dac_keeper = dac_keeper
@@ -620,6 +622,70 @@ def aux_status():
         cards = ""
     present = "aic3" in cards or "tlv320" in cards
     return {"present": present, "signal": [False, False]}
+
+
+# ---------------------------------------------------------------- dosya yöneticisi (backend/files.py)
+class MkdirBody(BaseModel):
+    root: str
+    path: str = ""
+    name: str
+
+
+class RenameBody(BaseModel):
+    root: str
+    path: str
+    name: str
+
+
+class DeleteBody(BaseModel):
+    root: str
+    paths: list[str]
+
+
+class TransferBody(BaseModel):
+    op: str
+    src_root: str
+    paths: list[str]
+    dst_root: str
+    dst_path: str = ""
+
+
+@app.get("/api/files/roots")
+def files_roots():
+    return file_ops.roots()
+
+
+@app.post("/api/files/mkdir")
+def files_mkdir(body: MkdirBody):
+    return file_ops.mkdir(body.root, body.path, body.name)
+
+
+@app.post("/api/files/rename")
+def files_rename(body: RenameBody):
+    return file_ops.rename(body.root, body.path, body.name)
+
+
+@app.post("/api/files/delete")
+def files_delete(body: DeleteBody):
+    return file_ops.delete(body.root, body.paths)
+
+
+@app.post("/api/files/transfer")
+async def files_transfer(body: TransferBody):
+    return await file_jobs.start(body.op, body.src_root, body.paths, body.dst_root, body.dst_path)
+
+
+@app.get("/api/files/job")
+def files_job():
+    return {"job": file_jobs.job}
+
+
+@app.post("/api/files/job/{action}")
+def files_job_action(action: str):
+    fn = {"pause": file_jobs.pause, "resume": file_jobs.resume, "cancel": file_jobs.cancel, "clear": file_jobs.clear}.get(action)
+    if not fn:
+        return JSONResponse({"error": "Bilinmeyen işlem"}, status_code=404)
+    return {"job": fn()}
 
 
 @app.get("/api/storage/browse")
