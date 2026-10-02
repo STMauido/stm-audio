@@ -569,6 +569,7 @@ class DiscStartBody(BaseModel):
     folder: Optional[str] = None
     format: str = "flac"
     tracks: Optional[list[int]] = None
+    path: str = ""
 
 
 class DiscDemoBody(BaseModel):
@@ -587,7 +588,7 @@ async def disc_info():
 @app.post("/api/disc/start")
 async def disc_start(body: DiscStartBody):
     try:
-        return await disc.start(body.dest, body.folder, body.format, body.tracks)
+        return await disc.start(body.dest, body.folder, body.format, body.tracks, body.path)
     except ValueError as e:
         return _disc_err(e)
 

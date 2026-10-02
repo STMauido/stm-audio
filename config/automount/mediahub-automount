@@ -44,4 +44,11 @@ if ! mount -t "$TYPE" -o "$OPTS" "$DEV" "$MP"; then
     # NTFS düzgün kapatılmamışsa ntfs3 reddedebilir: salt okunur dene
     mount -t "$TYPE" -o "ro,${OPTS#rw,}" "$DEV" "$MP" || { rmdir "$MP"; exit 1; }
 fi
+
+# ext4 / btrfs / xfs / f2fs: kök klasör root'a aitse (yeni biçimlendirilmiş SSD) kullanıcıya ver ki
+# arayüzden ve ağ paylaşımından klasör açılıp dosya kopyalanabilsin
+case "$FS" in
+    ext2|ext3|ext4|btrfs|xfs|f2fs)
+        grep -q " $MP [^ ]* rw," /proc/mounts && [ "$(stat -c %u "$MP")" = 0 ] && chown "$UID_:$GID_" "$MP" ;;
+esac
 exit 0

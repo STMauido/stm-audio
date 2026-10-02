@@ -270,7 +270,7 @@ class DiscManager:
             raise Cancelled()
 
     # ---------------------------------------------------------------- başlat / denetim
-    async def start(self, dest, folder=None, fmt="flac", tracks=None):
+    async def start(self, dest, folder=None, fmt="flac", tracks=None, path=""):
         if self.job and self.job.get("running"):
             raise ValueError("Bir kopyalama zaten sürüyor")
         info = await self.info()
@@ -292,11 +292,20 @@ class DiscManager:
             default = f'{disc["artist"]} - {disc["album"]}'
         name = _safe(folder or default)
         root = MUSIC_DIR if dest == "internal" else Path(dest)
-        target = root / name
+        # path: hedefin içinde kullanıcının seçtiği alt klasör (ör. "Karışık Müzik Videolarım"); dışına çıkılamaz
+        sub = os.path.normpath((path or "").strip("/")) if (path or "").strip("/") else ""
+        if sub and (sub == ".." or sub.startswith("../") or os.path.isabs(sub)):
+            raise ValueError("Geçersiz klasör")
+        parent = root / sub if sub else root
+        if not parent.is_dir():
+            raise ValueError("Seçilen klasör bulunamadı")
+        if not os.access(parent, os.W_OK):
+            raise ValueError("Seçilen klasöre yazılamıyor")
+        target = parent / name
         self._resume.set(); self._cancel.clear()
         self.job = {"running": True, "paused": False, "kind": disc["kind"], "demo": bool(disc.get("demo")),
                     "format": fmt if disc["kind"] == "audio" else None, "dest": d["name"], "dest_kind": d["kind"],
-                    "folder": name, "path": str(target), "lib": (d["lib"] + "/" + name).strip("/"),
+                    "folder": (sub + "/" + name) if sub else name, "path": str(target), "lib": "/".join(x for x in (d["lib"], sub, name) if x),
                     "label": disc.get("label"), "artist": disc.get("artist"), "album": disc.get("album"),
                     "started": time.time(), "paused_total": 0, "done_items": 0, "total_items": 0,
                     "done_bytes": 0, "total_bytes": 0, "percent": 0, "speed": None, "eta": None,

@@ -6,7 +6,7 @@
   ringFg.style.strokeDasharray = RING_C;
   ringFg.style.strokeDashoffset = RING_C;
 
-  let info = null, job = null, sel = { dest: null, format: 'flac', folder: '' }, cancelArmed = false, folderTouched = false;
+  let info = null, job = null, sel = { dest: null, format: 'flac', folder: '', path: '' }, cancelArmed = false, folderTouched = false;
 
   function esc(t) { const e = document.createElement('div'); e.textContent = t == null ? '' : t; return e.innerHTML; }
   function size(b) {
@@ -91,8 +91,10 @@
         (audio ? '<span class="row-label">' + esc(T('Biçim')) + '</span><div class="chips fmt" id="dFmt">' + info.formats.map(f =>
           '<button class="chip' + (f.id === sel.format ? ' on' : '') + '" data-id="' + f.id + '"><span>' + esc(T(f.label)) + '</span><small>' +
           esc(T(FMT_NOTE[f.id])) + ' · ≈ ' + esc(size((d.duration || 0) * RATE[f.id])) + '</small></button>').join('') + '</div>' : '') +
-        '<span class="row-label">' + esc(T('Klasör adı')) + '</span>' +
-        '<input class="name-input" id="dFolder" maxlength="80" autocomplete="off">' +
+        '<span class="row-label">' + esc(T('Konum ve klasör adı')) + '</span>' +
+        '<div class="loc-row"><button class="loc-btn" id="dLoc">' + LOC_IC + '<span class="no-i18n">' +
+          esc(locText(dest)) + '</span></button>' +
+        '<input class="name-input" id="dFolder" maxlength="80" autocomplete="off"></div>' +
         (missing.length ? '<div class="warn-box">' + esc(T('Ses CD\'si kopyalamak için gereken araçlar kurulu değil. Terminalde bir kez çalıştır:')) +
           ' <code>' + esc(info.apt) + '</code></div>' : '') +
         (noRoom ? '<div class="warn-box">' + esc(T('Hedefte yeterli boş yer yok (gereken ≈ {a})', { a: size(need) })) + '</div>' : '') +
@@ -167,16 +169,122 @@
       '</div>';
   }
 
+  // ---------------------------------------------------------------- konum seçici
+  // Hedef diskin içinde klasör seçilir (gerekirse yeni klasör açılır); kopya seçilen klasörün içine "Klasör adı" ile yazılır.
+  // Dahili Hafıza'da kök ~/Music: tarama/oluşturma API'lerinde bu "internal" kökünün "Music" alt yolu.
+  const LOC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  function destName(x) { return !x ? '' : x.kind === 'internal' ? T('Dahili Hafıza') : x.name; }
+  function locText(x) { return destName(x) + (sel.path ? ' / ' + sel.path.split('/').join(' / ') : ''); }
+  function apiRoot() { return sel.dest === 'internal' ? 'internal' : sel.dest; }
+  function apiPath(p) { return sel.dest === 'internal' ? 'Music' + (p ? '/' + p : '') : p; }
+  const Picker = (() => {
+    const host = panel.closest('.screen') || __VIEW;
+    const el = document.createElement('div');
+    el.id = 'locPick';
+    el.innerHTML =
+      '<div class="lp-card">' +
+        '<div class="lp-head"><button class="lp-btn lp-up">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>' +
+          '<div class="lp-title"><div class="lp-t"></div><div class="lp-crumbs no-i18n"></div></div>' +
+          '<button class="lp-tool lp-new">' + LOC_IC + '<span>' + esc(T('Yeni klasör')) + '</span></button></div>' +
+        '<div class="lp-name"><input class="name-input" maxlength="80" autocomplete="off"><button class="btn primary lp-mk">' + esc(T('Oluştur')) + '</button></div>' +
+        '<div class="lp-list"></div>' +
+        '<div class="lp-foot"><button class="btn lp-cancel">' + esc(T('İptal')) + '</button><button class="btn primary lp-ok">' + esc(T('Bu klasörü seç')) + '</button></div>' +
+      '</div>';
+    host.appendChild(el);
+    const q = c => el.querySelector(c);
+    let path = '', seq = 0;
+    function load(p) {
+      path = p;
+      const dest = (info.destinations || []).find(x => x.id === sel.dest);
+      q('.lp-t').textContent = path ? path.split('/').pop() : destName(dest);
+      q('.lp-crumbs').textContent = destName(dest) + (path ? ' / ' + path.split('/').join(' / ') : '');
+      q('.lp-up').disabled = !path;
+      const my = ++seq;
+      q('.lp-list').innerHTML = '';
+      fetch('/api/storage/browse?root=' + encodeURIComponent(apiRoot()) + '&path=' + encodeURIComponent(apiPath(path)))
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
+        .then(d => {
+          if (my !== seq) return;
+          const dirs = d.entries.filter(e => e.type === 'dir');
+          q('.lp-list').innerHTML = dirs.length ? dirs.map(e => '<div class="lp-row" data-name="' + esc(e.name) + '">' + LOC_IC +
+            '<span class="no-i18n">' + esc(e.name) + '</span><small>' + (e.count ? esc(T('{n} öğe', { n: e.count })) : esc(T('Boş'))) + '</small></div>').join('')
+            : '<div class="lp-empty">' + esc(T('Alt klasör yok — kopya bu klasöre yazılır')) + '</div>';
+        })
+        .catch(err => { if (my === seq) q('.lp-list').innerHTML = '<div class="lp-empty">⚠ ' + esc(err.message) + '</div>'; });
+    }
+    function showName(on) {
+      q('.lp-name').classList.toggle('on', on);
+      const i = q('.lp-name input');
+      if (on) { i.value = ''; setTimeout(() => i.focus(), 50); } else { i.blur(); if (window.OSK) OSK.close(); }
+    }
+    function mk() {
+      const name = q('.lp-name input').value.trim();
+      if (!name) return;
+      fetch('/api/files/mkdir', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ root: apiRoot(), path: apiPath(path), name }) })
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || d.detail || 'Hata'); return d; }))
+        .then(() => { showName(false); load((path ? path + '/' : '') + name); })   // yeni klasörün içine gir
+        .catch(err => toast(err.message));
+    }
+    function close() { showName(false); el.classList.remove('open'); seq++; }
+    q('.lp-up').addEventListener('click', () => load(path.split('/').slice(0, -1).join('/')));
+    q('.lp-new').addEventListener('click', () => showName(!q('.lp-name').classList.contains('on')));
+    q('.lp-mk').addEventListener('click', mk);
+    q('.lp-name input').addEventListener('keydown', e => { if (e.key === 'Enter') mk(); });
+    q('.lp-cancel').addEventListener('click', close);
+    q('.lp-ok').addEventListener('click', () => { sel.path = path; close(); render(); });
+    q('.lp-list').addEventListener('click', e => {
+      const r = e.target.closest('.lp-row');
+      if (r) load((path ? path + '/' : '') + r.dataset.name);
+    });
+    el.addEventListener('click', e => { if (e.target === el) close(); });
+    return { open() { if (!info || !sel.dest) return; el.classList.add('open'); showName(false); load(sel.path); }, close,
+             isOpen: () => el.classList.contains('open') };
+  })();
+  (() => {
+    const st = document.createElement('style');
+    st.textContent =
+      '.loc-row { display: flex; gap: 12px; }' +
+      '.loc-row .name-input { flex: 1; min-width: 0; }' +
+      '.loc-btn { flex: none; max-width: 52%; height: 58px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 14px;' +
+      '  border: 1px solid rgba(242,166,90,.45); background: rgba(242,166,90,.1); color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
+      '.loc-btn svg { width: 24px; height: 24px; flex: none; color: #F2A65A; }' +
+      '.loc-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '#locPick { position: absolute; inset: 0; z-index: 60; display: none; align-items: flex-start; justify-content: center; padding-top: 24px; background: rgba(0,0,0,.66); }' +
+      '#locPick.open { display: flex; }' +
+      '#locPick .lp-card { width: 900px; height: 660px; display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; border-radius: 24px;' +
+      '  background: #141418; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.6); }' +
+      '#locPick .lp-head { display: flex; align-items: center; gap: 14px; }' +
+      '#locPick .lp-btn { width: 56px; height: 56px; flex: none; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: inherit; display: grid; place-items: center; }' +
+      '#locPick .lp-btn:disabled { opacity: .3; } #locPick .lp-btn svg { width: 26px; height: 26px; }' +
+      '#locPick .lp-title { flex: 1; min-width: 0; } #locPick .lp-t { font: 600 24px "Space Grotesk", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '#locPick .lp-crumbs { font-size: 15px; color: #8C8C93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '#locPick .lp-tool { height: 56px; flex: none; padding: 0 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);' +
+      '  color: inherit; display: flex; align-items: center; gap: 10px; font-size: 17px; }' +
+      '#locPick .lp-tool svg { width: 22px; height: 22px; }' +
+      '#locPick .lp-name { display: none; gap: 12px; } #locPick .lp-name.on { display: flex; } #locPick .lp-name input { flex: 1; }' +
+      '#locPick .lp-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }' +
+      '#locPick .lp-row { flex: none; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-radius: 14px;' +
+      '  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font-size: 19px; cursor: pointer; }' +
+      '#locPick .lp-row svg { width: 26px; height: 26px; color: #F2A65A; flex: none; }' +
+      '#locPick .lp-row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '#locPick .lp-row small { color: #8C8C93; font-size: 15px; }' +
+      '#locPick .lp-empty { text-align: center; color: #8C8C93; font-size: 17px; padding: 50px 0; }' +
+      '#locPick .lp-foot { display: flex; justify-content: flex-end; gap: 12px; }';
+    (panel.closest('.screen') || __VIEW).appendChild(st);
+  })();
+
   // ---------------------------------------------------------------- dokunuşlar
   panel.addEventListener('click', e => {
     const chip = e.target.closest('.chip');
-    if (chip && chip.closest('#dDest')) { sel.dest = chip.dataset.id; render(); return; }
+    if (chip && chip.closest('#dDest')) { if (sel.dest !== chip.dataset.id) sel.path = ''; sel.dest = chip.dataset.id; render(); return; }
     if (chip && chip.closest('#dFmt')) { sel.format = chip.dataset.id; render(); return; }
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.id === 'dLoc') { Picker.open(); return; }
     if (b.id === 'dStart') {
       b.disabled = true;
-      api('start', { dest: sel.dest, folder: (sel.folder || '').trim() || null, format: sel.format })
+      api('start', { dest: sel.dest, folder: (sel.folder || '').trim() || null, format: sel.format, path: sel.path })
         .then(j => { job = j; cancelArmed = false; render(); }).catch(err => { toast(err.message); b.disabled = false; });
     } else if (b.id === 'dPause') {
       api(job.paused ? 'resume' : 'pause').then(j => { job = j; render(); }).catch(err => toast(err.message));
