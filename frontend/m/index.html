@@ -203,6 +203,119 @@
     background: #2a2a31; border: 1px solid var(--border); padding: 12px 18px; border-radius: 12px; opacity: 0; transition: all .25s; pointer-events: none; max-width: 90vw; text-align: center; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.bad { border-color: rgba(232,93,117,.5); }
+
+  /* ================= sıkı görünüm (v2): daha küçük yazı ve satırlar, ekrana daha çok içerik ================= */
+  :root { --r: 12px; --tab-h: 54px; --mini-h: 52px; --rail: 0px; --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); }
+  html, body { font-size: 14px; }
+  .app { padding-left: 12px; padding-right: 12px; }
+  .top { height: 42px; } body.on-now .top { height: 38px; }
+  .brand { font-size: 18px; }
+  .conn { font-size: 12px; }
+  .pwr { width: 34px; height: 34px; border-radius: 10px; }
+  h2 { font-size: 18px; margin: 4px 0 10px; }
+  .btn { padding: 8px 12px; border-radius: 10px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; }
+  .chip { padding: 6px 12px; font-size: 13px; }
+  .toolbar { margin-bottom: 8px; }
+  .search { height: 38px; border-radius: 10px; }
+  .list { gap: 6px; }
+  .row { padding: 6px 8px 6px 8px; gap: 10px; border-radius: 11px; }
+  .row .logo { width: 38px; height: 38px; border-radius: 8px; font-size: 14px; }
+  .row .meta { font-size: 12px; }
+  .row .handle { height: 38px; }
+  .seg { padding: 3px; border-radius: 10px; margin-bottom: 10px; }
+  .seg button { padding: 7px; border-radius: 8px; }
+  .group-title { font-size: 12px; margin: 14px 4px 6px; }
+  .set-card { padding: 12px; margin-bottom: 10px; }
+  .set-card .t { font-size: 15px; } .set-card .d { font-size: 13px; margin: 3px 0 10px; }
+  .set-card .btns .btn { padding: 9px 10px; }
+  .field input { height: 40px; border-radius: 10px; } .field { margin-bottom: 10px; }
+  .mini .in { border-radius: 13px; gap: 10px; }
+  .mini .logo { width: 36px; height: 36px; border-radius: 8px; }
+  .mini .s { font-size: 12px; }
+  .tabs button { font-size: 11px; gap: 2px; }
+  .tabs button svg { width: 21px; height: 21px; }
+  .now { padding: 12px 14px 10px; }
+  .art { --rest: 410px; border-radius: 16px; }
+  #tab-now.music .art { --rest: 448px; }
+  .now .src { font-size: 12px; margin-top: 10px; } .now .title { font-size: 18px; } .now .fmt { font-size: 12px; }
+  .transport { gap: 14px; margin-top: 8px; }
+  .transport .big { width: 60px; height: 60px; } .transport .big svg { width: 28px; height: 28px; }
+  .transport .icon-btn { width: 48px; height: 48px; }
+  input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; }
+  .sources { gap: 8px; margin-top: 8px; }
+  .source { padding: 8px 6px; border-radius: 11px; font-size: 13px; gap: 4px; } .source svg { width: 22px; height: 22px; }
+  .sheet h3 { font-size: 19px; margin: 2px 0 12px; } .sheet .sec { padding: 12px; margin-bottom: 10px; }
+  .standby .clock { font-size: 56px; }
+
+  /* ---- ayarlar: bölüm seçici (yana kayar) + ayar satırları ---- */
+  .snav { display: flex; gap: 6px; overflow-x: auto; margin: 0 -12px 10px; padding: 0 12px 2px; scrollbar-width: none; }
+  .snav::-webkit-scrollbar { display: none; }
+  .snav button { flex: none; border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 7px 13px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+  .snav button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .sgrid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+  .sc { padding: 12px 12px 6px; }
+  .sc > .t { font-weight: 700; font-size: 15px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sc > .d { font-size: 12.5px; color: var(--text-3); margin: -2px 0 8px; }
+  .sr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); min-height: 42px; }
+  .sr:first-of-type, .sc > .t + .sr { border-top: 0; }
+  .sr .l { min-width: 0; } .sr .l b { font-weight: 500; display: block; } .sr .l small { color: var(--text-3); font-size: 12px; display: block; }
+  .sr.col { flex-direction: column; align-items: stretch; gap: 6px; }
+  .sr .v { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sl { display: flex; align-items: center; gap: 10px; } .sl input { flex: 1; min-width: 0; } .sl .v { width: 68px; text-align: right; font-size: 13px; white-space: nowrap; }
+  .sl .k { width: 46px; font-size: 12.5px; color: var(--text-2); flex: none; font-variant-numeric: tabular-nums; }
+  .sw { position: relative; width: 44px; height: 26px; flex: none; }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; z-index: 1; }
+  .sw i { position: absolute; inset: 0; border-radius: 999px; background: #33333b; transition: background .15s; }
+  .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #9a9aa5; transition: transform .15s, background .15s; }
+  .sw input:checked + i { background: rgba(242,166,90,.4); } .sw input:checked + i::after { transform: translateX(18px); background: var(--accent); }
+  .sw input:disabled + i { opacity: .4; }
+  .chips.tight { gap: 6px; } .chips.tight .chip { padding: 6px 11px; }
+  .step { display: flex; align-items: center; gap: 8px; } .step button { width: 38px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); font-size: 20px; line-height: 1; }
+  .step button:disabled { opacity: .35; } .step .v { min-width: 70px; text-align: center; font-weight: 600; }
+  .curve { width: 100%; height: 92px; display: block; background: rgba(0,0,0,.25); border-radius: 10px; margin: 2px 0 6px; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding-bottom: 8px; }
+  .theme { border: 1px solid var(--border); background: var(--panel-2); border-radius: 10px; padding: 5px 5px 6px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; font-size: 11.5px; color: var(--text-2); text-align: center; line-height: 1.2; }
+  .theme i { display: block; aspect-ratio: 16 / 9; border-radius: 6px; background: #000 center/cover no-repeat; }
+  .theme.on { border-color: var(--accent); color: var(--text); background: rgba(242,166,90,.1); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding-bottom: 8px; font-size: 13px; } .kv span:nth-child(odd) { color: var(--text-3); } .kv span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .sc .field { margin: 6px 0; } .sc .btns { display: flex; gap: 8px; padding: 6px 0 8px; } .sc .btns .btn { flex: 1; }
+  .dim { opacity: .4; pointer-events: none; }
+
+  /* ================= geniş ekran: yatay telefon, tablet, bilgisayar — solda menü, içerik çok sütun ================= */
+  @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
+    :root { --rail: 68px; }
+    .tabs { top: 0; bottom: 0; right: auto; width: calc(var(--rail) + var(--safe-l)); height: auto; padding: calc(var(--safe-t) + 6px) 0 0 var(--safe-l); border-top: 0; border-right: 1px solid var(--border); display: block; }
+    .tabs .in { grid-template-columns: 1fr; grid-auto-rows: 54px; max-width: none; }
+    .app { max-width: none; margin: 0; padding: calc(var(--safe-t) + 4px) calc(14px + var(--safe-r)) calc(var(--mini-h) + 18px) calc(var(--rail) + var(--safe-l) + 14px); }
+    body.on-now .app { padding-bottom: 10px; }
+    .mini { left: calc(var(--rail) + var(--safe-l)); bottom: 0; }
+    .mini .in { max-width: 560px; }
+    .toast { bottom: calc(var(--mini-h) + 20px); }
+    .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+    .sorting .list, .list.sorting, #eList.sorting { grid-template-columns: 1fr; }
+    .sgrid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    .sgrid .wide { grid-column: 1 / -1; }
+    .snav { flex-wrap: wrap; overflow: visible; }
+    .sheet { left: calc(var(--rail) + var(--safe-l)); } .sheet .page { max-width: 760px; }
+    /* Çalıyor: kapak solda, denetimler sağda; kaydırmadan tek ekran */
+    .now { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; text-align: left; justify-items: stretch; }
+    .now > * { grid-column: 2; }
+    .now .art { grid-column: 1; grid-row: 1 / span 9; width: min(42vw, 360px, calc(100vh - 150px)); width: min(42vw, 360px, calc(100dvh - 150px)); min-width: 110px; }
+    .transport { justify-content: flex-start; }
+    .sources { grid-template-columns: repeat(3, minmax(0, 220px)); }
+    .source { flex-direction: row; justify-content: center; padding: 8px; }
+  }
+  @media (orientation: landscape) and (max-height: 430px) {       /* yatay telefon: boy az */
+    .top { height: 34px; } body.on-now .top { height: 30px; } .brand { font-size: 16px; }
+    h2 { display: none; }
+    .now { padding: 8px 12px; } .now .art { width: min(36vw, calc(100dvh - 118px)); }
+    .now .src { margin-top: 0; } .now .title { font-size: 16px; }
+    .transport .big { width: 50px; height: 50px; } .transport .icon-btn { width: 42px; height: 42px; } .transport { margin-top: 4px; }
+    .vol { margin-top: 4px; } .sources { margin-top: 6px; } .source { padding: 5px; }
+    .tabs .in { grid-auto-rows: minmax(40px, calc((100dvh - 12px) / 5)); } .tabs button { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -280,14 +393,18 @@
       </div>
     </div>
     <div class="list" id="rList"></div>
-    <p class="hint" style="text-align:center;margin:18px 0 0">İstasyon eklemek, logo ve ad değiştirmek için alttaki <b>Ayarlar</b> sekmesine git.</p>
+    <p class="hint" style="text-align:center;margin:18px 0 0">İstasyon eklemek, logo ve ad değiştirmek için <b>Ayarlar › İstasyonlar</b> bölümüne git.</p>
   </section>
 
   <!-- Ayarlar -->
   <section id="tab-settings" class="hidden">
     <h2>Ayarlar</h2>
-    <div class="seg"><button class="on" data-sseg="stations">İstasyonlar</button><button data-sseg="devices">Cihazlar</button><button data-sseg="software">Yazılım</button></div>
-    <div id="setStations">
+    <div class="snav"><button class="on" data-sseg="audio">Ses</button><button data-sseg="spectrum">Spektrum</button><button data-sseg="screen">Ekran ve saat</button><button data-sseg="system">Sistem</button><button data-sseg="stations">İstasyonlar</button><button data-sseg="devices">Cihazlar</button><button data-sseg="software">Yazılım</button></div>
+    <div id="setAudio" class="sgrid"></div>
+    <div id="setSpectrum" class="sgrid hidden"></div>
+    <div id="setScreen" class="sgrid hidden"></div>
+    <div id="setSystem" class="sgrid hidden"></div>
+    <div id="setStations" class="hidden">
     <div class="card set-card">
       <div class="t">Radyo İstasyonları</div>
       <div class="d">Yeni istasyon ekle; ad, yayın adresi ve logoyu değiştirmek için istasyona dokun.</div>
@@ -502,7 +619,9 @@
       else if (m.type === 'update') { S.update = s; renderUpdate(); }
       else if (m.type === 'volume') { if (!S.volTouch) { S.vol.volume = s.volume; S.vol.muted = s.muted; renderVol(); } }
       else if (m.type === 'stations') { if (!dragging) loadStations(); }
-      else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) I18N.set(s.values.language); }
+      else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) I18N.set(s.values.language); onLiveSettings(s); }
+      else if (m.type === 'audio') { onLiveAudio(s); }
+      else if (m.type === 'sleep') { SETX.sleep = s; if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
       else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
     };
@@ -1093,13 +1212,266 @@
     api('update/token', { method: 'PUT', body: { token: '' } }).then(function () { toast('Anahtar silindi'); loadUpdate(); }).catch(fail);
   });
 
+
+  // ============================================================ Ayarlar: Ses · Spektrum · Ekran ve saat · Sistem
+  // Genel ayarlar /api/settings/<bölüm> ile okunur / yazılır (cihaz ekranı "settings" olayıyla anında uygular);
+  // ses ayarları /api/audio. Denetimler veri öznitelikleriyle tanımlanır: data-sec + data-key (+ data-val).
+  var SET = {}, SETX = { audio: null, sleep: null, system: null, storage: null }, setBusy = false;
+  function H(tag, cls, html) { return '<' + tag + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</' + tag + '>'; }
+  function card(title, body, extra, cls) { return '<div class="card sc' + (cls ? ' ' + cls : '') + '"><div class="t"><span>' + esc(T(title)) + '</span>' + (extra || '') + '</div>' + body + '</div>'; }
+  function rowT(label, desc, ctl) { return '<div class="sr"><div class="l"><b>' + esc(T(label)) + '</b>' + (desc ? '<small>' + esc(T(desc)) + '</small>' : '') + '</div>' + ctl + '</div>'; }
+  function sw(sec, key, on, dis) { return '<label class="sw"><input type="checkbox" data-sec="' + sec + '" data-key="' + key + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><i></i></label>'; }
+  function chipsT(sec, key, cur, opts, label) {
+    return '<div class="sr col">' + (label ? '<div class="l"><b>' + esc(T(label)) + '</b></div>' : '') + '<div class="chips tight" data-sec="' + sec + '" data-key="' + key + '">' +
+      opts.map(function (o) { return '<button class="chip' + (String(o[0]) === String(cur) ? ' on' : '') + '" data-val="' + esc(o[0]) + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div></div>';
+  }
+  function slider(sec, key, val, min, max, step, label, unit, dec) {
+    return '<div class="sr col"><div class="l"><b>' + esc(T(label)) + '</b></div><div class="sl"><input type="range" data-sec="' + sec + '" data-key="' + key + '" data-dec="' + (dec || 0) + '" data-unit="' + (unit || '') +
+      '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span class="v">' + (+val).toFixed(dec || 0) + (unit || '') + '</span></div></div>';
+  }
+  function putSet(sec, patch) {
+    SET[sec] = Object.assign(SET[sec] || {}, patch);
+    return api('settings/' + sec, { method: 'PUT', body: patch }).then(function (v) { SET[sec] = v; }).catch(fail);
+  }
+  function loadSets(secs, then) {
+    Promise.all(secs.map(function (x) { return api('settings/' + x).then(function (v) { SET[x] = v; }); })).then(then).catch(fail);
+  }
+  function onLiveSettings(m) {
+    if (!m || !m.section || !m.values) return;
+    SET[m.section] = m.values;
+    if (curTab === 'settings' && SETPAGES[sseg] && !setBusy && SETPAGES[sseg].secs.indexOf(m.section) >= 0) SETPAGES[sseg].render();
+  }
+  // ortak dinleyiciler (genel ayar bölümleri)
+  function bindSet(root, rerender) {
+    root.addEventListener('change', function (e) {
+      var el = e.target, sec = el.dataset.sec, key = el.dataset.key;
+      if (!sec || sec.charAt(0) === '@') return;
+      var patch = {}; patch[key] = el.type === 'checkbox' ? el.checked : +el.value;
+      setBusy = false;
+      putSet(sec, patch).then(rerender);
+    });
+    root.addEventListener('input', function (e) {
+      var el = e.target; if (el.type !== 'range') return;
+      setBusy = true;
+      var v = el.parentNode.querySelector('.v'); if (v) v.textContent = (+el.value).toFixed(+el.dataset.dec || 0) + (el.dataset.unit || '');
+    });
+    root.addEventListener('click', function (e) {
+      var c = e.target.closest('.chip, .theme'); if (!c) return;
+      var box = c.closest('[data-sec]'); if (!box || box.dataset.sec.charAt(0) === '@') return;
+      var cur = SET[box.dataset.sec] || {}, old = cur[box.dataset.key], patch = {};
+      patch[box.dataset.key] = typeof old === 'number' ? +c.dataset.val : c.dataset.val;
+      putSet(box.dataset.sec, patch).then(rerender); rerender();
+    });
+  }
+
+  // ---------------------------------------------------------------- Spektrum
+  var MODES = [["bar", "Çubuk"], ["fire", "Alev"], ["ice-kristal", "Buz · Kristal"], ["ice-duman", "Buz · Duman"], ["ice-halka", "Buz · Dalga Halkaları"], ["ice-sarkit", "Buz · Sarkıtlar"], ["ice-tunel", "Buz · Kar Tüneli"], ["ice-yildirim", "Buz · Yıldırım"], ["ice-aurora", "Buz · Aurora"], ["ice-kure", "Buz · Küre"], ["amp-gold", "Altın Amfi"], ["amp-black-white", "Siyah Amfi"], ["amp-black-blue", "Mavi Amfi"], ["amp-emerald", "Zümrüt Amfi"], ["amp-orange", "Turuncu Amfi"], ["amp-crystal", "Kristal"], ["black", "Siyah"], ["blue", "Mavi"], ["dash", "Kesikli"], ["emerald", "Zümrüt"], ["gas", "Gaz"], ["gold", "Altın"], ["orange", "Turuncu"], ["red", "Kırmızı"], ["tube", "Tüp"], ["vertical-linear", "Dikey Doğrusal"], ["white-red-needle", "Beyaz-Kırmızı İbre"]];
+  function renderSpectrum() {
+    var c = SET.spectrum; if (!c) return;
+    var isIce = String(c.mode).indexOf('ice-') === 0, off = c.enabled === false ? ' dim' : '';
+    var h = card('Görselleştirici', rowT('Spektrumu Etkinleştir', 'Kapalıyken hiçbir zaman devreye girmez', sw('spectrum', 'enabled', c.enabled !== false)) +
+      '<div class="themes' + off + '" data-sec="spectrum" data-key="mode">' + MODES.map(function (m) {
+        return '<button class="theme' + (m[0] === c.mode ? ' on' : '') + '" data-val="' + m[0] + '"><i style="background-image:url(/meters/thumbs/' + m[0] + '.jpg?v=2)"></i><span>' + esc(T(m[1])) + '</span></button>'; }).join('') + '</div>', '', 'wide');
+    h += card('Zamanlama', chipsT('spectrum', 'when', c.when, [['idle', 'Boşta kaldığında'], ['always', 'Çalma başlar başlamaz'], ['standby', 'Bekleme ekranı yerine']], 'Ne Zaman Devreye Girsin') +
+      chipsT('spectrum', 'delay_s', c.delay_s, [[15, '15 sn'], [30, '30 sn'], [60, '1 dk'], [300, '5 dk'], [600, '10 dk']], 'Etkinleşme Süresi'));
+    if (c.mode === 'bar') h += card('Çubuk Ayarları', slider('spectrum', 'bars', c.bars, 16, 80, 1, 'Çubuk Sayısı') + slider('spectrum', 'segments', c.segments, 10, 36, 1, 'Segment Sayısı') +
+      slider('spectrum', 'fall_speed', c.fall_speed, 1, 10, 1, 'Düşme Hızı') + rowT('Yan Göstergeler (L/R)', 'Sağ ve solda seviye çubukları', sw('spectrum', 'side_meters', c.side_meters !== false)));
+    if (c.mode === 'fire') h += card('Alev Ayarları', slider('spectrum', 'fire_sens', c.fire_sens, 0.5, 2.5, 0.1, 'Hassasiyet', '', 1) + slider('spectrum', 'fire_speed', c.fire_speed, 0.3, 2.5, 0.1, 'Hız', '', 1) +
+      slider('spectrum', 'fire_height', c.fire_height, 0.5, 1.4, 0.05, 'Yükseklik', '', 2) + rowT('Kıvılcımlar', 'Alevlerden yükselen kıvılcımlar', sw('spectrum', 'fire_sparks', c.fire_sparks !== false)));
+    if (isIce) h += card('Buz Kristali Ayarları', chipsT('spectrum', 'ice_palette', c.ice_palette || 'ice', [['ice', 'Buz mavisi'], ['aurora', 'Aurora yeşili'], ['amethyst', 'Ametist'], ['lava', 'Lav'], ['rainbow', 'Gökkuşağı']], 'Renk') +
+      slider('spectrum', 'ice_sens', c.ice_sens, 0.5, 2.5, 0.1, 'Hassasiyet', '', 1) + rowT('Otomatik Mod Geçişi', '20 saniyede bir sonraki buz moduna geçer', sw('spectrum', 'ice_auto', !!c.ice_auto)));
+    h += card('Dokunma Hareketleri', rowT('Kaydırarak tema değiştir', 'Sağa / sola kaydırınca sonraki / önceki tema', sw('spectrum', 'swipe_change', c.swipe_change !== false)) +
+      rowT('Basılı tutunca tema seçici', '', sw('spectrum', 'hold_picker', c.hold_picker !== false)));
+    $('setSpectrum').innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- Ekran ve saat
+  function renderScreen() {
+    var c = SET.screen, k = SET.clock, g = SET.general; if (!c || !k || !g) return;
+    var h = card('Parlaklık', slider('screen', 'touch_brightness', c.touch_brightness, 5, 100, 1, 'Kullanırken', '%') + slider('screen', 'idle_brightness', c.idle_brightness, 5, 100, 1, 'Boştayken', '%') +
+      slider('screen', 'standby_brightness', c.standby_brightness, 0, 100, 1, 'Beklemede', '%') + rowT('Ekran hep açık', 'Karartma ve otomatik bekleme devre dışı', sw('screen', 'always_on', !!c.always_on)));
+    h += card('Karartma ve bekleme', chipsT('screen', 'dim_after_s', c.dim_after_s, [[15, '15 sn'], [30, '30 sn'], [60, '1 dk'], [120, '2 dk'], [300, '5 dk']], 'Karartma süresi') +
+      chipsT('screen', 'standby_after_s', c.standby_after_s, [[60, '1 dk'], [300, '5 dk'], [600, '10 dk'], [1800, '30 dk'], [0, 'Asla']], 'Otomatik bekleme') +
+      rowT('Beklemede saati göster', '', sw('screen', 'show_time', c.show_time !== false)) + rowT('Beklemede tarihi göster', '', sw('screen', 'show_date', c.show_date !== false)));
+    h += card('Ekran koruyucu', rowT('Ekran koruyucu', 'Ana ekranda boşta kalınca', sw('screen', 'saver_enabled', !!c.saver_enabled)) +
+      chipsT('screen', 'saver_delay_s', c.saver_delay_s, [[30, '30 sn'], [60, '1 dk'], [120, '2 dk'], [300, '5 dk']], 'Bekleme süresi'));
+    h += card('Saat ve dil', chipsT('clock', 'hour_format', k.hour_format, [['24', '24 saat'], ['12', '12 saat']], 'Saat biçimi') +
+      chipsT('clock', 'date_format', k.date_format, [['dmy', 'Gün.Ay.Yıl'], ['mdy', 'Ay/Gün/Yıl'], ['ymd', 'Yıl-Ay-Gün']], 'Tarih biçimi') +
+      chipsT('general', 'language', g.language, [['tr', 'Türkçe'], ['en', 'İngilizce']], 'Dil'));
+    $('setScreen').innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- Sistem
+  function gb(b) { return b == null ? '—' : (b / 1073741824).toFixed(1).replace('.', ',') + ' GB'; }
+  function renderSystem() {
+    var sy = SETX.system, st = SETX.storage, sl = SETX.sleep || {}, ax = SET.aux, rd = SET.radio, h = '';
+    var mins = sl.remaining_s ? Math.ceil(sl.remaining_s / 60) : 0;
+    h += card('Uyku zamanlayıcı', '<div class="sr col"><div class="l"><small>' + esc(mins ? T('{n} dk sonra beklemeye geçecek', { n: mins }) : T('Süre dolunca çalma durur, cihaz beklemeye geçer')) + '</small></div>' +
+      '<div class="chips tight" data-sec="@sleep">' + [[0, 'Kapalı'], [15, '15 dk'], [30, '30 dk'], [60, '1 saat'], [90, '90 dk'], [120, '2 saat']].map(function (o) {
+        return '<button class="chip' + ((sl.minutes || 0) === o[0] ? ' on' : '') + '" data-val="' + o[0] + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div></div>');
+    if (ax) h += card('AUX girişleri', [0, 1].map(function (i) {
+      return '<div class="field"><label>AUX ' + (i + 1) + '</label><input class="auxn" data-i="' + i + '" maxlength="16" placeholder="AUX ' + (i + 1) + '" value="' + esc(ax.names[i] || '') + '"></div>'; }).join('') +
+      '<div class="btns"><button class="btn primary" id="auxSave">' + esc(T('Kaydet')) + '</button></div>', '', '');
+    if (rd) h += card('Radyo', rowT('Açılışta devam et', 'Cihaz açılınca son istasyon kendiliğinden çalar', sw('radio', 'resume_on_boot', !!rd.resume_on_boot)) +
+      rowT('Sayfa açılınca çal', 'Web Radyo sayfası açılınca son istasyonu çalar', sw('radio', 'autoplay_page', rd.autoplay_page !== false)));
+    if (sy) {
+      var up = sy.uptime_s || 0;
+      h += card('Cihaz', '<div class="kv"><span>' + esc(T('Sürüm')) + '</span><span>v' + esc(sy.app_version) + '</span><span>' + esc(T('Sıcaklık')) + '</span><span>' + (sy.temp_c == null ? '—' : sy.temp_c.toFixed(1) + ' °C') +
+        '</span><span>' + esc(T('Bellek')) + '</span><span>' + gb(sy.memory.used) + ' / ' + gb(sy.memory.total) + '</span><span>' + esc(T('Açık kalma')) + '</span><span>' + Math.floor(up / 3600) + ' sa ' + Math.floor(up % 3600 / 60) + ' dk</span>' +
+        '<span>' + esc(T('Ses kartı')) + '</span><span>' + esc(sy.audio_device || '—') + '</span><span>' + esc(T('Ad')) + '</span><span>' + esc(sy.hostname) + '</span></div>');
+    }
+    if (st) {
+      var rows = '<span>' + esc(T('Dahili Hafıza')) + '</span><span>' + gb(st.internal.used) + ' / ' + gb(st.internal.total) + '</span>';
+      (st.devices || []).forEach(function (d) { rows += '<span>' + esc((d.label || d.model || d.part) + ' · ' + (d.kind === 'ssd' ? 'SSD' : 'USB')) + '</span><span>' + (d.mounted ? gb(d.used) + ' / ' + gb(d.total) : esc(T('Bağlı değil'))) + '</span>'; });
+      h += card('Depolama', '<div class="kv">' + rows + '</div>');
+    }
+    h += card('Güç', '<div class="l" style="padding-bottom:4px"><small class="muted">' + esc(T('Çalan müzik durur; cihaz yaklaşık yarım dakikada yeniden açılır.')) + '</small></div>' +
+      '<div class="btns"><button class="btn danger" data-power="reboot">' + esc(T('Yeniden başlat')) + '</button><button class="btn danger" data-power="poweroff">' + esc(T('Kapat')) + '</button></div>');
+    $('setSystem').innerHTML = h;
+  }
+  $('setSystem').addEventListener('click', function (e) {
+    var c = e.target.closest('[data-sec="@sleep"] .chip');
+    if (c) { api('sleep', { body: { minutes: +c.dataset.val } }).then(function (s) { SETX.sleep = s; renderSystem(); }).catch(fail); return; }
+    if (e.target.id === 'auxSave') {
+      var names = [].map.call(document.querySelectorAll('#setSystem .auxn'), function (i) { return i.value.trim(); });
+      putSet('aux', { names: names }).then(function () { toast(T('Kaydedildi')); }); return;
+    }
+    var p = e.target.closest('[data-power]');
+    if (p) {
+      if (!p.classList.contains('confirm')) { p.classList.add('confirm'); p.dataset.t = p.textContent; p.textContent = T('Emin misin?');
+        setTimeout(function () { p.classList.remove('confirm'); p.textContent = p.dataset.t; }, 4000); return; }
+      api('system/power', { body: { action: p.dataset.power } }).then(function () { toast(p.dataset.power === 'reboot' ? T('Yeniden başlatılıyor…') : T('Kapatılıyor…')); }).catch(fail);
+    }
+  });
+
+  // ---------------------------------------------------------------- Ses (EQ + DAC): /api/audio
+  var EQ_F = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+  var EQ_PRESETS = { 'Düz': [0,0,0,0,0,0,0,0,0,0], 'Bas Artır': [6,6,5,3,1,0,0,0,0,0], 'Vokal': [-3,-2,-1,1,3,4,3,2,0,-1], 'Rock': [4,3,2,0,-1,-1,1,2,3,4], 'Pop': [1,2,2,1,0,-1,-1,1,2,3] };
+  var PEQ_COL = ['#4F8BFF', '#3FC5B0', '#7BC96F', '#D9B44A', '#F2A65A', '#E8705D', '#E85D9C', '#A77BF3', '#6FA8FF', '#9AA3B2'];
+  var peqSel = 0, audT = null, audPending = null;
+  function fmtF(f) { return f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2).replace(/\.?0+$/, '') + 'k' : (f >= 100 ? Math.round(f) : +(+f).toFixed(1)) + ''; }
+  function bqDb(type, f0, gain, Q, f) {
+    if (!type || type === 'off' || Math.abs(gain) < 0.01) return 0;
+    var FS = 48000, A = Math.pow(10, gain / 40), w0 = 2 * Math.PI * Math.min(f0, FS * 0.45) / FS, cs = Math.cos(w0), al = Math.sin(w0) / (2 * Math.max(Q, 0.05)), b, a, sq;
+    if (type === 'peak') { b = [1 + al * A, -2 * cs, 1 - al * A]; a = [1 + al / A, -2 * cs, 1 - al / A]; }
+    else { sq = 2 * Math.sqrt(A) * al;
+      if (type === 'lowshelf') { b = [A * ((A + 1) - (A - 1) * cs + sq), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - sq)]; a = [(A + 1) + (A - 1) * cs + sq, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - sq]; }
+      else { b = [A * ((A + 1) + (A - 1) * cs + sq), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - sq)]; a = [(A + 1) - (A - 1) * cs + sq, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - sq]; } }
+    var w = 2 * Math.PI * f / FS, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    return 10 * Math.log10(Math.max(1e-12, (Math.pow(b[0] + b[1] * c1 + b[2] * c2, 2) + Math.pow(b[1] * s1 + b[2] * s2, 2)) / (Math.pow(a[0] + a[1] * c1 + a[2] * c2, 2) + Math.pow(a[1] * s1 + a[2] * s2, 2))));
+  }
+  function curveSvg(fn, color) {
+    var d = '', i, db;
+    for (i = 0; i <= 120; i++) { db = Math.max(-13, Math.min(13, fn(20 * Math.pow(1000, i / 120)))); d += (i ? 'L' : 'M') + (i * 2.5).toFixed(1) + ' ' + (46 - db / 13 * 42).toFixed(1) + ' '; }
+    return '<svg class="curve" viewBox="0 0 300 92" preserveAspectRatio="none"><line x1="0" x2="300" y1="46" y2="46" stroke="rgba(255,255,255,.16)" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' + d + 'L300 92 L0 92Z" fill="' + color + '" opacity=".14"/><path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  function geqDb(f) { var b = SETX.audio.eq.bands, d = 0, k; for (k = 0; k < 10; k++) d += bqDb('peak', 31.25 * Math.pow(2, k), b[k], 1.41, f); return d; }
+  function peqDbAll(f) { var d = 0; SETX.audio.peq.bands.forEach(function (b) { d += bqDb(b.type, b.f, b.gain, b.q, f); }); return d; }
+  function renderAudio() {
+    var A = SETX.audio; if (!A) return;
+    var eq = A.eq, pq = A.peq || { available: false, bands: [] }, dac = A.dac || {}, h = '';
+    var anyOn = eq.enabled || (pq.available && pq.enabled);
+    h += card('Ön Kazanç', rowT('Otomatik', 'Eğrinin en yüksek noktası kadar kısar, ses yırtılmaz', sw('@eq', 'preamp_auto', eq.preamp_auto !== false)) +
+      '<div class="sr"><div class="l"><b>' + esc(T(anyOn ? 'Uygulanan' : 'EQ kapalı: uygulanmıyor')) + '</b></div><div class="step"><button data-pre="-0.5"' + (eq.preamp_auto !== false ? ' disabled' : '') + '>−</button><span class="v">' +
+      (+eq.preamp_db).toFixed(1) + ' dB</span><button data-pre="0.5"' + (eq.preamp_auto !== false ? ' disabled' : '') + '>+</button></div></div>');
+    var names = Object.keys(EQ_PRESETS).concat((eq.user_presets || []).map(function (u) { return u.name; }));
+    h += card('Grafik EQ', '<div class="' + (eq.enabled ? '' : 'dim') + '">' + curveSvg(geqDb, '#F2A65A') +
+      '<div class="chips tight" id="eqPresets" style="padding-bottom:6px">' + names.map(function (n) { return '<button class="chip' + (n === eq.preset ? ' on' : '') + (EQ_PRESETS[n] ? '' : ' no-i18n') + '" data-name="' + esc(n) + '">' + esc(EQ_PRESETS[n] ? T(n) : n) + '</button>'; }).join('') + '</div>' +
+      eq.bands.map(function (v, i) { return '<div class="sl" style="padding:3px 0"><span class="k">' + EQ_F[i] + '</span><input type="range" data-geq="' + i + '" min="-12" max="12" step="1" value="' + Math.round(v) + '"><span class="v">' + (v > 0 ? '+' : '') + Math.round(v) + ' dB</span></div>'; }).join('') +
+      '</div>', sw('@eq', 'enabled', eq.enabled, !eq.available), 'eqc');
+    if (pq.available) {
+      var b = pq.bands[peqSel] || pq.bands[0];
+      h += card('Parametrik EQ', '<div class="' + (pq.enabled ? '' : 'dim') + '">' + curveSvg(peqDbAll, '#A77BF3') +
+        '<div class="chips tight" id="peqBands" style="padding-bottom:6px">' + pq.bands.map(function (x, i) { return '<button class="chip no-i18n' + (i === peqSel ? ' on' : '') + '" data-i="' + i + '" style="' + (i === peqSel ? '' : 'border-color:' + PEQ_COL[i] + '66;') +
+          (x.type !== 'off' && Math.abs(x.gain) >= 0.01 && i !== peqSel ? 'color:' + PEQ_COL[i] : '') + '">' + fmtF(x.f) + '</button>'; }).join('') + '</div>' +
+        '<div class="chips tight" id="peqType" style="padding-bottom:4px">' + [['peak', 'Tepe'], ['lowshelf', 'Alçak raf'], ['highshelf', 'Yüksek raf'], ['off', 'Kapalı']].map(function (o) {
+          return '<button class="chip' + (b.type === o[0] ? ' on' : '') + '" data-type="' + o[0] + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div>' +
+        '<div class="sl" style="padding:3px 0"><span class="k">F</span><input type="range" data-peq="f" min="0" max="1000" step="1" value="' + Math.round(Math.log(b.f / 20) / Math.log(1000) * 1000) + '"><span class="v">' + fmtF(b.f) + ' Hz</span></div>' +
+        '<div class="sl" style="padding:3px 0"><span class="k">Gain</span><input type="range" data-peq="gain" min="-12" max="12" step="0.5" value="' + b.gain + '"><span class="v">' + (b.gain > 0 ? '+' : '') + (+b.gain).toFixed(1) + ' dB</span></div>' +
+        '<div class="sl" style="padding:3px 0 8px"><span class="k">Q</span><input type="range" data-peq="q" min="0" max="100" step="1" value="' + Math.round(Math.log(b.q / 0.1) / Math.log(200) * 100) + '"><span class="v">' + (+b.q).toFixed(2) + '</span></div>' +
+        '</div>', sw('@peq', 'enabled', pq.enabled), 'eqc');
+    }
+    h += card('DAC', '<div class="sr col"><div class="l"><b>' + esc(T('Filtre')) + '</b></div><div class="chips tight" id="dacFilter">' + (dac.filters || []).map(function (f) {
+        return '<button class="chip' + (f.id === dac.filter ? ' on' : '') + '" data-id="' + esc(f.id) + '">' + esc(T(f.name)) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="sr col"><div class="l"><b>' + esc(T('Analog Çıkış Kazancı')) + '</b></div><div class="chips tight" id="dacGain">' + [0, -6].map(function (g) { return '<button class="chip no-i18n' + (dac.gain === g ? ' on' : '') + '" data-g="' + g + '">' + g + ' dB</button>'; }).join('') + '</div></div>' +
+      rowT('Sessizlikte Otomatik Sustur', 'Sinyal yokken çıkışı susturur', sw('@dac', 'auto_mute', !!dac.auto_mute)));
+    $('setAudio').innerHTML = h;
+  }
+  function audPut(path, body, quiet) { return api('audio/' + path, { method: 'PUT', body: body }).then(function (st) { SETX.audio = st; if (!quiet && !setBusy) renderAudio(); }).catch(fail); }
+  function audThrottle(path, body) {                    // sürüklerken anında duyulsun, saniyede en çok ~8 istek
+    audPending = [path, body];
+    if (audT) return;
+    audT = setTimeout(function () { audT = null; var p = audPending; audPending = null; api('audio/' + p[0], { method: 'PUT', body: p[1] }).catch(fail); if (audPending) audThrottle(audPending[0], audPending[1]); }, 120);
+  }
+  function onLiveAudio(st) { if (!st) return; if (setBusy || audT) return; SETX.audio = st; if (curTab === 'settings' && sseg === 'audio') renderAudio(); }
+  (function () {
+    var root = $('setAudio');
+    root.addEventListener('input', function (e) {
+      var el = e.target, A = SETX.audio; if (el.type !== 'range' || !A) return;
+      setBusy = true;
+      var v = el.parentNode.querySelector('.v'), card_ = el.closest('.sc'), cv = card_.querySelector('.curve');
+      if (el.dataset.geq != null) {
+        A.eq.bands[+el.dataset.geq] = +el.value; A.eq.preset = 'Özel';
+        v.textContent = (+el.value > 0 ? '+' : '') + el.value + ' dB';
+        audThrottle('eq', { bands: A.eq.bands.slice(), preset: 'Özel' });
+        if (cv) cv.outerHTML = curveSvg(geqDb, '#F2A65A');
+      } else if (el.dataset.peq) {
+        var b = A.peq.bands[peqSel], k = el.dataset.peq, f;
+        if (k === 'f') { f = 20 * Math.pow(1000, el.value / 1000); b.f = f >= 1000 ? Math.round(f / 10) * 10 : f >= 100 ? Math.round(f) : +f.toFixed(1); v.textContent = fmtF(b.f) + ' Hz'; }
+        else if (k === 'gain') { b.gain = +el.value; v.textContent = (b.gain > 0 ? '+' : '') + b.gain.toFixed(1) + ' dB'; }
+        else { b.q = +(0.1 * Math.pow(200, el.value / 100)).toFixed(2); v.textContent = b.q.toFixed(2); }
+        audThrottle('peq', { band: { i: peqSel, f: b.f, gain: b.gain, q: b.q } });
+        if (cv) cv.outerHTML = curveSvg(peqDbAll, '#A77BF3');
+      }
+    });
+    root.addEventListener('change', function (e) {
+      var el = e.target;
+      if (el.type === 'range') { setBusy = false; setTimeout(function () { api('audio').then(function (st) { if (!setBusy) { SETX.audio = st; renderAudio(); } }).catch(function () {}); }, 350); return; }
+      if (el.type !== 'checkbox') return;
+      var body = {};
+      if (el.dataset.sec === '@eq') { body[el.dataset.key] = el.checked; audPut('eq', body); }
+      else if (el.dataset.sec === '@peq') audPut('peq', { enabled: el.checked });
+      else if (el.dataset.sec === '@dac') { body[el.dataset.key] = el.checked; audPut('dac', body); }
+    });
+    root.addEventListener('click', function (e) {
+      var A = SETX.audio, t = e.target, c; if (!A) return;
+      if ((c = t.closest('[data-pre]'))) { audPut('eq', { preamp_db: Math.max(-12, Math.min(0, Math.round((A.eq.preamp_manual + (+c.dataset.pre)) * 2) / 2)) }); return; }
+      if ((c = t.closest('#eqPresets .chip'))) {
+        var n = c.dataset.name, src = EQ_PRESETS[n] || ((A.eq.user_presets || []).filter(function (u) { return u.name === n; })[0] || {}).bands;
+        if (src) audPut('eq', { bands: src, preset: n }); return;
+      }
+      if ((c = t.closest('#peqBands .chip'))) { peqSel = +c.dataset.i; renderAudio(); return; }
+      if ((c = t.closest('#peqType .chip'))) { audPut('peq', { band: { i: peqSel, type: c.dataset.type } }); return; }
+      if ((c = t.closest('#dacFilter .chip'))) { audPut('dac', { filter: c.dataset.id }); return; }
+      if ((c = t.closest('#dacGain .chip'))) { audPut('dac', { gain: +c.dataset.g }); return; }
+    });
+  })();
+
+  var SETPAGES = {
+    audio: { secs: [], render: renderAudio, load: function () { api('audio').then(function (st) { SETX.audio = st; renderAudio(); }).catch(fail); } },
+    spectrum: { secs: ['spectrum'], render: renderSpectrum, load: function () { loadSets(['spectrum'], renderSpectrum); } },
+    screen: { secs: ['screen', 'clock', 'general'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general'], renderScreen); } },
+    system: { secs: ['aux', 'radio'], render: renderSystem, load: function () {
+      loadSets(['aux', 'radio'], renderSystem);
+      api('system').then(function (v) { SETX.system = v; renderSystem(); }).catch(function () {});
+      api('storage').then(function (v) { SETX.storage = v; renderSystem(); }).catch(function () {});
+      api('sleep').then(function (v) { SETX.sleep = v; renderSystem(); }).catch(function () {});
+    } }
+  };
+  bindSet($('setSpectrum'), renderSpectrum); bindSet($('setScreen'), renderScreen); bindSet($('setSystem'), function () {});
+
   // ------------------------------------------------------------ Ayarlar > Bağlı cihazlar
-  var sseg = 'stations';
+  var sseg = 'audio';
+  try { sseg = localStorage.getItem('mh_sseg') || 'audio'; } catch (e) {}
+  var SSEGS = { audio: 'setAudio', spectrum: 'setSpectrum', screen: 'setScreen', system: 'setSystem', stations: 'setStations', devices: 'setDevices', software: 'setSoftware' };
   function setSseg(v) {
+    if (!SSEGS[v]) v = 'audio';
     sseg = v;
+    try { localStorage.setItem('mh_sseg', v); } catch (e) {}
     document.querySelectorAll('[data-sseg]').forEach(function (b) { b.classList.toggle('on', b.dataset.sseg === v); });
-    $('setStations').classList.toggle('hidden', v !== 'stations'); $('setDevices').classList.toggle('hidden', v !== 'devices');
-    $('setSoftware').classList.toggle('hidden', v !== 'software');
+    Object.keys(SSEGS).forEach(function (k) { $(SSEGS[k]).classList.toggle('hidden', k !== v); });
+    if (SETPAGES[v]) SETPAGES[v].load();
     if (v !== 'stations' && sorting) setSorting(false);
     if (v === 'devices') loadDevices();
     if (v === 'software') loadUpdate();
@@ -1151,6 +1523,7 @@
     $('mini').classList.toggle('hidden', t === 'now');
     document.body.classList.toggle('on-now', t === 'now');
     if (t === 'music' && mseg === 'folders') loadFolders();
+    if (t === 'settings') setSseg(sseg);
     window.scrollTo(0, 0);
     try { localStorage.setItem('mh_tab', t); } catch (e) {}
   }
