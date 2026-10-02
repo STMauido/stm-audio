@@ -358,7 +358,7 @@
   /* 100vh, telefon tarayıcısında adres çubuğunun arkasındaki alanı da sayar: içerik sığsa bile sayfa kayıyordu */
   body { min-height: 100dvh; }
   @media (orientation: landscape) and (max-height: 430px) { body.on-now .app { padding-bottom: 4px; } .home-side { gap: 6px; } }
-  @media (orientation: landscape) and (max-height: 400px) { .favs { flex-wrap: nowrap; overflow-x: auto; } }
+  @media (orientation: landscape) and (max-height: 400px) { #hFavs { flex-wrap: nowrap; overflow-x: auto; } }
   /* ================= ana sayfa (Çalıyor) v3: küçük kapak, kapağın renginde arka plan, altında kısayollar ================= */
   #tab-now .now { position: relative; overflow: hidden; display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 14px; row-gap: 0; align-items: center;
     text-align: left; padding: 14px 14px 12px; border-radius: 18px; isolation: isolate; }
