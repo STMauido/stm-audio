@@ -378,12 +378,12 @@
   #tab-now .source svg { width: 18px; height: 18px; }
   .hsec-t { display: flex; align-items: center; justify-content: space-between; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--text-3); margin: 0 2px 7px; }
   .hlink { border: 0; background: transparent; color: var(--accent); font-size: 12.5px; padding: 2px 4px; text-transform: none; letter-spacing: 0; }
-  .favs { display: flex; gap: 10px; overflow-x: auto; margin: 0 -12px; padding: 2px 12px 4px; scrollbar-width: none; }
+  .favs { display: flex; gap: 10px; overflow-x: auto; margin: 0 -12px; padding: 5px 12px 4px; scrollbar-width: none; }
   .favs::-webkit-scrollbar { display: none; }
   .fav { flex: none; width: 66px; border: 0; background: transparent; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-2); }
-  .fav i { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 16px; background: var(--panel-2) center/contain no-repeat; border: 2px solid transparent; font-style: normal; font-weight: 800; color: #fff; font-size: 17px; }
-  .fav i.img { background-color: #fff; }
-  .fav.on i { border-color: var(--accent); } .fav.on { color: var(--accent); }
+  .fav i { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 16px; background: var(--panel-2) center/cover no-repeat; border: 0; outline: 2px solid transparent; outline-offset: 2px; overflow: hidden; font-style: normal; font-weight: 800; color: #fff; font-size: 17px; }
+  .fav i.img { background-color: var(--panel-2); }
+  .fav.on i { outline-color: var(--accent); } .fav.on { color: var(--accent); }
   .fav span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .qbtn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-align: left; }
