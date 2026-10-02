@@ -20,6 +20,8 @@ EQ_DEVICE = "equal"
 OUT_DIRECT, OUT_EQ = "DAC Pro", "DAC Pro + EQ"      # mpd.conf'taki çıkış adları
 EQ_MIN_DB, EQ_MAX_DB = -48.0, 24.0                  # caps Eq10 bant aralığı (alsaequal bunu 0-100'e yayar)
 EQ_LIMIT = 12.0                                     # arayüzdeki aralık: ±12 dB
+PREAMP_LIMIT = 12.0                                 # elle ön kazanç aralığı: -12 .. 0 dB
+PRESET_MAX = 8                                      # kullanıcının kaydedebileceği hazır ayar sayısı
 PREAMP_MARGIN_DB = 1.0                              # ön kazanç: en yüksek bant artışı + bu pay kadar kısılır
 # EQ açıkken Bluetooth/YouTube gibi "varsayılan çıkış" kullananlar da EQ'dan geçsin: kullanıcı ALSA ayarı
 ASOUNDRC = Path.home() / ".asoundrc"
@@ -107,7 +109,7 @@ class AudioDSP:
             raise RuntimeError("Ekolayzır eklentisi kurulu değil")
         # ön kazanç: yükseltilen bant sinyali sınırın üstüne taşıyıp yırtmasın diye tüm bantlar
         # aynı miktarda aşağı kaydırılır (EQ'nun şekli aynı kalır, sadece toplam seviye düşer)
-        pre = self.preamp_db(bands)
+        pre = self.effective_preamp(bands)
         # tek amixer süreciyle tüm bantlar (amixer -s: komutları stdin'den okur)
         script = "".join(f"sset '{n}' {self._db_to_ctl(v + pre)}\n" for n, v in zip(names, bands))
         await _run("amixer", "-D", EQ_DEVICE, "-s", "-q", stdin=script)
@@ -116,6 +118,13 @@ class AudioDSP:
     def preamp_db(bands):
         peak = max(0.0, max(float(b) for b in bands))
         return -(peak + PREAMP_MARGIN_DB) if peak > 0 else 0.0
+
+    def effective_preamp(self, bands):
+        """Ön kazanç: otomatikse en yüksek bant artışı kadar kısılır; değilse kullanıcının seçtiği değer (-12..0 dB)."""
+        cfg = self.cfg
+        if cfg.get("eq_preamp_auto", True):
+            return self.preamp_db(bands)
+        return max(-PREAMP_LIMIT, min(0.0, float(cfg.get("eq_preamp_db", 0.0))))
 
     # ---- varsayılan ses çıkışı: EQ açıkken ekolayzır yolu ----
     def _route_default(self, eq_on):
@@ -171,8 +180,31 @@ class AudioDSP:
         if viz and viz["outputenabled"] != "1":
             await self.radio._mpd("enableoutput", viz["outputid"])
 
-    async def set_eq(self, enabled=None, preset=None, bands=None):
+    async def set_eq(self, enabled=None, preset=None, bands=None, preamp_auto=None, preamp_db=None,
+                     save_preset=None, delete_preset=None):
         patch = {}
+        if preamp_auto is not None or preamp_db is not None:
+            if preamp_auto is not None:
+                patch["eq_preamp_auto"] = bool(preamp_auto)
+            if preamp_db is not None:
+                patch["eq_preamp_db"] = max(-PREAMP_LIMIT, min(0.0, float(preamp_db)))
+            settings_store.put("audio", patch)               # _write_bands yeni ön kazancı okusun
+            if bands is None:
+                await self._write_bands(self.cfg["eq_bands"])
+        if save_preset is not None:
+            name = str(save_preset).strip()[:24]
+            if not name:
+                raise ValueError("Ad boş olamaz")
+            user = [p for p in self.cfg.get("eq_user_presets", []) if p.get("name") != name]
+            if len(user) >= PRESET_MAX:
+                raise ValueError(f"En fazla {PRESET_MAX} ayar kaydedilebilir")
+            user.append({"name": name, "bands": [float(b) for b in (bands or self.cfg["eq_bands"])]})
+            patch["eq_user_presets"] = user
+            patch["eq_preset"] = name
+        if delete_preset is not None:
+            patch["eq_user_presets"] = [p for p in self.cfg.get("eq_user_presets", []) if p.get("name") != delete_preset]
+            if self.cfg.get("eq_preset") == delete_preset:
+                patch["eq_preset"] = "Özel"
         if bands is not None:
             if len(bands) != 10:
                 raise ValueError("10 bant değeri gerekli")
@@ -236,7 +268,9 @@ class AudioDSP:
         return {
             "eq": {"available": len(await self.eq_controls()) >= 10, "enabled": cfg["eq_enabled"],
                    "preset": cfg["eq_preset"], "bands": cfg["eq_bands"], "limit": EQ_LIMIT,
-                   "preamp_db": self.preamp_db(cfg["eq_bands"])},
+                   "preamp_db": self.effective_preamp(cfg["eq_bands"]),
+                   "preamp_auto": bool(cfg.get("eq_preamp_auto", True)), "preamp_manual": float(cfg.get("eq_preamp_db", 0.0)),
+                   "preamp_limit": PREAMP_LIMIT, "user_presets": cfg.get("eq_user_presets", [])},
             "dac": {**(await self.dac_state() or {}), "filters": FILTERS},
         }
 

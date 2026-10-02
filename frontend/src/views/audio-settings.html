@@ -251,6 +251,54 @@
   .page-2 .gain-label { font-size: 16px; margin-bottom: 10px; }
   .page-2 .gain-row { gap: 12px; }
   .page-2 .gain-btn { padding: 16px 0; font-size: 18px; border-radius: 12px; }
+
+  /* ---- ana sayfa: Ön Kazanç · Grafik EQ · DAC kartları ---- */
+  .page-1 { transform: translateX(100%); }
+  .page-2 { transform: translateX(200%); }
+  .hub-card { flex: 1; min-width: 0; padding: 22px 24px; gap: 0; }
+  .hub-card .card-title { font-size: 22px; }
+  .hub-card .card-head { margin-bottom: 10px; }
+  .hub-card .switch { width: 58px; height: 32px; }
+  .hub-card .switch .thumb { width: 26px; height: 26px; top: 3px; left: 3px; }
+  .hub-card .switch input:checked ~ .thumb { transform: translateX(26px); }
+  .hub-link { cursor: pointer; transition: border-color .15s ease, transform .1s ease; }
+  .hub-link:active { transform: scale(.985); border-color: var(--accent); }
+  .hub-big { font: 600 76px 'Space Grotesk', sans-serif; line-height: 1; margin-top: 26px; white-space: nowrap; }
+  .hub-big small { font-size: 26px; color: var(--text-3); margin-left: 8px; font-weight: 500; }
+  .hub-sub { font-size: 16px; color: var(--text-3); margin-top: 10px; min-height: 22px; }
+  .gain-step { display: flex; gap: 12px; margin-top: 26px; }
+  .step-btn { flex: 1; height: 74px; border-radius: 16px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 38px; line-height: 1; cursor: pointer; }
+  .step-btn:active { transform: scale(.95); border-color: var(--accent); }
+  .step-btn:disabled { opacity: .3; pointer-events: none; }
+  .hub-toggle { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 16px; border-top: 1px solid #222226; }
+  .hub-toggle .toggle-name { font-size: 18px; } .hub-toggle .toggle-desc { font-size: 13.5px; }
+  .hub-curve { flex: 1 1 0; height: 0; min-height: 0; width: 100%; margin: 8px 0 14px; }
+  .hub-card.off .hub-curve { opacity: .3; }
+  .hub-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid #222226; }
+  .hub-foot-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .hub-foot-name { font-size: 19px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-foot-desc { font-size: 14px; color: var(--text-3); }
+  .hub-arrow { width: 46px; height: 46px; flex: none; border-radius: 12px; border: 1px solid var(--border); display: grid; place-items: center; color: var(--text-2); }
+  .hub-arrow svg { width: 24px; height: 24px; }
+  .hub-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .hub-item { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); }
+  .hub-k { font-size: 14px; color: var(--text-3); }
+  .hub-v { font-size: 19px; color: var(--text); }
+  /* EQ sayfası: hazır ayarlar yana kayar, Kaydet / Sil */
+  .eq-footer .presets-row { overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  .eq-footer .presets-row::-webkit-scrollbar { display: none; }
+  .preset-chip { flex: none; white-space: nowrap; }
+  .preset-chip.user { border-style: dashed; }
+  .reset-btn.danger { color: #E85D75; border-color: rgba(232,93,117,.45); }
+  .reset-btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1206; font-weight: 600; }
+  .reset-btn { flex: none; }
+  .name-dlg { position: absolute; inset: 0; z-index: 40; display: none; align-items: flex-start; justify-content: center; padding-top: 44px; background: rgba(0,0,0,.62); }
+  .name-dlg.open { display: flex; }
+  .nd-card { width: 600px; padding: 26px 28px 22px; border-radius: 22px; background: #16161A; border: 1px solid rgba(255,255,255,.12); display: flex; flex-direction: column; gap: 16px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .nd-title { font: 600 23px 'Space Grotesk', sans-serif; }
+  .nd-input { height: 58px; border-radius: 14px; border: 1px solid var(--border); background: #0E0E11; color: #fff; font: 20px 'IBM Plex Sans', sans-serif; padding: 0 16px; outline: none; }
+  .nd-input:focus { border-color: var(--accent); }
+  .nd-btns { display: flex; justify-content: flex-end; gap: 12px; }
 </style>
 </head>
 <body>
@@ -272,6 +320,43 @@
   </div>
 
   <div class="pager" id="pager">
+  <div class="page page-hub">
+    <!-- Ön kazanç -->
+    <div class="card hub-card" id="hubGain">
+      <div class="card-head"><span class="card-title">Ön Kazanç</span></div>
+      <div class="hub-big"><span id="gainVal">0.0</span><small>dB</small></div>
+      <div class="hub-sub" id="gainSub">Otomatik</div>
+      <div class="gain-step">
+        <button class="step-btn" id="gainMinus" aria-label="Azalt">−</button>
+        <button class="step-btn" id="gainPlus" aria-label="Artır">+</button>
+      </div>
+      <div class="hub-toggle">
+        <div class="toggle-text"><span class="toggle-name">Otomatik</span><span class="toggle-desc">Yükseltilen bant kadar kısar, ses yırtılmaz</span></div>
+        <label class="switch"><input type="checkbox" id="gainAuto" checked><span class="track"></span><span class="thumb"></span></label>
+      </div>
+    </div>
+    <!-- Grafik EQ -->
+    <div class="card hub-card hub-link" id="hubEq" data-go="1">
+      <div class="card-head"><span class="card-title">Grafik EQ</span>
+        <label class="switch"><input type="checkbox" id="hubEqEnable"><span class="track"></span><span class="thumb"></span></label></div>
+      <svg class="hub-curve" id="hubCurve" viewBox="0 0 300 150" preserveAspectRatio="none">
+        <line x1="0" y1="75" x2="300" y2="75" stroke="rgba(255,255,255,.14)" stroke-width="1"/>
+        <path id="hubCurveFill" fill="rgba(242,166,90,.16)" stroke="none"/>
+        <path id="hubCurvePath" fill="none" stroke="#F2A65A" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="hub-foot"><div class="hub-foot-text"><span class="hub-foot-name" id="hubPreset">Düz</span><span class="hub-foot-desc">10 bant · 31 Hz – 16 kHz</span></div><span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>
+    </div>
+    <!-- DAC -->
+    <div class="card hub-card hub-link" id="hubDac" data-go="2">
+      <div class="card-head"><span class="card-title">DAC</span></div>
+      <div class="hub-list">
+        <div class="hub-item"><span class="hub-k">Filtre</span><span class="hub-v" id="hubFilter">—</span></div>
+        <div class="hub-item"><span class="hub-k">Analog Çıkış Kazancı</span><span class="hub-v no-i18n" id="hubAnalog">—</span></div>
+        <div class="hub-item"><span class="hub-k">Sessizlikte Otomatik Sustur</span><span class="hub-v" id="hubMute">—</span></div>
+      </div>
+      <div class="hub-foot"><div class="hub-foot-text"><span class="hub-foot-name">DAC Ayarları</span><span class="hub-foot-desc no-i18n">PCM5242</span></div><span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>
+    </div>
+  </div>
   <div class="page page-1">
 
     <!-- Software graphic EQ -->
@@ -307,6 +392,8 @@
       <div class="eq-footer">
         <div class="presets-row" id="presetsRow"></div>
         <span class="mono preset-now" id="activePresetLabel">Düz</span>
+        <button class="reset-btn" id="savePresetBtn">Kaydet</button>
+        <button class="reset-btn danger" id="delPresetBtn" style="display:none">Sil</button>
         <button class="reset-btn" id="resetBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
           Sıfırla
@@ -361,7 +448,12 @@
     </div>
   </div>
   </div>
-  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span></div>
+  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span><span class="page-dot" data-page="2"></span></div>
+  <div class="name-dlg" id="presetDlg"><div class="nd-card">
+    <div class="nd-title">Ayarı kaydet</div>
+    <input class="nd-input" id="presetName" maxlength="24" autocomplete="off" placeholder="Ad">
+    <div class="nd-btns"><button class="reset-btn" id="presetCancel">İptal</button><button class="reset-btn primary" id="presetOk">Kaydet</button></div>
+  </div></div>
 </div>
 
 <script>

@@ -1036,6 +1036,10 @@ class EqBody(BaseModel):
     enabled: Optional[bool] = None
     preset: Optional[str] = None
     bands: Optional[list[float]] = None
+    preamp_auto: Optional[bool] = None
+    preamp_db: Optional[float] = None
+    save_preset: Optional[str] = None
+    delete_preset: Optional[str] = None
 
 
 class DacBody(BaseModel):
@@ -1057,7 +1061,8 @@ async def audio_state():
 @app.put("/api/audio/eq")
 async def audio_eq(body: EqBody):
     try:
-        return await audio.set_eq(body.enabled, body.preset, body.bands)
+        return await audio.set_eq(body.enabled, body.preset, body.bands, body.preamp_auto, body.preamp_db,
+                                  body.save_preset, body.delete_preset)
     except (RuntimeError, ValueError) as e:
         return _audio_error(e)
 

@@ -55,6 +55,7 @@ DEFAULTS = {
     "radio": {"resume_on_boot": False, "autoplay_page": True},   # autoplay_page: Web Radyo sayfası açılınca son istasyonu çal
     # ses ayarları: ekolayzır + DAC Pro (PCM5242) donanım özellikleri
     "audio": {"eq_enabled": False, "eq_preset": "Düz", "eq_bands": [0.0] * 10,
+              "eq_preamp_auto": True, "eq_preamp_db": 0.0, "eq_user_presets": [],
               "dac_filter": "FIR interpolation with de-emphasis", "auto_mute": True, "analog_gain": 0,
               "dac_keepalive": False},    # DAC.ı uyanık tut (backend/dac_keeper.py): çalmaya başlarken "pat" olmasın
 }
