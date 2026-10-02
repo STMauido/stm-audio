@@ -355,6 +355,7 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  .vol .val { width: 58px; white-space: nowrap; }
   .gx-bands { padding-top: 6px; } .gx-band .gt { margin: 6px 0; }
   @media (max-width: 560px) { .px-tabs { grid-template-columns: repeat(5, 1fr); } .eqx-head .seg button { white-space: nowrap; font-size: 12px; padding: 6px 2px; } }
 </style>
@@ -685,6 +686,7 @@
 
   function refreshAll() {
     api('standby').then(function (s) { renderStandby(s.active); }).catch(function () {});
+    api('settings/volume').then(function (v) { S.volUnit = v.popup_unit; renderVol(); }).catch(function () {});
     api('update').then(function (u) { S.update = u; renderUpdate(); }).catch(function () {});
     loadStations();
     api('music').then(function (m) { S.music = m; renderNow(); loadQueue(); }).catch(function () {});
@@ -831,7 +833,8 @@
     $('vMute').innerHTML = S.vol.muted ? ICON.mute : ICON.vol;
     $('vMute').style.color = S.vol.muted ? 'var(--bad)' : '';
     if (!S.volTouch) $('vSlider').value = S.vol.volume;
-    $('vVal').textContent = S.vol.muted ? '—' : $('vSlider').value;
+    // cihaz ekranındaki birimle aynı (Ayarlar > Ses göstergesi): yüzde ya da dB (yüzde − 100: −100 … 0 dB)
+    $('vVal').textContent = S.vol.muted ? '—' : S.volUnit === 'db' ? (+$('vSlider').value - 100) + ' dB' : $('vSlider').value;
     var v = $('vSlider').value;
     $('vSlider').style.background = 'linear-gradient(90deg, var(--accent) ' + v + '%, var(--panel-2) ' + v + '%)';
   }
@@ -1292,6 +1295,7 @@
   function onLiveSettings(m) {
     if (!m || !m.section || !m.values) return;
     SET[m.section] = m.values;
+    if (m.section === 'volume') { S.volUnit = m.values.popup_unit; renderVol(); }
     if (curTab === 'settings' && SETPAGES[sseg] && !setBusy && SETPAGES[sseg].secs.indexOf(m.section) >= 0) SETPAGES[sseg].render();
   }
   // ortak dinleyiciler (genel ayar bölümleri)
