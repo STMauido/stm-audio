@@ -244,6 +244,19 @@
   input[type="range"] { height: 40px; }
   input[type="range"]::-webkit-slider-runnable-track { height: 6px; }
   input[type="range"]::-webkit-slider-thumb { width: 18px; height: 34px; border-radius: 7px; margin-top: -14px; }
+
+  /* ---------- dokunma hareketleri penceresi (Görselleştirici kartındaki dişli) ---------- */
+  .gear-btn { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-2);
+    display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+  .gear-btn:active { transform: scale(.92); }
+  .gesture-dlg { position: absolute; inset: 0; z-index: 50; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
+  .gesture-dlg.open { display: flex; }
+  .gd-card { width: 620px; padding: 28px 30px 24px; border-radius: 22px; background: #16161A; border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px; }
+  .gd-title { font: 600 24px 'Space Grotesk', sans-serif; }
+  .gd-note { font-size: 15px; color: var(--text-3); margin-bottom: 8px; }
+  .gd-card .bar-toggle-row { padding: 14px 0; border-top: 1px solid #1f1f24; margin: 0; }
+  .gd-close { margin-top: 14px; height: 58px; border-radius: 14px; border: none; background: var(--text); color: var(--bg); font: 600 19px 'IBM Plex Sans', sans-serif; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -268,7 +281,11 @@
 
     <!-- mode card -->
     <div class="card mode-card" id="modeCard">
-      <div class="card-title">Görselleştirici</div>
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">Görselleştirici
+        <button class="gear-btn" id="gestureBtn" aria-label="Dokunma hareketleri">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </div>
       <div class="card-note">Müzik çalarken ekranı canlı bir ses spektrumuna çevirir.</div>
 
       <div class="enable-row">
@@ -529,6 +546,22 @@
     </div>
     </div>
 
+  </div>
+</div>
+
+<div class="gesture-dlg" id="gestureDlg">
+  <div class="gd-card">
+    <div class="gd-title">Dokunma Hareketleri</div>
+    <div class="gd-note">Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.</div>
+    <div class="bar-toggle-row">
+      <div class="bar-toggle-text"><span class="tt-name">Kaydırarak tema değiştir</span><span class="tt-sub">Sağa / sola kaydırınca sonraki / önceki tema</span></div>
+      <label class="switch"><input type="checkbox" id="swipeChange" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+    <div class="bar-toggle-row">
+      <div class="bar-toggle-text"><span class="tt-name">Basılı tutunca tema seçici</span><span class="tt-sub">Önizlemelerle tema seçme şeridi açılır</span></div>
+      <label class="switch"><input type="checkbox" id="holdPicker" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+    <button class="gd-close" id="gestureClose">Tamam</button>
   </div>
 </div>
 

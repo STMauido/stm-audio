@@ -499,7 +499,7 @@
   overlay.addEventListener('pointerdown', function (e) {
     sx = e.clientX; sy = e.clientY; held = false;
     clearTimeout(holdT);
-    holdT = setTimeout(function () { held = true; openPicker(); }, 600);
+    if (cfg.hold_picker !== false) holdT = setTimeout(function () { held = true; openPicker(); }, 600);   // ayar: basılı tut -> seçici
   });
   overlay.addEventListener('pointermove', function (e) {
     if (sx !== null && (Math.abs(e.clientX - sx) > 15 || Math.abs(e.clientY - sy) > 15)) clearTimeout(holdT);
@@ -510,7 +510,7 @@
     if (sx === null || held || picking) { sx = null; return; }  // basılı tutma bitti: seçici açık kalır
     var dx = e.clientX - sx, dy = e.clientY - sy;
     sx = null;
-    if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (cfg.swipe_change !== false && Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {   // ayar: kaydır -> tema
       var i = ORDER.indexOf(cfg.mode);
       setMode(ORDER[(i + (dx < 0 ? 1 : -1) + ORDER.length) % ORDER.length]);
       return;

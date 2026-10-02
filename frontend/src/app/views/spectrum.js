@@ -44,6 +44,8 @@
       if (cfg[k] != null) { $(id + 'Range').value = cfg[k]; $(id + 'Val').textContent = (+cfg[k]).toFixed(k === 'fire_height' ? 2 : 1); }
     });
     $('fireSparksSwitch').checked = cfg.fire_sparks !== false;
+    $('swipeChange').checked = cfg.swipe_change !== false;
+    $('holdPicker').checked = cfg.hold_picker !== false;
     Object.keys(ranges).forEach(k => {
       if (cfg[k] == null) return;
       $(ranges[k][0]).value = cfg[k];
@@ -81,6 +83,13 @@
     $(id + 'Range').addEventListener('change', e => save({ [k]: +e.target.value }));
   });
   $('fireSparksSwitch').addEventListener('change', e => save({ fire_sparks: e.target.checked }));
+  // dokunma hareketleri penceresi
+  const gestureDlg = $('gestureDlg');
+  $('gestureBtn').addEventListener('click', () => gestureDlg.classList.add('open'));
+  $('gestureClose').addEventListener('click', () => gestureDlg.classList.remove('open'));
+  gestureDlg.addEventListener('click', e => { if (e.target === gestureDlg) gestureDlg.classList.remove('open'); });
+  $('swipeChange').addEventListener('change', e => save({ swipe_change: e.target.checked }));
+  $('holdPicker').addEventListener('change', e => save({ hold_picker: e.target.checked }));
 
   fetch('/api/settings/spectrum').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
   Live.on('settings', s => { if (s.section === 'spectrum') { cfg = s.values; render(); } });
