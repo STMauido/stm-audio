@@ -355,6 +355,54 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  /* ================= ana sayfa (Çalıyor) v3: küçük kapak, kapağın renginde arka plan, altında kısayollar ================= */
+  #tab-now .now { position: relative; overflow: hidden; display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 14px; row-gap: 0; align-items: center;
+    text-align: left; padding: 14px 14px 12px; border-radius: 18px; isolation: isolate; }
+  #tab-now .now::before { content: ""; position: absolute; inset: -40px; z-index: -2; background: var(--art, none) center/cover no-repeat; filter: blur(38px) saturate(1.5); opacity: .5; }
+  #tab-now .now::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(23,23,27,.5), rgba(23,23,27,.9) 62%); }
+  #tab-now .now > * { grid-column: 1 / -1; min-width: 0; }
+  #tab-now .now .art { grid-column: 1; grid-row: 1 / span 4; width: 88px; min-width: 0; border-radius: 14px; font-size: 30px; box-shadow: 0 10px 24px rgba(0,0,0,.45); align-self: center; }
+  #tab-now .now .src, #tab-now .now .title, #tab-now .now .sub, #tab-now .now .fmt { grid-column: 2; margin-top: 0; }
+  #tab-now .now .src { font-size: 11px; letter-spacing: 1.2px; align-self: end; }
+  #tab-now .now .title { font-size: 17px; margin-top: 2px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.22; }
+  #tab-now .now .sub { font-size: 13.5px; margin-top: 2px; }
+  #tab-now .now .fmt { font-size: 11.5px; margin-top: 2px; min-height: 0; align-self: start; }
+  #tab-now .now .prog { margin-top: 14px; } #tab-now .now .prog .bar { height: 4px; background: rgba(255,255,255,.14); }
+  #tab-now .now .transport { justify-content: center; gap: 16px; margin-top: 12px; }
+  #tab-now .now .transport .big { width: 58px; height: 58px; box-shadow: 0 8px 22px rgba(242,166,90,.3); }
+  #tab-now .now .vol { margin-top: 12px; padding: 4px 6px 4px 2px; border-radius: 12px; background: rgba(0,0,0,.22); }
+  #tab-now .now input[type=range] { background: rgba(255,255,255,.14); height: 4px; }
+  .home-side { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  #tab-now .sources { margin-top: 0; grid-template-columns: repeat(3, 1fr); }
+  #tab-now .source { flex-direction: row; justify-content: center; gap: 7px; padding: 9px 6px; font-size: 13px; }
+  #tab-now .source svg { width: 18px; height: 18px; }
+  .hsec-t { display: flex; align-items: center; justify-content: space-between; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--text-3); margin: 0 2px 7px; }
+  .hlink { border: 0; background: transparent; color: var(--accent); font-size: 12.5px; padding: 2px 4px; text-transform: none; letter-spacing: 0; }
+  .favs { display: flex; gap: 10px; overflow-x: auto; margin: 0 -12px; padding: 2px 12px 4px; scrollbar-width: none; }
+  .favs::-webkit-scrollbar { display: none; }
+  .fav { flex: none; width: 66px; border: 0; background: transparent; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-2); }
+  .fav i { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 16px; background: var(--panel-2) center/contain no-repeat; border: 2px solid transparent; font-style: normal; font-weight: 800; color: #fff; font-size: 17px; }
+  .fav i.img { background-color: #fff; }
+  .fav.on i { border-color: var(--accent); } .fav.on { color: var(--accent); }
+  .fav span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .qbtn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-align: left; }
+  .qbtn svg { color: var(--accent); flex: none; } .qbtn b { display: block; font-weight: 600; font-size: 13.5px; } .qbtn small { display: block; color: var(--text-3); font-size: 12px; }
+  .qbtn.on { border-color: rgba(242,166,90,.5); }
+  @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
+    #tab-now { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+    #tab-now.hidden { display: none; }
+    #tab-now .now { grid-template-columns: 112px minmax(0, 1fr); padding: 16px; }
+    #tab-now .now .art { width: 112px; grid-column: 1; grid-row: 1 / span 4; }
+    .home-side { margin-top: 0; }
+    .favs { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; row-gap: 10px; }
+  }
+  @media (orientation: landscape) and (max-height: 430px) {
+    #tab-now .now { padding: 10px 12px; grid-template-columns: 76px minmax(0, 1fr); } #tab-now .now .art { width: 76px; }
+    #tab-now .now .transport { margin-top: 8px; } #tab-now .now .vol { margin-top: 8px; } #tab-now .now .prog { margin-top: 8px; }
+    #tab-now .now .transport .big { width: 50px; height: 50px; }
+    .home-side { gap: 8px; } .fav { width: 56px; } .fav i { width: 50px; height: 50px; border-radius: 13px; }
+  }
   /* ---- dizilim seçimi: liste | ızgara (cihaz ekranındaki gibi; seçim bu tarayıcıda saklanır) ---- */
   .lay { display: inline-flex; padding: 2px; gap: 2px; border-radius: 10px; border: 1px solid var(--border); flex: none; }
   .lay button { width: 36px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -429,10 +477,17 @@
         <span class="val" id="vVal">0</span>
       </div>
     </div>
+    <div class="home-side">
     <div class="sources">
       <button class="source" data-src="radio"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M8.5 7.5a5 5 0 0 0 0 7M15.5 7.5a5 5 0 0 1 0 7M5.6 4.6a9 9 0 0 0 0 12.8M18.4 4.6a9 9 0 0 1 0 12.8M12 13v8"/></svg>Web Radyo</button>
       <button class="source" data-src="music"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Müzik</button>
       <button class="source" data-src="bt"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>Bluetooth</button>
+    </div>
+    <div class="hsec" id="hFavSec"><div class="hsec-t"><span>Favori radyolar</span><button class="hlink" data-goto="radio">Tümü</button></div><div class="favs" id="hFavs"></div></div>
+    <div class="quick">
+      <button class="qbtn" id="qSleep"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span><b>Uyku</b><small id="qSleepV">Kapalı</small></span></button>
+      <button class="qbtn" id="qEq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v10M19 18v2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/></svg><span><b>Ekolayzır</b><small id="qEqV">—</small></span></button>
+    </div>
     </div>
   </section>
 
@@ -690,7 +745,7 @@
       else if (m.type === 'stations') { if (!dragging) loadStations(); }
       else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) I18N.set(s.values.language); onLiveSettings(s); }
       else if (m.type === 'audio') { onLiveAudio(s); }
-      else if (m.type === 'sleep') { SETX.sleep = s; if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
+      else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
       else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
     };
@@ -701,6 +756,7 @@
 
   function refreshAll() {
     api('standby').then(function (s) { renderStandby(s.active); }).catch(function () {});
+    loadHome();
     api('settings/volume').then(function (v) { S.volUnit = v.popup_unit; renderVol(); }).catch(function () {});
     api('update').then(function (u) { S.update = u; renderUpdate(); }).catch(function () {});
     loadStations();
@@ -877,6 +933,7 @@
   var CHEV = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   function renderStations() {
     // Radyo sekmesi: dinleme listesi (dokun = çal, yıldız = favori)
+    renderHomeFavs();
     var list = $('rList'), items = visibleStations();
     var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
     if (!items.length) {
@@ -902,6 +959,7 @@
     Array.prototype.forEach.call(el.querySelectorAll('.row'), function (row, i) { setLogo(row.querySelector('.logo'), all[i].logo, all[i].name, all[i].id); });
   }
   function renderRadioPlaying() {
+    renderHomeFavs();
     var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
     document.querySelectorAll('#rList .row').forEach(function (r) { r.classList.toggle('playing', r.dataset.id === cur); });
   }
@@ -1479,7 +1537,7 @@
     if (audT) return;
     audT = setTimeout(function () { audT = null; var p = audPending; audPending = null; api('audio/' + p[0], { method: 'PUT', body: p[1] }).catch(fail); if (audPending) audThrottle(audPending[0], audPending[1]); }, 120);
   }
-  function onLiveAudio(st) { if (!st) return; if (setBusy || audT) return; SETX.audio = st; if (curTab === 'settings' && sseg === 'audio') renderAudio(); renderEqx(); }
+  function onLiveAudio(st) { if (!st) return; if (setBusy || audT) return; SETX.audio = st; renderQuick(); if (curTab === 'settings' && sseg === 'audio') renderAudio(); renderEqx(); }
   (function () {
     var root = $('setAudio');
     root.addEventListener('input', function (e) {
@@ -1531,7 +1589,7 @@
     eqx.tab = tab === 'p' && SETX.audio.peq && SETX.audio.peq.available ? 'p' : 'g';
     eqx.open = true; $('eqx').classList.add('open'); renderEqx();
   }
-  function eqxClose() { eqx.open = false; $('eqx').classList.remove('open'); setBusy = false; api('audio').then(function (st) { SETX.audio = st; renderAudio(); }).catch(function () {}); }
+  function eqxClose() { eqx.open = false; $('eqx').classList.remove('open'); setBusy = false; api('audio').then(function (st) { SETX.audio = st; renderAudio(); renderQuick(); }).catch(function () {}); }
   function gxY(db, H) { return (1 - (Math.max(-13, Math.min(13, db)) + 13) / 26) * H; }
   function gxCurve() {
     var box = $('gxCurve'); if (!box) return;
@@ -1740,6 +1798,42 @@
       toast(row.querySelector('.name').firstChild.textContent + ' kaldırıldı'); loadDevices();
     }).catch(fail);
   });
+
+  // ------------------------------------------------------------ ana sayfa: kapak rengi, favori radyolar, kısayollar
+  (function () {
+    var card = document.querySelector('#tab-now .now'), art = $('nArt');
+    function syncBg() { card.style.setProperty('--art', art.style.backgroundImage || 'none'); }
+    new MutationObserver(syncBg).observe(art, { attributes: true, attributeFilter: ['style'] });
+    syncBg();
+  })();
+  function renderHomeFavs() {
+    var favs = (S.stations || []).filter(function (x) { return x.favorite; });
+    var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
+    $('hFavSec').classList.toggle('hidden', !favs.length);
+    $('hFavs').innerHTML = favs.map(function (x) {
+      return '<button class="fav' + (x.id === cur ? ' on' : '') + '" data-id="' + esc(x.id) + '"><i class="' + (x.logo ? 'img' : '') + '" style="' +
+        (x.logo ? "background-image:url('" + esc(x.logo) + "')" : 'background-color:' + colorFor(x.id)) + '">' + (x.logo ? '' : esc(initials(x.name))) + '</i><span class="no-i18n">' + esc(x.name) + '</span></button>';
+    }).join('');
+  }
+  $('hFavs').addEventListener('click', function (e) {
+    var b = e.target.closest('.fav'); if (!b) return;
+    api('radio/play', { body: { id: b.dataset.id } }).catch(fail);
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.goto); }); });
+  function renderQuick() {
+    var sl = SETX.sleep || {}, mins = sl.remaining_s ? Math.ceil(sl.remaining_s / 60) : 0, A = SETX.audio;
+    $('qSleepV').textContent = mins ? T('{n} dk kaldı', { n: mins }) : T('Kapalı');
+    $('qSleep').classList.toggle('on', !!mins);
+    var on = A && (A.eq.enabled || (A.peq && A.peq.enabled));
+    $('qEqV').textContent = !A ? '—' : !on ? T('Kapalı') : A.eq.enabled ? (EQ_PRESETS[A.eq.preset] || A.eq.preset === 'Özel' ? T(A.eq.preset) : A.eq.preset) : T('Parametrik EQ');
+    $('qEq').classList.toggle('on', !!on);
+  }
+  $('qSleep').addEventListener('click', function () { api('sleep/cycle', { body: {} }).then(function (s) { SETX.sleep = s; renderQuick(); toast(s.minutes ? T('Uyku zamanlayıcı: {n} dk', { n: s.minutes }) : T('Uyku zamanlayıcı kapalı')); }).catch(fail); });
+  $('qEq').addEventListener('click', function () { api('audio').then(function (st) { SETX.audio = st; eqxOpen(st.eq.enabled || !(st.peq && st.peq.enabled) ? 'g' : 'p'); }).catch(fail); });
+  function loadHome() {
+    api('sleep').then(function (v) { SETX.sleep = v; renderQuick(); }).catch(function () {});
+    api('audio').then(function (v) { SETX.audio = v; renderQuick(); }).catch(function () {});
+  }
 
   // ------------------------------------------------------------ dizilim: liste | ızgara
   document.querySelectorAll('.lay').forEach(function (seg) {
