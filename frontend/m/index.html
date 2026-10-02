@@ -355,6 +355,20 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  /* ana sayfa: Uyku / Ekolayzır ve favoriler ekranın altına yaslı (favoriler alt sekmelerin hemen üstünde) */
+  #tab-now { display: flex; flex-direction: column; min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--tab-h) - 64px); }
+  #tab-now.hidden { display: none; }
+  .home-side { flex: 1; }
+  .home-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+  .fav-empty { font-size: 12.5px; color: var(--text-3); padding: 6px 2px 10px; }
+  .list.grid .row .star { position: absolute; }
+  @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
+    #tab-now { display: grid; min-height: 0; } .home-bottom { margin-top: 0; padding-top: 0; }
+    body.on-now .app { padding-bottom: 4px; }
+  }
+  @media (orientation: landscape) and (max-height: 430px) {
+    #tab-now .home-bottom { gap: 6px; } #tab-now .hsec-t { margin-bottom: 4px; } #tab-now .favs { row-gap: 6px; }
+  }
   /* 100vh, telefon tarayıcısında adres çubuğunun arkasındaki alanı da sayar: içerik sığsa bile sayfa kayıyordu */
   body { min-height: 100dvh; }
   @media (orientation: landscape) and (max-height: 430px) { body.on-now .app { padding-bottom: 4px; } .home-side { gap: 6px; } }
@@ -487,10 +501,12 @@
       <button class="source" data-src="music"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Müzik</button>
       <button class="source" data-src="bt"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>Bluetooth</button>
     </div>
-    <div class="hsec" id="hFavSec"><div class="hsec-t"><span>Favori radyolar</span><button class="hlink" data-goto="radio">Tümü</button></div><div class="favs" id="hFavs"></div></div>
+    <div class="home-bottom">
     <div class="quick">
       <button class="qbtn" id="qSleep"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span><b>Uyku</b><small id="qSleepV">Kapalı</small></span></button>
       <button class="qbtn" id="qEq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v10M19 18v2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/></svg><span><b>Ekolayzır</b><small id="qEqV">—</small></span></button>
+    </div>
+    <div class="hsec" id="hFavSec"><div class="hsec-t"><span id="hFavT">Favori radyolar</span><button class="hlink" id="hFavAll">Tümü</button></div><div class="favs" id="hFavs"></div></div>
     </div>
     </div>
   </section>
@@ -557,7 +573,7 @@
   <section id="tab-music" class="hidden">
     <h2>Müzik Çalar</h2>
     <div class="seg"><button class="on" data-mseg="queue">Çalma listesi</button><button data-mseg="folders">Klasörler</button></div>
-    <div id="mQueueWrap"><div class="toolbar"><div class="muted" id="mFolderName" style="flex:1;min-width:0;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="lay" data-for="mQueue"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div></div><div class="list" id="mQueue"></div></div>
+    <div id="mQueueWrap"><div class="toolbar"><div class="chips" id="mFilter"><button class="chip on" data-mf="all">Tümü</button><button class="chip" data-mf="fav">Favoriler</button></div><span style="flex:1"></span></div><div class="toolbar"><div class="muted" id="mFolderName" style="flex:1;min-width:0;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="lay" data-for="mQueue"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div></div><div class="list" id="mQueue"></div></div>
     <div id="mFolders" class="hidden"></div>
   </section>
 
@@ -749,6 +765,7 @@
       else if (m.type === 'stations') { if (!dragging) loadStations(); }
       else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) I18N.set(s.values.language); onLiveSettings(s); }
       else if (m.type === 'audio') { onLiveAudio(s); }
+      else if (m.type === 'music_favorites') { if (s) { S.queue.forEach(function (q) { if (q.file === s.file) q.favorite = s.favorite; }); if (S.music && S.music.song && S.music.song.file === s.file) S.music.favorite = s.favorite; renderQueue(); renderNow(); } }
       else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
       else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
@@ -817,6 +834,7 @@
   // ------------------------------------------------------------ Çalıyor
   var artUrl = null;
   function renderNow() {
+    renderHomeFavs();
     var n = nowInfo(), src = source(), playing = isPlaying();
     $('nSrc').textContent = n.src; $('nTitle').textContent = n.title; $('nSub').textContent = n.sub || ''; $('nFmt').textContent = n.fmt || '';
     var art = $('nArt'), url = n.art || n.logo || null;
@@ -963,7 +981,6 @@
     Array.prototype.forEach.call(el.querySelectorAll('.row'), function (row, i) { setLogo(row.querySelector('.logo'), all[i].logo, all[i].name, all[i].id); });
   }
   function renderRadioPlaying() {
-    renderHomeFavs();
     var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
     document.querySelectorAll('#rList .row').forEach(function (r) { r.classList.toggle('playing', r.dataset.id === cur); });
   }
@@ -1159,12 +1176,16 @@
   function renderQueue() {
     var m = S.music;
     $('mFolderName').textContent = m && m.folder_name ? m.folder_name + ' · ' + S.queue.length + ' şarkı' : '';
+    renderHomeFavs();
     if (!S.queue.length) { $('mQueue').innerHTML = '<div class="empty">Çalma listesi boş. <b>Klasörler</b>den bir klasör seç.</div>'; return; }
-    $('mQueue').innerHTML = S.queue.map(function (s) {
+    var items = mFilter === 'fav' ? S.queue.filter(function (x) { return x.favorite; }) : S.queue;
+    if (!items.length) { $('mQueue').innerHTML = '<div class="empty">' + esc(T('Henüz favori yok. Şarkının yanındaki yıldıza dokun.')) + '</div>'; return; }
+    $('mQueue').innerHTML = items.map(function (s) {
       // kapak: küçük resim (cihaz ekranındaki listeyle aynı kaynak); yoksa STM.audio logosu. Görünür olunca yüklenir.
       return '<div class="row" data-pos="' + s.pos + '"><img class="logo qc" loading="lazy" alt="" src="/api/music/thumb?file=' + encodeURIComponent(s.file) +
         '" onerror="this.onerror=null;this.src=\'/icons/brand/stm-audio-cover.svg\'"><div class="info"><div class="name">' + esc(s.title || s.file) + '</div>' +
-        '<div class="meta">' + esc([s.artist, fmtTime(s.duration)].filter(Boolean).join(' · ')) + '</div></div></div>';
+        '<div class="meta">' + esc([s.artist, fmtTime(s.duration)].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<button class="icon-btn star' + (s.favorite ? ' on' : '') + '" data-fav="1" aria-label="Favori">' + (s.favorite ? ICON.starOn : ICON.star) + '</button></div>';
     }).join('');
     renderQueuePlaying();
   }
@@ -1172,8 +1193,26 @@
     var m = S.music, pos = m && m.active && m.song ? m.song.pos : -1;
     document.querySelectorAll('#mQueue .row').forEach(function (r) { r.classList.toggle('playing', +r.dataset.pos === pos); });
   }
+  var mFilter = 'all';
+  $('mFilter').addEventListener('click', function (e) {
+    var c = e.target.closest('.chip'); if (!c) return;
+    mFilter = c.dataset.mf;
+    [].forEach.call($('mFilter').children, function (x) { x.classList.toggle('on', x === c); });
+    renderQueue();
+  });
+  function setSongFav(file, on) {
+    S.queue.forEach(function (q) { if (q.file === file) q.favorite = on; });
+    if (S.music && S.music.song && S.music.song.file === file) S.music.favorite = on;
+    renderQueue(); renderNow();
+    api('music/favorite', { method: 'PUT', body: { file: file, on: on } }).then(function () { toast(on ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı'); }).catch(fail);
+  }
   $('mQueue').addEventListener('click', function (e) {
     var row = e.target.closest('.row'); if (!row) return;
+    if (e.target.closest('[data-fav]')) {
+      var it = S.queue.filter(function (q) { return q.pos === +row.dataset.pos; })[0];
+      if (it) setSongFav(it.file, !it.favorite);
+      return;
+    }
     api('music/play', { body: { pos: +row.dataset.pos } }).catch(fail);
   });
   function loadFolders() {
@@ -1810,19 +1849,38 @@
     new MutationObserver(syncBg).observe(art, { attributes: true, attributeFilter: ['style'] });
     syncBg();
   })();
+  var homeFavSig = '';
   function renderHomeFavs() {
-    var favs = (S.stations || []).filter(function (x) { return x.favorite; });
-    var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
-    $('hFavSec').classList.toggle('hidden', !favs.length);
-    $('hFavs').innerHTML = favs.map(function (x) {
-      return '<button class="fav' + (x.id === cur ? ' on' : '') + '" data-id="' + esc(x.id) + '"><i class="' + (x.logo ? 'img' : '') + '" style="' +
-        (x.logo ? "background-image:url('" + esc(x.logo) + "')" : 'background-color:' + colorFor(x.id)) + '">' + (x.logo ? '' : esc(initials(x.name))) + '</i><span class="no-i18n">' + esc(x.name) + '</span></button>';
-    }).join('');
+    var music = source() === 'music', h, title;
+    if (music) {                                   // müzik çalarken: çalma listesindeki favori şarkılar
+      var mpos = S.music && S.music.song ? S.music.song.pos : -1;
+      title = 'Favori şarkılar';
+      h = (S.queue || []).filter(function (x) { return x.favorite; }).map(function (x) {
+        return '<button class="fav' + (x.pos === mpos ? ' on' : '') + '" data-pos="' + x.pos + '"><i class="img" style="background-image:url(\'/api/music/thumb?file=' + encodeURIComponent(x.file).replace(/'/g, '%27') +
+          '\'), url(/icons/brand/stm-audio-cover.svg)"></i><span class="no-i18n">' + esc(x.title || x.file) + '</span></button>';
+      }).join('');
+      if (!h) h = '<div class="fav-empty">' + esc(T('Henüz favori şarkı yok. Müzik listesinde yıldıza dokun.')) + '</div>';
+    } else {
+      var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
+      title = 'Favori radyolar';
+      h = (S.stations || []).filter(function (x) { return x.favorite; }).map(function (x) {
+        return '<button class="fav' + (x.id === cur ? ' on' : '') + '" data-id="' + esc(x.id) + '"><i class="' + (x.logo ? 'img' : '') + '" style="' +
+          (x.logo ? "background-image:url('" + esc(x.logo) + "')" : 'background-color:' + colorFor(x.id)) + '">' + (x.logo ? '' : esc(initials(x.name))) + '</i><span class="no-i18n">' + esc(x.name) + '</span></button>';
+      }).join('');
+    }
+    $('hFavSec').classList.toggle('hidden', !h);
+    $('hFavSec').dataset.kind = music ? 'music' : 'radio';
+    if (h === homeFavSig) return;                  // değişmediyse yeniden çizme (resimler titremesin)
+    homeFavSig = h;
+    if ($('hFavT').dataset.k !== title) { $('hFavT').dataset.k = title; $('hFavT').textContent = title; }
+    $('hFavs').innerHTML = h;
   }
   $('hFavs').addEventListener('click', function (e) {
     var b = e.target.closest('.fav'); if (!b) return;
-    api('radio/play', { body: { id: b.dataset.id } }).catch(fail);
+    if (b.dataset.pos != null) api('music/play', { body: { pos: +b.dataset.pos } }).catch(fail);
+    else api('radio/play', { body: { id: b.dataset.id } }).catch(fail);
   });
+  $('hFavAll').addEventListener('click', function () { showTab($('hFavSec').dataset.kind === 'music' ? 'music' : 'radio'); });
   document.querySelectorAll('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.goto); }); });
   function renderQuick() {
     var sl = SETX.sleep || {}, mins = sl.remaining_s ? Math.ceil(sl.remaining_s / 60) : 0, A = SETX.audio;
