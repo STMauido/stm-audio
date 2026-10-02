@@ -355,6 +355,19 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  /* ---- dizilim seçimi: liste | ızgara (cihaz ekranındaki gibi; seçim bu tarayıcıda saklanır) ---- */
+  .lay { display: inline-flex; padding: 2px; gap: 2px; border-radius: 10px; border: 1px solid var(--border); flex: none; }
+  .lay button { width: 36px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); display: flex; align-items: center; justify-content: center; padding: 0; }
+  .lay button.on { background: var(--text); color: var(--bg); }
+  .list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .list.grid .row { position: relative; flex-direction: column; align-items: stretch; gap: 6px; padding: 7px; min-width: 0; }
+  .list.grid .row .logo { width: 100%; height: auto; aspect-ratio: 1; border-radius: 9px; font-size: 26px; }
+  .list.grid .row .info { width: 100%; text-align: center; }
+  .list.grid .row .name { font-size: 13px; } .list.grid .row .meta { font-size: 11.5px; }
+  .list.grid .row .star { position: absolute; top: 9px; right: 9px; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; }
+  .list.grid .row .star.on { color: var(--fav); } .list.grid .row .star svg { width: 17px; height: 17px; }
+  .list.grid .empty { grid-column: 1 / -1; }
+  @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) { .list.grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); } }
   img.qc { object-fit: cover; background: #030616; display: block; padding: 0; }
   .vol .val { width: 58px; white-space: nowrap; }
   .gx-bands { padding-top: 6px; } .gx-band .gt { margin: 6px 0; }
@@ -434,6 +447,7 @@
         <button class="chip on" data-filter="all">Tümü</button>
         <button class="chip" data-filter="fav">Favoriler</button>
       </div>
+      <div class="lay" data-for="rList"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div>
     </div>
     <div class="list" id="rList"></div>
     <p class="hint" style="text-align:center;margin:18px 0 0">İstasyon eklemek, logo ve ad değiştirmek için <b>Ayarlar › İstasyonlar</b> bölümüne git.</p>
@@ -484,7 +498,7 @@
   <section id="tab-music" class="hidden">
     <h2>Müzik Çalar</h2>
     <div class="seg"><button class="on" data-mseg="queue">Çalma listesi</button><button data-mseg="folders">Klasörler</button></div>
-    <div id="mQueueWrap"><div class="muted" id="mFolderName" style="margin:0 4px 10px"></div><div class="list" id="mQueue"></div></div>
+    <div id="mQueueWrap"><div class="toolbar"><div class="muted" id="mFolderName" style="flex:1;min-width:0;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="lay" data-for="mQueue"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div></div><div class="list" id="mQueue"></div></div>
     <div id="mFolders" class="hidden"></div>
   </section>
 
@@ -1725,6 +1739,22 @@
       if (me) { showPair(); pairStep(1); return; }      // kendini çıkardı: eşleştirme ekranına dön
       toast(row.querySelector('.name').firstChild.textContent + ' kaldırıldı'); loadDevices();
     }).catch(fail);
+  });
+
+  // ------------------------------------------------------------ dizilim: liste | ızgara
+  document.querySelectorAll('.lay').forEach(function (seg) {
+    var key = 'mh_lay_' + seg.dataset.for, list = $(seg.dataset.for);
+    function apply(v) {
+      list.classList.toggle('grid', v === 'grid');
+      seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.lay === v); });
+    }
+    var cur = 'list'; try { cur = localStorage.getItem(key) || 'list'; } catch (e) {}
+    apply(cur);
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      try { localStorage.setItem(key, b.dataset.lay); } catch (err) {}
+      apply(b.dataset.lay);
+    });
   });
 
   // ------------------------------------------------------------ sekmeler
