@@ -432,6 +432,8 @@
   '{n} öğe': '{n} items',
   'Boş': 'Empty',
   'Seçilen klasör bulunamadı': 'Selected folder not found',
+  'Tema Ayarları': 'Theme Settings',
+  'Seçili temanın ayrıca bir ayarı yok. Çubuk, Alev ve Buz temalarının ayarları burada görünür.': 'The selected theme has no extra settings. Settings for the Bar, Fire and Ice themes appear here.',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

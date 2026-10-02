@@ -40,6 +40,7 @@
     if (cfg.ice_sens != null) { $('iceSensRange').value = cfg.ice_sens; $('iceSensVal').textContent = (+cfg.ice_sens).toFixed(1); }
     $('iceAutoSwitch').checked = !!cfg.ice_auto;
     fireCard.style.display = cfg.mode === 'fire' ? '' : 'none';
+    $('noneCard').style.display = cfg.mode === 'bar' || cfg.mode === 'fire' || isIce ? 'none' : '';
     [['fire_sens', 'fireSens'], ['fire_speed', 'fireSpeed'], ['fire_height', 'fireHeight']].forEach(([k, id]) => {
       if (cfg[k] != null) { $(id + 'Range').value = cfg[k]; $(id + 'Val').textContent = (+cfg[k]).toFixed(k === 'fire_height' ? 2 : 1); }
     });
@@ -93,6 +94,21 @@
 
   fetch('/api/settings/spectrum').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
   Live.on('settings', s => { if (s.section === 'spectrum') { cfg = s.values; render(); } });
+
+  // ------------------------------------------------------------ sayfalar: 1) temalar  2) zamanlama + tema ayarları
+  const pages = Array.from($('pager').querySelectorAll('.page'));
+  const pageDots = Array.from(__VIEW.querySelectorAll('.page-dot'));
+  let curPage = 0;
+  function goToPage(n) {
+    curPage = Math.max(0, Math.min(pages.length - 1, n));
+    pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - curPage) * 100) + '%)'; });
+    pageDots.forEach((d, i) => d.classList.toggle('active', i === curPage));
+  }
+  pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
+  PageSwipe(__VIEW, { next: () => goToPage(curPage + 1), prev: () => goToPage(curPage - 1),
+                     enabled: () => !gestureDlg.classList.contains('open') });
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })      // her girişte temalar sayfası
+    .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));
