@@ -54,7 +54,9 @@
   var sx = null, sy = null, t0 = 0, drag = null;       // drag: { page, dx }
   function start(x, y) {
     sx = null;
-    if (!home.classList.contains('active') || !target() || drag) return;
+    // önceki kaydırma yarıda kaldıysa (bitiş sinyali kaçtı: ör. tam o sırada spektrum açıldı) ekranı toparla
+    if (drag) { finish(false); return; }
+    if (!home.classList.contains('active') || !target()) return;
     if (x < window.innerWidth - EDGE_W) return;
     sx = x; sy = y; t0 = Date.now();
     edge.classList.add('touch');
@@ -82,10 +84,17 @@
     }
     drag.dx = dx;
     place(dx, false);
+    // güvenlik: kaydırma sırasında 1,5 sn hareket / bırakma gelmezse kaydırmayı iptal et (ekran yarım kalmasın)
+    clearTimeout(drag.guard);
+    drag.guard = setTimeout(function () { if (drag && !drag.done) { sx = null; edge.classList.remove('touch'); finish(false); } }, 1500);
   }
   function clear(el) { ['display', 'opacity', 'zIndex', 'pointerEvents', 'transform', 'transition'].forEach(function (k) { el.style[k] = ''; }); }
   function finish(open) {
-    var d = drag, id = d.page.id.replace('view-', '');
+    var d = drag;
+    if (!d || d.done) return;
+    d.done = true;
+    clearTimeout(d.guard);
+    var id = d.page.id.replace('view-', '');
     place(open ? -W() : 0, true);
     setTimeout(function () {
       if (open) {
@@ -113,4 +122,9 @@
   document.addEventListener('mousedown', function (e) { start(e.clientX, e.clientY); }, true);
   document.addEventListener('mousemove', function (e) { if (e.buttons) move(e.clientX, e.clientY); }, true);
   document.addEventListener('mouseup', function (e) { end(e.clientX, e.clientY); }, true);
+  // spektrum (app/viz.js) kaydırma sürerken kendiliğinden açılmasın; açılırsa kaydırma iptal edilir
+  window.MediaEdge = {
+    busy: function () { return !!drag || sx !== null; },
+    cancel: function () { sx = null; edge.classList.remove('touch'); if (drag) finish(false); },
+  };
 })();

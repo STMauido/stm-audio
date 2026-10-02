@@ -382,8 +382,16 @@
   }
   function playing() { return nowPlaying() !== null; }
 
+  var touching = 0;                     // ekranda parmak var mı (kendiliğinden açılma beklesin)
+  document.addEventListener('touchstart', function (e) { touching = e.touches.length; }, { capture: true, passive: true });
+  document.addEventListener('touchend', function (e) { touching = e.touches.length; }, { capture: true, passive: true });
+  document.addEventListener('touchcancel', function () { touching = 0; }, { capture: true, passive: true });
   function show(reason) {
     if (open || !playing()) return false;
+    // kendiliğinden açılış (boşta / çalma başladı): parmak ekrandayken ya da sağ kenar kaydırması sürerken açılmasın
+    var auto = reason === 'idle' || reason === 'always';
+    if (auto && (touching || (window.MediaEdge && MediaEdge.busy()))) return false;
+    if (window.MediaEdge) MediaEdge.cancel();
     if (media.app && media.app.active) return false;                   // YouTube açık
     loadMeters().catch(function () {}).then(function () {
       if (open) return;
