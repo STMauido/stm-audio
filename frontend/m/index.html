@@ -355,6 +355,7 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  img.qc { object-fit: cover; background: #030616; display: block; padding: 0; }
   .vol .val { width: 58px; white-space: nowrap; }
   .gx-bands { padding-top: 6px; } .gx-band .gt { margin: 6px 0; }
   @media (max-width: 560px) { .px-tabs { grid-template-columns: repeat(5, 1fr); } .eqx-head .seg button { white-space: nowrap; font-size: 12px; padding: 6px 2px; } }
@@ -1084,7 +1085,9 @@
     $('mFolderName').textContent = m && m.folder_name ? m.folder_name + ' · ' + S.queue.length + ' şarkı' : '';
     if (!S.queue.length) { $('mQueue').innerHTML = '<div class="empty">Çalma listesi boş. <b>Klasörler</b>den bir klasör seç.</div>'; return; }
     $('mQueue').innerHTML = S.queue.map(function (s) {
-      return '<div class="row" data-pos="' + s.pos + '"><div class="info"><div class="name">' + esc(s.title || s.file) + '</div>' +
+      // kapak: küçük resim (cihaz ekranındaki listeyle aynı kaynak); yoksa STM.audio logosu. Görünür olunca yüklenir.
+      return '<div class="row" data-pos="' + s.pos + '"><img class="logo qc" loading="lazy" alt="" src="/api/music/thumb?file=' + encodeURIComponent(s.file) +
+        '" onerror="this.onerror=null;this.src=\'/icons/brand/stm-audio-cover.svg\'"><div class="info"><div class="name">' + esc(s.title || s.file) + '</div>' +
         '<div class="meta">' + esc([s.artist, fmtTime(s.duration)].filter(Boolean).join(' · ')) + '</div></div></div>';
     }).join('');
     renderQueuePlaying();
