@@ -355,6 +355,10 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  /* 100vh, telefon tarayıcısında adres çubuğunun arkasındaki alanı da sayar: içerik sığsa bile sayfa kayıyordu */
+  body { min-height: 100dvh; }
+  @media (orientation: landscape) and (max-height: 430px) { body.on-now .app { padding-bottom: 4px; } .home-side { gap: 6px; } }
+  @media (orientation: landscape) and (max-height: 400px) { .favs { flex-wrap: nowrap; overflow-x: auto; } }
   /* ================= ana sayfa (Çalıyor) v3: küçük kapak, kapağın renginde arka plan, altında kısayollar ================= */
   #tab-now .now { position: relative; overflow: hidden; display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 14px; row-gap: 0; align-items: center;
     text-align: left; padding: 14px 14px 12px; border-radius: 18px; isolation: isolate; }
