@@ -252,5 +252,32 @@
   window.addEventListener('resize', renderEQ);
   load();
 
+  // ------------------------------------------------------------ sayfalar: 1) EQ  2) DAC (kaydır ya da noktalara dokun)
+  const pager = $('pager');
+  const pages = Array.from(pager.querySelectorAll('.page'));
+  const pageDots = Array.from(__VIEW.querySelectorAll('.page-dot'));
+  let curPage = 0;
+  function goToPage(n) {
+    curPage = Math.max(0, Math.min(pages.length - 1, n));
+    pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - curPage) * 100) + '%)'; });
+    pageDots.forEach((d, i) => d.classList.toggle('active', i === curPage));
+  }
+  pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
+  let swipeX = null, swipeY = null;
+  pager.addEventListener('pointerdown', e => {
+    // EQ sürgüleri ve düğmeler kaydırmayı başlatmaz
+    swipeX = e.target.closest('.eq-bands, button, .switch, .filter-row') ? null : e.clientX;
+    swipeY = e.clientY;
+  });
+  pager.addEventListener('pointerup', e => {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX, dy = e.clientY - swipeY;
+    swipeX = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goToPage(curPage + (dx < 0 ? 1 : -1));
+  });
+  pager.addEventListener('pointercancel', () => { swipeX = null; });
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })     // her girişte EQ sayfası
+    .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));

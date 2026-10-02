@@ -70,6 +70,12 @@
   .home-btn:active { transform: scale(0.9); }
 
   .layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 22px; min-height: 0; margin-top: 92px; }
+  .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 76px; overflow: hidden; touch-action: pan-y; }
+  .page { position: absolute; inset: 0; display: flex; gap: 22px; padding-bottom: 22px; transition: transform .38s cubic-bezier(.22,.61,.36,1); }
+  .page-2 { transform: translateX(100%); }
+  .page-dots { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 5; display: flex; justify-content: center; gap: 10px; }
+  .page-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); cursor: pointer; transition: background .2s ease, width .2s ease; }
+  .page-dot.active { background: var(--accent); width: 26px; border-radius: 5px; }
 
   .card {
     background: rgba(19,19,22,.82);
@@ -203,6 +209,48 @@
     transition: background .15s ease, color .15s ease, border-color .15s ease;
   }
   .gain-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  /* ---- iki sayfa: 1) geniş EQ (dokunmaya rahat)  2) DAC filtresi + DAC ayarları ---- */
+  .page-1 .eq-card { flex: 1; padding: 18px 26px 16px; }
+  .page-1 .card-head { margin-bottom: 6px; }
+  .page-1 .card-title { font-size: 22px; }
+  .page-1 .switch { width: 58px; height: 32px; }
+  .page-1 .switch .thumb { width: 26px; height: 26px; top: 3px; left: 3px; }
+  .page-1 .switch input:checked ~ .thumb { transform: translateX(26px); }
+  .eq-curve-zone { height: 92px; margin-left: 44px; margin-top: 22px; }
+  .curve-val { font-size: 13px; }
+  .eq-graph { margin-left: 44px; }
+  .eq-scale-label { left: -44px; width: 36px; font-size: 13px; }
+  .eq-track { width: 72px; }
+  .eq-track::before { width: 6px; border-radius: 3px; }
+  .eq-fill { width: 6px; border-radius: 3px; }
+  .eq-thumb { width: 52px; height: 20px; border-radius: 10px; }
+  .eq-val { font-size: 14px; }
+  .eq-labels { margin-left: 44px; }
+  .eq-labels span { font-size: 15px; }
+  .eq-footer { gap: 16px; margin-top: 12px; padding-top: 12px; }
+  .eq-footer .presets-row { margin: 0; flex: 1; flex-wrap: nowrap; gap: 10px; }
+  .preset-chip { padding: 11px 22px; font-size: 17px; }
+  .preset-now { font-size: 15px; color: var(--text-3); white-space: nowrap; }
+  .reset-btn { font-size: 17px; gap: 9px; padding: 11px 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); }
+  .reset-btn svg { width: 18px; height: 18px; }
+  .page-2 .dac-card { flex: 1.15; gap: 0; }
+  .page-2 .dac-side { flex: 1; gap: 16px; }
+  .page-2 .card-title { font-size: 22px; }
+  .page-2 .filter-list { gap: 10px; }
+  .page-2 .filter-row { padding: 14px 18px; gap: 16px; border-radius: 14px; }
+  .page-2 .filter-radio { width: 22px; height: 22px; }
+  .page-2 .filter-row.active .filter-radio::after { inset: 4px; }
+  .page-2 .filter-name { font-size: 18px; }
+  .page-2 .toggle-row { padding: 16px 18px; border-radius: 14px; gap: 16px; }
+  .page-2 .toggle-name { font-size: 18px; }
+  .page-2 .toggle-desc { font-size: 14px; }
+  .page-2 .switch { width: 58px; height: 32px; }
+  .page-2 .switch .thumb { width: 26px; height: 26px; top: 3px; left: 3px; }
+  .page-2 .switch input:checked ~ .thumb { transform: translateX(26px); }
+  .page-2 .gain-label { font-size: 16px; margin-bottom: 10px; }
+  .page-2 .gain-row { gap: 12px; }
+  .page-2 .gain-btn { padding: 16px 0; font-size: 18px; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -223,7 +271,8 @@
     </div>
   </div>
 
-  <div class="layout">
+  <div class="pager" id="pager">
+  <div class="page page-1">
 
     <!-- Software graphic EQ -->
     <div class="card eq-card" id="eqCard">
@@ -234,8 +283,6 @@
           <span class="track"></span><span class="thumb"></span>
         </label>
       </div>
-
-      <div class="presets-row" id="presetsRow"></div>
 
       <div class="eq-body">
         <div class="eq-curve-zone">
@@ -258,7 +305,8 @@
       </div>
 
       <div class="eq-footer">
-        <span class="mono" id="activePresetLabel" style="font-size:12px;color:var(--text-3);">Düz</span>
+        <div class="presets-row" id="presetsRow"></div>
+        <span class="mono preset-now" id="activePresetLabel">Düz</span>
         <button class="reset-btn" id="resetBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
           Sıfırla
@@ -266,6 +314,8 @@
       </div>
     </div>
 
+  </div>
+  <div class="page page-2">
     <!-- DAC hardware filter -->
     <div class="card dac-card">
       <div class="card-head">
@@ -273,6 +323,11 @@
       </div>
 
       <div class="filter-list" id="filterList"></div>
+    </div>
+    <div class="card dac-side">
+      <div class="card-head">
+        <span class="card-title">DAC Ayarları</span>
+      </div>
 
       <div class="toggle-row">
         <div class="toggle-text">
@@ -304,8 +359,9 @@
         </div>
       </div>
     </div>
-
   </div>
+  </div>
+  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span></div>
 </div>
 
 <script>
