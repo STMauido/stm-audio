@@ -3,14 +3,17 @@
   // (Tasarımdaki "USB'den .deb kur" yerine: kurulum dokunmatik ekrandan yapılmaz, bilgi bandı olarak kullanılır.)
   const list = $('appList');
   const countEl = $('appCount');
+  // ana ekran kutucuklarıyla aynı ikon dosyaları (/icons/home) ve zemin renkleri (home.js)
   const ICONS = {
-    youtube: { bg: 'linear-gradient(155deg, #ff6b6b 0%, #d62c2c 100%)',
-      svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 8.5v7l6-3.5z"/></svg>' },
-    ytmusic: { bg: 'linear-gradient(155deg, #ff6b6b 0%, #b81f3a 100%)',
-      svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M10 8.8v6.4l5.2-3.2z" fill="#fff" stroke="none"/></svg>' },
-    spotify: { bg: 'linear-gradient(155deg, #4ade80 0%, #16a34a 100%)',
-      svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>' },
+    youtube: { bg: 'linear-gradient(155deg, #e03d3d 0%, #a81f1f 100%)', file: 'icons8_youtube.svg' },
+    ytmusic: { bg: 'linear-gradient(155deg, #d94a4a 0%, #8c1530 100%)', file: 'icons8_YouTube_Music.svg' },
+    spotify: { bg: 'linear-gradient(155deg, #1fb566 0%, #11733e 100%)', file: 'icons8_spotify.svg' },
   };
+  const iconSvg = {};
+  Object.keys(ICONS).forEach(k => fetch('/icons/home/' + ICONS[k].file).then(r => r.ok ? r.text() : '').then(t => {
+    iconSvg[k] = t.replace(/^\uFEFF?<\?xml[^>]*>\s*/, '').replace(/<title>[^<]*<\/title>/, '');
+    list.querySelectorAll('.app-row[data-id="' + k + '"] .app-icon').forEach(el => { el.innerHTML = iconSvg[k]; });
+  }).catch(() => {}));
 
   // üst bant: bilgi
   __VIEW.querySelector('.usb-title').textContent = 'Web Uygulamaları';
@@ -29,7 +32,8 @@
     '#view-apps .app-list { gap: 12px; }' +
     '#view-apps .app-row { padding: 16px 18px; gap: 16px; }' +
     '#view-apps .app-row.coming { opacity: .55; }' +
-    '#view-apps .app-icon { width: 56px; height: 56px; border-radius: 14px; }' +
+    '#view-apps .app-icon { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; }' +
+    '#view-apps .app-icon svg { width: 74%; height: 74%; }' +
     '#view-apps .app-name { font-size: 20px; }' +
     '#view-apps .app-meta { font-size: 15px; }' +
     '#view-apps .app-actions { gap: 10px; }' +
@@ -57,7 +61,7 @@
       const ic = ICONS[a.id] || ICONS.youtube;
       const meta = a.available ? (a.open ? 'Açık · ' : '') + 'Kapladığı alan: ' + size(a.size) : 'Yakında eklenecek';
       return '<div class="app-row' + (a.available ? '' : ' coming') + '" data-id="' + a.id + '">' +
-        '<div class="app-icon" style="background:' + ic.bg + '">' + ic.svg + '</div>' +
+        '<div class="app-icon" style="background:' + ic.bg + '">' + (iconSvg[a.id] || '') + '</div>' +
         '<div class="app-info"><span class="app-name">' + esc(a.name) + '</span><span class="app-meta">' + meta + '</span></div>' +
         (a.available ? '<div class="app-actions">' +
           '<button class="app-btn' + (a.hidden ? '' : ' on') + '" data-act="toggle">' + (a.hidden ? 'Ana ekranda gizli' : 'Ana ekranda') + '</button>' +
