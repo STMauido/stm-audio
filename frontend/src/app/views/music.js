@@ -317,6 +317,12 @@
     else renderQueue();
   }
   queueList.addEventListener('click', e => {
+    if (holdFired) { holdFired = false; e.stopPropagation(); return; }        // basılı tutma seçim modunu açtı: dokunuş sayılmasın
+    if (selMode) {                                                            // seçim modu: dokunuş işaretler / kaldırır
+      const it = e.target.closest('.queue-item');
+      if (it) { if (selFiles.has(it.dataset.file)) selFiles.delete(it.dataset.file); else selFiles.add(it.dataset.file); applySel(); }
+      e.stopPropagation(); return;
+    }
     if (swipeClick) { swipeClick = false; e.stopPropagation(); return; }      // kaydırma bitti: dokunuş sayılmasın
     const del = e.target.closest('.q-del');
     if (del) { e.stopPropagation(); removeRow(del.parentNode); return; }
@@ -386,6 +392,80 @@
   queueList.addEventListener('pointercancel', endDrag);
   queueList.addEventListener('scroll', () => { if (openSwipe && !drag) closeSwipe(); }, { passive: true });
 
+  // ---- ızgara diziliminde çoklu seçim: şarkıya basılı tut -> işaret kutuları; alttaki çubuktan "Sil" (listeden çıkarır)
+  let selMode = false, holdFired = false, holdT = null, holdAt = null;
+  const selFiles = new Set();
+  const selBar = document.createElement('div');
+  selBar.className = 'q-selbar';
+  selBar.innerHTML = '<span class="qs-n"></span><span style="flex:1"></span><button class="qs-btn" data-s="all"></button>' +
+    '<button class="qs-btn" data-s="cancel">Vazgeç</button><button class="qs-btn danger" data-s="del">Sil</button>';
+  queuePanel.appendChild(selBar);
+  const selStyle = document.createElement('style');
+  selStyle.textContent =
+    '#view-music .q-selbar { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 6; display: none; align-items: center; gap: 12px; padding: 12px 14px;' +
+    '  border-radius: 16px; background: rgba(22,22,26,.97); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.55); }' +
+    '#view-music .queue-panel.selmode .q-selbar { display: flex; }' +
+    '#view-music .qs-n { font-size: 18px; color: #F5F4F1; padding-left: 4px; }' +
+    '#view-music .qs-btn { height: 52px; padding: 0 20px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16); background: #1d1d22; color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; }' +
+    '#view-music .qs-btn.danger { background: #E5484D; border-color: #E5484D; color: #fff; font-weight: 600; }' +
+    '#view-music .qs-btn:disabled { opacity: .4; }' +
+    '#view-music .queue-panel.selmode .queue-list.grid .queue-item::before { content: ""; position: absolute; top: 16px; left: 16px; z-index: 3; width: 30px; height: 30px; border-radius: 50%;' +
+    '  border: 2px solid rgba(255,255,255,.85); background: rgba(0,0,0,.45); box-sizing: border-box; }' +
+    '#view-music .queue-panel.selmode .queue-list.grid .queue-item.sel::before { background: #F2A65A url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1206%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 12l4 4 8-9%27/%3E%3C/svg%3E") center/20px no-repeat; border-color: #F2A65A; }' +
+    '#view-music .queue-panel.selmode .queue-list.grid .queue-item.sel { box-shadow: inset 0 0 0 2px #F2A65A; background: rgba(242,166,90,.12); }' +
+    '#view-music .queue-panel.selmode .queue-list.grid .q-dur { display: none !important; }' +   // süre etiketi işaret kutusunun altında kalmasın
+    '#view-music .queue-panel.selmode .queue-list.grid { padding-bottom: 96px; }';
+  document.head.appendChild(selStyle);
+  function setSelMode(on) {
+    selMode = on;
+    if (!on) selFiles.clear();
+    queuePanel.classList.toggle('selmode', on);
+    applySel();
+  }
+  function applySel() {
+    if (selMode && !queueList.classList.contains('grid')) { selMode = false; selFiles.clear(); queuePanel.classList.remove('selmode'); }   // liste dizilimine geçildi
+    const items = queueList.querySelectorAll('.queue-item');
+    items.forEach(it => it.classList.toggle('sel', selMode && selFiles.has(it.dataset.file)));
+    if (!selMode) return;
+    selBar.querySelector('.qs-n').textContent = T('{n} seçili', { n: selFiles.size });
+    selBar.querySelector('[data-s=all]').textContent = T(items.length && selFiles.size >= items.length ? 'Seçimi kaldır' : 'Tümünü seç');
+    selBar.querySelector('[data-s=del]').disabled = !selFiles.size;
+  }
+  new MutationObserver(applySel).observe(queueList, { attributes: true, attributeFilter: ['class'], childList: true });
+  selBar.addEventListener('click', e => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    if (b.dataset.s === 'cancel') { setSelMode(false); return; }
+    if (b.dataset.s === 'all') {
+      const items = Array.from(queueList.querySelectorAll('.queue-item'));
+      if (selFiles.size >= items.length) selFiles.clear(); else items.forEach(it => selFiles.add(it.dataset.file));
+      applySel(); return;
+    }
+    // Sil: sondan başa doğru çıkar (öndeki şarkıların sırası kaymasın); dosyalara dokunulmaz
+    const picks = queue.filter(x => selFiles.has(x.file)).sort((a, b2) => b2.pos - a.pos);
+    b.disabled = true;
+    (async () => {
+      let n = 0, last = null;
+      for (const x of picks) {
+        try { last = await api('remove', { pos: x.pos, file: x.file }); n++; } catch (err) { toast(err.message); break; }
+      }
+      if (last && 'active' in last) { st = last; render(); }
+      setSelMode(false);
+      await loadQueue();
+      toast(T('{n} şarkı listeden çıkarıldı', { n }));
+    })();
+  });
+  queueList.addEventListener('pointerdown', e => {
+    clearTimeout(holdT);
+    const it = e.target.closest('.queue-item');
+    if (!it || selMode || !queueList.classList.contains('grid') || queueVirtual != null || e.target.closest('.q-fav-btn')) return;
+    holdAt = { x: e.clientX, y: e.clientY };
+    holdT = setTimeout(() => { holdFired = true; selFiles.clear(); selFiles.add(it.dataset.file); setSelMode(true); setTimeout(() => { holdFired = false; }, 700); }, 550);
+  });
+  queueList.addEventListener('pointermove', e => { if (holdAt && Math.hypot(e.clientX - holdAt.x, e.clientY - holdAt.y) > 10) clearTimeout(holdT); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => queueList.addEventListener(ev, () => clearTimeout(holdT)));
+  queueList.addEventListener('scroll', () => clearTimeout(holdT), { passive: true });
+
   searchInput.addEventListener('input', renderQueue);
   $('queueClearBtn').addEventListener('click', () => { searchInput.value = ''; renderQueue(); });
   const tabAll = $('tabAll'), tabFav = $('tabFavorites');
@@ -395,7 +475,7 @@
     if (!queue.length && st && !st.active && st.folder != null) { openFolders(); return; }
     queuePanel.classList.add('open');
   });
-  $('hideQueueBtn').addEventListener('click', () => queuePanel.classList.remove('open'));
+  $('hideQueueBtn').addEventListener('click', () => { setSelMode(false); queuePanel.classList.remove('open'); });
 
   // ---------------------------------------------------------------- klasörler
   function loadFolders() {

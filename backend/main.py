@@ -5,9 +5,12 @@ Canlı durum (çalan şarkı, ses seviyesi) /ws WebSocket'inden anında gönderi
 """
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
+
+log = logging.getLogger("main")
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -697,8 +700,60 @@ def storage_browse(root: str, path: str = ""):
 
 
 @app.get("/api/storage/search")
-def storage_search(root: str, q: str, path: str = ""):
-    return search_dir(root, path, q)
+async def storage_search(root: str, q: str, path: str = ""):
+    """Dosya / klasör adına göre arama + müzik etiketlerine (şarkı adı, sanatçı, albüm) göre arama.
+    Etiket araması MPD kütüphanesinden gelir: dosya adı başka olsa da şarkı adıyla bulunur."""
+    out = await asyncio.to_thread(search_dir, root, path, q)
+    try:
+        out["results"] += await _tag_search(root, path, q, {(r["dir"], r["name"]) for r in out["results"]})
+    except Exception as e:  # noqa: BLE001
+        log.warning("etiket araması yapılamadı: %s", e)
+    return out
+
+
+async def _tag_search(root, path, q, have):
+    words = [w for w in q.split() if w]
+    if not words:
+        return []
+    args = []
+    for w in words:
+        args += ["any", w]
+    from storage import MUSIC_DIR, mounted
+    vols = {v["path"]: name for name, v in mounted().items()}
+    if root == "internal":
+        prefix, base = "", str(MUSIC_DIR)                  # dahili: ~/Music altındaki (diske bağlantı olmayan) dosyalar
+        rel_base = "Music"
+    elif root in vols:
+        prefix, base, rel_base = vols[root] + "/", root, ""
+    else:
+        return []
+    sub = (path or "").strip("/")
+    found = []
+    for song in (await radio._mpd("search", *args))[:300]:
+        f = song.get("file", "")
+        if "://" in f or not f.startswith(prefix):
+            continue
+        rel = f[len(prefix):]
+        if root == "internal":
+            if rel.split("/", 1)[0] in vols.values():
+                continue                                    # ~/Music içindeki disk bağlantıları: o diskin kendi kökünde aranır
+            rel = rel_base + "/" + rel
+        if sub and not (rel + "/").startswith(sub + "/"):
+            continue
+        d, _, name = rel.rpartition("/")
+        if (d, name) in have:
+            continue
+        full = os.path.join(base if root != "internal" else str(Path.home()), rel)
+        try:
+            st = os.stat(full)
+        except OSError:
+            continue
+        title = song.get("title") if isinstance(song.get("title"), str) else None
+        artist = song.get("artist") if isinstance(song.get("artist"), str) else None
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        found.append({"name": name, "type": "audio", "ext": ext, "size": st.st_size, "mtime": st.st_mtime, "dir": d,
+                      "tag": " — ".join(x for x in (title, artist) if x) or None})
+    return found
 
 
 @app.post("/api/storage/eject")

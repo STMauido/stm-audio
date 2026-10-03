@@ -83,6 +83,7 @@
     '#fb .fb-search { display: none; gap: 12px; margin-top: 14px; flex: none; } #fb.searching .fb-search { display: flex; }' +
     '#fb .fb-search .fb-input { flex: 1; min-width: 0; }' +
     '#fb.searching .fb-sel, #fb.searching .fb-new { display: none; }' +
+    '#fb .fb-tag { color: #F2A65A; font-weight: 500; }' +
     '#fb .fb-row.flash { border-color: #F2A65A; background: rgba(242,166,90,.16); transition: background .4s ease; }' +
     '#fb .fb-bar { display: none; flex: none; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px;' +
     '  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }' +
@@ -141,7 +142,7 @@
       '<button class="fb-tool fb-new">' + ICON_NEW + '<span>Yeni klasör</span></button>' +
       '<button class="fb-tool fb-sel">' + ICON_SEL + '<span>Seç</span></button>' +
       '<button class="fb-btn fb-close" aria-label="Kapat">' + svg('<path d="M18 6L6 18M6 6l12 12"/>') + '</button></div>' +
-      '<div class="fb-search"><input class="fb-input fb-q" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Bu klasörde ve alt klasörlerde ara">' +
+      '<div class="fb-search"><input class="fb-input fb-q" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Dosya adı, şarkı adı ya da sanatçı ara">' +
       '<button class="fb-act fb-q-clear">' + esc('Kapat') + '</button></div>' +
       '<div class="fb-job"></div>' +
       '<div class="fb-sum"></div><div class="fb-list"></div>' +
@@ -273,7 +274,7 @@
         const where = (title + (e.dir ? ' / ' + e.dir.split('/').join(' / ') : ''));
         return '<div class="fb-row t-' + e.type + (dir ? ' dir' : '') + '" data-hit="' + i + '">' +
           '<div class="fb-ic">' + FB_ICONS[e.type] + '</div>' +
-          '<div class="fb-info"><span class="fb-n no-i18n">' + esc(e.name) + '</span><span class="fb-m no-i18n">' + esc(where) + '</span></div>' +
+          '<div class="fb-info"><span class="fb-n no-i18n">' + esc(e.name) + '</span><span class="fb-m no-i18n">' + (e.tag ? '<b class="fb-tag">♪ ' + esc(e.tag) + '</b> · ' : '') + esc(where) + '</span></div>' +
           (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
           '</div>';
       }).join('') : (text.replace(/\s/g, '').length < 2 ? '' : '<div class="fb-empty">' + esc(T('Eşleşen dosya ya da klasör yok')) + '</div>');
