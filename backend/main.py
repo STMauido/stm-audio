@@ -97,7 +97,7 @@ dac_keeper.bt = bluetooth
 radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
 music = MusicPlayer(radio, storage)
-leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos")
+leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
 videos = VideoLibrary(radio, storage)
 levels = Levels()
 remote = Remote(radio, standby)
@@ -178,6 +178,17 @@ def leds_state():
 async def leds_preview():
     """Ayar sayfası açıkken ~10 sn'de bir çağrılır: o sürede kareler "leds" olayıyla yayınlanır (önizleme halkası)."""
     return leds.preview()
+
+
+class LedViewBody(BaseModel):
+    view: Optional[str] = None
+
+
+@app.post("/api/leds/view")
+async def leds_view(body: LedViewBody):
+    """Cihaz ekranı açık sayfayı bildirir: FM Radyo / AUX / Video gibi kapağı olmayan sayfalarda halka o sayfanın rengini alır."""
+    await leds.set_view(body.view)
+    return {"ok": True}
 
 
 @app.post("/api/leds/test")

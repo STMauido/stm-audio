@@ -31,7 +31,7 @@
     $('volume_arc').checked = !!cfg.volume_arc; $('mute_red').checked = !!cfg.mute_red; $('reverse').checked = !!cfg.reverse;
     $('countV').textContent = cfg.count; $('offsetV').textContent = cfg.offset;
   }
-  const SRC = { ambient: 'Kapak renkleri', cover: 'Kapak rengi', fixed: 'Sabit renk', fallback: 'Yedek renk' };
+  const SRC = { app: 'Uygulama rengi', ambient: 'Kapak renkleri', cover: 'Kapak rengi', fixed: 'Sabit renk', fallback: 'Yedek renk' };
   function drawRing(s) {
     if (!s) return;
     const cols = s.colors || [], n = cols.length || 1, R = 84, size = Math.max(4, Math.min(11, 2 * Math.PI * R / n * 0.42));

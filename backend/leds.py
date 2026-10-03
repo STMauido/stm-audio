@@ -31,6 +31,29 @@ COLOR_FADE_S = 0.9          # temel renk değişimi
 GAMMA = 2.2
 MUTE_COLOR = (1.0, 0.08, 0.06)
 
+# Kapağı / logosu olmayan kaynaklar: uygulamanın kendi logo renkleri (halkaya yumuşak geçişle dağıtılır)
+PALETTES = {
+    "youtube": [(1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 1.0)],                    # kırmızı + beyaz
+    "ytmusic": [(1.0, 0.0, 0.05), (1.0, 0.25, 0.3), (1.0, 1.0, 1.0)],                   # kırmızı + açık kırmızı + beyaz
+    "spotify": [(0.11, 0.84, 0.38), (0.11, 0.84, 0.38), (0.75, 1.0, 0.82)],             # yeşil
+    "bt": [(0.0, 0.35, 1.0), (0.1, 0.6, 1.0), (1.0, 1.0, 1.0)],                         # Bluetooth mavisi + beyaz
+    "fm": [(0.15, 1.0, 0.45), (0.1, 0.85, 0.75), (0.75, 1.0, 0.4)],                     # FM Radyo kutucuğu: yeşil tonları
+    "aux": [(0.55, 0.7, 1.0), (1.0, 1.0, 1.0), (0.4, 0.55, 1.0)],                       # AUX: buz mavisi + beyaz
+    "video": [(0.6, 0.3, 1.0), (1.0, 0.3, 0.8), (0.35, 0.4, 1.0)],                      # Video: mor tonları
+}
+VIEW_PALETTE = {"fmradio": "fm", "aux": "aux", "video": "video", "btmedia": "bt"}     # ekranda açık sayfa -> palet
+
+
+def palette_ring(stops, n):
+    """Renk duraklarını halkaya döngüsel, yumuşak geçişle dağıtır."""
+    out, m = [], len(stops)
+    for i in range(n):
+        pos = i / n * m
+        a, b, f = stops[int(pos) % m], stops[(int(pos) + 1) % m], pos - int(pos)
+        f = f * f * (3 - 2 * f)
+        out.append(tuple(x + (y - x) * f for x, y in zip(a, b)))
+    return out
+
 
 def hex_to_rgb(text, default=(0.95, 0.65, 0.35)):
     try:
@@ -163,8 +186,10 @@ class Driver:
 
 
 class Leds:
-    def __init__(self, radio, music, bluetooth, logos_dir):
+    def __init__(self, radio, music, bluetooth, logos_dir, webapps=None):
         self.radio, self.music, self.bt = radio, music, bluetooth
+        self.webapps = webapps
+        self.view = None                                  # cihaz ekranında açık sayfa (frontend bildirir)
         self.logos_dir = Path(logos_dir)
         self.driver = Driver()
         self._wake = asyncio.Event()
@@ -189,13 +214,20 @@ class Leds:
 
     # ---------------------------------------------------------------- kaynak rengi
     def _source_key(self):
+        """Renk kaynağı: ("app", palet) | ("cover", dosya) | ("logo", dosya) | None (yedek renk)."""
+        app = getattr(self.webapps, "current", None)
+        if app in PALETTES:
+            return ("app", app)                           # YouTube / YouTube Music / Spotify penceresi açık
         if self.bt is not None and getattr(self.bt, "aplay", None):
-            return None
-        # önce müzik: yerel şarkı çalarken MPD durumu da "play" görünür ve son istasyon hâlâ kayıtlıdır
+            return ("app", "bt")                          # telefondan Bluetooth ile ses geliyor
         ms = getattr(self.music, "last", None) or {}
+        rs = self.radio.last_state or {}
+        playing = rs.get("state") == "play" or ms.get("state") == "play"
+        if self.view in VIEW_PALETTE and not playing:
+            return ("app", VIEW_PALETTE[self.view])       # FM Radyo / AUX / Video / Bluetooth sayfası açık, başka bir şey çalmıyor
+        # önce müzik: yerel şarkı çalarken MPD durumu da "play" görünür ve son istasyon hâlâ kayıtlıdır
         if ms.get("active") and ms.get("song"):
             return ("cover", ms["song"]["file"])
-        rs = self.radio.last_state or {}
         if (rs.get("desired") or rs.get("state") == "play") and rs.get("station"):
             logo = (rs["station"].get("logo") or "").rsplit("/", 1)[-1]
             return ("logo", logo) if logo else None
@@ -213,6 +245,9 @@ class Leds:
         ckey = (key, cfg["mode"], n)
         found = None
         if key:
+            if key[0] == "app":
+                stops = PALETTES[key[1]]
+                self._colors[ckey] = (stops[0], palette_ring(stops, n) if cfg["mode"] == "ambient" else None)
             if ckey not in self._colors:
                 data = None
                 try:
@@ -239,7 +274,7 @@ class Leds:
             found = self._colors[ckey]
         if found:
             self.target, self.ring_target = found
-            self.source = "ambient" if found[1] else "cover"
+            self.source = "app" if key[0] == "app" else "ambient" if found[1] else "cover"
         else:
             self.target, self.ring_target, self.source = fixed, None, "fallback"
 
@@ -250,7 +285,7 @@ class Leds:
             while True:
                 msg = await queue.get()
                 t, s = msg.get("type"), msg.get("state") or {}
-                if t in ("radio", "music", "bt"):
+                if t in ("radio", "music", "bt", "app"):
                     await self._refresh_color()
                 elif t == "volume":
                     self.muted = bool(s.get("muted"))
@@ -336,7 +371,7 @@ class Leds:
 
     def state(self):
         return {"colors": [rgb_to_hex(c) for c in self._last_frame], "color": rgb_to_hex(self.target), "source": self.source,
-                "driver": self.driver.ok, "driver_error": self.driver.error, "settings": self.cfg}
+                "driver": self.driver.ok, "driver_error": self.driver.error, "view": self.view, "settings": self.cfg}
 
     async def run(self):
         asyncio.get_running_loop().create_task(self._events())
@@ -364,6 +399,12 @@ class Leds:
                     await asyncio.wait_for(self._wake.wait(), 5.0)
                 except asyncio.TimeoutError:
                     pass
+
+    async def set_view(self, view):
+        if view != self.view:
+            self.view = view
+            await self._refresh_color()
+            self._wake.set()
 
     def preview(self, seconds=15):
         self.preview_until = time.monotonic() + seconds
