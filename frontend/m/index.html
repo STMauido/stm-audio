@@ -1484,8 +1484,8 @@
     var c = SET.leds; if (!c) return;
     var off = c.enabled ? '' : ' dim';
     var h = card('LED Halka', rowT('LED halkayı aç', 'Ses düğmesinin çevresindeki ışıklar', sw('leds', 'enabled', !!c.enabled)) +
-      '<div class="' + off + '">' + chipsT('leds', 'mode', c.mode, [['cover', 'Kapak / logo rengi'], ['fixed', 'Sabit renk']], 'Renk') +
-      '<div class="sr col"><div class="l"><b>' + esc(T(c.mode === 'cover' ? 'Kapakta canlı renk yoksa kullanılacak renk' : 'Sabit renk')) + '</b></div><div class="lsw" data-sec="leds" data-key="color">' +
+      '<div class="' + off + '">' + chipsT('leds', 'mode', c.mode, [['ambient', 'Kapaktan çok renk'], ['cover', 'Kapaktan tek renk'], ['fixed', 'Sabit renk']], 'Renk') +
+      '<div class="sr col"><div class="l"><b>' + esc(T(c.mode !== 'fixed' ? 'Kapakta canlı renk yoksa kullanılacak renk' : 'Sabit renk')) + '</b></div><div class="lsw" data-sec="leds" data-key="color">' +
         LED_SW.map(function (x) { return '<button class="chip' + (x.toLowerCase() === String(c.color).toLowerCase() ? ' on' : '') + '" data-val="' + x + '" style="background:' + x + '"></button>'; }).join('') + '</div></div>' +
       slider('leds', 'brightness', c.brightness, 5, 100, 1, 'Parlaklık', '%') + '</div>');
     h += card('Davranış', '<div class="' + off + '">' + rowT('Ses yayı', 'Ses çevrilince halka seviye kadar dolar', sw('leds', 'volume_arc', !!c.volume_arc)) +

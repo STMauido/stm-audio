@@ -24,14 +24,14 @@
     __VIEW.querySelectorAll('#standby .chip').forEach(c => c.classList.toggle('on', c.dataset.val === cfg.standby));
     __VIEW.querySelectorAll('#order .chip').forEach(c => c.classList.toggle('on', c.dataset.val === cfg.order));
     __VIEW.querySelectorAll('#swatches .sw').forEach(s => s.classList.toggle('on', s.dataset.c.toLowerCase() === String(cfg.color).toLowerCase()));
-    const lbl = cfg.mode === 'cover' ? 'Kapakta canlı renk yoksa kullanılacak renk' : 'Renk';
+    const lbl = cfg.mode !== 'fixed' ? 'Kapakta canlı renk yoksa kullanılacak renk' : 'Renk';
     if ($('colorLabel').dataset.k !== lbl) { $('colorLabel').dataset.k = lbl; $('colorLabel').textContent = lbl; }
     if (document.activeElement !== $('brightness')) $('brightness').value = cfg.brightness;
     $('brightnessV').textContent = cfg.brightness + '%';
     $('volume_arc').checked = !!cfg.volume_arc; $('mute_red').checked = !!cfg.mute_red; $('reverse').checked = !!cfg.reverse;
     $('countV').textContent = cfg.count; $('offsetV').textContent = cfg.offset;
   }
-  const SRC = { cover: 'Kapak rengi', fixed: 'Sabit renk', fallback: 'Yedek renk' };
+  const SRC = { ambient: 'Kapak renkleri', cover: 'Kapak rengi', fixed: 'Sabit renk', fallback: 'Yedek renk' };
   function drawRing(s) {
     if (!s) return;
     const cols = s.colors || [], n = cols.length || 1, R = 84, size = Math.max(4, Math.min(11, 2 * Math.PI * R / n * 0.42));

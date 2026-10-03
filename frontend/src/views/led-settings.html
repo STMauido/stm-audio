@@ -39,7 +39,7 @@
   .row .l b { display: block; font-weight: 500; font-size: 18px; } .row .l small { display: block; font-size: 14px; color: var(--text-3); }
   .label { font-size: 15px; color: var(--text-3); }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-3); font-size: 16.5px; cursor: pointer; white-space: nowrap; }
+  .chip { height: 48px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-3); font-size: 16.5px; cursor: pointer; white-space: nowrap; }
   .chip.on { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
   .switch { position: relative; width: 58px; height: 32px; flex: none; }
   .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; z-index: 1; cursor: pointer; }
@@ -78,7 +78,7 @@
     <div class="col">
       <div class="card" id="colorCard" style="flex:1">
         <div class="card-title">Renk<label class="switch"><input type="checkbox" id="enabled"><span class="track"></span><span class="thumb"></span></label></div>
-        <div class="chips" id="mode"><button class="chip" data-val="cover">Kapak / logo rengi</button><button class="chip" data-val="fixed">Sabit renk</button></div>
+        <div class="chips" id="mode"><button class="chip" data-val="ambient">Kapaktan çok renk</button><button class="chip" data-val="cover">Kapaktan tek renk</button><button class="chip" data-val="fixed">Sabit renk</button></div>
         <span class="label" id="colorLabel">Renk</span>
         <div class="swatches" id="swatches"></div>
         <input type="range" id="hueRange" min="0" max="359" step="1" value="30">

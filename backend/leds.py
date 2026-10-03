@@ -80,6 +80,58 @@ def vivid_color(data):
     return colorsys.hsv_to_rgb(hue, max(0.65, min(1.0, sat)), 1.0)
 
 
+def ring_colors(data, n):
+    """Televizyonlardaki ortam ışığı gibi: resmin çevresindeki renkler halkaya dağıtılır. Her LED, resmin merkezinden
+    kendi yönüne bakan dilimin rengini alır (1. LED sol altta, saat yönünde — önizlemedeki ve ses yayındaki sıra).
+    Dilimdeki canlı pikseller ağır basar; açık renkli (beyaz) dilim beyaz kalır; koyu / siyah dilim komşularından
+    doldurulur. Sonuç tam parlaktır (siyah ton çıkmaz). Resimde hiç renk yoksa None."""
+    from PIL import Image
+    try:
+        img = Image.open(io.BytesIO(data)).convert("RGBA").resize((64, 64))
+    except Exception:  # noqa: BLE001
+        return None
+    acc = [[0.0, 0.0, 0.0, 0.0] for _ in range(n)]        # r, g, b, ağırlık
+    px = img.load()
+    for y in range(64):
+        for x in range(64):
+            r, g, b, a = px[x, y]
+            if a < 128:
+                continue
+            dx, dy = x - 31.5, 31.5 - y
+            rad = math.hypot(dx, dy)
+            if rad < 9:                                    # tam orta: yönü belirsiz
+                continue
+            h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if v < 0.2:
+                continue                                   # siyah / çok koyu: sayılmaz
+            w = (sat * sat * v * 4 + 0.15 * v) * min(1.0, rad / 24)   # canlı ve kenara yakın pikseller ağır basar
+            pos = ((225 - math.degrees(math.atan2(dy, dx))) % 360) / 360 * n
+            i0 = int(pos) % n
+            f = pos - int(pos)
+            for i, k in ((i0, 1 - f), ((i0 + 1) % n, f)):
+                c = acc[i]
+                c[0] += r * w * k; c[1] += g * w * k; c[2] += b * w * k; c[3] += w * k
+    need = 64 * 64 / n * 0.012                             # dilimde yeterli (koyu olmayan) piksel var mı
+    out = []
+    for r, g, b, w in acc:
+        if w < need:
+            out.append(None)
+            continue
+        h, sat, v = colorsys.rgb_to_hsv(r / w / 255, g / w / 255, b / w / 255)
+        out.append(colorsys.hsv_to_rgb(h, min(1.0, sat * 1.35) if sat > 0.12 else sat, 1.0))
+    if all(c is None for c in out):
+        return None
+    for i in range(n):                                     # koyu dilimler: en yakın renkli komşulardan
+        if out[i] is None:
+            left = next(out[(i - d) % n] for d in range(1, n + 1) if out[(i - d) % n] is not None)
+            right = next(out[(i + d) % n] for d in range(1, n + 1) if out[(i + d) % n] is not None)
+            acc[i] = tuple((a + b) / 2 for a, b in zip(left, right))
+        else:
+            acc[i] = out[i]
+    # komşularla hafif yumuşatma: renkler birbirine geçsin
+    return [tuple(0.2 * acc[i - 1][k] + 0.6 * acc[i][k] + 0.2 * acc[(i + 1) % n][k] for k in range(3)) for i in range(n)]
+
+
 class Driver:
     """WS2812B yazıcı (RP1 PIO). Kütüphane / aygıt yoksa sessizce devre dışı kalır."""
     def __init__(self):
@@ -116,8 +168,9 @@ class Leds:
         self.logos_dir = Path(logos_dir)
         self.driver = Driver()
         self._wake = asyncio.Event()
-        self.target = hex_to_rgb(self.cfg["color"])      # temel renk hedefi (tam parlak)
-        self.color = self.target                          # o an gösterilen (yumuşak geçişli)
+        self.target = hex_to_rgb(self.cfg["color"])      # temel renk hedefi (tam parlak): önizleme / özet için
+        self.ring_target = None                           # LED başına hedef renkler (çok renkli mod); None = tek renk
+        self.ring = []                                    # o an gösterilen LED renkleri (yumuşak geçişli)
         self.source = "fixed"                             # fixed | cover | fallback
         self._src_key = None
         self._colors = {}                                 # kaynak -> renk önbelleği
@@ -138,26 +191,29 @@ class Leds:
     def _source_key(self):
         if self.bt is not None and getattr(self.bt, "aplay", None):
             return None
-        rs = self.radio.last_state or {}
-        if rs.get("desired") and rs.get("station"):
-            logo = (rs["station"].get("logo") or "").rsplit("/", 1)[-1]
-            return ("logo", logo) if logo else None
+        # önce müzik: yerel şarkı çalarken MPD durumu da "play" görünür ve son istasyon hâlâ kayıtlıdır
         ms = getattr(self.music, "last", None) or {}
         if ms.get("active") and ms.get("song"):
             return ("cover", ms["song"]["file"])
+        rs = self.radio.last_state or {}
+        if (rs.get("desired") or rs.get("state") == "play") and rs.get("station"):
+            logo = (rs["station"].get("logo") or "").rsplit("/", 1)[-1]
+            return ("logo", logo) if logo else None
         return None
 
     async def _refresh_color(self):
         cfg = self.cfg
         fixed = hex_to_rgb(cfg["color"])
-        if cfg["mode"] != "cover":
-            self.target, self.source = fixed, "fixed"
+        if cfg["mode"] not in ("cover", "ambient"):
+            self.target, self.ring_target, self.source = fixed, None, "fixed"
             return
         key = self._source_key()
         self._src_key = key
-        color = None
+        n = max(1, min(300, int(cfg["count"])))
+        ckey = (key, cfg["mode"], n)
+        found = None
         if key:
-            if key not in self._colors:
+            if ckey not in self._colors:
                 data = None
                 try:
                     if key[0] == "logo":
@@ -167,14 +223,25 @@ class Leds:
                         data = art[1] if art else None
                 except Exception as e:  # noqa: BLE001
                     log.info("renk için resim okunamadı: %s", e)
-                found = await asyncio.to_thread(vivid_color, data) if data else None
+                res = None
+                if data:
+                    one = await asyncio.to_thread(vivid_color, data)
+                    ring = await asyncio.to_thread(ring_colors, data, n) if cfg["mode"] == "ambient" else None
+                    if ring:
+                        res = (one or tuple(sum(c[k] for c in ring) / n for k in range(3)), ring)
+                    elif one:
+                        res = (one, None)
                 if len(self._colors) > 200:
                     self._colors.clear()
-                self._colors[key] = found
+                self._colors[ckey] = res
             if key != self._src_key:
                 return                                    # bu arada kaynak değişti
-            color = self._colors[key]
-        self.target, self.source = (color, "cover") if color else (fixed, "fallback")
+            found = self._colors[ckey]
+        if found:
+            self.target, self.ring_target = found
+            self.source = "ambient" if found[1] else "cover"
+        else:
+            self.target, self.ring_target, self.source = fixed, None, "fallback"
 
     # ---------------------------------------------------------------- olaylar
     async def _events(self):
@@ -220,22 +287,25 @@ class Leds:
         if not cfg["enabled"]:
             return off, False
         animating = False
-        # temel renk: hedefe yumuşak geçiş
-        if self.color != self.target:
+        # LED başına temel renk: hedefe yumuşak geçiş
+        goal = self.ring_target if self.ring_target and len(self.ring_target) == n else [self.target] * n
+        if len(self.ring) != n:
+            self.ring = list(goal)
+        elif self.ring != goal:
             step = 1.0 / (COLOR_FADE_S * FPS)
-            self.color = tuple(c + max(-step, min(step, t - c)) for c, t in zip(self.color, self.target))
+            self.ring = [tuple(c + max(-step, min(step, t - c)) for c, t in zip(cur, g)) for cur, g in zip(self.ring, goal)]
             animating = True
+        ring = self.ring
         bright = max(0.0, min(1.0, cfg["brightness"] / 100))
-        base_c = tuple(c * bright for c in self.color)
         if self.standby:
             mode = cfg["standby"]
             if mode == "off":
                 return off, animating
             if mode == "breath":
                 k = 0.03 + 0.10 * (0.5 - 0.5 * math.cos(2 * math.pi * now / 5.0))
-                return [tuple(c * k for c in self.color)] * n, True
-            return [tuple(c * 0.06 for c in self.color)] * n, animating
-        base = [base_c] * n
+                return [tuple(c * k for c in col) for col in ring], True
+            return [tuple(c * 0.06 for c in col) for col in ring], animating
+        base = [tuple(c * bright for c in col) for col in ring]
         if self.muted and cfg["mute_red"]:
             base = [tuple(c * 0.22 * bright for c in MUTE_COLOR)] * n
         if cfg["volume_arc"] and now < self._arc_until + ARC_FADE_S:
@@ -245,8 +315,8 @@ class Leds:
                 k = min(1.0, (now - t0) / dur) if dur > 0 else 1.0
                 vol = f0 + (f1 - f0) * k
             lit = max(0.0, min(1.0, vol / 100)) * n
-            arc_c = tuple(c * max(bright, 0.35) for c in self.color)
-            arc = [tuple(c * (0.06 + 0.94 * max(0.0, min(1.0, lit - i))) for c in arc_c) for i in range(n)]
+            ab = max(bright, 0.35)
+            arc = [tuple(c * ab * (0.06 + 0.94 * max(0.0, min(1.0, lit - i))) for c in ring[i]) for i in range(n)]
             mix = 1.0 if now < self._arc_until else max(0.0, 1 - (now - self._arc_until) / ARC_FADE_S)
             base = [tuple(a * mix + b * (1 - mix) for a, b in zip(arc[i], base[i])) for i in range(n)]
             animating = True
