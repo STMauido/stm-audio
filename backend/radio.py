@@ -481,7 +481,14 @@ class RadioController:
             if self._fade:
                 await asyncio.sleep(0.03)       # ~33 adım/sn: kulağa pürüzsüz gelir
             elif self._sent_volume == self.volume_target:
+                asyncio.get_running_loop().create_task(self._notify_after_volume())
                 return
+
+    async def _notify_after_volume(self):
+        """Ses ayarı / geçişi bitti: atlanan "mixer" olayları yerine durumu bir kez yayınla."""
+        await asyncio.sleep(0.05)
+        if not self._applying_volume():
+            await self._notify()
 
     async def set_volume(self, volume, source="api"):
         await self._current_volume()
@@ -775,6 +782,11 @@ class RadioController:
                         log.warning("bağlantı sonrası işlem başarısız: %s", e)
                 await self._notify()
                 async for _changed in idle.idle(["player", "mixer", "playlist", "options"]):
+                    # Ses geçişi (sessizden çıkış: ~3 sn, saniyede ~33 adım) her adımda "mixer" olayı üretir. Her birinde
+                    # durum okumak (amixer süreci dahil) ve tüm ekranlara "radio" / "music" durumu yollamak ekranı ve
+                    # spektrumu kastırıyordu: geçiş sürerken atla, bitince _volume_worker bir kez bildirir.
+                    if list(_changed) == ["mixer"] and self._applying_volume():
+                        continue
                     await self._notify()
                     self._check_watchdog(self.last_state)
             except asyncio.CancelledError:
