@@ -79,7 +79,11 @@
     '#fb .fb-row.sel { background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.55); }' +
     '#fb .fb-row.sel .fb-check { background: #F2A65A; border-color: #F2A65A; color: #1a1206; }' +
     '#fb .fb-row { cursor: pointer; } #fb .fb-row.disabled { opacity: .4; }' +
-    '#fb.mode-pick .fb-sel { display: none; }' +
+    '#fb.mode-pick .fb-sel, #fb.mode-pick .fb-find { display: none; }' +
+    '#fb .fb-search { display: none; gap: 12px; margin-top: 14px; flex: none; } #fb.searching .fb-search { display: flex; }' +
+    '#fb .fb-search .fb-input { flex: 1; min-width: 0; }' +
+    '#fb.searching .fb-sel, #fb.searching .fb-new { display: none; }' +
+    '#fb .fb-row.flash { border-color: #F2A65A; background: rgba(242,166,90,.16); transition: background .4s ease; }' +
     '#fb .fb-bar { display: none; flex: none; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px;' +
     '  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }' +
     '#fb.has-bar .fb-bar { display: flex; }' +
@@ -133,9 +137,12 @@
       '<div class="fb-head">' +
       '<button class="fb-btn fb-up" aria-label="Üst klasör">' + svg('<path d="M15 18l-6-6 6-6"/>') + '</button>' +
       '<div class="fb-title"><div class="fb-name"></div><div class="fb-crumbs"></div></div>' +
+      '<button class="fb-tool fb-find" aria-label="Ara">' + svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>') + '<span>Ara</span></button>' +
       '<button class="fb-tool fb-new">' + ICON_NEW + '<span>Yeni klasör</span></button>' +
       '<button class="fb-tool fb-sel">' + ICON_SEL + '<span>Seç</span></button>' +
       '<button class="fb-btn fb-close" aria-label="Kapat">' + svg('<path d="M18 6L6 18M6 6l12 12"/>') + '</button></div>' +
+      '<div class="fb-search"><input class="fb-input fb-q" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Bu klasörde ve alt klasörlerde ara">' +
+      '<button class="fb-act fb-q-clear">' + esc('Kapat') + '</button></div>' +
       '<div class="fb-job"></div>' +
       '<div class="fb-sum"></div><div class="fb-list"></div>' +
       '<div class="fb-bar"></div>' +
@@ -221,10 +228,60 @@
           q('.fb-sum').textContent = (sum.join(' · ') || T('Boş klasör')) + (d.truncated ? ' · ' + T('İlk 2000 öğe gösteriliyor') : '');
           renderRows();
           q('.fb-list').scrollTop = 0;
+          if (flashName) {                                   // aramadan gelindi: dosyayı göster ve vurgula
+            const hit = Array.from(q('.fb-list').querySelectorAll('.fb-row[data-name]')).find(r => r.dataset.name === flashName);
+            flashName = null;
+            if (hit) { const L = q('.fb-list'); L.scrollTop = Math.max(0, hit.getBoundingClientRect().top - L.getBoundingClientRect().top + L.scrollTop - (L.clientHeight - hit.offsetHeight) / 2);   // yalnız liste kaysın
+              hit.classList.add('flash'); setTimeout(() => hit.classList.remove('flash'), 2600); }
+          }
         })
         .catch(err => { if (my === seq) { q('.fb-sum').textContent = '⚠ ' + err.message; entries = []; q('.fb-list').innerHTML = ''; renderBar(); } });
     }
-    function reload() { load(path); }
+    function reload() { if (searching) runSearch(); else load(path); }
+
+    // ---------------------------------------------------------------- arama (bulunulan klasör ve altındakiler)
+    let searching = false, results = [], searchT = null, flashName = null;
+    function setSearch(on) {
+      searching = on;
+      el.classList.toggle('searching', on);
+      q('.fb-find').classList.toggle('on', on);
+      const inp = q('.fb-q');
+      if (on) { if (mode === 'select') { mode = 'browse'; selected.clear(); crumbs(); renderBar(); } inp.value = ''; results = []; renderSearch(); setTimeout(() => inp.focus(), 60); }
+      else { inp.blur(); if (window.OSK) OSK.close(); clearTimeout(searchT); seq++; load(path); }
+    }
+    function runSearch() {
+      const text = q('.fb-q').value.trim();
+      if (text.replace(/\s/g, '').length < 2) { results = []; renderSearch(); return; }
+      const my = ++seq;
+      q('.fb-sum').textContent = T('Aranıyor…');
+      fetch('/api/storage/search?root=' + encodeURIComponent(curRoot()) + '&path=' + encodeURIComponent(path) + '&q=' + encodeURIComponent(text))
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
+        .then(d => {
+          if (my !== seq || !searching) return;
+          results = d.results;
+          renderSearch(d.truncated);
+          q('.fb-list').scrollTop = 0;
+        })
+        .catch(err => { if (my === seq) { q('.fb-sum').textContent = '⚠ ' + err.message; q('.fb-list').innerHTML = ''; } });
+    }
+    function renderSearch(truncated) {
+      const text = q('.fb-q').value.trim();
+      q('.fb-sum').textContent = text.replace(/\s/g, '').length < 2 ? T('Aramak için en az 2 harf yaz')
+        : T('{n} sonuç', { n: results.length }) + (truncated ? ' · ' + T('Daha fazlası var; aramayı daralt') : '');
+      q('.fb-list').innerHTML = results.length ? results.map((e, i) => {
+        const dir = e.type === 'dir';
+        const where = (title + (e.dir ? ' / ' + e.dir.split('/').join(' / ') : ''));
+        return '<div class="fb-row t-' + e.type + (dir ? ' dir' : '') + '" data-hit="' + i + '">' +
+          '<div class="fb-ic">' + FB_ICONS[e.type] + '</div>' +
+          '<div class="fb-info"><span class="fb-n no-i18n">' + esc(e.name) + '</span><span class="fb-m no-i18n">' + esc(where) + '</span></div>' +
+          (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
+          '</div>';
+      }).join('') : (text.replace(/\s/g, '').length < 2 ? '' : '<div class="fb-empty">' + esc(T('Eşleşen dosya ya da klasör yok')) + '</div>');
+    }
+    q('.fb-find').addEventListener('click', () => { if (mode !== 'pick') setSearch(!searching); });
+    q('.fb-q-clear').addEventListener('click', () => setSearch(false));
+    q('.fb-q').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(runSearch, 400); });
+    q('.fb-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(searchT); runSearch(); e.target.blur(); if (window.OSK) OSK.close(); } });
 
     // ---------------------------------------------------------------- alt çubuk
     function renderBar() {
@@ -351,7 +408,7 @@
       if (mode === 'pick' && pickRoot && !path) { pickRoot = null; load(''); return; }
       if (path) load(path.split('/').slice(0, -1).join('/'));
     }
-    function close() { el.classList.remove('open'); seq++; mode = 'browse'; selected.clear(); }
+    function close() { el.classList.remove('open'); seq++; mode = 'browse'; selected.clear(); searching = false; el.classList.remove('searching'); q('.fb-find').classList.remove('on'); q('.fb-q').blur(); if (window.OSK) OSK.close(); }
     q('.fb-up').addEventListener('click', up);
     q('.fb-close').addEventListener('click', close);
     q('.fb-new').addEventListener('click', newFolder);
@@ -368,12 +425,21 @@
     q('.fb-list').addEventListener('pointerdown', e => {
       const r = e.target.closest('.fb-row[data-name]');
       held = false; clearTimeout(holdT);
-      if (!r || mode !== 'browse') return;
+      if (!r || mode !== 'browse' || searching) return;
       holdT = setTimeout(() => { held = true; mode = 'select'; selected.clear(); selected.add(r.dataset.name); crumbs(); renderRows(); }, 600);
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => q('.fb-list').addEventListener(ev, () => clearTimeout(holdT)));
     q('.fb-list').addEventListener('click', e => {
       if (held) { held = false; return; }
+      const hitRow = e.target.closest('.fb-row[data-hit]');
+      if (hitRow) {                                          // arama sonucu: klasörse aç, dosyaysa bulunduğu klasörü aç
+        const it = results[+hitRow.dataset.hit];
+        searching = false; el.classList.remove('searching'); q('.fb-find').classList.remove('on');
+        q('.fb-q').blur(); if (window.OSK) OSK.close();
+        if (it.type === 'dir') load((it.dir ? it.dir + '/' : '') + it.name);
+        else { flashName = it.name; load(it.dir); }
+        return;
+      }
       const pr = e.target.closest('.pick-root');
       if (pr) { if (pr.classList.contains('disabled')) return; pickRoot = pr.dataset.root; pickTitle = pr.dataset.title === 'Dahili Hafıza' ? T('Dahili Hafıza') : pr.dataset.title; load(''); return; }
       const r = e.target.closest('.fb-row[data-name]');
@@ -387,10 +453,11 @@
       if (r.classList.contains('dir')) load(rel(r.dataset.name));
     });
     return {
-      open(r, t) { root = r; title = t; mode = 'browse'; selected.clear(); q('.fb-list').innerHTML = ''; el.classList.add('open'); load(''); },
+      open(r, t) { root = r; title = t; mode = 'browse'; searching = false; el.classList.remove('searching'); q('.fb-find').classList.remove('on'); selected.clear(); q('.fb-list').innerHTML = ''; el.classList.add('open'); load(''); },
       close, isOpen: () => el.classList.contains('open'),
       back() {
         if (q('.fb-dlg').classList.contains('open')) { q('.fb-dlg').classList.remove('open'); return; }
+        if (searching) { setSearch(false); return; }
         if (mode === 'pick') { if (pickRoot || path) up(); else endPick(); return; }
         if (mode === 'select') { mode = 'browse'; selected.clear(); crumbs(); renderRows(); return; }
         if (path) up(); else close();

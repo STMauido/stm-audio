@@ -35,7 +35,7 @@ from radio import RadioError, load_stations, public_station, radio
 from sleep_timer import SleepTimer
 from screen import Screen
 from standby import Standby
-from storage import Storage, StorageError, browse as browse_dir
+from storage import Storage, StorageError, browse as browse_dir, search as search_dir
 from disc import DiscManager
 from dac_keeper import DacKeeper
 import files as file_ops
@@ -694,6 +694,11 @@ def files_job_action(action: str):
 @app.get("/api/storage/browse")
 def storage_browse(root: str, path: str = ""):
     return browse_dir(root, path)
+
+
+@app.get("/api/storage/search")
+def storage_search(root: str, q: str, path: str = ""):
+    return search_dir(root, path, q)
 
 
 @app.post("/api/storage/eject")

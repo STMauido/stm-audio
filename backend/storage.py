@@ -10,6 +10,8 @@ import json
 import logging
 import os
 import shutil
+import time
+import unicodedata
 from pathlib import Path
 
 import hub
@@ -123,6 +125,58 @@ def browse(root, rel=""):
     rel_out = os.path.relpath(target, base)
     return {"root": root, "path": "" if rel_out == "." else rel_out, "dirs": n_dirs, "files": n_files,
             "size": total_size, "truncated": len(entries) > BROWSE_LIMIT, "entries": entries[:BROWSE_LIMIT]}
+
+
+def _fold(text):
+    """Arama için sadeleştir: küçük harf, Türkçe ı/İ -> i, aksanlar atılır ("sarki" -> "Şarkı"yı bulur)."""
+    text = text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+SEARCH_LIMIT = 300          # en çok bu kadar sonuç
+SEARCH_SECONDS = 4.0        # büyük disklerde arama bu süreyi aşarsa bulduklarıyla döner
+
+
+def search(root, rel, query):
+    """Bir klasörün altındaki tüm klasörlerde ada göre arama (büyük/küçük harf ve Türkçe karakter duyarsız;
+    birden çok sözcük yazılırsa hepsi adın içinde geçmeli). Sonuçta "dir": öğenin bulunduğu klasör (kökten göreli)."""
+    roots = browse_roots()
+    if root not in roots:
+        raise StorageError("Bu disk takılı değil", 404)
+    base = os.path.realpath(roots[root])
+    target = os.path.realpath(os.path.join(base, (rel or "").strip("/")))
+    if target != base and not target.startswith(base + os.sep):
+        raise StorageError("Geçersiz klasör", 400)
+    words = [w for w in _fold(query or "").split() if w]
+    if not words or len("".join(words)) < 2:
+        raise StorageError("En az 2 harf yazın", 400)
+    results, deadline, truncated = [], time.monotonic() + SEARCH_SECONDS, False
+    for cur, dirs, files in os.walk(target):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        rel_dir = os.path.relpath(cur, base)
+        rel_dir = "" if rel_dir == "." else rel_dir
+        for name, is_dir in [(d, True) for d in dirs] + [(f, False) for f in sorted(files) if not f.startswith(".")]:
+            folded = _fold(name)
+            if not all(w in folded for w in words):
+                continue
+            try:
+                st = os.stat(os.path.join(cur, name))
+            except OSError:
+                continue
+            if is_dir:
+                results.append({"name": name, "type": "dir", "count": None, "mtime": st.st_mtime, "dir": rel_dir})
+            else:
+                ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+                results.append({"name": name, "type": EXT_TYPE.get(ext, "other"), "ext": ext, "size": st.st_size,
+                                "mtime": st.st_mtime, "dir": rel_dir})
+            if len(results) >= SEARCH_LIMIT:
+                truncated = True
+                break
+        if truncated or time.monotonic() > deadline:
+            truncated = truncated or time.monotonic() > deadline
+            break
+    results.sort(key=lambda x: (x["type"] != "dir", x["name"].casefold()))
+    return {"query": query, "results": results, "truncated": truncated}
 
 
 FS_NAMES = {"vfat": "FAT32", "exfat": "exFAT", "ntfs": "NTFS", "ext4": "ext4", "ext3": "ext3", "btrfs": "Btrfs",
