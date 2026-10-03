@@ -72,6 +72,8 @@ bluetooth = Bluetooth(radio)
 radio.before_play = lambda: bluetooth.release_dac(pause_phone=True)
 standby.bt = bluetooth
 audio.on_route_change.append(bluetooth.restart_audio)
+audio.bt = bluetooth
+bluetooth.on_change.append(audio.on_bt_change)
 webapps = WebApps(radio, bluetooth)
 standby.webapps = webapps
 sleep_timer = SleepTimer(radio, standby)
@@ -1063,6 +1065,18 @@ async def audio_eq(body: EqBody):
     try:
         return await audio.set_eq(body.enabled, body.preset, body.bands, body.preamp_auto, body.preamp_db,
                                   body.save_preset, body.delete_preset)
+    except (RuntimeError, ValueError) as e:
+        return _audio_error(e)
+
+
+class OutputBody(BaseModel):
+    output: str
+
+
+@app.put("/api/audio/output")
+async def audio_output(body: OutputBody):
+    try:
+        return await audio.set_output(body.output)
     except (RuntimeError, ValueError) as e:
         return _audio_error(e)
 

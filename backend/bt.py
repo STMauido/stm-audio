@@ -26,6 +26,7 @@ ADAPTER, DEVICE, PLAYER, TRANSPORT = "org.bluez.Adapter1", "org.bluez.Device1", 
 PROPS, OBJMGR = "org.freedesktop.DBus.Properties", "org.freedesktop.DBus.ObjectManager"
 AGENT_PATH = "/mediahub/agent"
 AUDIO_SOURCE_UUID = "0000110a-0000-1000-8000-00805f9b34fb"   # telefon: ses kaynağı
+AUDIO_SINK_UUID = "0000110b-0000-1000-8000-00805f9b34fb"     # hoparlör / kulaklık / alıcı aparat: ses alıcısı
 DAC_STATUS = "/proc/asound/Pro/pcm0p/sub0/status"
 IDLE_RELEASE_S = 5          # akış bu kadar süre boşta kalırsa DAC bırakılır
 CODECS = {0x00: "SBC", 0x01: "MP3", 0x02: "AAC", 0xFF: "Vendor"}
@@ -88,6 +89,7 @@ class Agent(ServiceInterface):
 
 class Bluetooth:
     def __init__(self, radio):
+        self.on_change = []             # cihaz listesi / bağlantı değişince çağrılır (ör. ses çıkışı seçimi)
         self.radio = radio
         self.bus = None
         self.objects = {}           # yol -> {arayüz: özellikler}
@@ -219,7 +221,10 @@ class Bluetooth:
 
     # ---------------------------------------------------------------- ses akışı -> DAC
     def _transport_states(self):
-        return [i[TRANSPORT].get("State") for i in self.objects.values() if TRANSPORT in i]
+        # yalnız bize ses GÖNDEREN cihazlar (telefon). Bizim ses gönderdiğimiz hoparlörün aktarımı sayılmaz:
+        # yoksa hoparlöre çalarken "telefon çalıyor" sanıp DAC'ı almaya çalışırdı.
+        return [i[TRANSPORT].get("State") for i in self.objects.values()
+                if TRANSPORT in i and str(i[TRANSPORT].get("UUID", "")).lower() != AUDIO_SINK_UUID]
 
     def _check_transports(self):
         states = self._transport_states()
@@ -361,6 +366,7 @@ class Bluetooth:
                 "paired": bool(d.get("Paired")), "connected": bool(d.get("Connected")),
                 "trusted": bool(d.get("Trusted")), "rssi": d.get("RSSI"), "icon": d.get("Icon"),
                 "audio": AUDIO_SOURCE_UUID in (d.get("UUIDs") or []),
+                "sink": AUDIO_SINK_UUID in (d.get("UUIDs") or []),      # buna ses gönderilebilir
             })
         devices.sort(key=lambda x: (not x["connected"], not x["paired"], -(x["rssi"] or -999)))
 
@@ -383,6 +389,13 @@ class Bluetooth:
             "devices": devices, "now": now, "streaming": bool(self.aplay),
         }
 
+    def speaker(self):
+        """Bağlı Bluetooth ses alıcısı (hoparlör): {"address", "name"} ya da None."""
+        for d in self._devices().values():
+            if d.get("Connected") and AUDIO_SINK_UUID in (d.get("UUIDs") or []):
+                return {"address": d.get("Address"), "name": d.get("Alias") or d.get("Name") or d.get("Address")}
+        return None
+
     def _publish(self):
         # çok sık gelen D-Bus olaylarını birleştir (tarama sırasında saniyede onlarca olur)
         if self._pub_task and not self._pub_task.done():
@@ -391,6 +404,11 @@ class Bluetooth:
         async def later():
             await asyncio.sleep(0.15)
             hub.publish("bt", self.state())
+            for fn in self.on_change:
+                try:
+                    await fn()
+                except Exception as e:  # noqa: BLE001
+                    log.warning("bt dinleyici: %s", e)
 
         try:
             self._pub_task = asyncio.get_running_loop().create_task(later())

@@ -57,6 +57,7 @@ DEFAULTS = {
     "audio": {"eq_enabled": False, "eq_preset": "Düz", "eq_bands": [0.0] * 10,
               "eq_preamp_auto": True, "eq_preamp_db": 0.0, "eq_user_presets": [],
               "eq_engine": "mh", "peq_enabled": False, "peq_bands": [],
+              "output": "dac",            # ses çıkışı: dac | bt (bağlı Bluetooth hoparlör)
               "dac_filter": "FIR interpolation with de-emphasis", "auto_mute": True, "analog_gain": 0,
               "dac_keepalive": False},    # DAC.ı uyanık tut (backend/dac_keeper.py): çalmaya başlarken "pat" olmasın
 }

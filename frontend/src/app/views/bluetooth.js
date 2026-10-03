@@ -27,6 +27,7 @@
   function esc(t) { const e = document.createElement('div'); e.textContent = t == null ? '' : t; return e.innerHTML; }
 
   let bt = null;
+  let audioOut = null;            // ses çıkışı durumu (/api/audio .output): dac | bt
   let busy = {};                 // adres -> işlem sürüyor ("Bağlanıyor…" gösterimi)
   let messageTimer = null;
   let armedRemove = null;        // "Unut" ilk dokunuşta kurulur, 3 sn içinde ikinci dokunuş siler
@@ -50,11 +51,15 @@
     const row = document.createElement('div');
     row.className = 'device-row' + (d.connected ? ' connected' : '');
     const working = busy[d.address];
-    const status = working || (d.connected ? (bt.streaming ? 'Bağlı · ses çalıyor' : 'Bağlı')
+    // ses alıcısı (hoparlör / kulaklık / alıcı aparat) bağlıyken: sesi DAC yerine buna gönder
+    const out = audioOut || {}, sending = d.connected && d.sink && out.current === 'bt';
+    const status = working || (sending ? 'Bağlı · ses bu cihaza gidiyor' : d.connected ? (bt.streaming ? 'Bağlı · ses çalıyor' : 'Bağlı')
       : kind === 'paired' ? 'Eşleşmiş' : 'Eşleştirilebilir');
     let actions;
     if (kind === 'paired') {
-      actions = '<button class="device-btn ' + (d.connected ? '' : 'primary') + '" data-action="' +
+      actions = (d.connected && d.sink ? '<button class="device-btn ' + (sending ? '' : 'primary') + '" data-out="' + (sending ? 'dac' : 'bt') + '">' +
+          (sending ? 'DAC\'a dön' : 'Sesi buraya gönder') + '</button>' : '') +
+        '<button class="device-btn ' + (d.connected ? '' : 'primary') + '" data-action="' +
         (d.connected ? 'disconnect' : 'connect') + '"' + (working ? ' disabled' : '') + '>' + (d.connected ? 'Kes' : 'Bağlan') + '</button>' +
         (armedRemove === d.address
           ? '<button class="device-btn danger" data-action="remove" style="color:#E36;border-color:#E36;">Unut?</button>'
@@ -66,6 +71,13 @@
       '<div class="device-info"><span class="d-name">' + esc(d.name) + '</span><span class="d-status">' + status + '</span></div>' +
       '<div class="device-actions">' + actions + '</div>';
     row.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => deviceAction(d, b.dataset.action)));
+    row.querySelectorAll('[data-out]').forEach(b => b.addEventListener('click', () => {
+      b.disabled = true;
+      fetch('/api/audio/output', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ output: b.dataset.out }) })
+        .then(r => r.json().then(v => { if (!r.ok) throw new Error(v.error || 'Hata'); return v; }))
+        .then(v => { audioOut = v.output; render(); if (window.showToast) showToast(T(audioOut.current === 'bt' ? 'Ses Bluetooth hoparlöre gidiyor' : 'Ses DAC çıkışında')); })
+        .catch(e => { b.disabled = false; if (window.showToast) showToast(T(e.message)); });
+    }));
     return row;
   }
 
@@ -161,6 +173,8 @@
   });
 
   Live.on('bt', s => { bt = s; render(); });
+  Live.on('audio', s => { audioOut = s && s.output; if (bt) render(); });
+  fetch('/api/audio').then(r => r.json()).then(s => { audioOut = s.output; if (bt) render(); }).catch(() => {});
   new MutationObserver(() => {
     if (__VIEW.classList.contains('active')) fetch('/api/bt').then(r => r.json()).then(s => { bt = s; render(); }).catch(() => {});
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });

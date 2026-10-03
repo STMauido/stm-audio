@@ -20,6 +20,8 @@ log = logging.getLogger("audio")
 CARD = "Pro"
 EQ_DEVICE = "equal"
 OUT_DIRECT, OUT_EQ = "DAC Pro", "DAC Pro + EQ"      # mpd.conf'taki çıkış adları
+OUT_BT, OUT_BT_EQ = "Bluetooth", "Bluetooth + EQ"   # Bluetooth hoparlöre çıkış (config/audio/install-bt-out.sh kurar)
+ALL_OUTS = (OUT_DIRECT, OUT_EQ, OUT_BT, OUT_BT_EQ)
 EQ_MIN_DB, EQ_MAX_DB = -48.0, 24.0                  # caps Eq10 bant aralığı (alsaequal bunu 0-100'e yayar)
 EQ_LIMIT = 12.0                                     # arayüzdeki aralık: ±12 dB
 PREAMP_LIMIT = 12.0                                 # elle ön kazanç aralığı: -12 .. 0 dB
@@ -134,6 +136,7 @@ class AudioDSP:
     def __init__(self, radio):
         self.radio = radio
         self._sys_sig, self._sys_mh = None, False
+        self.bt = None                  # Bluetooth yöneticisi (main.py bağlar): hoparlöre çıkış için
         self.on_route_change = []       # EQ açılıp kapanınca çağrılır (ör. Bluetooth ses yolunu yeniden kurar)
         radio.on_connect.append(self.ensure_outputs)
 
@@ -242,6 +245,12 @@ class AudioDSP:
         except OSError as e:
             log.warning("varsayılan ses yolu ayarlanamadı: %s", e)
 
+    async def _mpd_outputs_safe(self):
+        try:
+            return await self._mpd_outputs()
+        except Exception:  # noqa: BLE001
+            return {}
+
     async def _mpd_outputs(self):
         return {o["outputname"]: o for o in await self.radio._mpd("outputs")}
 
@@ -260,30 +269,69 @@ class AudioDSP:
             await asyncio.sleep(0.05)
         log.warning("DAC %s sn içinde serbest kalmadı", timeout)
 
-    async def _use_eq_output(self, on):
+    async def _use_eq_output(self, on=None):
+        """MPD'de yalnız istenen çıkış açık kalsın (DAC / DAC + EQ / Bluetooth / Bluetooth + EQ)."""
         outs = await self._mpd_outputs()
-        if OUT_EQ not in outs:
-            raise RuntimeError("MPD'de EQ çıkışı tanımlı değil")
-        want, other = (outs[OUT_EQ], outs[OUT_DIRECT]) if on else (outs[OUT_DIRECT], outs[OUT_EQ])
-        if want["outputenabled"] == "1" and other["outputenabled"] != "1":
+        want = self._want_output()
+        if want not in outs:
+            raise RuntimeError("MPD'de \"%s\" çıkışı tanımlı değil" % want)
+        others = [o for n, o in outs.items() if n in ALL_OUTS and n != want and o["outputenabled"] == "1"]
+        if outs[want]["outputenabled"] == "1" and not others:
             return
         was_playing = (await self.radio._mpd("status")).get("state") == "play"
-        if other["outputenabled"] == "1":
-            await self.radio._mpd("disableoutput", other["outputid"])     # aynı DAC: önce diğerini kapat
-            await self._wait_dac_free()
-        await self.radio._mpd("enableoutput", want["outputid"])
+        for o in others:
+            await self.radio._mpd("disableoutput", o["outputid"])
+        if others and want in (OUT_DIRECT, OUT_EQ):
+            await self._wait_dac_free()                                    # aynı DAC: önce diğeri bıraksın
+        await self.radio._mpd("enableoutput", outs[want]["outputid"])
         # çıkış değişirken MPD duraklayabilir: çalıyorsa devam ettir
         if was_playing and (await self.radio._mpd("status")).get("state") != "play":
             await self.radio._mpd("play")
 
+    # ---- çıkış seçimi: DAC ya da Bluetooth hoparlör ----
+    @property
+    def output(self):
+        return "bt" if self.cfg.get("output") == "bt" else "dac"
+
+    def _want_output(self):
+        if self.output == "bt":
+            # parametrik / grafik EQ kendi eklentimizle çalışır; eski Eq10 motorunda Bluetooth'a EQ'suz gider
+            return OUT_BT_EQ if self.active and self.engine == "mh" else OUT_BT
+        return OUT_EQ if self.active else OUT_DIRECT
+
+    async def set_output(self, output):
+        if output not in ("dac", "bt"):
+            raise ValueError("Bilinmeyen çıkış")
+        if output == "bt":
+            if OUT_BT not in await self._mpd_outputs():
+                raise RuntimeError("Bluetooth çıkışı kurulu değil (sudo bash ~/mediaplayer/config/audio/install-bt-out.sh)")
+            if not (self.bt and self.bt.speaker()):
+                raise RuntimeError("Bağlı bir Bluetooth hoparlör yok")
+        settings_store.put("audio", {"output": output})
+        await self._use_eq_output()
+        return await self.publish()
+
+    async def on_bt_change(self):
+        """Hoparlörün bağlantısı koptuysa ses kendiliğinden DAC'a döner."""
+        if self.output == "bt" and not (self.bt and self.bt.speaker()):
+            log.info("Bluetooth hoparlör ayrıldı: ses DAC'a dönüyor")
+            settings_store.put("audio", {"output": "dac"})
+            try:
+                await self._use_eq_output()
+            except Exception as e:  # noqa: BLE001
+                log.warning("DAC'a dönülemedi: %s", e)
+            await self.publish()
+
     async def ensure_outputs(self):
         """MPD yeniden başladıysa çıkışlar kayıtlı ayara uymayabilir (ikisi de kapalı kalabiliyor): düzelt."""
         outs = await self._mpd_outputs()
-        want = OUT_EQ if self.active else OUT_DIRECT
+        if self.output == "bt" and (OUT_BT not in outs or not (self.bt and self.bt.speaker())):
+            settings_store.put("audio", {"output": "dac"})                 # hoparlör yok: DAC
+        want = self._want_output()
         if want in outs and (outs[want]["outputenabled"] != "1" or any(
-                o["outputenabled"] == "1" for n, o in outs.items() if n in (OUT_EQ, OUT_DIRECT) and n != want)):
+                o["outputenabled"] == "1" for n, o in outs.items() if n in ALL_OUTS and n != want)):
             log.info("MPD ses çıkışı düzeltiliyor: %s", want)
-            await self._use_eq_output(self.active)
+            await self._use_eq_output()
         viz = outs.get("Görselleştirici")
         if viz and viz["outputenabled"] != "1":
             await self.radio._mpd("enableoutput", viz["outputid"])
@@ -294,7 +342,7 @@ class AudioDSP:
         if self.active:
             await self._apply()                              # açmadan önce denetimler hazır olsun
         if self.active != was_active:
-            await self._use_eq_output(self.active)
+            await self._use_eq_output()
             self._route_default(self.active)
             for fn in self.on_route_change:
                 try:
@@ -419,6 +467,8 @@ class AudioDSP:
         cfg = self.cfg
         return {
             "engine": self.engine,
+            "output": {"current": self.output, "speaker": self.bt.speaker() if self.bt else None,
+                       "bt_installed": OUT_BT in await self._mpd_outputs_safe()},
             "peq": {"available": self.engine == "mh", "enabled": bool(cfg.get("peq_enabled")), "bands": self.peq_bands(),
                     "limit": EQ_LIMIT},
             "eq": {"available": len(await self.eq_controls()) >= 10, "enabled": cfg["eq_enabled"],
@@ -450,6 +500,6 @@ class AudioDSP:
         if await self.eq_controls():
             try:
                 await self._apply()
-                await self._use_eq_output(self.active)
+                await self._use_eq_output()
             except Exception as e:  # noqa: BLE001
                 log.warning("EQ uygulanamadı: %s", e)
