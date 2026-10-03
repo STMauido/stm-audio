@@ -263,7 +263,9 @@ class RadioController:
         }
         return state
 
-    async def _notify(self):
+    async def _notify(self, listeners=True):
+        """Durumu oku ve yayınla. listeners=False: yalnız ses seviyesi değişti; müzik / diğer dinleyiciler çağrılmaz
+        (her ses adımında "music" durumu yollamak ekranı ve spektrumu takıltıyordu)."""
         read_at = time.monotonic()
         try:
             state = await self.snapshot()
@@ -280,6 +282,8 @@ class RadioController:
             self.volume_target = state["volume"]
             self._sent_volume = state["volume"]     # geçişler gerçek seviyeden başlasın
         hub.publish("radio", state)
+        if not listeners:
+            return
         for fn in self.listeners:
             try:
                 await fn(self.last_status, self.last_song)
@@ -488,7 +492,7 @@ class RadioController:
         """Ses ayarı / geçişi bitti: atlanan "mixer" olayları yerine durumu bir kez yayınla."""
         await asyncio.sleep(0.05)
         if not self._applying_volume():
-            await self._notify()
+            await self._notify(listeners=False)
 
     async def set_volume(self, volume, source="api"):
         await self._current_volume()
@@ -785,7 +789,9 @@ class RadioController:
                     # Ses geçişi (sessizden çıkış: ~3 sn, saniyede ~33 adım) her adımda "mixer" olayı üretir. Her birinde
                     # durum okumak (amixer süreci dahil) ve tüm ekranlara "radio" / "music" durumu yollamak ekranı ve
                     # spektrumu kastırıyordu: geçiş sürerken atla, bitince _volume_worker bir kez bildirir.
-                    if list(_changed) == ["mixer"] and self._applying_volume():
+                    if list(_changed) == ["mixer"]:
+                        if not self._applying_volume():
+                            await self._notify(listeners=False)
                         continue
                     await self._notify()
                     self._check_watchdog(self.last_state)

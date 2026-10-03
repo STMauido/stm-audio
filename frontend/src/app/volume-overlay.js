@@ -150,6 +150,8 @@
     // düğme: parmakla çevrilebilir; bu şekilde arka plan daha koyu (opak)
     '#vol-overlay .popup-knob.show .kn-knob { pointer-events: auto; cursor: grab; }' +
     '#vol-overlay.knob .vo-blur { background: rgba(0,0,0,.62); }' +
+    '#vol-overlay.noblur .vo-blur { background: rgba(0,0,0,.6) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }' +
+    '#vol-overlay.noblur .popup-card, #vol-overlay.noblur [class*="popup-"] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }' +
     '#vol-overlay .vo-blur { position: absolute; inset: 0; background: rgba(8,8,10,.35);' +
     '  backdrop-filter: blur(14px) brightness(.8); -webkit-backdrop-filter: blur(14px) brightness(.8); }' +
     // gösterge açıkken alttaki ekranın animasyonları durur: bulanıklık bir kez hesaplanır, Pi yorulmaz
@@ -242,6 +244,9 @@
     var fadeMs = draw(stage, state);
     showShape(stage, cfg.popup_shape);
     overlay.classList.toggle('knob', cfg.popup_shape === 'knob');
+    // Spektrum açıkken arkası sürekli hareket ediyor: bulanıklık her karede yeniden hesaplanır ve Pi'de spektrumu
+    // kastırır. O durumda bulanıklık yerine düz koyu perde kullanılır.
+    overlay.classList.toggle('noblur', !!(window.Viz && window.Viz.isOpen && window.Viz.isOpen()));
     overlay.classList.add('open');
     document.documentElement.classList.add('vol-open');
     clearTimeout(hideTimer);

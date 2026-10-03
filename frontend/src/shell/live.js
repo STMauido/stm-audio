@@ -7,9 +7,11 @@
     var handlers = {}, last = {};
     function emit(type, data) {
       last[type] = data;
+      var prof = window.__liveProf, t0 = prof ? performance.now() : 0;      // tanılama: olay başına işleme süresi
       (handlers[type] || []).forEach(function (fn) {
         try { fn(data); } catch (e) { console.error(e); }
       });
+      if (prof) { var p = prof[type] || (prof[type] = { n: 0, ms: 0, max: 0 }), d = performance.now() - t0; p.n++; p.ms += d; if (d > p.max) p.max = d; }
     }
     function connect() {
       var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
