@@ -222,9 +222,10 @@ class Bluetooth:
     # ---------------------------------------------------------------- ses akışı -> DAC
     def _transport_states(self):
         # yalnız bize ses GÖNDEREN cihazlar (telefon). Bizim ses gönderdiğimiz hoparlörün aktarımı sayılmaz:
-        # yoksa hoparlöre çalarken "telefon çalıyor" sanıp DAC'ı almaya çalışırdı.
+        # yoksa hoparlöre çalarken "telefon çalıyor" sanıp radyoyu durdurur ve DAC'ı almaya çalışır.
+        # Aktarımın UUID'si BİZİM rolümüzü söyler: 110a = biz kaynağız (hoparlöre gönderiyoruz), 110b = biz alıcıyız.
         return [i[TRANSPORT].get("State") for i in self.objects.values()
-                if TRANSPORT in i and str(i[TRANSPORT].get("UUID", "")).lower() != AUDIO_SINK_UUID]
+                if TRANSPORT in i and str(i[TRANSPORT].get("UUID", "")).lower() != AUDIO_SOURCE_UUID]
 
     def _check_transports(self):
         states = self._transport_states()
