@@ -38,6 +38,7 @@ from radio import RadioError, load_stations, public_station, radio
 from sleep_timer import SleepTimer
 from screen import Screen
 from standby import Standby
+from leds import Leds
 from storage import Storage, StorageError, browse as browse_dir, search as search_dir
 from disc import DiscManager
 from dac_keeper import DacKeeper
@@ -58,7 +59,8 @@ async def lifespan(_app):
              asyncio.create_task(webapps.cleanup_orphans()), asyncio.create_task(screen.run()),
              asyncio.create_task(storage.run()), asyncio.create_task(levels.run()),
              asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
-             asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run())]
+             asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
+             asyncio.create_task(leds.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -95,6 +97,7 @@ dac_keeper.bt = bluetooth
 radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
 music = MusicPlayer(radio, storage)
+leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos")
 videos = VideoLibrary(radio, storage)
 levels = Levels()
 remote = Remote(radio, standby)
@@ -163,6 +166,23 @@ async def system_power(body: PowerBody):
     if not result["ok"]:
         return JSONResponse({"error": "Yeniden başlatma/kapatma izni yok (polkit kuralı gerekli)", **result}, status_code=403)
     return result
+
+
+# ------------------------------------------------------------------ LED halka (backend/leds.py)
+@app.get("/api/leds")
+def leds_state():
+    return leds.state()
+
+
+@app.post("/api/leds/preview")
+async def leds_preview():
+    """Ayar sayfası açıkken ~10 sn'de bir çağrılır: o sürede kareler "leds" olayıyla yayınlanır (önizleme halkası)."""
+    return leds.preview()
+
+
+@app.post("/api/leds/test")
+async def leds_test():
+    return leds.test()
 
 
 # ------------------------------------------------------------------ ayarlar

@@ -9,6 +9,10 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 DEFAULTS = {
     # genel: arayüz dili (tr | en) — frontend/src/i18n/<dil>.js
     "general": {"language": "tr"},
+    # LED halka (WS2812B, backend/leds.py): mode cover (kapak / logo rengi) | fixed (sabit renk); color: sabit renk ve
+    # kapakta canlı renk yokken kullanılan renk; offset: 1. LED'in halkadaki yeri; standby: off | dim | breath
+    "leds": {"enabled": False, "count": 24, "gpio": 10, "order": "GRB", "brightness": 50, "mode": "cover",
+             "color": "#F2A65A", "offset": 0, "reverse": False, "volume_arc": True, "mute_red": True, "standby": "breath"},
     # ana ekran: kutucukların sırası (kimlikler; basılı tutup sürükleyerek değiştirilir), boşsa varsayılan sıra
     "home": {"order": []},
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"

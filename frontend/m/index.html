@@ -355,6 +355,7 @@
   .px-st .v { flex: 1; text-align: center; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sc .open-eq { border: 1px solid var(--border); background: var(--panel-2); border-radius: 9px; height: 30px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .sc .curve { cursor: pointer; }
+  .lsw { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } .lsw .chip { aspect-ratio: 1; padding: 0; border-radius: 10px; border: 2px solid transparent; } .lsw .chip.on { border-color: #fff; box-shadow: inset 0 0 0 2px rgba(0,0,0,.6); }
   /* ana sayfa: Uyku / Ekolayzır ve favoriler ekranın altına yaslı (favoriler alt sekmelerin hemen üstünde) */
   #tab-now { display: flex; flex-direction: column; min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--tab-h) - 64px); }
   #tab-now.hidden { display: none; }
@@ -531,10 +532,11 @@
   <!-- Ayarlar -->
   <section id="tab-settings" class="hidden">
     <h2>Ayarlar</h2>
-    <div class="snav"><button class="on" data-sseg="audio">Ses</button><button data-sseg="spectrum">Spektrum</button><button data-sseg="screen">Ekran ve saat</button><button data-sseg="system">Sistem</button><button data-sseg="stations">İstasyonlar</button><button data-sseg="devices">Cihazlar</button><button data-sseg="software">Yazılım</button></div>
+    <div class="snav"><button class="on" data-sseg="audio">Ses</button><button data-sseg="spectrum">Spektrum</button><button data-sseg="screen">Ekran ve saat</button><button data-sseg="leds">LED</button><button data-sseg="system">Sistem</button><button data-sseg="stations">İstasyonlar</button><button data-sseg="devices">Cihazlar</button><button data-sseg="software">Yazılım</button></div>
     <div id="setAudio" class="sgrid"></div>
     <div id="setSpectrum" class="sgrid hidden"></div>
     <div id="setScreen" class="sgrid hidden"></div>
+    <div id="setLeds" class="sgrid hidden"></div>
     <div id="setSystem" class="sgrid hidden"></div>
     <div id="setStations" class="hidden">
     <div class="card set-card">
@@ -1476,6 +1478,26 @@
     $('setScreen').innerHTML = h;
   }
 
+  // ---------------------------------------------------------------- LED halka (backend/leds.py)
+  var LED_SW = ['#F2A65A', '#FF5A36', '#FF2D55', '#FF4FD8', '#A77BF3', '#4F8BFF', '#23B4FF', '#14FFDD', '#3FC58A', '#B6F23A', '#FFD23A', '#FFFFFF'];
+  function renderLeds() {
+    var c = SET.leds; if (!c) return;
+    var off = c.enabled ? '' : ' dim';
+    var h = card('LED Halka', rowT('LED halkayı aç', 'Ses düğmesinin çevresindeki ışıklar', sw('leds', 'enabled', !!c.enabled)) +
+      '<div class="' + off + '">' + chipsT('leds', 'mode', c.mode, [['cover', 'Kapak / logo rengi'], ['fixed', 'Sabit renk']], 'Renk') +
+      '<div class="sr col"><div class="l"><b>' + esc(T(c.mode === 'cover' ? 'Kapakta canlı renk yoksa kullanılacak renk' : 'Sabit renk')) + '</b></div><div class="lsw" data-sec="leds" data-key="color">' +
+        LED_SW.map(function (x) { return '<button class="chip' + (x.toLowerCase() === String(c.color).toLowerCase() ? ' on' : '') + '" data-val="' + x + '" style="background:' + x + '"></button>'; }).join('') + '</div></div>' +
+      slider('leds', 'brightness', c.brightness, 5, 100, 1, 'Parlaklık', '%') + '</div>');
+    h += card('Davranış', '<div class="' + off + '">' + rowT('Ses yayı', 'Ses çevrilince halka seviye kadar dolar', sw('leds', 'volume_arc', !!c.volume_arc)) +
+      rowT('Sessizde kırmızı', 'Sessize alınınca kısık kırmızı yanar', sw('leds', 'mute_red', !!c.mute_red)) +
+      chipsT('leds', 'standby', c.standby, [['off', 'Sönük'], ['dim', 'Kısık'], ['breath', 'Nefes']], 'Bekleme modunda') + '</div>');
+    h += card('Donanım', slider('leds', 'count', c.count, 1, 60, 1, 'LED sayısı') + slider('leds', 'offset', c.offset, 0, Math.max(0, c.count - 1), 1, 'İlk LED\'in yeri') +
+      rowT('Ters yön', 'Yay ters dönüyorsa aç', sw('leds', 'reverse', !!c.reverse)) + chipsT('leds', 'order', c.order, [['GRB', 'GRB'], ['RGB', 'RGB']], 'Renk sırası') +
+      '<div class="btns"><button class="btn" id="ledTest">' + esc(T('LED\'leri test et')) + '</button></div>');
+    $('setLeds').innerHTML = h;
+  }
+  $('setLeds').addEventListener('click', function (e) { if (e.target.id === 'ledTest') api('leds/test', { body: {} }).catch(fail); });
+
   // ---------------------------------------------------------------- Sistem
   function gb(b) { return b == null ? '—' : (b / 1073741824).toFixed(1).replace('.', ',') + ' GB'; }
   function renderSystem() {
@@ -1780,6 +1802,7 @@
   var SETPAGES = {
     audio: { secs: [], render: renderAudio, load: function () { api('audio').then(function (st) { SETX.audio = st; renderAudio(); }).catch(fail); } },
     spectrum: { secs: ['spectrum'], render: renderSpectrum, load: function () { loadSets(['spectrum'], renderSpectrum); } },
+    leds: { secs: ['leds'], render: renderLeds, load: function () { loadSets(['leds'], renderLeds); } },
     screen: { secs: ['screen', 'clock', 'general'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general'], renderScreen); } },
     system: { secs: ['aux', 'radio'], render: renderSystem, load: function () {
       loadSets(['aux', 'radio'], renderSystem);
@@ -1788,12 +1811,12 @@
       api('sleep').then(function (v) { SETX.sleep = v; renderSystem(); }).catch(function () {});
     } }
   };
-  bindSet($('setSpectrum'), renderSpectrum); bindSet($('setScreen'), renderScreen); bindSet($('setSystem'), function () {});
+  bindSet($('setSpectrum'), renderSpectrum); bindSet($('setScreen'), renderScreen); bindSet($('setLeds'), renderLeds); bindSet($('setSystem'), function () {});
 
   // ------------------------------------------------------------ Ayarlar > Bağlı cihazlar
   var sseg = 'audio';
   try { sseg = localStorage.getItem('mh_sseg') || 'audio'; } catch (e) {}
-  var SSEGS = { audio: 'setAudio', spectrum: 'setSpectrum', screen: 'setScreen', system: 'setSystem', stations: 'setStations', devices: 'setDevices', software: 'setSoftware' };
+  var SSEGS = { audio: 'setAudio', spectrum: 'setSpectrum', screen: 'setScreen', leds: 'setLeds', system: 'setSystem', stations: 'setStations', devices: 'setDevices', software: 'setSoftware' };
   function setSseg(v) {
     if (!SSEGS[v]) v = 'audio';
     sseg = v;

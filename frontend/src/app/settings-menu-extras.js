@@ -24,6 +24,29 @@
     '#view-settingsmenu .m-sub { font-size: 15px; max-width: 196px; }';
   document.head.appendChild(style);
 
+  // LED Halka kutucuğu (tasarımda yok): Ses kutucuğunun kopyası, ondan sonra eklenir
+  (function () {
+    var audio = menu.querySelector('#rowAudio');
+    if (!audio || menu.querySelector('#rowLeds')) return;
+    var t = audio.cloneNode(true);
+    t.id = 'rowLeds';
+    t.querySelector('.m-icon').className = 'm-icon bg-leds';
+    t.querySelector('.m-icon').innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg>';
+    t.querySelector('.m-title').textContent = 'LED Halka';
+    t.querySelector('.m-title').removeAttribute('data-i18n-ctx');
+    t.querySelector('.m-sub').textContent = 'Renk · Animasyon';
+    audio.after(t);
+    t.addEventListener('click', function () { showView('leds'); });
+  })();
+  style.textContent += '#view-settingsmenu .bg-leds { background: linear-gradient(155deg, #b05ad9 0%, #4a3fb0 100%); }';
+  // 11 kutucuk: 6 + 5 iki sıra (5'li dizilimde üçüncü sıra başlığın üstüne taşıyordu)
+  style.textContent += '#view-settingsmenu .menu-grid { max-width: 1190px; gap: 16px; }' +
+    '#view-settingsmenu .menu-tile { width: 178px; height: 204px; gap: 14px; border-radius: 26px; }' +
+    '#view-settingsmenu .m-icon { width: 88px; height: 88px; border-radius: 24px; }' +
+    '#view-settingsmenu .m-icon svg { width: 48px; height: 48px; }' +
+    '#view-settingsmenu .m-title { font-size: 19px; white-space: nowrap; }' +
+    '#view-settingsmenu .m-sub { font-size: 14px; max-width: 162px; }';
+
   function sub(row, text) {
     var el = menu.querySelector('#' + row + ' .m-sub');
     if (el && text != null) el.textContent = text;
