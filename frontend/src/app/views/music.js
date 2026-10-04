@@ -516,7 +516,130 @@
   folderModal.addEventListener('click', e => { if (e.target === folderModal) folderModal.classList.remove('open'); });
 
   // ---------------------------------------------------------------- canlı
-  Live.on('music', s => { st = s; render(); });
+  // ---------------------------------------------------------------- Sözler kartı: şarkı sözleri + sanatçı bilgisi
+  // Sözler: .lrc / gömülü etiket, yoksa internetten (backend/lyrics.py). Zaman damgalı sözlerde çalan satır vurgulanır
+  // ve liste kendiliğinden kayar; satıra dokununca şarkı oraya atlar. Sanatçı bilgisi Vikipedi'den.
+  const lyrBtn = document.createElement('button');
+  lyrBtn.className = 'icon-btn toggle-btn';
+  lyrBtn.id = 'lyricsBtn';
+  lyrBtn.setAttribute('aria-label', 'Sözler');
+  lyrBtn.dataset.label = 'Sözler';
+  lyrBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M4 11h9M4 16h6"/><path d="M17 17V8l4-1v8"/><circle cx="15" cy="17" r="2"/><circle cx="19" cy="15" r="2"/></svg>';
+  favBtn.parentNode.insertBefore(lyrBtn, favBtn);
+  const lyrCard = document.createElement('div');
+  lyrCard.id = 'lyricsCard';
+  lyrCard.innerHTML =
+    '<div class="ly-head"><div class="ly-ht"><div class="ly-title no-i18n"></div><div class="ly-sub no-i18n"></div></div>' +
+    '<button class="ly-close" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+    '<div class="ly-body"><div class="ly-lyrics"><div class="ly-lines no-i18n"></div></div>' +
+    '<div class="ly-artist"><div class="la-img"></div><div class="la-name no-i18n"></div><div class="la-desc no-i18n"></div><div class="la-text no-i18n"></div><div class="la-src"></div></div></div>';
+  (__VIEW.querySelector('.screen') || __VIEW).appendChild(lyrCard);
+  const lyrStyle = document.createElement('style');
+  lyrStyle.textContent =
+    '#view-music #lyricsCard { position: absolute; inset: 18px; z-index: 40; display: none; flex-direction: column; gap: 14px; padding: 22px 26px 24px; border-radius: 24px;' +
+    '  background: #101014; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 90px rgba(0,0,0,.7); }' +
+    '#view-music #lyricsCard.open { display: flex; }' +
+    '#view-music .side-controls.end { gap: 30px; }' +
+    '#view-music #lyricsBtn { color: var(--text); }' +
+    '#view-music .ly-head { display: flex; align-items: center; gap: 16px; flex: none; }' +
+    '#view-music .ly-ht { flex: 1; min-width: 0; }' +
+    '#view-music .ly-title { font: 600 28px "Space Grotesk", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-music .ly-sub { font-size: 18px; color: #8C8C93; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-music .ly-close { width: 58px; height: 58px; flex: none; border-radius: 15px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #F5F4F1; display: grid; place-items: center; }' +
+    '#view-music .ly-body { flex: 1; min-height: 0; display: flex; gap: 22px; }' +
+    '#view-music .ly-lyrics { position: relative; flex: 1.35; min-width: 0; overflow-y: auto; border-radius: 16px; background: rgba(255,255,255,.03); padding: 8px 26px; scrollbar-width: none; }' +
+    '#view-music .ly-lyrics::-webkit-scrollbar { display: none; }' +
+    '#view-music .ly-lines { padding: 190px 0; }' +
+    '#view-music .ly-lines.plain { padding: 16px 0; }' +
+    '#view-music .ly-line { font: 500 25px/1.35 "IBM Plex Sans", sans-serif; color: rgba(245,244,241,.34); padding: 9px 0; transition: color .25s ease, transform .25s ease; transform-origin: left center; }' +
+    '#view-music .ly-line.on { color: #F2A65A; transform: scale(1.06); }' +
+    '#view-music .ly-line.past { color: rgba(245,244,241,.55); }' +
+    '#view-music .ly-lines.plain .ly-line { color: #D8D8DC; font-size: 22px; padding: 4px 0; min-height: 14px; }' +
+    '#view-music .ly-note { color: #8C8C93; font-size: 20px; text-align: center; padding: 150px 20px 0; line-height: 1.5; }' +
+    '#view-music .ly-artist { flex: 1; min-width: 0; overflow-y: auto; border-radius: 16px; background: rgba(255,255,255,.03); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: none; }' +
+    '#view-music .ly-artist::-webkit-scrollbar { display: none; }' +
+    '#view-music .la-img { width: 100%; height: 210px; flex: none; border-radius: 14px; background: #1a1a1f center 22% / cover no-repeat; display: none; }' +
+    '#view-music .la-img.on { display: block; }' +
+    '#view-music .la-name { font: 600 24px "Space Grotesk", sans-serif; }' +
+    '#view-music .la-desc { font-size: 16px; color: #F2A65A; margin-top: -6px; }' +
+    '#view-music .la-text { font-size: 17.5px; line-height: 1.55; color: #C9C9CE; white-space: pre-line; }' +
+    '#view-music .la-src { font-size: 14px; color: #6f6f78; margin-top: auto; padding-top: 8px; }';
+  document.head.appendChild(lyrStyle);
+  const lyLines = lyrCard.querySelector('.ly-lines'), lyBox = lyrCard.querySelector('.ly-lyrics');
+  let lyr = { file: null, synced: [], idx: -1, timer: null, touchAt: 0, seq: 0 };
+  function lyrNote(text) { lyLines.className = 'ly-lines plain'; lyLines.innerHTML = '<div class="ly-note i18n">' + esc(text) + '</div>'; }
+  function lyrLoad() {
+    const song = st && st.song;
+    if (!song) { lyrCard.querySelector('.ly-title').textContent = ''; lyrCard.querySelector('.ly-sub').textContent = ''; lyrNote(T('Çalan şarkı yok')); return; }
+    if (lyr.file === song.file) return;
+    lyr.file = song.file; lyr.synced = []; lyr.idx = -1;
+    const my = ++lyr.seq;
+    lyrCard.querySelector('.ly-title').textContent = song.title || song.file.split('/').pop();
+    lyrCard.querySelector('.ly-sub').textContent = [song.artist, song.album].filter(Boolean).join(' · ');
+    lyrNote(T('Sözler aranıyor…'));
+    const q = '/api/music/lyrics?file=' + encodeURIComponent(song.file) + '&title=' + encodeURIComponent(song.title || '') +
+      '&artist=' + encodeURIComponent(song.artist || '') + '&duration=' + (song.duration || 0);
+    fetch(q).then(r => r.json()).then(d => {
+      if (my !== lyr.seq) return;
+      if (d.synced && d.synced.length) {
+        lyr.synced = d.synced;
+        lyLines.className = 'ly-lines';
+        lyLines.innerHTML = d.synced.map((l, i) => '<div class="ly-line" data-i="' + i + '">' + (esc(l.text) || '♪') + '</div>').join('');
+        lyBox.scrollTop = 0;
+        lyrTick(true); setTimeout(() => lyrTick(true), 200);
+      } else if (d.plain) {
+        lyLines.className = 'ly-lines plain';
+        lyLines.innerHTML = d.plain.split('\n').map(l => '<div class="ly-line">' + esc(l) + '</div>').join('');
+        lyBox.scrollTop = 0;
+      } else lyrNote(T(d.error ? 'Sözler aranamadı: internet bağlantısı yok' : 'Bu şarkının sözleri bulunamadı'));
+      lyrArtist(d.artist || song.artist || '');
+    }).catch(() => { if (my === lyr.seq) lyrNote(T('Sözler aranamadı: internet bağlantısı yok')); });
+  }
+  let lyrArtistName = null;
+  function lyrArtist(name) {
+    const box = lyrCard.querySelector('.ly-artist'), set = (c, t) => { box.querySelector(c).textContent = t || ''; };
+    if (name === lyrArtistName) return;
+    lyrArtistName = name;
+    box.querySelector('.la-img').classList.remove('on');
+    set('.la-name', name); set('.la-desc', ''); set('.la-text', name ? T('Sanatçı bilgisi aranıyor…') : T('Sanatçı adı bilinmiyor')); set('.la-src', '');
+    if (!name) return;
+    fetch('/api/music/artist?name=' + encodeURIComponent(name)).then(r => r.json()).then(a => {
+      if (name !== lyrArtistName) return;
+      if (!a.found) { set('.la-text', T(a.error ? 'Bilgi alınamadı: internet bağlantısı yok' : 'Bu sanatçı hakkında bilgi bulunamadı')); return; }
+      set('.la-name', a.name); set('.la-desc', a.description ? a.description.charAt(0).toLocaleUpperCase('tr') + a.description.slice(1) : '');
+      set('.la-text', a.text); set('.la-src', T('Kaynak: Vikipedi'));
+      const img = box.querySelector('.la-img');
+      if (a.image) { img.style.backgroundImage = "url('" + a.image.replace(/'/g, "%27") + "')"; img.classList.add('on'); }
+      box.scrollTop = 0;
+    }).catch(() => { if (name === lyrArtistName) set('.la-text', T('Bilgi alınamadı: internet bağlantısı yok')); });
+  }
+  function lyrTick(force) {
+    if (!lyr.synced.length) return;
+    const pos = position();
+    if (pos == null) return;
+    let i = -1;
+    for (let k = 0; k < lyr.synced.length && lyr.synced[k].t <= pos + 0.25; k++) i = k;
+    if (i === lyr.idx && !force) return;
+    lyr.idx = i;
+    const rows = lyLines.children;
+    for (let k = 0; k < rows.length; k++) { rows[k].classList.toggle('on', k === i); rows[k].classList.toggle('past', k < i); }
+    if (Date.now() - lyr.touchAt < 4000) return;                 // kullanıcı listeyi elle kaydırıyor: karışma
+    const row = rows[Math.max(0, i)];
+    if (row) lyBox.scrollTo({ top: row.offsetTop - lyBox.clientHeight / 2 + row.offsetHeight / 2, behavior: force ? 'auto' : 'smooth' });
+  }
+  function lyrOpen() { lyrCard.classList.add('open'); lyr.touchAt = 0; lyrLoad(); lyrTick(true); setTimeout(() => lyrTick(true), 350); clearInterval(lyr.timer); lyr.timer = setInterval(lyrTick, 250); }
+  function lyrClose() { lyrCard.classList.remove('open'); clearInterval(lyr.timer); lyr.timer = null; }
+  lyrBtn.addEventListener('click', lyrOpen);
+  lyrCard.querySelector('.ly-close').addEventListener('click', lyrClose);
+  ['pointerdown', 'wheel'].forEach(ev => lyBox.addEventListener(ev, () => { lyr.touchAt = Date.now(); }, { passive: true }));
+  lyLines.addEventListener('click', e => {
+    const row = e.target.closest('.ly-line[data-i]');
+    if (!row || !lyr.synced.length) return;
+    lyr.touchAt = 0;
+    run(api('seek', { seconds: Math.max(0, lyr.synced[+row.dataset.i].t - 0.2) }));
+  });
+
+  Live.on('music', s => { st = s; render(); if (lyrCard.classList.contains('open')) { lyrLoad(); lyrTick(); } });
   // USB takılıp kütüphane güncellenince: klasörler ve (çalmıyorsa) son klasörün listesi yenilensin
   Live.on('music_library', () => { loadFolders(); if (!st || !st.active) loadQueue(); });
   Live.on('storage', () => { loadFolders(); if (!st || !st.active) loadQueue(); });

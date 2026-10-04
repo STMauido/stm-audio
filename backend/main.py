@@ -39,6 +39,7 @@ from sleep_timer import SleepTimer
 from screen import Screen
 from standby import Standby
 from leds import Leds
+import lyrics as lyrics_mod
 from storage import Storage, StorageError, browse as browse_dir, search as search_dir
 from disc import DiscManager
 from dac_keeper import DacKeeper
@@ -395,6 +396,17 @@ async def music_option(option: str, body: OptionBody):
 @app.put("/api/music/favorite")
 def music_favorite(body: SongFavBody):
     return music.set_favorite(body.file, body.on)
+
+
+@app.get("/api/music/lyrics")
+async def music_lyrics(file: str, title: str = "", artist: str = "", duration: float = 0):
+    """Şarkı sözleri: .lrc / gömülü etiket, yoksa internetten (backend/lyrics.py)."""
+    return await lyrics_mod.lyrics(file, title, artist, duration)
+
+
+@app.get("/api/music/artist")
+async def music_artist(name: str):
+    return await lyrics_mod.artist(name)
 
 
 @app.get("/api/music/cover")
