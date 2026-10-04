@@ -542,6 +542,8 @@
     hx = home && home.classList.contains('active') && !overlay.contains(target) ? x : null;
     // sağ kenardan başlayan kaydırma çalan medya sayfasını açar (app/media-edge.js), spektrumu değil
     if (hx !== null && hx > window.innerWidth - (window.MEDIA_EDGE_W || 70)) hx = null;
+    // kart sırasının üstünde yatay kaydırma kartları kaydırır (ana sayfa tek sıra), spektrumu açmaz
+    if (hx !== null && target && target.closest && target.closest('.app-grid')) hx = null;
     hy = y;
   }
   function swipeEnd(x, y) {

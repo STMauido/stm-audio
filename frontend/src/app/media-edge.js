@@ -25,6 +25,21 @@
   edge.id = 'media-edge';
   (home.querySelector('.screen') || home).appendChild(edge);
 
+  // Koruma şeridi: ana sayfadaki kartlar yana kaydığı için, sağ kenardan başlayan çekiş kart sırasını da kaydırıyordu.
+  // Bir şey çalarken sağ kenarın üstünde görünmez bir şerit durur; dokunuşu o alır (touch-action: none), kart sırası kaymaz.
+  // Şeride yapılan kısa dokunuş altındaki karta / düğmeye iletilir.
+  var guard = document.createElement('div');
+  guard.id = 'media-edge-guard';
+  guard.style.cssText = 'position:absolute;top:110px;bottom:0;right:0;width:' + EDGE_W + 'px;z-index:39;touch-action:none;display:none;';
+  (home.querySelector('.screen') || home).appendChild(guard);
+  guard.addEventListener('click', function (e) {
+    guard.style.pointerEvents = 'none';
+    var under = document.elementFromPoint(e.clientX, e.clientY);
+    guard.style.pointerEvents = '';
+    var hit = under && under.closest && under.closest('button, .app-tile, [role=button]');
+    if (hit) hit.click();
+  });
+
   var media = { radio: null, music: null, bt: null };
   // çalan medya hangi sayfada: telefon > müzik > radyo
   function target() {
@@ -37,6 +52,7 @@
   function render() {
     var t = target();
     edge.classList.toggle('on', !!t);
+    guard.style.display = t ? 'block' : 'none';
     if (t) edge.style.setProperty('--edge-rgb', COLORS[t]);
   }
   Live.on('radio', function (s) { media.radio = s; render(); });
