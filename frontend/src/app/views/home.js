@@ -541,3 +541,63 @@
   Live.on('bt', s => { bt = s; render(); renderBtStatus(); });
   Live.on('music', s => { music = s; render(); });
   render();
+
+  // ------------------------------------------------------------ kart görünümü: tek sıra, yana kaydırmalı uzun kartlar
+  // Her kutucuk kendi renginde dikey bir kart: başlık üstte, ikon ortada, arkada ikonun büyük soluk kopyası ve halkalar.
+  // Ekranda 5 kart görünür, sonraki kartın kenarı sağda seçilir; parmakla sola / sağa kaydırılır (kart hizasına oturur).
+  // İleride gerçek arka plan resmi konursa: .tile-art yerine karta background-image verilir (CARD_BG).
+  (function () {
+    const CARD_BG = {
+      tileWebRadio: ['#3b7fe6', '#1d3f9f'], tileMp3: ['#ec9440', '#a8461a'], tileVideo: ['#9166ea', '#4a2ea6'],
+      tileFmRadio: ['#35ad70', '#19653f'], tileYoutube: ['#ea4444', '#8c1616'], tileYtMusic: ['#e04a6c', '#74102e'],
+      tileSpotify: ['#22be6b', '#0c5a30'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileAux2: ['#6a7890', '#2f3646'],
+    };
+    const st = document.createElement('style');
+    st.textContent =
+      '#view-home .screen { --tile-h: 408px; }' +
+      '#view-home .screen:not(.no-media) { --tile-h: 330px; }' +
+      '#view-home .grid-wrap { align-items: center; justify-content: flex-start; min-height: 0; margin: 0 -44px; }' +
+      '#view-home .app-grid { display: flex; flex-wrap: nowrap; gap: 18px; max-width: none; width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 44px 22px;' +
+      '  scroll-snap-type: x proximity; scroll-padding-left: 44px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; }' +
+      '#view-home .app-grid::-webkit-scrollbar { display: none; }' +
+      '#view-home .app-tile { position: relative; flex: 0 0 216px; height: var(--tile-h); padding: 0; gap: 0; border-radius: 24px; overflow: hidden; scroll-snap-align: start;' +
+      '  justify-content: flex-start; background: linear-gradient(165deg, var(--c1, #555) 0%, var(--c2, #222) 100%); isolation: isolate;' +
+      '  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 14px 28px rgba(0,0,0,.45); transition: height .42s cubic-bezier(.22,.61,.36,1), transform .15s ease; }' +
+      '#view-home .app-tile:active { transform: scale(.97); }' +
+      // arka süs: sağ altta halkalar + üstten hafif ışık
+      '#view-home .app-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background:' +
+      '  radial-gradient(circle at 82% 92%, rgba(255,255,255,.16) 0 15%, transparent 15.6% 24%, rgba(255,255,255,.10) 24.6% 33%, transparent 33.6% 43%, rgba(255,255,255,.07) 43.6% 53%, transparent 53.6% 64%, rgba(255,255,255,.04) 64.6% 75%, transparent 75.6%),' +
+      '  linear-gradient(180deg, rgba(255,255,255,.10), transparent 38%); }' +
+      '#view-home .app-tile .tile-art { position: absolute; z-index: -1; left: -58px; bottom: -64px; width: 250px; height: 250px; opacity: .13; transform: rotate(-14deg); pointer-events: none; }' +
+      '#view-home .app-tile .tile-art svg { width: 100%; height: 100%; }' +
+      '#view-home .app-tile .label { order: -1; margin-top: 30px; font: 500 25px "IBM Plex Sans", system-ui, sans-serif; color: #fff; max-width: 190px; text-shadow: 0 2px 8px rgba(0,0,0,.25); }' +
+      '#view-home .app-tile .icon-badge { width: 112px; height: 112px; margin: auto 0; border-radius: 0; background: none !important; box-shadow: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); }' +
+      '#view-home .app-tile .icon-badge svg { width: 100%; height: 100%; }' +
+      '#view-home .screen:not(.no-media) .app-tile .icon-badge { width: 96px; height: 96px; }' +
+      '#view-home .screen:not(.no-media) .app-tile .label { margin-top: 22px; }' +
+      '#view-home .screen:not(.no-media) .grid-wrap { padding-bottom: 86px; }' +
+      '#view-home .aux-num { top: 18px; left: auto; right: 16px; }' +
+      '#view-home .tile-edit { top: 14px; left: 14px; }' +
+      '#home-drag { height: var(--tile-h); }' +
+      // düzenleme modunda sallanma: uzun kartta daha az açı
+      '@keyframes tileJiggle { 0% { transform: rotate(-.7deg); } 100% { transform: rotate(.7deg); } }' +
+      Object.keys(CARD_BG).map(id => '#view-home #' + id + ', #home-drag[data-src="' + id + '"] { --c1: ' + CARD_BG[id][0] + '; --c2: ' + CARD_BG[id][1] + '; }').join('');
+    document.head.appendChild(st);
+    // ikonun büyük soluk kopyası (ikon dosyası sonradan yüklendiği / AUX ikonu değiştiği için izlenir)
+    grid.querySelectorAll('.app-tile').forEach(t => {
+      const badge = t.querySelector('.icon-badge');
+      if (!badge) return;
+      const art = document.createElement('div');
+      art.className = 'tile-art';
+      t.appendChild(art);
+      const sync = () => { const svg = badge.querySelector('svg'); art.innerHTML = svg ? svg.outerHTML : ''; };
+      new MutationObserver(sync).observe(badge, { childList: true });
+      sync();
+    });
+    // düzenleme modunda sürüklerken kenara gelince sıra kendiliğinden kayar (ekran dışındaki kartlara ulaşmak için)
+    let edgeT = null, edgeDir = 0;
+    grid.addEventListener('pointermove', e => {
+      edgeDir = !grid.classList.contains('editing') || !document.getElementById('home-drag') ? 0 : e.clientX > innerWidth - 110 ? 1 : e.clientX < 110 ? -1 : 0;
+      if (edgeDir && !edgeT) edgeT = setInterval(() => { if (!edgeDir || !document.getElementById('home-drag')) { clearInterval(edgeT); edgeT = null; return; } grid.scrollLeft += edgeDir * 16; }, 30);
+    });
+  })();
