@@ -579,6 +579,8 @@
   'Bilgi alınamadı: internet bağlantısı yok': 'Could not load: no internet connection',
   'Bu sanatçı hakkında bilgi bulunamadı': 'No information found about this artist',
   'Kaynak: Vikipedi': 'Source: Wikipedia',
+  'Söz servisi şu an cevap vermiyor. Kartı kapatıp biraz sonra yeniden aç.': 'The lyrics service is not responding right now. Close the card and try again shortly.',
+  'Bilgi servisi şu an cevap vermiyor.': 'The info service is not responding right now.',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

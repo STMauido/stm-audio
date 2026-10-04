@@ -591,9 +591,12 @@
         lyLines.className = 'ly-lines plain';
         lyLines.innerHTML = d.plain.split('\n').map(l => '<div class="ly-line">' + esc(l) + '</div>').join('');
         lyBox.scrollTop = 0;
-      } else lyrNote(T(d.error ? 'Sözler aranamadı: internet bağlantısı yok' : 'Bu şarkının sözleri bulunamadı'));
+      } else {
+        lyrNote(T(d.error === 'busy' ? 'Söz servisi şu an cevap vermiyor. Kartı kapatıp biraz sonra yeniden aç.' : d.error ? 'Sözler aranamadı: internet bağlantısı yok' : 'Bu şarkının sözleri bulunamadı'));
+        if (d.error) lyr.file = null;                              // kart yeniden açılınca tekrar denensin
+      }
       lyrArtist(d.artist || song.artist || '');
-    }).catch(() => { if (my === lyr.seq) lyrNote(T('Sözler aranamadı: internet bağlantısı yok')); });
+    }).catch(() => { if (my === lyr.seq) { lyrNote(T('Sözler aranamadı: internet bağlantısı yok')); lyr.file = null; } });
   }
   let lyrArtistName = null;
   function lyrArtist(name) {
@@ -605,7 +608,7 @@
     if (!name) return;
     fetch('/api/music/artist?name=' + encodeURIComponent(name)).then(r => r.json()).then(a => {
       if (name !== lyrArtistName) return;
-      if (!a.found) { set('.la-text', T(a.error ? 'Bilgi alınamadı: internet bağlantısı yok' : 'Bu sanatçı hakkında bilgi bulunamadı')); return; }
+      if (!a.found) { set('.la-text', T(a.error === 'busy' ? 'Bilgi servisi şu an cevap vermiyor.' : a.error ? 'Bilgi alınamadı: internet bağlantısı yok' : 'Bu sanatçı hakkında bilgi bulunamadı')); if (a.error) lyrArtistName = null; return; }
       set('.la-name', a.name); set('.la-desc', a.description ? a.description.charAt(0).toLocaleUpperCase('tr') + a.description.slice(1) : '');
       set('.la-text', a.text); set('.la-src', T('Kaynak: Vikipedi'));
       const img = box.querySelector('.la-img');

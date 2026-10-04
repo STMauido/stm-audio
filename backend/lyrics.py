@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -27,10 +28,24 @@ MISS_TTL = 7 * 86400            # bulunamayanlar bir hafta sonra yeniden denenir
 LRC_LINE = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
 
 
+class Busy(Exception):
+    """Servis geçici olarak cevap vermiyor (5xx / 429): internet var, biraz sonra yeniden denenmeli."""
+
+
 def _get(url, timeout=8):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            if attempt == 2:
+                raise Busy("HTTP %s" % e.code)
+            time.sleep(0.8 * (attempt + 1))               # servis meşgul: kısa bekleyip yeniden dene
 
 
 def parse_lrc(text):
@@ -183,14 +198,18 @@ async def lyrics(file, title="", artist="", duration=0):
         return dict(base, synced=local[0], plain=local[1], source=local[2])
     if not title:
         return dict(base, synced=[], plain="", source=None)
-    path = _cache_path(LYR_DIR, artist, title, str(int(duration // 5)))
+    # anahtar: şarkı adı + sanatçı (sırasız: etiketler bazen ters gelir); süre anahtara girmez
+    path = _cache_path(LYR_DIR, *sorted([_fold(artist), _fold(title)]))
     cached = _read_cache(path)
     if cached is None:
         try:
             found = await asyncio.to_thread(_online, title, artist, duration)
-        except Exception as e:  # noqa: BLE001 - internet yok / servis hatası: önbelleğe yazma, sonra yeniden denensin
+        except Busy as e:
+            log.info("söz servisi meşgul (%s - %s): %s", artist, title, e)
+            return dict(base, synced=[], plain="", source=None, error="busy")
+        except Exception as e:  # noqa: BLE001 - internet yok: önbelleğe yazma, sonra yeniden denensin
             log.info("söz aranamadı (%s - %s): %s", artist, title, e)
-            return dict(base, synced=[], plain="", source=None, error="İnternete ulaşılamadı")
+            return dict(base, synced=[], plain="", source=None, error="offline")
         cached = found or {"miss": True}
         _write_cache(path, cached)
     if cached.get("miss"):
@@ -238,9 +257,12 @@ async def artist(name):
     if cached is None:
         try:
             found = await asyncio.to_thread(_artist_online, name)
+        except Busy as e:
+            log.info("sanatçı servisi meşgul (%s): %s", name, e)
+            return {"name": name, "text": "", "found": False, "error": "busy"}
         except Exception as e:  # noqa: BLE001
             log.info("sanatçı bilgisi alınamadı (%s): %s", name, e)
-            return {"name": name, "text": "", "found": False, "error": "İnternete ulaşılamadı"}
+            return {"name": name, "text": "", "found": False, "error": "offline"}
         cached = found or {"miss": True}
         _write_cache(path, cached)
     if cached.get("miss"):
