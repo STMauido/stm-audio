@@ -15,54 +15,73 @@
 
   var style = document.createElement('style');
   style.textContent =
-    '#cp-backdrop { position: absolute; inset: 0; z-index: 930; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none;' +
-    '  transition: opacity .28s ease; }' +
+    // arka plan: alttaki sayfa bulanık ve koyu görünür (panel açıkken alttaki animasyonlar durur: bulanıklık bir kez hesaplanır)
+    '#cp-backdrop { position: absolute; inset: 0; z-index: 930; background: rgba(8,8,11,.5); opacity: 0; pointer-events: none;' +
+    '  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2); transition: opacity .28s ease; }' +
     '#cp-backdrop.open { opacity: 1; pointer-events: auto; }' +
-    '#cp-panel { position: absolute; left: 50%; top: 0; width: 900px; z-index: 931; transform: translate(-50%, -105%);' +
-    '  transition: transform .32s cubic-bezier(.22,.61,.36,1); background: rgba(20,20,24,.97); border: 1px solid #3A3A42;' +
-    '  border-top: none; border-radius: 0 0 28px 28px; box-shadow: 0 30px 70px rgba(0,0,0,.6); padding: 26px 30px 14px;' +
-    '  color: #F5F4F1; font-family: "IBM Plex Sans", system-ui, sans-serif; touch-action: none; }' +
-    '#cp-panel.open { transform: translate(-50%, 0); }' +
-    '#cp-panel .cp-row { display: flex; gap: 16px; }' +
-    '#cp-panel .cp-tile { flex: 1; display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px;' +
-    '  background: #1E1E24; border: 1px solid #3A3A42; cursor: pointer; transition: background .15s ease, border-color .15s ease; }' +
-    '#cp-panel .cp-tile .ic { width: 56px; height: 56px; border-radius: 16px; flex: none; display: flex; align-items: center;' +
-    '  justify-content: center; background: #2A2A31; color: #8C8C93; }' +
-    '#cp-panel .cp-tile .ic svg { width: 28px; height: 28px; }' +
+    'html.cp-open .view.active * { animation-play-state: paused !important; }' +
+    // panel: tam sayfa, yukarıdan iner
+    '#cp-panel { position: absolute; inset: 0; z-index: 931; transform: translateY(-104%); transition: transform .34s cubic-bezier(.22,.61,.36,1);' +
+    '  display: flex; flex-direction: column; padding: 30px 70px 14px; color: #F5F4F1; font-family: "IBM Plex Sans", system-ui, sans-serif; touch-action: none; }' +
+    '#cp-panel.open { transform: translateY(0); }' +
+    '#cp-panel .cp-top { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 22px; }' +
+    '#cp-panel .cp-clock { font: 600 64px/1 "Space Grotesk", sans-serif; letter-spacing: .01em; }' +
+    '#cp-panel .cp-date { font-size: 20px; color: #C9C9CE; margin-top: 8px; }' +
+    '#cp-panel .cp-title { font: 500 17px "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #9a9aa4; padding-bottom: 6px; }' +
+    '#cp-panel .cp-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }' +
+    '#cp-panel .cp-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px 22px; border-radius: 24px; min-width: 0;' +
+    '  background: rgba(30,30,37,.82); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.3); cursor: pointer; transition: background .15s ease, transform .1s ease; }' +
+    '#cp-panel .cp-tile:active { transform: scale(.97); }' +
+    '#cp-panel .cp-tile .ic { width: 60px; height: 60px; border-radius: 18px; flex: none; display: flex; align-items: center; justify-content: center; background: #33333d; color: #a0a0aa; }' +
+    '#cp-panel .cp-tile .ic svg { width: 30px; height: 30px; }' +
+    '#cp-panel .cp-tile.on { background: rgba(58,44,30,.88); }' +
     '#cp-panel .cp-tile.on .ic { background: #F2A65A; color: #1a1208; }' +
-    '#cp-panel .cp-tile.on { border-color: rgba(242,166,90,.5); }' +
+    '#cp-panel .cp-tile.warn.on { background: rgba(60,28,32,.9); } #cp-panel .cp-tile.warn.on .ic { background: #E85D75; color: #fff; }' +
     '#cp-panel .cp-tile.busy { opacity: .6; pointer-events: none; }' +
-    '#cp-panel .cp-name { font-size: 21px; font-weight: 500; }' +
-    '#cp-panel .cp-sub { font-size: 15px; color: #8C8C93; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 290px; }' +
-    '#cp-panel .cp-block { margin-top: 20px; padding: 16px 20px; border-radius: 20px; background: #1E1E24; border: 1px solid #3A3A42; }' +
-    '#cp-panel .cp-head { display: flex; align-items: center; gap: 12px; font-size: 18px; color: #C9C9CE; margin-bottom: 12px; }' +
-    '#cp-panel .cp-head svg { width: 22px; height: 22px; color: #8C8C93; }' +
-    '#cp-panel .cp-head .cp-val { margin-left: auto; color: #F2A65A; font-family: "IBM Plex Mono", monospace; font-size: 17px; }' +
+    '#cp-panel .cp-tile > div:last-child { min-width: 0; width: 100%; }' +
+    '#cp-panel .cp-name { font-size: 22px; font-weight: 500; }' +
+    '#cp-panel .cp-sub { font-size: 15.5px; color: #9a9aa4; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#cp-panel .cp-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }' +
+    '#cp-panel .cp-block { padding: 20px 22px; border-radius: 24px; background: rgba(30,30,37,.82); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.3); }' +
+    '#cp-panel .cp-head { display: flex; align-items: center; gap: 12px; font-size: 19px; color: #D8D8DC; margin-bottom: 16px; }' +
+    '#cp-panel .cp-head svg { width: 24px; height: 24px; color: #9a9aa4; }' +
+    '#cp-panel .cp-head .cp-val { margin-left: auto; color: #F2A65A; font-family: "IBM Plex Mono", monospace; font-size: 18px; }' +
     '#cp-panel .cp-chips { display: flex; gap: 10px; }' +
-    '#cp-panel .cp-chip { flex: 1; height: 52px; border-radius: 14px; border: 1px solid #3A3A42; background: transparent; color: #C9C9CE;' +
-    '  font: 500 18px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }' +
-    '#cp-panel .cp-chip.active { background: #F5F4F1; color: #111; border-color: #F5F4F1; }' +
-    '#cp-panel .cp-bright { display: flex; align-items: center; gap: 14px; }' +
-    '#cp-panel .cp-bright svg { width: 26px; height: 26px; color: #8C8C93; flex: none; }' +
-    '#cp-panel .cp-bright input { flex: 1; height: 40px; accent-color: #F2A65A; }' +
-    '#cp-panel .cp-handle { width: 64px; height: 6px; border-radius: 3px; background: #55555C; margin: 16px auto 0; }';
+    '#cp-panel .cp-chip { flex: 1; height: 58px; border-radius: 16px; border: 0; background: #33333d; color: #D8D8DC; box-shadow: inset 0 1px 0 rgba(255,255,255,.07);' +
+    '  font: 500 18px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; white-space: nowrap; }' +
+    '#cp-panel .cp-chip.active { background: #F5F4F1; color: #111; }' +
+    '#cp-panel .cp-bright { display: flex; align-items: center; gap: 14px; height: 58px; }' +
+    '#cp-panel .cp-bright svg { width: 28px; height: 28px; color: #9a9aa4; flex: none; }' +
+    '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: #F2A65A; }' +
+    '#cp-panel .cp-fill { flex: 1; min-height: 0; }' +
+    '#cp-panel .cp-handle { width: 100%; padding: 18px 0 8px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; color: #8C8C93; }' +
+    '#cp-panel .cp-handle::before { content: ""; width: 72px; height: 6px; border-radius: 3px; background: #6a6a74; }';
   document.head.appendChild(style);
+  ICON.mute = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>';
+  ICON.vol = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  ICON.power = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>';
 
   var backdrop = document.createElement('div');
   backdrop.id = 'cp-backdrop';
   var panel = document.createElement('div');
   panel.id = 'cp-panel';
   panel.innerHTML =
+    '<div class="cp-top"><div><div class="cp-clock no-i18n" id="cpClock">--:--</div><div class="cp-date no-i18n" id="cpDate"></div></div><div class="cp-title">Kontrol Paneli</div></div>' +
     '<div class="cp-row">' +
       '<div class="cp-tile" id="cpWifi"><div class="ic">' + ICON.wifi + '</div><div><div class="cp-name">Wi-Fi</div><div class="cp-sub">…</div></div></div>' +
       '<div class="cp-tile" id="cpBt"><div class="ic">' + ICON.bt + '</div><div><div class="cp-name">Bluetooth</div><div class="cp-sub">…</div></div></div>' +
+      '<div class="cp-tile warn" id="cpMute"><div class="ic">' + ICON.vol + '</div><div><div class="cp-name">Sessiz</div><div class="cp-sub">…</div></div></div>' +
+      '<div class="cp-tile" id="cpStandby"><div class="ic">' + ICON.power + '</div><div><div class="cp-name">Bekleme</div><div class="cp-sub">Ekranı kapat, çalmayı durdur</div></div></div>' +
     '</div>' +
+    '<div class="cp-blocks">' +
     '<div class="cp-block"><div class="cp-head">' + ICON.moon + 'Uyku Zamanlayıcısı<span class="cp-val" id="cpSleepVal"></span></div>' +
       '<div class="cp-chips" id="cpSleep">' + SLEEP_STEPS.map(function (m) {
         return '<button class="cp-chip" data-min="' + m + '">' + (m ? m + ' dk' : 'Kapalı') + '</button>'; }).join('') + '</div></div>' +
     '<div class="cp-block"><div class="cp-head">' + ICON.sunL + 'Ekran Parlaklığı<span class="cp-val" id="cpBrightVal"></span></div>' +
       '<div class="cp-bright">' + ICON.sunS + '<input type="range" id="cpBright" min="10" max="100">' + ICON.sunL + '</div></div>' +
-    '<div class="cp-handle" id="cpHandle"></div>';
+    '</div>' +
+    '<div class="cp-fill" id="cpFill"></div>' +
+    '<div class="cp-handle" id="cpHandle">Kapatmak için yukarı kaydır ya da boş alana dokun</div>';
   document.body.appendChild(backdrop);
   document.body.appendChild(panel);
   var $p = function (id) { return panel.querySelector('#' + id); };
@@ -100,6 +119,21 @@
   function refresh() {
     fetch('/api/wifi/summary').then(function (r) { return r.json(); }).then(function (d) { wifi = d; renderWifi(); }).catch(function () {});
   }
+  var vol = null;
+  function renderMute() {
+    var t = $p('cpMute'), m = !!(vol && vol.muted);
+    t.classList.toggle('on', m);
+    t.querySelector('.ic').innerHTML = m ? ICON.mute : ICON.vol;
+    var txt = !vol ? '…' : m ? 'Ses kapalı' : 'Ses açık';
+    var sub = t.querySelector('.cp-sub'); if (sub.dataset.k !== txt) { sub.dataset.k = txt; sub.textContent = txt; }
+  }
+  Live.on('volume', function (s) { vol = s; renderMute(); });
+  Live.on('radio', function (s) { if (s && !vol) { vol = { muted: s.muted, volume: s.volume }; renderMute(); } });
+  function renderClock() {
+    var d = new Date(), loc = window.I18N ? I18N.locale() : 'tr-TR';
+    $p('cpClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    $p('cpDate').textContent = d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
+  }
   Live.on('bt', function (s) { bt = s; renderBt(); });
   Live.on('sleep', function (s) { sleep = s; renderSleep(); });
   Live.on('settings', function (s) { if (s.section === 'screen') { screen = s.values; renderBright(); } });
@@ -118,6 +152,8 @@
     post('/api/bt/power', { on: !bt.powered }).catch(function () {})
       .then(function () { t.classList.remove('busy'); });
   });
+  $p('cpMute').addEventListener('click', function () { post('/api/mute?source=panel').catch(function () {}); });
+  $p('cpStandby').addEventListener('click', function () { close(); post('/api/standby', { active: true }).catch(function () {}); });
   $p('cpSleep').addEventListener('click', function (e) {
     var c = e.target.closest('.cp-chip');
     if (c) post('/api/sleep', { minutes: +c.dataset.min }).then(function (s) { sleep = s; renderSleep(); }).catch(function () {});
@@ -140,15 +176,15 @@
     if (window.Saver && window.Saver.isOpen()) return;
     isOpen = true;
     if (window.OSK) window.OSK.close();
-    refresh(); renderBt(); renderSleep(); renderBright();
-    backdrop.classList.add('open'); panel.classList.add('open');
+    refresh(); renderBt(); renderSleep(); renderBright(); renderMute(); renderClock();
+    backdrop.classList.add('open'); panel.classList.add('open'); document.documentElement.classList.add('cp-open');
     refreshTimer = setInterval(refresh, 5000);
-    sleepTick = setInterval(renderSleep, 1000);
+    sleepTick = setInterval(function () { renderSleep(); renderClock(); }, 1000);
   }
   function close() {
     if (!isOpen) return;
     isOpen = false;
-    backdrop.classList.remove('open'); panel.classList.remove('open');
+    backdrop.classList.remove('open'); panel.classList.remove('open'); document.documentElement.classList.remove('cp-open');
     clearInterval(refreshTimer); clearInterval(sleepTick);
   }
   window.ControlPanel = { open: open, close: close, isOpen: function () { return isOpen; } };
@@ -157,6 +193,8 @@
   backdrop.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); });
   backdrop.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); close(); });
   $p('cpHandle').addEventListener('click', close);
+  // tam sayfa: kutucukların dışındaki boş alana dokunmak da kapatır
+  panel.addEventListener('click', function (e) { if (!e.target.closest('.cp-tile, .cp-block')) close(); });
   var py = null;
   panel.addEventListener('touchstart', function (e) { py = e.touches[0].clientY; }, { passive: true });
   panel.addEventListener('touchend', function (e) {
