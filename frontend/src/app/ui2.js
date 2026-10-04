@@ -1,39 +1,49 @@
-/* Ortak görünüm (v2): kartlarda ince çerçeve çizgisi ve saydamlık yerine opak, hafif kabartmalı yüzeyler.
-   Sayfa sayfa açılır: aşağıdaki listeye eklenen ekranlar bu görünümü alır (önce bir sayfada denenir, sonra yayılır).
-   Kurallar genel sınıf adlarına göredir (.card, iç kutular, düğmeler, çubuklar); sayfanın kendi stilini ezmek için !important. */
+/* Ortak görünüm (v2): ayar sayfalarında ince çerçeve çizgisi ve saydamlık yerine opak, hafif kabartmalı yüzeyler.
+   Üç kademe: kart (en koyu) > kartın içindeki kutu (bir ton açık) > düğme / seçenek (bir ton daha açık).
+   Kurallar genel sınıf adlarına göredir ve her sayfa için "#view-<id> .sınıf" olarak üretilir: sayfanın kendi temel
+   kuralıyla aynı öncelikte ama sonra geldiği için onu ezer; ".active" gibi durum kuralları (daha yüksek öncelik)
+   aynen çalışır — seçili öğenin renkli çerçevesi ve dolgusu kaybolmaz. Çerçeve kalınlığı korunur (yerleşim kaymaz),
+   yalnız rengi saydam olur. */
 (function () {
-  var PAGES = ['systeminfo'];
-  var S = '.view.ui2 ';
-  var css =
-    // yüzeyler: 1 = kart, 2 = kartın içindeki kutu, 3 = düğme
-    S + '.screen { --s1a: #1c1c22; --s1b: #15151a; --s2: #23232b; --s3: #2b2b35; --edge: inset 0 1px 0 rgba(255,255,255,.07); }' +
-    S + '.bg-scrim { background: rgba(9,9,11,.72) !important; }' +
-    S + '.card { background: linear-gradient(180deg, var(--s1a) 0%, var(--s1b) 100%) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;' +
-    '  border: 0 !important; border-radius: 24px !important; box-shadow: var(--edge), 0 8px 18px rgba(0,0,0,.38) !important; }' +
-    // kartın içindeki kutular: çizgisiz, bir ton açık
-    S + '.device-id, ' + S + '.dac-item, ' + S + '.spec-item, ' + S + '.update-row, ' + S + '.ra-dev, ' + S + '.toggle-row, ' + S + '.filter-row, ' + S + '.info-row.boxed {' +
-    '  background: var(--s2) !important; border: 0 !important; border-radius: 16px !important; box-shadow: var(--edge) !important; }' +
-    S + '.spec-item { padding: 12px 16px !important; }' +
-    S + '.spec-grid { gap: 10px !important; }' +
-    S + '.ra-url { border: 0 !important; background: color-mix(in srgb, var(--accent) 13%, var(--s2)) !important; box-shadow: var(--edge) !important; border-radius: 16px !important; }' +
-    S + '.ra-dev .rm { border: 0 !important; background: rgba(232,93,117,.16) !important; }' +
-    S + '.ra-dev .rm.confirm { background: var(--bad, #E85D75) !important; color: #fff !important; }' +
-    // ilerleme / doluluk çubukları: çerçevesiz, dolgun
-    S + '.meter-track, ' + S + '.pr-track { border: 0 !important; background: rgba(255,255,255,.09) !important; height: 10px !important; }' +
-    S + '.meter-fill { box-shadow: 0 0 12px color-mix(in srgb, currentColor 0%, transparent); }' +
-    // düğmeler: çizgisiz dolgu
-    S + '.action-btn, ' + S + '.power-btn, ' + S + '.check-btn, ' + S + '.home-btn {' +
-    '  border: 0 !important; background: var(--s3) !important; box-shadow: var(--edge), 0 6px 16px rgba(0,0,0,.3) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }' +
-    S + '.action-btn:active, ' + S + '.power-btn:active, ' + S + '.check-btn:active { background: #353541 !important; }' +
-    S + '.action-btn.danger { background: rgba(232,93,117,.16) !important; }' +
-    S + '.action-btn.danger.confirm { background: var(--bad, #E85D75) !important; }' +
-    S + '.power-btn.primary, ' + S + '.check-btn.primary { background: var(--accent) !important; }' +
-    S + '.home-btn { background: #202027 !important; }' +
-    // yazı: kart başlıkları biraz daha belirgin, açıklamalar sakin
-    S + '.card-title { letter-spacing: .01em; }' +
-    S + '.card-note { color: #8f8f99 !important; }';
+  var PAGES = ['settingsmenu', 'systeminfo', 'audiosettings', 'spectrum', 'leds', 'storage', 'wifi', 'bluetooth', 'screensettings',
+    'volumepopup', 'keyboard', 'clocksettings', 'apps', 'remote', 'aux', 'disc'];
+  var CARD = ['.card', '.menu-tile', '.modal-card', '.gd-card', '.nd-card', '.dock'];
+  var BOX = ['.device-id', '.dac-item', '.spec-item', '.update-row', '.ra-dev', '.filter-row', '.toggle-row', '.hub-item', '.enable-row',
+    '.when-row', '.device-row', '.always-on-row', '.sync-row', '.tz-row', '.app-row', '.protocol-row', '.hex-row', '.fn-cell', '.mode-tile',
+    '.bright-preview', '.kb-preview', '.input-seg', '.seg', '.usb-row', '.eth-row', '.add-network-btn', '.other-network-btn', '.wired-row'];
+  var BTN = ['.action-btn', '.power-btn', '.check-btn', '.home-btn', '.preset-chip', '.gain-btn', '.reset-btn', '.step-btn', '.hub-arrow',
+    '.peq-tab', '.t-btn', '.ps-b', '.t-chip', '.gear-btn', '.btn', '.chip', '.step button', '.eject-btn', '.scan-btn', '.device-btn',
+    '.modal-btn', '.ip-edit-btn', '.theme-chip', '.app-btn', '.nav-arrow', '.edit-btn', '.sc-btn', '.size-chip', '.shape-chip', '.opt-chip',
+    '.sig-pill', '.drv'];
+  var INPUT = ['.nd-input', '.pw-field input', '.ip-field input', '.field input', '.name-input'];
+  var TRACK = ['.meter-track', '.pr-track', '.cap-track', '.progress-track'];
+  var EDGE = 'inset 0 1px 0 rgba(255,255,255,.07)';
+  var css = '';
+  function rule(p, list, body) { css += list.map(function (c) { return p + c; }).join(', ') + ' { ' + body + ' }\n'; }
+  PAGES.forEach(function (id) {
+    var v = document.getElementById('view-' + id);
+    if (!v) return;
+    v.classList.add('ui2');
+    var p = '#view-' + id + ' ';
+    rule(p, ['.bg-scrim'], 'background: rgba(9,9,11,.72);');
+    rule(p, CARD, 'background: linear-gradient(180deg, #1c1c22 0%, #15151a 100%); -webkit-backdrop-filter: none; backdrop-filter: none;' +
+      ' border-color: transparent; box-shadow: ' + EDGE + ', 0 8px 18px rgba(0,0,0,.38);');
+    rule(p, ['.card'], 'border-radius: 24px;');
+    rule(p, BOX, 'background: #23232b; border-color: transparent; box-shadow: ' + EDGE + '; -webkit-backdrop-filter: none; backdrop-filter: none;');
+    rule(p, BTN, 'background: #2b2b35; border-color: transparent; box-shadow: ' + EDGE + '; -webkit-backdrop-filter: none; backdrop-filter: none;');
+    rule(p, ['.home-btn'], 'background: #202027; box-shadow: ' + EDGE + ', 0 6px 16px rgba(0,0,0,.3);');
+    rule(p, INPUT, 'background: #0d0d11; border-color: rgba(255,255,255,.09); box-shadow: inset 0 2px 6px rgba(0,0,0,.45);');
+    rule(p, TRACK, 'border-color: transparent; background: rgba(255,255,255,.09);');
+    rule(p, ['.meter-track', '.pr-track'], 'height: 10px;');
+    rule(p, ['.card-note'], 'color: #8f8f99;');
+    // kırmızı (tehlikeli) düğmeler: çizgi yerine kırmızı tonlu dolgu
+    rule(p, ['.action-btn.danger', '.app-btn.danger', '.btn.danger', '.device-btn.danger', '.ra-dev .rm'], 'background: rgba(232,93,117,.16); border-color: transparent;');
+  });
+  // Sistem sayfasına özel küçük düzeltmeler
+  css += '#view-systeminfo .spec-item { padding: 12px 16px; border-radius: 16px; } #view-systeminfo .spec-grid { gap: 10px; }' +
+    '#view-systeminfo .ra-url { border-color: transparent; background: color-mix(in srgb, var(--accent) 13%, #23232b); box-shadow: ' + EDGE + '; border-radius: 16px; }';
+  css += '#view-keyboard .toggle-row { border-radius: 14px; padding-left: 14px; padding-right: 14px; margin-bottom: 8px; }';
   var st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
-  PAGES.forEach(function (id) { var v = document.getElementById('view-' + id); if (v) v.classList.add('ui2'); });
 })();
