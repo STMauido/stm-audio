@@ -769,6 +769,22 @@ class RadioController:
         log.warning("ağ %s sn içinde hazır olmadı, yine de deneniyor", timeout)
 
     # ---- MPD olaylarını dinle ----
+    async def _adopt_playing(self):
+        """Arka uç yeniden başladığında MPD radyoyu çalmaya devam ediyor olabilir: "çalıyor" durumunu geri al.
+        Yoksa ekran radyoyu durmuş sanır (sağ kenardan medya sayfası açılmaz, LED rengi logodan alınmaz...)."""
+        if self.desired or not self.current_id:
+            return
+        try:
+            status = await self._mpd("status")
+            song = await self._mpd("currentsong") if status.get("state") == "play" else {}
+        except Exception:  # noqa: BLE001
+            return
+        st = self._station(self.current_id)
+        if st and song.get("file") == st["url"]:
+            self.desired = True
+            if not self.started_at:
+                self.started_at = time.time()
+
     async def watch(self):
         """MPD'deki her değişikliği (şarkı, ses, durum) dinleyip abonelere iletir."""
         asyncio.create_task(self._health_loop())
@@ -784,6 +800,7 @@ class RadioController:
                         await fn()
                     except Exception as e:  # noqa: BLE001
                         log.warning("bağlantı sonrası işlem başarısız: %s", e)
+                await self._adopt_playing()
                 await self._notify()
                 async for _changed in idle.idle(["player", "mixer", "playlist", "options"]):
                     # Ses geçişi (sessizden çıkış: ~3 sn, saniyede ~33 adım) her adımda "mixer" olayı üretir. Her birinde
