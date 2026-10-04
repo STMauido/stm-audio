@@ -595,18 +595,19 @@
         lyrNote(T(d.error === 'busy' ? 'Söz servisi şu an cevap vermiyor. Kartı kapatıp biraz sonra yeniden aç.' : d.error ? 'Sözler aranamadı: internet bağlantısı yok' : 'Bu şarkının sözleri bulunamadı'));
         if (d.error) lyr.file = null;                              // kart yeniden açılınca tekrar denensin
       }
-      lyrArtist(d.artist || song.artist || '');
+      // etiketler ters olabilir (sanatçı "şarkı adı" alanında): ikinci aday olarak diğer alan da gönderilir
+      lyrArtist(d.artist || song.artist || '', [d.alt, song.artist, song.title, d.title].filter(x => x && x !== d.artist)[0] || '');
     }).catch(() => { if (my === lyr.seq) { lyrNote(T('Sözler aranamadı: internet bağlantısı yok')); lyr.file = null; } });
   }
   let lyrArtistName = null;
-  function lyrArtist(name) {
+  function lyrArtist(name, alt) {
     const box = lyrCard.querySelector('.ly-artist'), set = (c, t) => { box.querySelector(c).textContent = t || ''; };
     if (name === lyrArtistName) return;
     lyrArtistName = name;
     box.querySelector('.la-img').classList.remove('on');
     set('.la-name', name); set('.la-desc', ''); set('.la-text', name ? T('Sanatçı bilgisi aranıyor…') : T('Sanatçı adı bilinmiyor')); set('.la-src', '');
-    if (!name) return;
-    fetch('/api/music/artist?name=' + encodeURIComponent(name)).then(r => r.json()).then(a => {
+    if (!name && !alt) return;
+    fetch('/api/music/artist?name=' + encodeURIComponent(name) + '&alt=' + encodeURIComponent(alt || '')).then(r => r.json()).then(a => {
       if (name !== lyrArtistName) return;
       if (!a.found) { set('.la-text', T(a.error === 'busy' ? 'Bilgi servisi şu an cevap vermiyor.' : a.error ? 'Bilgi alınamadı: internet bağlantısı yok' : 'Bu sanatçı hakkında bilgi bulunamadı')); if (a.error) lyrArtistName = null; return; }
       set('.la-name', a.name); set('.la-desc', a.description ? a.description.charAt(0).toLocaleUpperCase('tr') + a.description.slice(1) : '');

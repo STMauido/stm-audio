@@ -405,8 +405,8 @@ async def music_lyrics(file: str, title: str = "", artist: str = "", duration: f
 
 
 @app.get("/api/music/artist")
-async def music_artist(name: str):
-    return await lyrics_mod.artist(name)
+async def music_artist(name: str, alt: str = ""):
+    return await lyrics_mod.artist(name, alt)
 
 
 @app.get("/api/music/cover")

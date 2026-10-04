@@ -214,28 +214,52 @@ async def lyrics(file, title="", artist="", duration=0):
         _write_cache(path, cached)
     if cached.get("miss"):
         return dict(base, synced=[], plain="", source=None)
-    return dict(base, synced=cached.get("synced") or [], plain=cached.get("plain") or "", source=cached.get("source"),
-                match=cached.get("match"))
+    out = dict(base, synced=cached.get("synced") or [], plain=cached.get("plain") or "", source=cached.get("source"),
+               match=cached.get("match"))
+    if (cached.get("match") or {}).get("artist"):
+        out["artist"] = cached["match"]["artist"]          # söz servisindeki ad: etiketler hatalıysa doğrusu
+        out["alt"] = artist
+    return out
+
+
+MUSIC_WORDS = ("şarkıcı", "müzisyen", "rapçi", "rap ", "sanatçı", "besteci", "söz yazarı", "müzik grubu", "grubu", "grup", "dj",
+               "singer", "musician", "rapper", "songwriter", "band", "duo", "composer", "vocalist")
 
 
 def _wiki(lang, name):
+    """Vikipedi'de sanatçı sayfası. Yalnız adı birebir tutan (parantezli ek hariç) ve müzikle ilgili sayfa kabul edilir:
+    şarkı adı ya da "… diskografisi" gibi sayfalar sanatçı diye gösterilmesin."""
     api = "https://%s.wikipedia.org/w/api.php?" % lang
     hint = {"tr": " şarkıcı", "en": " singer"}[lang]
-    hits = _get(api + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": name + hint, "srlimit": 3,
-                                              "format": "json"}))["query"]["search"]
-    words = [w for w in re.split(r"\W+", name.casefold()) if len(w) > 1]
-    hit = next((h for h in hits if all(w in h["title"].casefold() for w in words)), None)
-    if not hit:
+    want = _fold(name)
+    ids = []
+    for q in (name + hint, name):
+        res = _get(api + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": q, "srlimit": 5, "format": "json"}))
+        for h in ((res or {}).get("query") or {}).get("search", []):
+            if _fold(re.sub(r"\([^)]*\)", "", h["title"])) == want and h["pageid"] not in ids:
+                ids.append(h["pageid"])
+        if ids:
+            break
+    if not ids:
         return None
-    page = _get(api + urllib.parse.urlencode({"action": "query", "prop": "extracts|pageimages|description", "exchars": 1600,
-                                              "explaintext": 1, "exsectionformat": "plain", "piprop": "thumbnail", "pithumbsize": 480,
-                                              "pageids": hit["pageid"], "format": "json"}))["query"]["pages"][str(hit["pageid"])]
-    text = (page.get("extract") or "").strip()
-    if len(text) < 40:
-        return None
-    return {"name": page.get("title"), "description": page.get("description"), "text": text, "lang": lang,
-            "image": (page.get("thumbnail") or {}).get("source"),
-            "url": "https://%s.wikipedia.org/?curid=%s" % (lang, hit["pageid"])}
+    res = _get(api + urllib.parse.urlencode({"action": "query", "prop": "extracts|pageimages|description", "exchars": 1600,
+                                             "explaintext": 1, "exsectionformat": "plain", "exlimit": len(ids),
+                                             "piprop": "thumbnail", "pithumbsize": 480,
+                                             "pageids": "|".join(map(str, ids)), "format": "json"}))
+    pages = ((res or {}).get("query") or {}).get("pages", {})
+    for pid in ids:
+        page = pages.get(str(pid)) or {}
+        text = (page.get("extract") or "").strip()
+        desc = (page.get("description") or "").casefold()
+        probe = (desc + " " + text[:400]).casefold()
+        if len(text) < 40 or not any(w in probe for w in MUSIC_WORDS):
+            continue
+        if re.search(r"albüm|album|single|tekli|şarkısı|song\b|anlam ayrım|disambiguation|referred to by|film|dizisi", desc):
+            continue                                       # sanatçı değil: albüm / şarkı / anlam ayrımı sayfası
+        return {"name": re.sub(r"\s*\([^)]*\)", "", page.get("title") or name), "description": page.get("description"),
+                "text": text, "lang": lang, "image": (page.get("thumbnail") or {}).get("source"),
+                "url": "https://%s.wikipedia.org/?curid=%s" % (lang, pid)}
+    return None
 
 
 def _artist_online(name):
@@ -246,25 +270,31 @@ def _artist_online(name):
     return None
 
 
-async def artist(name):
-    name = clean(name)
-    # "A, B" / "A & B" / "A feat. B": ilk sanatçı
-    name = re.split(r"\s*(?:,|&| feat\.?| ft\.?| x )\s*", name, maxsplit=1, flags=re.I)[0].strip()
-    if not name:
-        return {"name": "", "text": "", "found": False}
-    path = _cache_path(ART_DIR, name)
+async def _artist_one(name):
+    name = _first_artist(clean(name))
+    if len(name) < 2:
+        return None
+    path = _cache_path(ART_DIR, _fold(name))
     cached = _read_cache(path)
     if cached is None:
-        try:
-            found = await asyncio.to_thread(_artist_online, name)
-        except Busy as e:
-            log.info("sanatçı servisi meşgul (%s): %s", name, e)
-            return {"name": name, "text": "", "found": False, "error": "busy"}
-        except Exception as e:  # noqa: BLE001
-            log.info("sanatçı bilgisi alınamadı (%s): %s", name, e)
-            return {"name": name, "text": "", "found": False, "error": "offline"}
+        found = await asyncio.to_thread(_artist_online, name)
         cached = found or {"miss": True}
         _write_cache(path, cached)
-    if cached.get("miss"):
-        return {"name": name, "text": "", "found": False}
-    return dict(cached, found=True)
+    return None if cached.get("miss") else cached
+
+
+async def artist(name, alt=""):
+    """Sanatçı bilgisi. alt: etiketler ters yazılmışsa (sanatçı adı "şarkı adı" alanında) denenecek ikinci ad."""
+    shown = _first_artist(clean(name)) or _first_artist(clean(alt))
+    try:
+        for cand in (name, alt):
+            info = await _artist_one(cand) if cand else None
+            if info:
+                return dict(info, found=True)
+    except Busy as e:
+        log.info("sanatçı servisi meşgul (%s): %s", shown, e)
+        return {"name": shown, "text": "", "found": False, "error": "busy"}
+    except Exception as e:  # noqa: BLE001
+        log.info("sanatçı bilgisi alınamadı (%s): %s", shown, e)
+        return {"name": shown, "text": "", "found": False, "error": "offline"}
+    return {"name": shown, "text": "", "found": False}
