@@ -391,6 +391,7 @@
     // kendiliğinden açılış (boşta / çalma başladı): parmak ekrandayken ya da sağ kenar kaydırması sürerken açılmasın
     var auto = reason === 'idle' || reason === 'always';
     if (auto && (touching || (window.MediaEdge && MediaEdge.busy()))) return false;
+    if (auto && document.querySelector('#lyricsCard.open')) return false;      // şarkı sözleri okunurken kendiliğinden açılmasın
     if (window.MediaEdge) MediaEdge.cancel();
     if (media.app && media.app.active) return false;                   // YouTube açık
     loadMeters().catch(function () {}).then(function () {
