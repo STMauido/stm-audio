@@ -195,7 +195,7 @@
       if (mode === 'pick' && !pickRoot) {                  // hedef: disk seçimi
         list.innerHTML = roots.map(r => '<div class="fb-row t-dir dir pick-root' + (r.writable ? '' : ' disabled') + '" data-root="' + esc(r.id) + '" data-title="' + esc(r.name) + '">' +
           '<div class="fb-ic">' + (FB_ICONS.dir) + '</div><div class="fb-info"><span class="fb-n no-i18n">' + esc(r.kind === 'internal' ? T('Dahili Hafıza') : r.name) + '</span>' +
-          '<span class="fb-m">' + esc((r.kind === 'ssd' ? 'M.2 SSD · ' : r.kind === 'usb' ? 'USB · ' : '') + (r.writable ? T('{a} boş', { a: size(r.free) }) : T('Salt okunur'))) + '</span></div>' +
+          '<span class="fb-m">' + esc((r.kind === 'ssd' ? 'SSD · ' : r.kind === 'usb' ? 'USB · ' : '') + (r.writable ? T('{a} boş', { a: size(r.free) }) : T('Salt okunur'))) + '</span></div>' +
           '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span></div>').join('');
         q('.fb-sum').textContent = T('{n} öğe seçili', { n: pickSrc.paths.length });
         return;
@@ -517,8 +517,8 @@
     const fixed = [], removable = [];
     // M.2 SSD
     if (!ssds.length) {
-      fixed.push(card({ icon: 'ssd', type: 'M.2 NVMe SSD', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
-        empty: ['SSD algılanmadı', 'IO Board M-Key yuvasına takıldığında burada görünecek'] }));
+      fixed.push(card({ icon: 'ssd', type: 'SSD', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
+        empty: ['SSD algılanmadı', 'SATA çeviricisine ya da M.2 yuvasına takıldığında burada görünecek'] }));
     }
     ssds.forEach(x => fixed.push(deviceCard(x)));
     // dahili hafıza (eMMC, sistem diski)
@@ -582,7 +582,7 @@
 
   function deviceCard(x) {
     const isSsd = x.kind === 'ssd';
-    const type = isSsd ? 'M.2 NVMe SSD' : 'USB Depolama';
+    const type = !isSsd ? 'USB Depolama' : x.bus === 'sata' ? (x.hdd ? 'SATA Disk' : 'SATA SSD') : 'M.2 NVMe SSD';
     const name = (x.label ? x.label + ' · ' : '') + (x.model || gb(x.disk_size));
     if (!x.mounted) {
       const canMount = !!x.fstype;

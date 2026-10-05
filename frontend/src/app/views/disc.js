@@ -87,7 +87,7 @@
         '<span class="row-label">' + esc(T('Hedef')) + '</span>' +
         '<div class="chips" id="dDest">' + dests.map(x => '<button class="chip' + (x.id === sel.dest ? ' on' : '') + '" data-id="' + esc(x.id) + '">' +
           '<span class="no-i18n">' + esc(x.kind === 'internal' ? T('Dahili Hafıza') : x.name) + '</span><small>' +
-          esc((x.kind === 'ssd' ? 'M.2 SSD · ' : x.kind === 'usb' ? 'USB · ' : '') + T('{a} boş', { a: size(x.free) })) + '</small></button>').join('') + '</div>' +
+          esc((x.kind === 'ssd' ? 'SSD · ' : x.kind === 'usb' ? 'USB · ' : '') + T('{a} boş', { a: size(x.free) })) + '</small></button>').join('') + '</div>' +
         (audio ? '<span class="row-label">' + esc(T('Biçim')) + '</span><div class="chips fmt" id="dFmt">' + info.formats.map(f =>
           '<button class="chip' + (f.id === sel.format ? ' on' : '') + '" data-id="' + f.id + '"><span>' + esc(T(f.label)) + '</span><small>' +
           esc(T(FMT_NOTE[f.id])) + ' · ≈ ' + esc(size((d.duration || 0) * RATE[f.id])) + '</small></button>').join('') + '</div>' : '') +

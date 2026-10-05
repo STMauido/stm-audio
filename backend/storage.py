@@ -40,7 +40,11 @@ def _kind(dev):
         real = os.path.realpath(f"/sys/class/block/{name}")
     except OSError:
         return "disk"
-    return "usb" if "/usb" in real else "disk"
+    if "/usb" in real:
+        return "usb"
+    if "/ata" in real:
+        return "ssd"            # SATA (M.2 -> SATA çevirici): kalıcı takılı iç disk, NVMe SSD gibi davranır
+    return "disk"
 
 
 def mounted():
@@ -235,7 +239,13 @@ class Storage:
             name = d["name"]
             if d.get("type") != "disk" or name.startswith(("loop", "zram", "mmcblk", "ram")):
                 continue
-            kind = "ssd" if name.startswith("nvme") else "usb" if d.get("tran") == "usb" else "disk"
+            tran = d.get("tran") or ""
+            kind = "ssd" if name.startswith("nvme") or tran in ("sata", "ata") else "usb" if tran == "usb" else "disk"
+            try:
+                rotational = Path(f"/sys/block/{name}/queue/rotational").read_text().strip() == "1"
+            except OSError:
+                rotational = False
+            bus = "nvme" if name.startswith("nvme") else "sata" if tran in ("sata", "ata") else tran or None
             model = " ".join(x for x in ((d.get("vendor") or "").strip(), (d.get("model") or "").strip()) if x)
             parts = d.get("children") or ([d] if d.get("fstype") else [])
             for p in parts:
@@ -243,7 +253,7 @@ class Storage:
                 total, used, free = _usage(mp) if mp else (None, None, None)
                 vol = os.path.basename(mp) if mp and os.path.dirname(mp) == MOUNT_BASE else None
                 devices.append({
-                    "kind": kind, "disk": name, "dev": "/dev/" + p["name"], "part": p["name"],
+                    "kind": kind, "bus": bus, "hdd": rotational, "disk": name, "dev": "/dev/" + p["name"], "part": p["name"],
                     "model": model or None, "label": p.get("label"), "disk_size": d.get("size"),
                     "size": p.get("size"), "fstype": p.get("fstype"),
                     "fs_name": FS_NAMES.get(p.get("fstype") or "", (p.get("fstype") or "").upper() or None),

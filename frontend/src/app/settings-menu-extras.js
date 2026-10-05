@@ -59,7 +59,7 @@
   }
   fetch('/api/update').then(function (r) { return r.json(); }).then(version).catch(function () {});
   Live.on('update', version);
-  sub('rowStorage', 'M.2 SSD · USB · Dahili');
+  sub('rowStorage', 'SSD · USB · Dahili');
 
   Live.on('bt', function (s) {
     if (!s) return;
