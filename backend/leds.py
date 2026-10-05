@@ -208,7 +208,6 @@ class Leds:
         self._last_pub = 0.0
         self._last_frame = []
         self._breathing = False
-        self._err = []
 
     @property
     def cfg(self):
@@ -370,23 +369,22 @@ class Leds:
         order = {"GRB": (1, 0, 2), "RGB": (0, 1, 2), "BRG": (2, 0, 1)}.get(cfg["order"], (1, 0, 2))
         offset, rev = int(cfg["offset"]) % n, bool(cfg["reverse"])
         buf = bytearray(n * 3)
+        # Kısık ışıkta 8 bitlik LED'in kademeleri kaba (1 -> 2 parlaklığın iki katı). Nefeste ara değerler "uzamsal"
+        # titreştirmeyle verilir: her LED'in sabit bir eşiği var; kesir eşiği geçince o LED bir üst kademeye çıkar.
+        # Halkanın ortalama parlaklığı pürüzsüz değişir, her LED bir kademeden diğerine yalnız bir kez geçer —
+        # zamanla titreştirmedeki gibi yanıp sönme (titreme) olmaz.
         dither = self._breathing
-        if len(self._err) != n * 3 or not dither:
-            self._err = [0.0] * (n * 3)
         for i, c in enumerate(frame):
             p = (offset + (n - 1 - i if rev else i)) % n
+            thr = (i * 0.6180339887 + 0.31) % 1.0         # eşikler halkaya eşit dağılsın (altın oran dizisi)
             out = []
-            for ch, v in enumerate(c):
+            for v in c:
                 val = 255 * (max(0.0, min(1.0, v)) ** GAMMA)
-                if dither and val >= 1.0:                     # zamansal titreştirme: kesir kısmı sonraki karelere taşınır
-                                                              # (1'in altında yapılmaz: LED yanıp sönerek titrer)
-                    j = i * 3 + ch
-                    x = val + self._err[j]
-                    o = max(0, min(255, int(x)))
-                    self._err[j] = x - o
+                if dither:
+                    base = int(val)
+                    out.append(min(255, base + (1 if val - base > thr else 0)))
                 else:
-                    o = round(val)
-                out.append(o)
+                    out.append(round(val))
             buf[p * 3:p * 3 + 3] = bytes(out[k] for k in order)
         return bytes(buf)
 
@@ -413,7 +411,7 @@ class Leds:
                 log.warning("LED karesi: %s", e)
                 animating = False
             if animating:
-                await asyncio.sleep(1 / (100 if self._breathing else FPS))     # nefeste daha sık kare: titreştirme görünmesin
+                await asyncio.sleep(1 / (60 if self._breathing else FPS))      # nefeste daha akıcı kare
             else:
                 self._wake.clear()
                 try:
