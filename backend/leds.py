@@ -343,7 +343,7 @@ class Leds:
                 # (basamak basamak artıyordu): tepe biraz yükseltildi, ara değerler zamanla titreştirilerek (dithering) verilir.
                 self._breathing = True
                 x = 0.5 - 0.5 * math.cos(2 * math.pi * now / 6.0)
-                k = 0.08 + 0.24 * x * x * (3 - 2 * x)          # en kısıkta da hafif yanık kalır (sönüp yanma titremesi olmasın)
+                k = 0.16 + 0.18 * x * x * (3 - 2 * x)          # en kısık %16, en parlak %34 (algılanan parlaklık)
                 return [tuple(c * k for c in col) for col in ring], True
             return [tuple(c * 0.06 for c in col) for col in ring], animating
         base = [tuple(c * bright for c in col) for col in ring]
