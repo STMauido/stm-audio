@@ -207,6 +207,8 @@ class Leds:
         self._last_buf = None
         self._last_pub = 0.0
         self._last_frame = []
+        self._breathing = False
+        self._err = []
 
     @property
     def cfg(self):
@@ -313,6 +315,7 @@ class Leds:
     # ---------------------------------------------------------------- kare hesabı
     def _frame(self, now):
         """(renk listesi 0..1, canlandırma sürüyor mu)"""
+        self._breathing = False
         cfg = self.cfg
         n = max(1, min(300, int(cfg["count"])))
         off = [(0.0, 0.0, 0.0)] * n
@@ -337,7 +340,11 @@ class Leds:
             if mode == "off":
                 return off, animating
             if mode == "breath":
-                k = 0.03 + 0.10 * (0.5 - 0.5 * math.cos(2 * math.pi * now / 5.0))
+                # nefes: 6 sn'lik yumuşak inip çıkma. Kısık ışıkta 8 bitlik LED'in yalnız birkaç kademesi kalıyordu
+                # (basamak basamak artıyordu): tepe biraz yükseltildi, ara değerler zamanla titreştirilerek (dithering) verilir.
+                self._breathing = True
+                x = 0.5 - 0.5 * math.cos(2 * math.pi * now / 6.0)
+                k = 0.08 + 0.24 * x * x * (3 - 2 * x)          # en kısıkta da hafif yanık kalır (sönüp yanma titremesi olmasın)
                 return [tuple(c * k for c in col) for col in ring], True
             return [tuple(c * 0.06 for c in col) for col in ring], animating
         base = [tuple(c * bright for c in col) for col in ring]
@@ -363,10 +370,24 @@ class Leds:
         order = {"GRB": (1, 0, 2), "RGB": (0, 1, 2), "BRG": (2, 0, 1)}.get(cfg["order"], (1, 0, 2))
         offset, rev = int(cfg["offset"]) % n, bool(cfg["reverse"])
         buf = bytearray(n * 3)
+        dither = self._breathing
+        if len(self._err) != n * 3 or not dither:
+            self._err = [0.0] * (n * 3)
         for i, c in enumerate(frame):
             p = (offset + (n - 1 - i if rev else i)) % n
-            g = [round(255 * (max(0.0, min(1.0, v)) ** GAMMA)) for v in c]
-            buf[p * 3:p * 3 + 3] = bytes(g[k] for k in order)
+            out = []
+            for ch, v in enumerate(c):
+                val = 255 * (max(0.0, min(1.0, v)) ** GAMMA)
+                if dither and val >= 1.0:                     # zamansal titreştirme: kesir kısmı sonraki karelere taşınır
+                                                              # (1'in altında yapılmaz: LED yanıp sönerek titrer)
+                    j = i * 3 + ch
+                    x = val + self._err[j]
+                    o = max(0, min(255, int(x)))
+                    self._err[j] = x - o
+                else:
+                    o = round(val)
+                out.append(o)
+            buf[p * 3:p * 3 + 3] = bytes(out[k] for k in order)
         return bytes(buf)
 
     def state(self):
@@ -392,7 +413,7 @@ class Leds:
                 log.warning("LED karesi: %s", e)
                 animating = False
             if animating:
-                await asyncio.sleep(1 / FPS)
+                await asyncio.sleep(1 / (100 if self._breathing else FPS))     # nefeste daha sık kare: titreştirme görünmesin
             else:
                 self._wake.clear()
                 try:
