@@ -619,6 +619,7 @@
   'Kablo bağlıyken internet kablodan kullanılır; Wi-Fi yedekte kalır.': 'While the cable is connected the internet uses it; Wi-Fi stays as backup.',
   'Ağ kablosunu taktığında birkaç saniye içinde kendiliğinden bağlanır. Büyük dosyaları bilgisayardan kopyalarken kablo Wi-Fi\'dan çok daha hızlıdır.': 'Plug in a network cable and it connects by itself within seconds. For copying large files from a PC, cable is much faster than Wi-Fi.',
   'Ağ Bağlantıları': 'Network Connections',
+  'Gezen Logo': 'Bouncing Logo',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

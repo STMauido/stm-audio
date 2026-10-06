@@ -40,7 +40,7 @@
   var timeEl = overlay.querySelector('.sv-time');
   var dateEl = overlay.querySelector('.sv-date');
 
-  function style_() { return cfg.saver === 'artwork' ? 'photo' : cfg.saver === 'minimal' ? 'minimal' : 'clock'; }
+  function style_() { return cfg.saver === 'logo' ? 'logo' : cfg.saver === 'artwork' ? 'photo' : cfg.saver === 'minimal' ? 'minimal' : 'clock'; }
 
   // ---------------------------------------------------------------- saat
   function sizePx() {
@@ -53,6 +53,9 @@
     timeEl.style.display = cfg.saver_show_time !== false ? '' : 'none';
     dateEl.style.display = cfg.saver_show_date !== false ? '' : 'none';
     timeEl.innerHTML = p.hh + ':' + p.mm + (p.ampm ? '<span class="ap">' + p.ampm + '</span>' : '');
+    var lt = logoEl.querySelector('.sv-logo-time');
+    lt.style.display = cfg.saver_show_time !== false ? '' : 'none';
+    lt.textContent = p.hh + ':' + p.mm;
     dateEl.textContent = f ? f.longDate(now, true) : '';
     var px = sizePx();
     timeEl.style.fontSize = px + 'px';
@@ -68,6 +71,51 @@
     else { x = (W - w) / 2 + dx; y = (H - h) / 2 + dy; }
     clockEl.style.left = Math.max(10, Math.min(W - w - 10, x)) + 'px';
     clockEl.style.top = Math.max(10, Math.min(H - h - 10, y)) + 'px';
+  }
+
+  // ---------------------------------------------------------------- gezen logo
+  // STM.audio logosu ekranda çapraz gezer, kenarlara çarpınca yön ve renk değiştirir (internet gerekmez; logo sürekli
+  // yer değiştirdiği için ekran yanmaz). İstenirse altında küçük saat. Hareket transform ile: Pi'yi yormaz.
+  var LOGO_COLORS = ['#4FE3FF', '#F2A65A', '#A77BF3', '#3FC58A', '#FF5A7A', '#FFD23A', '#6FA8FF', '#F5F4F1'];
+  var logoEl = document.createElement('div');
+  logoEl.className = 'sv-logo';
+  logoEl.innerHTML = '<div class="sv-logo-art"></div><div class="sv-logo-time"></div>';
+  overlay.appendChild(logoEl);
+  fetch('/icons/brand/stm-audio-logo.svg').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    logoEl.querySelector('.sv-logo-art').innerHTML = t.replace(/<title>[^<]*<\/title>/, '');
+  }).catch(function () {});
+  var logoStyle = document.createElement('style');
+  logoStyle.textContent =
+    '#saver-overlay .sv-logo { position: absolute; left: 0; top: 0; width: 230px; display: none; flex-direction: column; align-items: center; gap: 10px;' +
+    '  color: #4FE3FF; will-change: transform; transition: color 1.2s ease; filter: drop-shadow(0 0 18px currentColor); }' +
+    '#saver-overlay.logo .sv-logo { display: flex; }' +
+    '#saver-overlay.logo .sv-clock { display: none; }' +
+    '#saver-overlay .sv-logo-art svg { width: 230px; height: auto; display: block; }' +
+    '#saver-overlay .sv-logo-time { font: 500 34px "Space Grotesk", sans-serif; color: #F5F4F1; opacity: .8; letter-spacing: .02em; }';
+  document.head.appendChild(logoStyle);
+  var logo = { x: 80, y: 60, vx: 46, vy: 34, raf: 0, last: 0, color: 0 };
+  function logoStep(t) {
+    if (!open) return;
+    var dt = Math.min(0.1, (t - (logo.last || t)) / 1000);
+    logo.last = t;
+    var W = overlay.clientWidth || 1280, H = overlay.clientHeight || 720, w = logoEl.offsetWidth, h = logoEl.offsetHeight, hit = false;
+    logo.x += logo.vx * dt; logo.y += logo.vy * dt;
+    if (logo.x <= 0) { logo.x = 0; logo.vx = Math.abs(logo.vx); hit = true; }
+    else if (logo.x >= W - w) { logo.x = W - w; logo.vx = -Math.abs(logo.vx); hit = true; }
+    if (logo.y <= 0) { logo.y = 0; logo.vy = Math.abs(logo.vy); hit = true; }
+    else if (logo.y >= H - h) { logo.y = H - h; logo.vy = -Math.abs(logo.vy); hit = true; }
+    if (hit) { logo.color = (logo.color + 1) % LOGO_COLORS.length; logoEl.style.color = LOGO_COLORS[logo.color]; }   // çarpınca renk değişir
+    logoEl.style.transform = 'translate3d(' + logo.x.toFixed(1) + 'px,' + logo.y.toFixed(1) + 'px,0)';
+    logo.raf = requestAnimationFrame(logoStep);
+  }
+  function logoStart() {
+    var W = overlay.clientWidth || 1280, H = overlay.clientHeight || 720;
+    logo.x = 60 + Math.random() * (W - 420); logo.y = 40 + Math.random() * (H - 400);
+    logo.vx = (Math.random() < 0.5 ? -1 : 1) * 46; logo.vy = (Math.random() < 0.5 ? -1 : 1) * 34;
+    logo.last = 0;
+    logoEl.style.color = LOGO_COLORS[logo.color];
+    cancelAnimationFrame(logo.raf);
+    logo.raf = requestAnimationFrame(logoStep);
   }
 
   // ---------------------------------------------------------------- resimler
@@ -94,6 +142,8 @@
     var st = style_();
     overlay.classList.toggle('photo', st === 'photo');
     overlay.classList.toggle('minimal', st === 'minimal');
+    overlay.classList.toggle('logo', st === 'logo');
+    if (st === 'logo') logoStart();
     photos.forEach(function (p) { p.classList.remove('show'); p.style.backgroundImage = ''; });
     drawClock();
     overlay.classList.add('open');
@@ -109,6 +159,7 @@
     open = false;
     overlay.classList.remove('open');
     [tickTimer, photoTimer, driftTimer, awakeTimer].forEach(clearInterval);
+    cancelAnimationFrame(logo.raf);
     awake(false);
     idleSince = Date.now();
   }

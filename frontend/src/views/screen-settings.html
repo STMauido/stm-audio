@@ -166,6 +166,7 @@
   .theme-swatch.saver-clock { background: #050505; position: relative; }
   .theme-swatch.saver-clock::after { content: "14:46"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 8px; color: #8a8a8f; letter-spacing: .04em; }
   .theme-swatch.saver-minimal { background: #000; }
+  .theme-swatch.saver-logo { background: #000 url('icons/brand/stm-audio-cover.svg') 30% 35% / 46% no-repeat; }
   .theme-swatch.saver-artwork {
     background:
       radial-gradient(circle at 30% 22%, rgba(255,210,155,.9), transparent 40%),
@@ -320,6 +321,10 @@
           <button class="theme-chip" data-saver="artwork">
             <div class="theme-swatch saver-artwork"></div>
             <span class="t-label">Albüm Kapağı</span>
+          </button>
+          <button class="theme-chip" data-saver="logo">
+            <div class="theme-swatch saver-logo"></div>
+            <span class="t-label">Gezen Logo</span>
           </button>
         </div>
       </div>
