@@ -137,9 +137,14 @@ def _iw_unescape(text):
 def ethernet(iface="eth0"):
     """Kablolu bağlantı: kablo takılı mı, IP, hız (sysfs + tek 'ip' çağrısı; hafif)."""
     base = f"/sys/class/net/{iface}"
-    result = {"present": os.path.isdir(base), "cable": False, "connected": False, "ip": None, "speed": None}
+    result = {"present": os.path.isdir(base), "cable": False, "connected": False, "ip": None, "speed": None,
+              "mac": None, "gateway": None}
     if not result["present"]:
         return result
+    try:
+        result["mac"] = open(f"{base}/address").read().strip().upper()
+    except OSError:
+        pass
     try:
         result["cable"] = open(f"{base}/carrier").read().strip() == "1"
     except OSError:
@@ -155,6 +160,9 @@ def ethernet(iface="eth0"):
             m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", out)
             if m:
                 result.update(connected=True, ip=m.group(1))
+                gw = subprocess.run(["ip", "-4", "route", "show", "default", "dev", iface], capture_output=True, text=True, timeout=3).stdout
+                g = re.search(r"default via (\d+\.\d+\.\d+\.\d+)", gw)
+                result["gateway"] = g.group(1) if g else None
         except (OSError, subprocess.TimeoutExpired):
             pass
     return result

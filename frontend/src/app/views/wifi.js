@@ -52,33 +52,90 @@
   }
 
   // ------------------------------------------------------------ çizim
-  // Kablolu bağlantı (eth0): sol kartın altında bir satır
-  const ethRow = document.createElement('div');
-  ethRow.className = 'eth-row';
-  ethRow.innerHTML = '<span class="eth-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="12" rx="2"/><path d="M8 15v3h8v-3M10 18v3M14 18v3M8 7v3M12 7v3M16 7v3"/></svg></span>' +
-    '<span class="eth-text"><span class="eth-name">Kablolu Bağlantı</span><span class="eth-sub"></span></span><span class="eth-dot"></span>';
-  $('addNetworkBtn').after(ethRow);
+  // ---- iki sayfa: 1) Wi-Fi  2) Kablolu bağlantı (kaydır ya da alttaki noktalara dokun)
+  const layoutEl = __VIEW.querySelector('.layout');
+  const wfTrack = document.createElement('div');
+  wfTrack.className = 'wf-track';
+  const wfPage1 = document.createElement('div'), wfPage2 = document.createElement('div');
+  wfPage1.className = wfPage2.className = 'wf-page';
+  while (layoutEl.firstChild) wfPage1.appendChild(layoutEl.firstChild);
+  wfTrack.appendChild(wfPage1); wfTrack.appendChild(wfPage2);
+  layoutEl.appendChild(wfTrack);
+  const ETH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="12" rx="2"/><path d="M8 7v3M12 7v3M16 7v3M12 15v6M8 21h8"/></svg>';
+  wfPage2.innerHTML =
+    '<div class="card eth-card" id="ethCard"><div class="ec-left">' +
+      '<div class="ec-head"><div class="ec-icon">' + ETH_ICON + '</div><div><div class="ec-type">Kablolu Bağlantı</div><div class="ec-name no-i18n">Ethernet</div></div></div>' +
+      '<span class="ec-status"><span class="dot"></span><span id="ethStatus"></span></span>' +
+      '<div class="ec-big"><b class="no-i18n" id="ethSpeed">—</b><span id="ethSpeedLbl">bağlantı hızı</span></div>' +
+    '</div><div class="ec-right">' +
+      '<div class="ec-row"><span class="k">IP Adresi</span><span class="v no-i18n" id="ethIp">—</span></div>' +
+      '<div class="ec-row"><span class="k">Ağ Geçidi</span><span class="v no-i18n" id="ethGw">—</span></div>' +
+      '<div class="ec-row"><span class="k">MAC Adresi</span><span class="v no-i18n" id="ethMac">—</span></div>' +
+      '<div class="ec-note" id="ethNote"></div>' +
+    '</div></div>';
+  const wfDots = document.createElement('div');
+  wfDots.className = 'wf-dots';
+  wfDots.innerHTML = '<span class="page-dot active"></span><span class="page-dot"></span>';
+  layoutEl.after(wfDots);
+  const wfSub = document.createElement('span');
+  wfSub.className = 'wf-sub';
+  (__VIEW.querySelector('.header-text') || __VIEW.querySelector('.header')).appendChild(wfSub);
   const ethStyle = document.createElement('style');
   ethStyle.textContent =
-    '#view-wifi .eth-row { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 14px; align-self: stretch; width: 100%; box-sizing: border-box; text-align: left;' +
-    '  border: 1px solid var(--border); background: rgba(255,255,255,.03); }' +
-    '#view-wifi .eth-icon { width: 42px; height: 42px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center;' +
-    '  background: rgba(255,255,255,.06); color: var(--text-3); }' +
-    '#view-wifi .eth-row.on .eth-icon { background: rgba(76,201,160,.18); color: #4cc9a0; }' +
-    '#view-wifi .eth-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }' +
-    '#view-wifi .eth-name { font-size: 17px; color: var(--text); }' +
-    '#view-wifi .eth-sub { font-size: 14px; color: var(--text-3); }' +
-    '#view-wifi .eth-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-4); flex: none; }' +
-    '#view-wifi .eth-row.on .eth-dot { background: #4cc9a0; box-shadow: 0 0 10px #4cc9a0; }';
+    '#view-wifi .layout { display: block; overflow: hidden; }' +
+    '#view-wifi .wf-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.22,.61,.36,1); }' +
+    '#view-wifi .wf-page { flex: 0 0 100%; min-width: 0; height: 100%; display: flex; gap: 22px; padding-bottom: 26px; box-sizing: border-box; }' +
+    '#view-wifi .wf-dots { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 3; display: flex; justify-content: center; gap: 10px; }' +
+    '#view-wifi .wf-dots .page-dot { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.25); transition: all .2s ease; }' +
+    '#view-wifi .wf-dots .page-dot.active { width: 28px; background: #3fc5b0; }' +
+    '#view-wifi .wf-sub { font-size: 19px; color: #C9C9CE; }' +
+    '#view-wifi .header-text { display: flex; flex-direction: column; gap: 2px; }' +
+    '#view-wifi .eth-card { flex: 1; display: grid; grid-template-columns: 430px minmax(0, 1fr); column-gap: 44px; padding: 34px 38px; }' +
+    '#view-wifi .ec-left { display: flex; flex-direction: column; gap: 18px; min-width: 0; }' +
+    '#view-wifi .ec-head { display: flex; align-items: center; gap: 20px; }' +
+    '#view-wifi .ec-icon { width: 84px; height: 84px; border-radius: 22px; flex: none; display: grid; place-items: center; background: #2b2b35; color: #8C8C93; }' +
+    '#view-wifi .ec-icon svg { width: 42px; height: 42px; }' +
+    '#view-wifi .eth-card.on .ec-icon { background: linear-gradient(155deg, #3fc5b0, #1d7c70); color: #fff; }' +
+    '#view-wifi .ec-type { font: 17px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #8C8C93; }' +
+    '#view-wifi .ec-name { font-size: 28px; margin-top: 4px; }' +
+    '#view-wifi .ec-status { align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 999px; background: #2b2b35; color: #C9C9CE; font: 17px "IBM Plex Mono", monospace; }' +
+    '#view-wifi .ec-status .dot { width: 9px; height: 9px; border-radius: 50%; background: #6a6a74; }' +
+    '#view-wifi .eth-card.on .ec-status { background: rgba(63,197,138,.16); color: #4fd39a; } #view-wifi .eth-card.on .ec-status .dot { background: #4fd39a; }' +
+    '#view-wifi .eth-card.cable .ec-status { background: rgba(242,166,90,.16); color: #F2A65A; } #view-wifi .eth-card.cable .ec-status .dot { background: #F2A65A; }' +
+    '#view-wifi .ec-big { margin-top: auto; display: flex; align-items: baseline; gap: 12px; }' +
+    '#view-wifi .ec-big b { font: 600 64px/1 "Space Grotesk", sans-serif; } #view-wifi .ec-big span { font-size: 22px; color: #8C8C93; }' +
+    '#view-wifi .ec-right { display: flex; flex-direction: column; justify-content: center; min-width: 0; }' +
+    '#view-wifi .ec-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 17px 0; border-bottom: 1px solid rgba(255,255,255,.07); }' +
+    '#view-wifi .ec-row .k { font-size: 20px; color: #9a9aa4; } #view-wifi .ec-row .v { font: 21px "IBM Plex Mono", monospace; }' +
+    '#view-wifi .ec-note { font-size: 18px; line-height: 1.5; color: #8C8C93; padding-top: 20px; }';
   document.head.appendChild(ethStyle);
+  let wfPage = 0;
+  function goWfPage(n) {
+    wfPage = Math.max(0, Math.min(1, n));
+    wfTrack.style.transform = 'translateX(' + (-wfPage * 100) + '%)';
+    wfDots.querySelectorAll('.page-dot').forEach((d, i) => d.classList.toggle('active', i === wfPage));
+    const t = wfPage ? 'Kablolu' : 'Wi-Fi';
+    if (wfSub.dataset.k !== t) { wfSub.dataset.k = t; wfSub.textContent = t; }
+  }
+  wfDots.addEventListener('click', e => { const d = e.target.closest('.page-dot'); if (d) goWfPage(Array.prototype.indexOf.call(wfDots.children, d)); });
+  PageSwipe(__VIEW, { next: () => goWfPage(wfPage + 1), prev: () => goWfPage(wfPage - 1),
+                     enabled: () => !__VIEW.querySelector('.modal-overlay.open, .modal.open') && !(window.OSK && OSK.isOpen()) });
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goWfPage(0); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+  goWfPage(0);
+  (function () { const h = __VIEW.querySelector('.h-title'); if (h) h.textContent = 'Ağ Bağlantıları'; })();
+  function setTxt(id, t) { const el = $(id); if (el.dataset.k !== t) { el.dataset.k = t; el.textContent = t; } }
   function renderEthernet() {
-    const e = state && state.ethernet;
-    if (!e || !e.present) { ethRow.style.display = 'none'; return; }
-    ethRow.style.display = '';
-    ethRow.classList.toggle('on', !!e.connected);
-    ethRow.querySelector('.eth-sub').textContent = e.connected
-      ? 'Bağlı · ' + e.ip + (e.speed ? ' · ' + e.speed : '')
-      : e.cable ? 'Kablo takılı · adres alınıyor…' : 'Kablo takılı değil';
+    const e = (state && state.ethernet) || {}, card = $('ethCard');
+    card.classList.toggle('on', !!e.connected);
+    card.classList.toggle('cable', !!e.cable && !e.connected);
+    setTxt('ethStatus', !e.present ? 'Ağ kartı yok' : e.connected ? 'Bağlı' : e.cable ? 'Kablo takılı · adres bekleniyor' : 'Kablo takılı değil');
+    $('ethSpeed').textContent = e.speed || '';
+    card.querySelector('.ec-big').style.visibility = e.speed ? '' : 'hidden';      // kablo yokken hız gösterilmez
+    $('ethIp').textContent = e.ip || '—';
+    $('ethGw').textContent = e.gateway || '—';
+    $('ethMac').textContent = e.mac || '—';
+    setTxt('ethNote', e.connected ? 'Kablo bağlıyken internet kablodan kullanılır; Wi-Fi yedekte kalır.'
+      : 'Ağ kablosunu taktığında birkaç saniye içinde kendiliğinden bağlanır. Büyük dosyaları bilgisayardan kopyalarken kablo Wi-Fi\'dan çok daha hızlıdır.');
   }
   // Wi-Fi sayfası açıkken kablo takılıp çıkarılırsa 5 sn içinde görünsün
   setInterval(() => {
