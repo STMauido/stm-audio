@@ -2,6 +2,12 @@
   const screenEl = $('screen');
   const statusName = $('statusName');
   const statusDetail = $('statusDetail');
+  // hangi bantta bağlı: ağ adının altında "5 GHz" / "2.4 GHz" etiketi
+  const bandChip = document.createElement('span');
+  bandChip.className = 'band-chip no-i18n';
+  bandChip.style.display = 'none';
+  statusDetail.insertAdjacentElement('afterend', bandChip);
+  (function () { const st = document.createElement('style'); st.textContent = '#view-wifi .band-chip { align-self: center; margin-top: 10px; padding: 6px 16px; border-radius: 999px; font: 600 17px "IBM Plex Mono", monospace; background: #2b2b35; color: #C9C9CE; } #view-wifi .band-chip.g5 { background: rgba(63,197,176,.18); color: #5fe0cb; }'; document.head.appendChild(st); })();
   const ipVal = $('ipVal');
   const ipMethod = $('ipMethod');
   const speedVal = $('speedVal');
@@ -89,15 +95,20 @@
     if (state.connected) {
       statusName.textContent = state.ssid || state.connection;
       statusDetail.textContent = 'Bağlı · ' + strengthLabel(bars(state.signal || 0));
+      bandChip.textContent = state.band || '';
+      bandChip.style.display = state.band ? '' : 'none';
+      bandChip.classList.toggle('g5', state.band === '5 GHz');
       ipVal.textContent = state.ip || '—';
       ipMethod.textContent = state.method === 'manual' ? 'Sabit' : 'Otomatik';
       ipMethod.classList.toggle('manual', state.method === 'manual');
-      speedVal.textContent = state.rate ? state.rate.replace('Mbit/s', 'Mbps') : '—';
+      speedVal.textContent = (state.link_mbps ? state.link_mbps + ' Mbps' : state.rate ? state.rate.replace('Mbit/s', 'Mbps') : '—') +
+        (state.channel ? ' · ' + T('kanal {n}', { n: state.channel }) : '');
       infoRows.forEach(r => r.style.display = '');
     } else {
       statusName.textContent = state.enabled ? 'Bağlı Değil' : 'Wi-Fi Kapalı';
       statusDetail.textContent = state.enabled ? 'Bir ağ seçin' : 'Açmak için anahtarı kullanın';
       infoRows.forEach(r => r.style.display = 'none');
+      bandChip.style.display = 'none';
     }
   }
 

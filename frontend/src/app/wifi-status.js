@@ -25,6 +25,21 @@
     arcs[3].style.opacity = connected ? '1' : '.25';
   }
 
+  // bant rozeti: Wi-Fi simgesinin köşesinde "5G" / "2.4G"
+  var bandEl = document.createElement('span');
+  bandEl.className = 'wifi-band no-i18n';
+  btn.style.position = 'relative';
+  btn.appendChild(bandEl);
+  var bst = document.createElement('style');
+  bst.textContent = '#view-home .wifi-band { position: absolute; left: 34px; top: 2px; min-width: 26px; height: 20px; padding: 0 5px; border-radius: 10px; display: none; align-items: center; justify-content: center;' +
+    ' font: 700 12px "IBM Plex Mono", monospace; background: #2b2b35; color: #C9C9CE; box-shadow: 0 0 0 2px #0e0e12; }' +
+    '#view-home .wifi-band.on { display: flex; } #view-home .wifi-band.g5 { background: #2aa893; color: #06221d; }';
+  document.head.appendChild(bst);
+  function setBand(b) {
+    bandEl.classList.toggle('on', !!b);
+    bandEl.classList.toggle('g5', b === '5 GHz');
+    bandEl.textContent = b === '5 GHz' ? '5G' : b ? '2.4G' : '';
+  }
   var wifiSvg = btn.querySelector('svg');
   var wifiSvgHtml = wifiSvg ? wifiSvg.outerHTML : '';
   var ETH_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="12" rx="2"/><path d="M8 15v3h8v-3M10 18v3M14 18v3M8 7v3M12 7v3M16 7v3"/></svg>';
@@ -41,6 +56,7 @@
     var e = s.ethernet || {};
     // kablolu bağlantı varsa o gösterilir (sistem de kabloyu tercih eder)
     setIcon(!!e.connected);
+    setBand(!e.connected && s.connected ? s.band : null);
     if (e.connected) {
       nameEl.textContent = 'Kablolu';
       subEl.textContent = e.ip + (s.connected ? ' · Wi-Fi de bağlı' : '');

@@ -80,7 +80,8 @@ def status():
     conn = _active_connection() if enabled else None
     result = {"enabled": enabled, "connected": bool(conn), "connection": conn,
               "ssid": None, "signal": None, "rate": None, "security": None,
-              "ip": None, "prefix": None, "gateway": None, "dns": [], "method": None}
+              "ip": None, "prefix": None, "gateway": None, "dns": [], "method": None,
+              "band": None, "channel": None, "link_mbps": None}
     if not conn:
         return result
 
@@ -102,6 +103,19 @@ def status():
 
     method = _nmcli("-g", "ipv4.method", "connection", "show", conn, check=False).strip()
     result["method"] = "manual" if method == "manual" else "auto"
+    # bant (2.4 / 5 GHz), kanal ve gerçek bağlantı hızı: iw'den
+    try:
+        out = subprocess.run(["iw", "dev", IFACE, "link"], capture_output=True, text=True, timeout=3).stdout
+        freq = re.search(r"^\s*freq: (\d+)", out, re.M)
+        if freq:
+            f = int(freq.group(1))
+            result["band"] = "5 GHz" if f > 4000 else "2.4 GHz"
+            result["channel"] = (f - 5000) // 5 if f > 4000 else 14 if f == 2484 else (f - 2407) // 5
+        tx = re.search(r"^\s*tx bitrate: ([\d.]+) MBit/s", out, re.M)
+        if tx:
+            result["link_mbps"] = round(float(tx.group(1)))
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        pass
     return result
 
 
