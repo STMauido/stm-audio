@@ -289,6 +289,66 @@ class Storage:
         await self._sync()
         return await self.info()
 
+    # ---------------------------------------------------------------- biçimlendirme
+    FORMAT_HELPER = "/usr/local/sbin/mediahub-format"
+    FORMATS = {"exfat": "exFAT", "ntfs": "NTFS", "ext4": "ext4", "vfat": "FAT32"}
+
+    def format_ready(self):
+        """Yardımcı betik kurulu mu (config/automount/install-format.sh)."""
+        return os.path.exists(self.FORMAT_HELPER) and os.path.exists("/etc/sudoers.d/mediahub-format")
+
+    async def format_disk(self, disk, fs, label="", before=None):
+        """Diski baştan tek bölüm olarak biçimlendirir (her şey silinir). İş arka planda sürer; ilerleme "storage_format"
+        olayıyla yayınlanır. before(birim): o diskten çalan müzik / video durdurulsun diye her bağlı bölüm için çağrılır."""
+        if getattr(self, "_fmt", None) and self._fmt.get("running"):
+            raise StorageError("Bir biçimlendirme zaten sürüyor", 409)
+        if fs not in self.FORMATS:
+            raise StorageError("Bilinmeyen dosya sistemi", 400)
+        if not self.format_ready():
+            raise StorageError("Biçimlendirme kurulu değil: sudo bash ~/mediaplayer/config/automount/install-format.sh", 412)
+        info = await self.info()
+        parts = [d for d in info["devices"] if d["disk"] == disk]
+        if not parts:
+            raise StorageError("Disk bulunamadı", 404)
+        self._fmt = {"running": True, "disk": disk, "fs": fs, "fs_name": self.FORMATS[fs], "label": label, "step": "unmount",
+                     "error": None, "model": parts[0].get("model"), "size": parts[0].get("disk_size")}
+        hub.publish("storage_format", self._fmt)
+
+        async def run():
+            try:
+                for d in parts:
+                    if d.get("volume") and before:
+                        await before(d["volume"])
+                proc = await asyncio.create_subprocess_exec(
+                    "sudo", "-n", self.FORMAT_HELPER, disk, fs, label or "",
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                async for line in proc.stdout:
+                    t = line.decode(errors="replace").strip()
+                    if t.startswith("STEP "):
+                        self._fmt["step"] = t[5:]
+                        hub.publish("storage_format", self._fmt)
+                err = (await proc.stderr.read()).decode(errors="replace").strip()
+                code = await asyncio.wait_for(proc.wait(), 900)
+                if code != 0:
+                    msg = next((x[6:] for x in err.splitlines() if x.startswith("ERROR ")), None)
+                    raise StorageError(msg or ("Biçimlendirilemedi: " + (err.splitlines()[-1] if err else "bilinmeyen hata")))
+                self._fmt["step"] = "done"
+                log.info("disk biçimlendirildi: %s (%s)", disk, fs)
+            except Exception as e:  # noqa: BLE001
+                log.warning("biçimlendirme başarısız (%s): %s", disk, e)
+                self._fmt["error"] = str(e)
+            finally:
+                self._fmt["running"] = False
+                for _ in range(20):                       # yeni bölüm bağlanana kadar bekle
+                    await self._sync()
+                    if self._fmt.get("error") or any(v["dev"].startswith("/dev/" + disk) for v in self.volumes.values()):
+                        break
+                    await asyncio.sleep(0.5)
+                hub.publish("storage_format", self._fmt)
+                hub.publish("storage", self.state())
+        asyncio.get_running_loop().create_task(run())
+        return self._fmt
+
     async def mount(self, part):
         """Güvenle çıkarılmış ama hâlâ takılı birimi yeniden bağla."""
         if not part or "/" in part:

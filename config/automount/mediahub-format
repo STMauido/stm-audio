@@ -1,0 +1,67 @@
+#!/bin/bash
+# CM5 Media Hub: bir diski baştan tek bölüm olarak biçimlendirir (Depolama > Biçimlendir). root olarak çalışır;
+# backend "sudo -n" ile çağırır (sudoers: yalnız bu betik, şifresiz). DİSKTEKİ HER ŞEY SİLİNİR.
+# Kullanım: mediahub-format <disk: sdb | nvme0n1> <exfat | ntfs | ext4 | vfat> [etiket]
+# Koruma: sistem diski (/ ve /boot'un bulunduğu disk) ve eMMC asla biçimlendirilmez.
+set -euo pipefail
+DISK="${1:-}"; FS="${2:-}"; LABEL="${3:-}"
+say() { echo "STEP $*"; }
+fail() { echo "ERROR $*" >&2; exit 1; }
+
+[[ "$DISK" =~ ^(sd[a-z]|nvme[0-9]n[0-9])$ ]] || fail "Geçersiz disk adı"
+DEV="/dev/$DISK"
+[ -b "$DEV" ] || fail "Disk bulunamadı"
+for m in / /boot /boot/firmware; do
+    src=$(findmnt -no SOURCE "$m" 2>/dev/null || true)
+    [ -n "$src" ] || continue
+    parent=$(lsblk -no PKNAME "$src" 2>/dev/null | head -1 || true)
+    [ "$parent" = "$DISK" ] && fail "Sistem diski biçimlendirilemez"
+done
+case "$FS" in exfat|ntfs|ext4|vfat) ;; *) fail "Bilinmeyen dosya sistemi";; esac
+
+# etiket: güvenli karakterler, dosya sistemine göre uzunluk
+LABEL=$(printf '%s' "$LABEL" | tr -cd 'A-Za-z0-9 _-' | sed 's/^ *//;s/ *$//')
+case "$FS" in
+    vfat)  LABEL=$(printf '%s' "${LABEL:-DISK}" | tr 'a-z' 'A-Z' | cut -c1-11) ;;
+    exfat) LABEL=$(printf '%s' "${LABEL:-Disk}" | cut -c1-11) ;;
+    ntfs)  LABEL=$(printf '%s' "${LABEL:-Disk}" | cut -c1-32) ;;
+    ext4)  LABEL=$(printf '%s' "${LABEL:-Disk}" | cut -c1-16) ;;
+esac
+
+say unmount
+for p in $(lsblk -nrpo NAME "$DEV" | tail -n +2); do
+    b=$(basename "$p")
+    systemctl stop "mediahub-mount@$b.service" 2>/dev/null || true      # ExecStop: güvenle ayır
+    /usr/local/sbin/mediahub-automount remove "$b" 2>/dev/null || true
+    grep -q "^$p " /proc/mounts && umount -l "$p" 2>/dev/null || true
+    systemctl reset-failed "mediahub-mount@$b.service" 2>/dev/null || true
+done
+sync
+
+say partition
+wipefs -a -q "$DEV"1 "$DEV"p1 2>/dev/null || true
+for p in $(lsblk -nrpo NAME "$DEV" | tail -n +2); do wipefs -a -q "$p" 2>/dev/null || true; done
+wipefs -a -q "$DEV"
+if [ "$FS" = "ext4" ]; then TYPE="0FC63DAF-8483-4772-8E79-3D69D8477DE4"; else TYPE="EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"; fi
+printf 'label: gpt\n,,%s\n' "$TYPE" | sfdisk -q --wipe always --wipe-partitions always "$DEV"
+partprobe "$DEV" 2>/dev/null || true
+udevadm settle --timeout=10 || true
+PART="$DEV"1; [[ "$DISK" == nvme* ]] && PART="$DEV"p1
+for i in $(seq 1 20); do [ -b "$PART" ] && break; sleep 0.25; done
+[ -b "$PART" ] || fail "Bölüm oluşturulamadı"
+
+say format
+case "$FS" in
+    exfat) mkfs.exfat -L "$LABEL" "$PART" >/dev/null ;;
+    ntfs)  mkfs.ntfs -Q -F -L "$LABEL" "$PART" >/dev/null ;;
+    ext4)  mkfs.ext4 -F -q -L "$LABEL" "$PART" ;;
+    vfat)  mkfs.vfat -F 32 -n "$LABEL" "$PART" >/dev/null ;;
+esac
+sync
+
+say mount
+udevadm trigger --action=change "/sys/class/block/$(basename "$PART")" || true    # dosya sistemi bilgisi güncellensin
+udevadm settle --timeout=10 || true
+systemctl reset-failed "mediahub-mount@$(basename "$PART").service" 2>/dev/null || true
+systemctl restart "mediahub-mount@$(basename "$PART").service" || true
+echo "DONE $(basename "$PART")"

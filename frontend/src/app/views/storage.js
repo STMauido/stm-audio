@@ -499,6 +499,7 @@
       FOLDER_SVG + ' ' + esc('Göz at') + '</button>';
     if (opts.button) html += '<button class="eject-btn" data-act="' + opts.button.act + '" data-part="' + esc(opts.button.part) + '">' +
       (opts.button.act === 'eject' ? EJECT_ICON + ' ' : '') + esc(opts.button.label) + '</button>';
+    if (opts.format) html += '<button class="eject-btn fmt-btn" data-disk="' + esc(opts.format) + '">' + esc(T('Biçimlendir')) + '</button>';
     el.innerHTML = html;
     return el;
   }
@@ -512,6 +513,17 @@
   // ---- sayfalar: 1) Dahili depolama (M.2 SSD + dahili hafıza)  2) Çıkarılabilir (USB'ler + CD / DVD); 3'ten fazla kart yeni sayfaya
   let page = 0, pageCount = 1, pageNames = [];
   function render(d) {
+    lastInfo = d;
+    // Windows'tan kalan küçük sistem bölümleri (EFI, kurtarma, MSR) ayrı kart olarak gösterilmez: bir diskte büyük
+    // bölüm varsa 1,5 GB'tan küçükler gizlenir (hepsi küçükse en büyüğü kalır)
+    const byDisk = {};
+    d.devices.forEach(x => { (byDisk[x.disk] = byDisk[x.disk] || []).push(x); });
+    d = Object.assign({}, d, { devices: d.devices.filter(x => {
+      const g = byDisk[x.disk];
+      if (g.length < 2 || (x.size || 0) >= 1.5e9) return true;
+      return !g.some(o => (o.size || 0) >= 1.5e9) && x === g.reduce((a, b) => ((b.size || 0) > (a.size || 0) ? b : a));
+    }) });
+    d.devices.forEach(x => { x.hidden_parts = byDisk[x.disk].length - 1; });
     const ssds = d.devices.filter(x => x.kind === 'ssd');
     const usbs = d.devices.filter(x => x.kind !== 'ssd');
     const fixed = [], removable = [];
@@ -590,17 +602,19 @@
         empty: canMount ? ['Güvenle çıkarıldı', 'Şimdi çıkarabilirsin; tekrar kullanmak için "Bağla"ya dokun']
                         : ['Biçimlendirilmemiş', 'Bu bölümde tanınan bir dosya sistemi yok'],
         rows: [row('Aygıt', x.dev), row('Boyut', gb(x.size))].concat(x.fs_name ? [row('Dosya Sistemi', x.fs_name)] : []),
-        button: canMount ? { act: 'mount', part: x.part, label: 'Bağla' } : null });
+        button: canMount ? { act: 'mount', part: x.part, label: 'Bağla' } : null, format: x.disk });
     }
     return card({ icon: isSsd ? 'ssd' : 'usb', type, name, status: x.readonly ? 'Bağlı (salt okunur)' : 'Bağlı',
       total: x.total, used: x.used,
       rows: [row('Boş Alan', gb(x.free)), row('Dosya Sistemi', x.fs_name || '—'),
              row('İçerik', contentText(x.volume) || '…'), row('Bağlama Noktası', x.mountpoint), row('Aygıt', x.dev)],
       browse: x.mountpoint ? { root: x.mountpoint, title: x.label || x.model || type } : null,
-      button: x.managed ? { act: 'eject', part: x.part, label: 'Güvenle Çıkar' } : null });
+      button: x.managed ? { act: 'eject', part: x.part, label: 'Güvenle Çıkar' } : null, format: x.disk });
   }
 
   layout.addEventListener('click', e => {
+    const fb = e.target.closest('.fmt-btn');
+    if (fb) { Fmt.open(fb.dataset.disk); return; }
     if (e.target.closest('.eject-btn[data-act="disc"]')) { if (window.DiscPage) DiscPage.open(); return; }
     const br = e.target.closest('.browse-btn');
     if (br) { Browser.open(br.dataset.root, br.dataset.title); return; }
@@ -614,6 +628,75 @@
       .then(d => { render(d); if (act === 'mount') loadCounts(); })
       .catch(err => { b.disabled = false; b.classList.add('err'); b.textContent = '⚠ ' + err.message; });
   });
+
+  // ---- Biçimlendir: diski baştan tek bölüm olarak biçimlendirir (backend: /api/storage/format, root yardımcısı)
+  let lastInfo = null;
+  const Fmt = (() => {
+    const FS = [['exfat', 'exFAT', 'Önerilen · Windows, Mac ve Linux'], ['ntfs', 'NTFS', 'Windows'], ['ext4', 'ext4', 'Yalnız bu cihaz · en sağlam'],
+      ['vfat', 'FAT32', 'Eski cihazlar · 4 GB üstü dosya yok']];
+    const host = layout.closest('.screen') || __VIEW;
+    const el = document.createElement('div');
+    el.id = 'fmt-dlg';
+    host.appendChild(el);
+    const st = document.createElement('style');
+    st.textContent =
+      '#fmt-dlg { position: absolute; inset: 0; z-index: 70; display: none; align-items: flex-start; justify-content: center; padding-top: 34px; background: rgba(0,0,0,.66); }' +
+      '#fmt-dlg.open { display: flex; }' +
+      '#fmt-dlg .fd-card { width: 900px; padding: 26px 30px 24px; border-radius: 24px; background: linear-gradient(180deg, #1c1c22, #15151a); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 30px 80px rgba(0,0,0,.6);' +
+      '  display: flex; flex-direction: column; gap: 16px; color: #F5F4F1; }' +
+      '#fmt-dlg .fd-title { font: 600 26px "Space Grotesk", sans-serif; }' +
+      '#fmt-dlg .fd-sub { font-size: 17px; color: #9a9aa4; margin-top: -8px; }' +
+      '#fmt-dlg .fd-fs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }' +
+      '#fmt-dlg .fd-opt { padding: 14px 16px; border-radius: 16px; border: 2px solid transparent; background: #23232b; color: #F5F4F1; text-align: left; font-family: inherit; box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }' +
+      '#fmt-dlg .fd-opt b { display: block; font: 600 21px "Space Grotesk", sans-serif; } #fmt-dlg .fd-opt small { display: block; font-size: 14px; color: #9a9aa4; margin-top: 4px; line-height: 1.3; }' +
+      '#fmt-dlg .fd-opt.on { border-color: #F2A65A; background: rgba(242,166,90,.12); }' +
+      '#fmt-dlg .fd-row { display: flex; align-items: center; gap: 14px; } #fmt-dlg .fd-row span { font-size: 17px; color: #9a9aa4; width: 110px; }' +
+      '#fmt-dlg input { flex: 1; height: 56px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: #0d0d11; color: #fff; font: 20px "IBM Plex Sans", sans-serif; padding: 0 16px; outline: none; }' +
+      '#fmt-dlg .fd-warn { padding: 14px 18px; border-radius: 14px; background: rgba(232,93,117,.13); color: #ff9aaa; font-size: 17px; line-height: 1.45; }' +
+      '#fmt-dlg .fd-btns { display: flex; justify-content: flex-end; gap: 12px; }' +
+      '#fmt-dlg .fd-btns button { height: 56px; padding: 0 26px; border-radius: 14px; border: 0; background: #2b2b35; color: #F5F4F1; font: 600 18px "IBM Plex Sans", sans-serif; }' +
+      '#fmt-dlg .fd-btns .danger { background: #E5484D; color: #fff; } #fmt-dlg .fd-btns button:disabled { opacity: .4; }' +
+      '#fmt-dlg .fd-prog { font-size: 20px; padding: 26px 0 10px; text-align: center; } #fmt-dlg .fd-prog small { display: block; font-size: 16px; color: #9a9aa4; margin-top: 8px; }';
+    document.head.appendChild(st);
+    let disk = null, fs = 'exfat', armed = false, job = null;
+    const STEP = { unmount: 'Disk ayrılıyor…', partition: 'Bölüm oluşturuluyor…', format: 'Biçimlendiriliyor…', mount: 'Bağlanıyor…' };
+    function info() { return lastInfo && lastInfo.devices.filter(x => x.disk === disk); }
+    function render() {
+      const parts = info() || [], d0 = parts[0] || {};
+      const title = (d0.model || disk) + ' · ' + gb(d0.disk_size);
+      if (job && job.disk === disk && (job.running || job.step === 'done' || job.error)) {
+        el.innerHTML = '<div class="fd-card"><div class="fd-title">' + esc(T('Biçimlendir')) + '</div><div class="fd-sub no-i18n">' + esc(title) + '</div>' +
+          (job.running ? '<div class="fd-prog">' + esc(T(STEP[job.step] || 'Hazırlanıyor…')) + '<small>' + esc(T('Bu birkaç saniye ile birkaç dakika sürebilir. Cihazı kapatma.')) + '</small></div>'
+            : job.error ? '<div class="fd-warn">⚠ ' + esc(job.error) + '</div>'
+            : '<div class="fd-prog">✓ ' + esc(T('{a} olarak biçimlendirildi', { a: job.fs_name })) + '<small>' + esc(T('Disk bağlandı ve kullanıma hazır.')) + '</small></div>') +
+          '<div class="fd-btns">' + (job.running ? '' : '<button data-a="close">' + esc(T('Kapat')) + '</button>') + '</div></div>';
+        return;
+      }
+      el.innerHTML = '<div class="fd-card"><div class="fd-title">' + esc(T('Diski biçimlendir')) + '</div><div class="fd-sub no-i18n">' + esc(title) + '</div>' +
+        '<div class="fd-fs">' + FS.map(f => '<button class="fd-opt' + (f[0] === fs ? ' on' : '') + '" data-fs="' + f[0] + '"><b class="no-i18n">' + f[1] + '</b><small>' + esc(T(f[2])) + '</small></button>').join('') + '</div>' +
+        '<div class="fd-row"><span>' + esc(T('Disk adı')) + '</span><input id="fdLabel" maxlength="16" autocomplete="off" placeholder="SSD"></div>' +
+        '<div class="fd-warn">' + esc(T('Diskteki her şey silinecek ({n} bölüm). Bu işlem geri alınamaz.', { n: parts.length + (parts[0] ? parts[0].hidden_parts || 0 : 0) })) + '</div>' +
+        '<div class="fd-btns"><button data-a="close">' + esc(T('İptal')) + '</button><button class="danger" data-a="go">' + esc(T(armed ? 'Evet, sil ve biçimlendir' : 'Biçimlendir')) + '</button></div></div>';
+    }
+    el.addEventListener('click', e => {
+      const o = e.target.closest('.fd-opt');
+      if (o) { fs = o.dataset.fs; armed = false; const lbl = (el.querySelector('#fdLabel') || {}).value; render(); if (lbl) el.querySelector('#fdLabel').value = lbl; return; }
+      const b = e.target.closest('[data-a]');
+      if (!b) { if (e.target === el && !(job && job.running)) close(); return; }
+      if (b.dataset.a === 'close') { close(); return; }
+      if (!armed) { armed = true; b.textContent = T('Evet, sil ve biçimlendir'); return; }       // iki dokunuş: yanlışlıkla silinmesin
+      const label = (el.querySelector('#fdLabel').value || '').trim() || 'SSD';
+      if (window.OSK) OSK.close();
+      b.disabled = true;
+      fetch('/api/storage/format', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ disk, fs, label }) })
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
+        .then(j => { job = j; render(); })
+        .catch(err => { job = { disk, error: err.message }; render(); });
+    });
+    Live.on('storage_format', j => { job = j; if (el.classList.contains('open')) render(); });
+    function close() { el.classList.remove('open'); armed = false; if (window.OSK) OSK.close(); if (job && !job.running) job = null; }
+    return { open(d) { disk = d; armed = false; fs = 'exfat'; if (job && !job.running) job = null; render(); el.classList.add('open'); }, close, isOpen: () => el.classList.contains('open') };
+  })();
 
   // birimlerdeki şarkı / video sayıları
   function loadCounts() {
@@ -649,5 +732,5 @@
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   // gezgin açıkken Geri: üst klasöre (kökteyse gezgini kapatır)
-  $('backBtn').addEventListener('click', () => { if (Browser.isOpen()) Browser.back(); else showView('settingsmenu'); });
+  $('backBtn').addEventListener('click', () => { if (Fmt.isOpen()) Fmt.close(); else if (Browser.isOpen()) Browser.back(); else showView('settingsmenu'); });
   $('homeBtn').addEventListener('click', () => { Browser.close(); showView('home'); });

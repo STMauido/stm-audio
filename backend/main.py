@@ -799,6 +799,30 @@ async def _tag_search(root, path, q, have):
     return found
 
 
+class FormatBody(BaseModel):
+    disk: str
+    fs: str
+    label: str = ""
+
+
+@app.get("/api/storage/format")
+def storage_format_state():
+    return {"ready": storage.format_ready(), "job": getattr(storage, "_fmt", None)}
+
+
+@app.post("/api/storage/format")
+async def storage_format(body: FormatBody):
+    async def stop_playback(vol):
+        song = radio.last_song or {}
+        if (song.get("file") or "").startswith(vol + "/"):
+            await radio._mpd("stop")
+        hub.publish("storage_eject", {"volume": vol})
+    try:
+        return await storage.format_disk(body.disk, body.fs, body.label, before=stop_playback)
+    except StorageError as e:
+        return JSONResponse({"error": str(e)}, status_code=getattr(e, "status", 400))
+
+
 @app.post("/api/storage/eject")
 async def storage_eject(body: PartBody):
     return await storage.eject(body.part, before=_release_volume)
