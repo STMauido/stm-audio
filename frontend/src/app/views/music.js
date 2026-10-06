@@ -668,7 +668,7 @@
     '  radial-gradient(circle, transparent 0 15%, #2c323d 15.1% 16%, #161a22 16.1% 97%, #3a414d 97.1% 100%); box-shadow: 0 20px 50px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.08); }' +
     '#view-music .mc-print { background: #0e1220 url("icons/brand/stm-audio-cover.svg") center / 104% 104% no-repeat;' +
     '  -webkit-mask: radial-gradient(circle, transparent 0 16.5%, #000 16.7% 95.5%, transparent 95.7%); mask: radial-gradient(circle, transparent 0 16.5%, #000 16.7% 95.5%, transparent 95.7%);' +
-    '  animation: musicCdSpin 2.4s linear infinite; animation-play-state: paused; }' +
+    '  animation: musicCdSpin 9s linear infinite; animation-play-state: paused; }' +
     '#view-music #musicCd.spin .mc-print { animation-play-state: running; }' +
     '#view-music .mc-sheen { mix-blend-mode: screen; opacity: .28; background: conic-gradient(from 200deg, #3b2a55, #1d4a6b, #1f5a4a, #5a4a22, #4a2245, #23335f, #1f5550, #5a3a24, #3b2a55);' +
     '  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); }' +
