@@ -1187,7 +1187,7 @@
       return '<div class="row" data-pos="' + s.pos + '"><img class="logo qc" loading="lazy" alt="" src="/api/music/thumb?file=' + encodeURIComponent(s.file) +
         '" onerror="this.onerror=null;this.src=\'/icons/brand/stm-audio-cover.svg\'"><div class="info"><div class="name">' + esc(s.title || s.file) + '</div>' +
         '<div class="meta">' + esc([s.artist, fmtTime(s.duration)].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<button class="icon-btn star' + (s.favorite ? ' on' : '') + '" data-fav="1" aria-label="Favori">' + (s.favorite ? ICON.starOn : ICON.star) + '</button></div>';
+        (String(s.file).indexOf('cdda://') === 0 ? '' : '<button class="icon-btn star' + (s.favorite ? ' on' : '') + '" data-fav="1" aria-label="Favori">' + (s.favorite ? ICON.starOn : ICON.star) + '</button>') + '</div>';
     }).join('');
     renderQueuePlaying();
   }

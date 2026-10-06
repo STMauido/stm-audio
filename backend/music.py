@@ -436,6 +436,8 @@ class MusicPlayer:
         return await self.publish()
 
     def set_favorite(self, file, on):
+        if _is_cd(file):
+            raise MusicError("CD parçaları favorilere eklenemez")
         if on:
             self.favorites.add(file)
         else:

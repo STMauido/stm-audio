@@ -642,7 +642,7 @@
   }
   function lyrOpen() { lyrCard.classList.add('open'); lyr.touchAt = 0; lyrLoad(); lyrTick(true); setTimeout(() => lyrTick(true), 350); clearInterval(lyr.timer); lyr.timer = setInterval(lyrTick, 250); }
   function lyrClose() { lyrCard.classList.remove('open'); clearInterval(lyr.timer); lyr.timer = null; }
-  lyrBtn.addEventListener('click', lyrOpen);
+  lyrBtn.addEventListener('click', () => { if (!(st && st.cd)) lyrOpen(); });
   lyrCard.querySelector('.ly-close').addEventListener('click', lyrClose);
   ['pointerdown', 'wheel'].forEach(ev => lyBox.addEventListener(ev, () => { lyr.touchAt = Date.now(); }, { passive: true }));
   lyLines.addEventListener('click', e => {
@@ -675,6 +675,9 @@
     '#view-music .mc-glare { background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.10) 45%, transparent 56%);' +
     '  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); }' +
     '@keyframes musicCdSpin { to { transform: rotate(360deg); } }' +
+    '#view-music .cd-mode #favBtn, #view-music .cd-mode #lyricsBtn { opacity: .28; pointer-events: none; }' +
+    '#view-music .cd-mode .q-fav-btn { display: none !important; }' +
+    '#view-music .cd-mode #tabFavorites { opacity: .28; pointer-events: none; }' +
     '#view-music .art { z-index: 1; }';
   document.head.appendChild(cdStyle);
   function renderCd() {
@@ -688,6 +691,9 @@
       }
     }
     cdEl.classList.toggle('on', on);
+    // CD'den çalarken Favori ve Sözler kullanılmaz (CD parçası favorilere eklenmez, sözleri aranmaz)
+    screenEl.classList.toggle('cd-mode', on);
+    if (on && lyrCard.classList.contains('open')) lyrClose();
     cdEl.classList.toggle('spin', on && st.state === 'play');
   }
 
