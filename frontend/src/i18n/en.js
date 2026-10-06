@@ -608,6 +608,7 @@
   '{a} olarak biçimlendirildi': 'Formatted as {a}',
   'Disk bağlandı ve kullanıma hazır.': 'The disk is mounted and ready to use.',
   'Ana klasör': 'Root folder',
+  'boş': 'free',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

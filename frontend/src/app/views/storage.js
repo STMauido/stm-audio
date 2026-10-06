@@ -18,7 +18,35 @@
     '#view-storage .layout { overflow: hidden; margin-bottom: 22px; display: block; touch-action: pan-y; }' +
     '#view-storage .st-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.22,.61,.36,1); }' +
     '#view-storage .st-page { flex: 0 0 100%; display: flex; gap: 20px; min-width: 0; height: 100%; }' +
-    '#view-storage .st-page .card { flex: 1; min-width: 0; max-width: 620px; }' +
+    '#view-storage .st-page .card { flex: 1; min-width: 0; }' +
+    // tam sayfa kart: iki sütun + altta düğmeler; büyük, okunaklı yazılar
+    '#view-storage .card.big { display: grid; grid-template-columns: 430px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 44px; row-gap: 18px; padding: 30px 36px 28px; opacity: 1; }' +
+    '#view-storage .card.big .c-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }' +
+    '#view-storage .card.big .c-right { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; }' +
+    '#view-storage .card.big.unmounted .c-left, #view-storage .card.big.unmounted .c-right { opacity: .6; }' +
+    '#view-storage .card.big .dev-head { gap: 20px; margin: 0; }' +
+    '#view-storage .card.big .dev-icon { width: 84px; height: 84px; border-radius: 22px; flex: none; }' +
+    '#view-storage .card.big .dev-icon svg { width: 42px; height: 42px; }' +
+    '#view-storage .card.big .dev-type { font-size: 17px; letter-spacing: .08em; }' +
+    '#view-storage .card.big .dev-name { font-size: 28px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }' +
+    '#view-storage .card.big .status-chip { font-size: 17px; padding: 8px 16px; align-self: flex-start; margin: 0; }' +
+    '#view-storage .card.big .cap-big { display: flex; align-items: baseline; gap: 12px; margin-top: auto; }' +
+    '#view-storage .card.big .cap-big b { font: 600 64px/1 "Space Grotesk", sans-serif; }' +
+    '#view-storage .card.big .cap-big span { font-size: 24px; color: var(--text-3, #8C8C93); }' +
+    '#view-storage .card.big .cap-track { height: 16px; margin: 0; border-radius: 999px; }' +
+    '#view-storage .card.big .cap-label { font-size: 19px; margin: 0; }' +
+    '#view-storage .card.big .detail-list { gap: 0; margin: 0; }' +
+    '#view-storage .card.big .detail-row { padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,.07); }' +
+    '#view-storage .card.big .detail-row:last-child { border-bottom: 0; }' +
+    '#view-storage .card.big .detail-row .k { font-size: 20px; }' +
+    '#view-storage .card.big .detail-row .v { font-size: 21px; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+    '#view-storage .card.big .empty-msg { margin: 0; padding: 10px 0 18px; align-items: flex-start; text-align: left; }' +
+    '#view-storage .card.big .empty-msg .e-title { font-size: 26px; }' +
+    '#view-storage .card.big .empty-msg .e-sub { font-size: 19px; line-height: 1.45; margin-top: 6px; }' +
+    '#view-storage .card.big .c-btns { grid-column: 1 / -1; display: flex; gap: 16px; }' +
+    '#view-storage .card.big .c-btns .eject-btn { flex: 1; min-height: 72px; margin: 0 !important; font-size: 21px; border-radius: 18px; gap: 12px; }' +
+    '#view-storage .card.big .c-btns .eject-btn svg { width: 26px; height: 26px; }' +
+    '#view-storage .card.big .c-btns .fmt-btn { flex: 0 0 230px; color: #ff9aaa; background: rgba(232,93,117,.14); }' +
     '#view-storage .st-dots { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; display: flex; justify-content: center; gap: 10px; }' +
     '#view-storage .st-dots .page-dot { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.25); cursor: pointer; transition: all .2s ease; }' +
     '#view-storage .st-dots .page-dot.active { width: 28px; background: #F2A65A; }' +
@@ -480,27 +508,32 @@
   }
   function row(k, v) { return '<div class="detail-row"><span class="k">' + k + '</span><span class="v">' + esc(v) + '</span></div>'; }
 
+  // Her kart tam sayfa: solda aygıt, durum ve doluluk; sağda ayrıntılar; altta yan yana büyük düğmeler.
   function card(opts) {
     const el = document.createElement('div');
-    el.className = 'card' + (opts.off ? ' unmounted' : '');
-    let html = '<div class="dev-head"><div class="dev-icon">' + ICONS[opts.icon] + '</div>' +
+    el.className = 'card big' + (opts.off ? ' unmounted' : '');
+    el.dataset.page = opts.page || opts.type;
+    let left = '<div class="dev-head"><div class="dev-icon">' + ICONS[opts.icon] + '</div>' +
       '<div class="dev-text"><span class="dev-type">' + esc(opts.type) + '</span><span class="dev-name">' + esc(opts.name) + '</span></div></div>' +
       '<span class="status-chip' + (opts.off ? ' off' : '') + '"><span class="dot"></span>' + esc(opts.status) + '</span>';
-    if (opts.empty) {
-      html += '<div class="empty-msg"><span class="e-title">' + esc(opts.empty[0]) + '</span><span class="e-sub">' + esc(opts.empty[1]) + '</span></div>';
-    }
     if (opts.total) {
       const pct = Math.max(1, Math.round(opts.used / opts.total * 100));
-      html += '<div class="cap-track"><div class="cap-fill" style="width:' + pct + '%;"></div></div>' +
+      left += '<div class="cap-big"><b class="no-i18n">' + gb(opts.total - opts.used) + '</b><span>' + esc(T('boş')) + '</span></div>' +
+        '<div class="cap-track"><div class="cap-fill" style="width:' + pct + '%;"></div></div>' +
         '<div class="cap-label"><span class="used">' + gb(opts.used) + ' kullanıldı</span><span>' + gb(opts.total) + '</span></div>';
     }
-    if (opts.rows && opts.rows.length) html += '<div class="detail-list">' + opts.rows.join('') + '</div>';
-    if (opts.browse) html += '<button class="eject-btn browse-btn" data-root="' + esc(opts.browse.root) + '" data-title="' + esc(opts.browse.title) + '">' +
+    let right = '';
+    if (opts.empty) {
+      right += '<div class="empty-msg"><span class="e-title">' + esc(opts.empty[0]) + '</span><span class="e-sub">' + esc(opts.empty[1]) + '</span></div>';
+    }
+    if (opts.rows && opts.rows.length) right += '<div class="detail-list">' + opts.rows.join('') + '</div>';
+    let btns = '';
+    if (opts.browse) btns += '<button class="eject-btn browse-btn" data-root="' + esc(opts.browse.root) + '" data-title="' + esc(opts.browse.title) + '">' +
       FOLDER_SVG + ' ' + esc('Göz at') + '</button>';
-    if (opts.button) html += '<button class="eject-btn" data-act="' + opts.button.act + '" data-part="' + esc(opts.button.part) + '">' +
+    if (opts.button) btns += '<button class="eject-btn" data-act="' + opts.button.act + '" data-part="' + esc(opts.button.part) + '">' +
       (opts.button.act === 'eject' ? EJECT_ICON + ' ' : '') + esc(opts.button.label) + '</button>';
-    if (opts.format) html += '<button class="eject-btn fmt-btn" data-disk="' + esc(opts.format) + '">' + esc(T('Biçimlendir')) + '</button>';
-    el.innerHTML = html;
+    if (opts.format) btns += '<button class="eject-btn fmt-btn" data-disk="' + esc(opts.format) + '">' + esc(T('Biçimlendir')) + '</button>';
+    el.innerHTML = '<div class="c-left">' + left + '</div><div class="c-right">' + right + '</div>' + (btns ? '<div class="c-btns">' + btns + '</div>' : '');
     return el;
   }
 
@@ -529,31 +562,31 @@
     const fixed = [], removable = [];
     // M.2 SSD
     if (!ssds.length) {
-      fixed.push(card({ icon: 'ssd', type: 'SSD', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
+      fixed.push(card({ icon: 'ssd', type: 'SSD', page: 'SSD', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
         empty: ['SSD algılanmadı', 'SATA çeviricisine ya da M.2 yuvasına takıldığında burada görünecek'] }));
     }
     ssds.forEach(x => fixed.push(deviceCard(x)));
     // dahili hafıza (eMMC, sistem diski)
     const i = d.internal;
-    fixed.push(card({ icon: 'internal', type: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
+    fixed.push(card({ icon: 'internal', type: 'Dahili Hafıza', page: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
       total: i.total, used: i.used,
       rows: [row('Boş Alan', gb(i.free)), row('Dosya Sistemi', i.fs_name), row('İçerik', contentText('__internal') || '—'),
              row('Müzik Klasörü', '~/Music · ~/Videos')],
       browse: { root: 'internal', title: 'Dahili Hafıza' } }));
     usbs.forEach(x => removable.push(deviceCard(x)));
     if (!usbs.length) {
-      removable.push(card({ icon: 'usb', type: 'USB Depolama', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
+      removable.push(card({ icon: 'usb', type: 'USB Depolama', page: 'USB', name: 'Takılı Değil', status: 'Bağlı Değil', off: true,
         empty: ['USB bellek takılı değil', 'Taktığında birkaç saniye içinde burada ve müzik / video listelerinde görünür'] }));
     }
     // CD / DVD sürücüsü (M.2 -> SATA): kopyalama sayfası
     const dc = disc && disc.disc;
-    removable.push(card({ icon: 'disc', type: 'CD / DVD', name: !disc || !disc.drive ? 'Sürücü yok' : dc ? (dc.kind === 'audio' ? 'Ses CD\'si' : dc.kind === 'data' ? (dc.label || 'Veri diski') : 'Boş disk') : 'Disk yok',
+    removable.push(card({ icon: 'disc', type: 'CD / DVD', page: 'CD / DVD', name: !disc || !disc.drive ? 'Sürücü yok' : dc ? (dc.kind === 'audio' ? 'Ses CD\'si' : dc.kind === 'data' ? (dc.label || 'Veri diski') : 'Boş disk') : 'Disk yok',
       status: disc && disc.drive ? (dc ? 'Disk takılı' : 'Sürücü hazır') : 'Bağlı Değil', off: !disc || !disc.drive,
       empty: !dc ? [!disc || !disc.drive ? 'DVD sürücüsü bağlı değil' : 'Sürücüde disk yok', 'Diskteki müzikleri SSD\'ye ya da USB\'ye kopyala'] : null,
       rows: dc ? [row('Tür', dc.kind === 'audio' ? 'Ses CD\'si' : 'Veri diski')].concat(dc.kind === 'audio' ? [row('Parça', String(dc.tracks.length))] : [row('Dosya', String(dc.files)), row('Boyut', gb(dc.size))]) : [],
       button: { act: 'disc', part: '', label: 'CD / DVD Kopyala' } }));
-    const pages = [{ name: 'Dahili Depolama', cards: fixed }];
-    for (let k = 0; k < removable.length; k += 3) pages.push({ name: 'Çıkarılabilir', cards: removable.slice(k, k + 3) });
+    // her kart kendi sayfasında (kaydırarak geçilir); sayfa adı üstte yazar
+    const pages = fixed.concat(removable).map(c => ({ name: c.dataset.page, cards: [c] }));
     const track = document.createElement('div');
     track.className = 'st-track';
     pages.forEach(pg => {
@@ -596,15 +629,16 @@
     const isSsd = x.kind === 'ssd';
     const type = !isSsd ? 'USB Depolama' : x.bus === 'sata' ? (x.hdd ? 'SATA Disk' : 'SATA SSD') : 'M.2 NVMe SSD';
     const name = (x.label ? x.label + ' · ' : '') + (x.model || gb(x.disk_size));
+    const pageName = (isSsd ? 'SSD' : 'USB') + (x.label ? ' · ' + x.label : '');
     if (!x.mounted) {
       const canMount = !!x.fstype;
-      return card({ icon: isSsd ? 'ssd' : 'usb', type, name, status: canMount ? 'Çıkarıldı' : 'Bağlanamaz', off: true,
+      return card({ icon: isSsd ? 'ssd' : 'usb', type, page: pageName, name, status: canMount ? 'Çıkarıldı' : 'Bağlanamaz', off: true,
         empty: canMount ? ['Güvenle çıkarıldı', 'Şimdi çıkarabilirsin; tekrar kullanmak için "Bağla"ya dokun']
                         : ['Biçimlendirilmemiş', 'Bu bölümde tanınan bir dosya sistemi yok'],
         rows: [row('Aygıt', x.dev), row('Boyut', gb(x.size))].concat(x.fs_name ? [row('Dosya Sistemi', x.fs_name)] : []),
         button: canMount ? { act: 'mount', part: x.part, label: 'Bağla' } : null, format: x.disk });
     }
-    return card({ icon: isSsd ? 'ssd' : 'usb', type, name, status: x.readonly ? 'Bağlı (salt okunur)' : 'Bağlı',
+    return card({ icon: isSsd ? 'ssd' : 'usb', type, page: pageName, name, status: x.readonly ? 'Bağlı (salt okunur)' : 'Bağlı',
       total: x.total, used: x.used,
       rows: [row('Boş Alan', gb(x.free)), row('Dosya Sistemi', x.fs_name || '—'),
              row('İçerik', contentText(x.volume) || '…'), row('Bağlama Noktası', x.mountpoint), row('Aygıt', x.dev)],
