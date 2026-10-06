@@ -195,13 +195,55 @@
     if (current) (playingNow ? pause() : play());
   });
 
+  // ---------------------------------------------------------------- klasör filtresi
+  // Listenin üstünde klasör adları: birine dokununca yalnız o klasördeki videolar görünür (videolar çoğalınca aramadan hızlı).
+  // Aynı adlı klasör iki diskte varsa disk adı da yazılır. Seçim bu ekranda saklanır.
+  const folderBar = document.createElement('div');
+  folderBar.className = 'folder-bar';
+  queueList.parentNode.insertBefore(folderBar, queueList);
+  const fbStyle = document.createElement('style');
+  fbStyle.textContent =
+    '#view-video .folder-bar { display: flex; gap: 10px; overflow-x: auto; flex: none; padding: 2px 2px 14px; margin-top: 10px; scrollbar-width: none; touch-action: pan-x; }' +
+    '#view-video .folder-bar::-webkit-scrollbar { display: none; }' +
+    '#view-video .folder-bar:empty { display: none; }' +
+    '#view-video .f-chip { flex: none; height: 50px; padding: 0 20px; border-radius: 999px; border: 1px solid transparent; background: #2b2b35; color: #C9C9CE;' +
+    '  font: 500 17px "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; display: flex; align-items: center; gap: 10px; box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }' +
+    '#view-video .f-chip small { font: 14px "IBM Plex Mono", monospace; color: #8C8C93; }' +
+    '#view-video .f-chip.on { background: #F5F4F1; color: #111; } #view-video .f-chip.on small { color: #555; }';
+  document.head.appendChild(fbStyle);
+  let folderSel = '';
+  try { folderSel = localStorage.getItem('mh_video_folder') || ''; } catch (e) { /* yok say */ }
+  const folderKey = v => (v.source || '') + '\u0001' + (v.folder || '');
+  function renderFolders() {
+    const groups = new Map();
+    items.forEach(v => { const k = folderKey(v); const g = groups.get(k) || { key: k, name: v.folder || '', source: v.source || '', n: 0 }; g.n++; groups.set(k, g); });
+    const list = Array.from(groups.values()).sort((a, b) => (a.name || '\uffff').localeCompare(b.name || '\uffff', 'tr'));
+    if (folderSel && !groups.has(folderSel)) folderSel = '';                 // seçili klasör artık yok (disk çıkarıldı)
+    if (list.length < 2) { folderBar.innerHTML = ''; folderSel = ''; return; }   // tek klasör: filtreye gerek yok
+    const dup = {};
+    list.forEach(g => { dup[g.name] = (dup[g.name] || 0) + 1; });
+    folderBar.innerHTML = '<button class="f-chip' + (folderSel ? '' : ' on') + '" data-k="">' + esc(T('Tümü')) + '<small>' + items.length + '</small></button>' +
+      list.map(g => '<button class="f-chip no-i18n' + (g.key === folderSel ? ' on' : '') + '" data-k="' + esc(g.key) + '">' +
+        esc((g.name || T('Ana klasör')) + (dup[g.name] > 1 || !g.name ? ' · ' + g.source : '')) + '<small>' + g.n + '</small></button>').join('');
+  }
+  folderBar.addEventListener('click', e => {
+    const c = e.target.closest('.f-chip');
+    if (!c) return;
+    folderSel = c.dataset.k;
+    try { localStorage.setItem('mh_video_folder', folderSel); } catch (err) { /* yok say */ }
+    renderList();
+    queueList.scrollTop = 0;
+  });
+
   // ---------------------------------------------------------------- liste
   function renderList() {
+    renderFolders();
     const q = searchInput.value.trim().toLocaleLowerCase('tr');
     searchWrap.classList.toggle('has-value', q.length > 0);
     const html = [];
     let shown = 0;
     items.forEach((v, i) => {
+      if (folderSel && folderKey(v) !== folderSel) return;
       if (q && !(v.title + ' ' + v.folder + ' ' + v.source).toLocaleLowerCase('tr').includes(q)) return;
       shown++;
       const isCur = current && current.id === v.id;
@@ -233,12 +275,12 @@
 
   tabLocal.addEventListener('click', () => {
     tabLocal.classList.add('active'); tabDvd.classList.remove('active');
-    dvdEmpty.classList.remove('show'); queueList.style.display = ''; searchWrap.style.display = '';
+    dvdEmpty.classList.remove('show'); queueList.style.display = ''; searchWrap.style.display = ''; folderBar.style.display = '';
     renderList();
   });
   tabDvd.addEventListener('click', () => {
     tabDvd.classList.add('active'); tabLocal.classList.remove('active');
-    queueList.style.display = 'none'; queueEmpty.style.display = 'none'; searchWrap.style.display = 'none';
+    queueList.style.display = 'none'; queueEmpty.style.display = 'none'; searchWrap.style.display = 'none'; folderBar.style.display = 'none';
     dvdEmpty.classList.add('show');
   });
 
