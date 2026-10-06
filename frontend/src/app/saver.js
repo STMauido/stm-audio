@@ -119,18 +119,39 @@
   }
 
   // ---------------------------------------------------------------- resimler
+  // Resim gelmezse (internet yok / yavaş) gezen logo devreye girer; resim yeniden gelince logo çekilir.
+  var photoFallback = false, retryTimer = null;
+  function setFallback(on) {
+    if (on === photoFallback) return;
+    photoFallback = on;
+    overlay.classList.toggle('logo', on);
+    if (on) {
+      photos.forEach(function (p) { p.classList.remove('show'); });
+      logoStart();
+      clearInterval(retryTimer);
+      retryTimer = setInterval(nextPhoto, 30000);           // internet geri geldi mi: 30 sn'de bir dene
+    } else {
+      cancelAnimationFrame(logo.raf);
+      clearInterval(retryTimer); retryTimer = null;
+    }
+  }
   function nextPhoto() {
     var url = 'https://picsum.photos/1280/720?random=' + Date.now() + '-' + (photoSeq++);
-    var img = new Image();
+    var img = new Image(), done = false;
+    var fail = function () { if (done) return; done = true; if (open && style_() === 'photo') setFallback(true); };
+    var timer = setTimeout(fail, 10000);                    // bağlantı takılı kalırsa da logoya geç
     img.onload = function () {
-      if (!open) return;
+      clearTimeout(timer);
+      if (!open || style_() !== 'photo') return;
+      done = true;
+      setFallback(false);
       var cur = overlay.querySelector('.sv-photo.show');
       var nxt = cur === photos[0] ? photos[1] : photos[0];
       nxt.style.backgroundImage = "url('" + img.src + "')";
       nxt.classList.add('show');
       if (cur) cur.classList.remove('show');
     };
-    img.onerror = function () { /* internet yok: saat siyah zeminde kalır */ };
+    img.onerror = function () { clearTimeout(timer); fail(); };
     img.src = url;
   }
 
@@ -142,6 +163,7 @@
     var st = style_();
     overlay.classList.toggle('photo', st === 'photo');
     overlay.classList.toggle('minimal', st === 'minimal');
+    photoFallback = false;
     overlay.classList.toggle('logo', st === 'logo');
     if (st === 'logo') logoStart();
     photos.forEach(function (p) { p.classList.remove('show'); p.style.backgroundImage = ''; });
@@ -158,8 +180,9 @@
     if (!open) return;
     open = false;
     overlay.classList.remove('open');
-    [tickTimer, photoTimer, driftTimer, awakeTimer].forEach(clearInterval);
+    [tickTimer, photoTimer, driftTimer, awakeTimer, retryTimer].forEach(clearInterval);
     cancelAnimationFrame(logo.raf);
+    photoFallback = false; retryTimer = null;
     awake(false);
     idleSince = Date.now();
   }
