@@ -482,10 +482,17 @@
     return fetch('/api/music/folders').then(r => r.json()).then(f => { folders = f; renderFolders(); render(); return f; })
       .catch(() => {});
   }
+  const CD_ICON = '<svg class="fr-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/></svg>';
   function renderFolders() {
     if (!folders) { folderListEl.innerHTML = '<div class="folder-source-label">Yükleniyor…</div>'; return; }
     const html = [];
     if (folders.updating) html.push('<div class="folder-source-label">Kütüphane taranıyor… (yeni takılan birim)</div>');
+    if (folders.cd) {                                   // sürücüde ses CD'si: doğrudan çal (kopyalamadan)
+      const c = folders.cd;
+      html.push('<div class="folder-source-label">CD / DVD</div>');
+      html.push('<div class="folder-row' + (st && st.cd ? ' active' : '') + '" data-cd="1">' + CD_ICON +
+        '<span class="fr-name">' + esc(c.album ? (c.artist ? c.artist + ' — ' : '') + c.album : T('Ses CD\'si')) + '</span><span class="fr-count">' + c.tracks + ' parça</span></div>');
+    }
     folders.groups.forEach(g => {
       html.push('<div class="folder-source-label">' + esc(g.source) + '</div>');
       g.folders.forEach(f => {
@@ -501,6 +508,8 @@
     folderListEl.innerHTML = html.join('');
   }
   folderListEl.addEventListener('click', e => {
+    const cdRow = e.target.closest('.folder-row[data-cd]');
+    if (cdRow) { folderModal.classList.remove('open'); run(api('cd', {})).then(() => loadQueue()); return; }
     const row = e.target.closest('.folder-row[data-path]');
     if (!row) return;
     folderModal.classList.remove('open');
@@ -643,7 +652,46 @@
     run(api('seek', { seconds: Math.max(0, lyr.synced[+row.dataset.i].t - 0.2) }));
   });
 
-  Live.on('music', s => { st = s; render(); if (lyrCard.classList.contains('open')) { lyrLoad(); lyrTick(); } });
+  // ---------------------------------------------------------------- ses CD'si çalarken: kapağın solundan çıkan dönen CD
+  // (CD/DVD Kopyala sayfasındaki diskle aynı görünüm). Yalnız CD'den çalarken görünür; çalarken döner.
+  const cdEl = document.createElement('div');
+  cdEl.id = 'musicCd';
+  cdEl.innerHTML = '<div class="mc-disc"></div><div class="mc-print"></div><div class="mc-sheen"></div><div class="mc-glare"></div>';
+  screenEl.insertBefore(cdEl, screenEl.querySelector('.bg-scrim') ? screenEl.querySelector('.bg-scrim').nextSibling : screenEl.firstChild);
+  const cdStyle = document.createElement('style');
+  cdStyle.textContent =
+    '#view-music #musicCd { position: absolute; z-index: 0; border-radius: 50%; opacity: 0; transform: translateX(120px) scale(.9); pointer-events: none;' +
+    '  transition: opacity .5s ease, transform .6s cubic-bezier(.22,.61,.36,1); }' +
+    '#view-music #musicCd.on { opacity: 1; transform: none; }' +
+    '#view-music #musicCd > div { position: absolute; inset: 0; border-radius: 50%; }' +
+    '#view-music .mc-disc { background: radial-gradient(circle, #050608 0 8.5%, #3a414d 8.6% 9.6%, #252a33 9.7% 15%, rgba(0,0,0,0) 15.1%),' +
+    '  radial-gradient(circle, transparent 0 15%, #2c323d 15.1% 16%, #161a22 16.1% 97%, #3a414d 97.1% 100%); box-shadow: 0 20px 50px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.08); }' +
+    '#view-music .mc-print { background: #0e1220 url("icons/brand/stm-audio-cover.svg") center / 104% 104% no-repeat;' +
+    '  -webkit-mask: radial-gradient(circle, transparent 0 16.5%, #000 16.7% 95.5%, transparent 95.7%); mask: radial-gradient(circle, transparent 0 16.5%, #000 16.7% 95.5%, transparent 95.7%);' +
+    '  animation: musicCdSpin 2.4s linear infinite; animation-play-state: paused; }' +
+    '#view-music #musicCd.spin .mc-print { animation-play-state: running; }' +
+    '#view-music .mc-sheen { mix-blend-mode: screen; opacity: .28; background: conic-gradient(from 200deg, #3b2a55, #1d4a6b, #1f5a4a, #5a4a22, #4a2245, #23335f, #1f5550, #5a3a24, #3b2a55);' +
+    '  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); }' +
+    '#view-music .mc-glare { background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.10) 45%, transparent 56%);' +
+    '  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); }' +
+    '@keyframes musicCdSpin { to { transform: rotate(360deg); } }' +
+    '#view-music .art { z-index: 1; }';
+  document.head.appendChild(cdStyle);
+  function renderCd() {
+    const on = !!(st && st.cd);
+    if (on) {                                            // kapağın boyunda, yarısına yakını kapağın solundan taşar
+      const a = artEl.getBoundingClientRect(), h = screenEl.getBoundingClientRect();
+      if (a.width) {
+        cdEl.style.width = cdEl.style.height = a.height + 'px';
+        cdEl.style.top = (a.top - h.top) + 'px';
+        cdEl.style.left = (a.left - h.left - a.width * 0.4) + 'px';
+      }
+    }
+    cdEl.classList.toggle('on', on);
+    cdEl.classList.toggle('spin', on && st.state === 'play');
+  }
+
+  Live.on('music', s => { st = s; render(); renderCd(); if (lyrCard.classList.contains('open')) { lyrLoad(); lyrTick(); } });
   // USB takılıp kütüphane güncellenince: klasörler ve (çalmıyorsa) son klasörün listesi yenilensin
   Live.on('music_library', () => { loadFolders(); if (!st || !st.active) loadQueue(); });
   Live.on('storage', () => { loadFolders(); if (!st || !st.active) loadQueue(); });

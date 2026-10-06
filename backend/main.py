@@ -335,7 +335,15 @@ async def music_state():
 
 @app.get("/api/music/folders")
 async def music_folders():
-    return await music.folders()
+    out = await music.folders()
+    try:                                                    # sürücüde ses CD'si varsa: klasör listesinin başında seçenek
+        d = (await disc.info()).get("disc")
+        if d and d.get("kind") == "audio" and not d.get("demo"):
+            out["cd"] = {"album": d.get("album"), "artist": d.get("artist"), "tracks": len(d.get("tracks") or []),
+                         "duration": d.get("duration")}
+    except Exception as e:  # noqa: BLE001
+        log.info("CD bilgisi okunamadı: %s", e)
+    return out
 
 
 @app.get("/api/music/queue")
@@ -376,6 +384,20 @@ async def music_prev():
 @app.post("/api/music/seek")
 async def music_seek(body: SeekBody):
     return await music.seek(body.seconds)
+
+
+class CdPlayBody(BaseModel):
+    track: Optional[int] = None
+
+
+@app.post("/api/music/cd")
+async def music_cd(body: Optional[CdPlayBody] = None):
+    """Sürücüdeki ses CD'sini doğrudan çal (kopyalamadan)."""
+    info = await disc.info()
+    try:
+        return await music.play_cd(info.get("disc"), body.track if body else None)
+    except MusicError as e:
+        return JSONResponse({"error": str(e)}, status_code=getattr(e, "status", 400))
 
 
 class RemoveBody(BaseModel):

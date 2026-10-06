@@ -59,9 +59,18 @@ def _float(v):
         return None
 
 
+CD_PREFIX = "cdda://"            # ses CD'si parçaları (MPD cdio_paranoia): cdda:///dev/sr0/<parça>
+CD_FOLDER = "cdda:"              # self.folder değeri: çalma listesi ses CD'si
+
+
+def _is_cd(file):
+    return (file or "").startswith(CD_PREFIX)
+
+
 def _local(song):
+    """Müzik çaların kendi çaldığı şey mi: yerel dosya ya da ses CD'si parçası (radyo akışı değil)."""
     f = (song or {}).get("file", "")
-    return bool(f) and "://" not in f
+    return bool(f) and ("://" not in f or _is_cd(f))
 
 
 def _title_from_file(path):
@@ -98,6 +107,8 @@ class MusicPlayer:
         self.saved_file = saved.get("file")
         self.saved_elapsed = saved.get("elapsed") or 0
         self.favorites = set(_read_json(FAV_FILE, []))
+        self.cd = None                   # çalan ses CD'sinin bilgisi (play_cd)
+        self.cd_device = "/dev/sr0"
         self.last = None
         self._last_save = 0
         self._covers = {}                           # dosya -> (mime, bytes) | None
@@ -109,8 +120,24 @@ class MusicPlayer:
     async def _mpd(self, name, *args):
         return await self.radio._mpd(name, *args)
 
+    def _cd_song(self, s):
+        """Ses CD'si parçası: adlar etiketten değil, diskin bilgisinden (MusicBrainz; yoksa "Parça 01") gelir."""
+        f = s.get("file", "")
+        try:
+            n = int(f.rstrip("/").rsplit("/", 1)[-1])
+        except ValueError:
+            n = 0
+        cd = self.cd or {}
+        t = (cd.get("tracks") or {}).get(n) or {}
+        return {"file": f, "pos": int(s["pos"]) if "pos" in s else None, "title": t.get("title") or "Parça %02d" % n,
+                "artist": cd.get("artist") or "", "album": cd.get("album") or "Ses CD'si",
+                "duration": _float(s.get("duration") or s.get("time")) or t.get("duration"), "format": "CD", "cd_track": n}
+
+    def _s(self, s):
+        return self._cd_song(s) if _is_cd(s.get("file", "")) else _song(s)
+
     def _save(self, status=None, song=None):
-        if song and _local(song):
+        if song and _local(song) and not _is_cd(song.get("file")):      # CD kaldığı yer olarak saklanmaz (disk çıkabilir)
             self.saved_file = song["file"]
             self.saved_elapsed = _float((status or {}).get("elapsed")) or 0
         try:
@@ -122,6 +149,9 @@ class MusicPlayer:
     def folder_name(self, path):
         if path is None:
             return None
+        if path == CD_FOLDER:
+            cd = self.cd or {}
+            return "Ses CD'si" + (" · " + cd["album"] if cd.get("album") else "")
         path = path.replace("_", " ")
         if path == "":
             return "Tüm Müzikler"
@@ -137,7 +167,7 @@ class MusicPlayer:
         status = status if status is not None else self.radio.last_status
         song = song if song is not None else self.radio.last_song
         active = _local(song)
-        cur = _song(song) if active else None
+        cur = self._s(song) if active else None
         if not cur and self.saved_file:            # müzik çalmıyor: kaldığı şarkıyı göster
             cur = {"file": self.saved_file, "pos": None, "title": _title_from_file(self.saved_file), "artist": "",
                    "album": "", "duration": None, "format": os.path.splitext(self.saved_file)[1].lstrip(".").upper()}
@@ -147,6 +177,7 @@ class MusicPlayer:
             "state": status.get("state") if active else "stop",
             "folder": self.folder,
             "folder_name": self.folder_name(self.folder),
+            "cd": bool(active and cur and _is_cd(cur["file"])),          # ses CD'sinden çalıyor (ekranda CD görseli)
             "song": cur,
             "favorite": bool(cur and cur["file"] in self.favorites),
             "elapsed": _float(status.get("elapsed")) if active else self.saved_elapsed,
@@ -231,7 +262,7 @@ class MusicPlayer:
             return await self._folder_list()                 # çalma listesi boş (ör. USB çıkarılıp takıldı)
         out = []
         for s in items:
-            song = _song(s)
+            song = self._s(s)
             song["favorite"] = song["file"] in self.favorites
             out.append(song)
         return {"items": out, "version": self.radio.last_status.get("playlist")}
@@ -268,6 +299,29 @@ class MusicPlayer:
         await self.radio._locked(run)
         self.folder = folder
         self._save()
+
+    async def play_cd(self, disc, track=None):
+        """Ses CD'sini doğrudan çal: parçalar çalma listesine eklenir (kopyalamadan). disc: backend/disc.py info()["disc"]."""
+        if not disc or disc.get("kind") != "audio" or disc.get("demo"):
+            raise MusicError("Sürücüde ses CD'si yok", 404)
+        tracks = disc.get("tracks") or []
+        if not tracks:
+            raise MusicError("CD'de parça bulunamadı", 404)
+        self.cd = {"artist": disc.get("artist"), "album": disc.get("album"),
+                   "tracks": {t["n"]: {"title": t.get("title"), "duration": t.get("duration")} for t in tracks}}
+        await self._take_over()
+
+        async def run(c):
+            await c.clear()
+            for t in tracks:
+                await c.add("%s%s/%d" % (CD_PREFIX, self.cd_device, t["n"]))
+        await self.radio._locked(run)
+        self.folder = CD_FOLDER
+        pos = 0
+        if track:
+            pos = next((i for i, t in enumerate(tracks) if t["n"] == int(track)), 0)
+        await self._mpd("play", pos)
+        return await self.publish()
 
     async def play_folder(self, folder, file=None):
         if folder is None:
