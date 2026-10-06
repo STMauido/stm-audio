@@ -19,6 +19,7 @@
     '#view-storage .st-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.22,.61,.36,1); }' +
     '#view-storage .st-page { flex: 0 0 100%; display: flex; gap: 20px; min-width: 0; height: 100%; }' +
     '#view-storage .st-page .card { flex: 1; min-width: 0; }' +
+    '#view-storage .header-text .h-sub { font-size: 19px; color: #C9C9CE; }' +
     // tam sayfa kart: iki sütun + altta düğmeler; büyük, okunaklı yazılar
     '#view-storage .card.big { display: grid; grid-template-columns: 430px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 44px; row-gap: 18px; padding: 30px 36px 28px; opacity: 1; }' +
     '#view-storage .card.big .c-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }' +
@@ -518,7 +519,7 @@
       '<span class="status-chip' + (opts.off ? ' off' : '') + '"><span class="dot"></span>' + esc(opts.status) + '</span>';
     if (opts.total) {
       const pct = Math.max(1, Math.round(opts.used / opts.total * 100));
-      left += '<div class="cap-big"><b class="no-i18n">' + gb(opts.total - opts.used) + '</b><span>' + esc(T('boş')) + '</span></div>' +
+      left += '<div class="cap-big"><b class="no-i18n">' + gb(opts.free != null ? opts.free : opts.total - opts.used) + '</b><span>' + esc(T('boş')) + '</span></div>' +
         '<div class="cap-track"><div class="cap-fill" style="width:' + pct + '%;"></div></div>' +
         '<div class="cap-label"><span class="used">' + gb(opts.used) + ' kullanıldı</span><span>' + gb(opts.total) + '</span></div>';
     }
@@ -569,7 +570,7 @@
     // dahili hafıza (eMMC, sistem diski)
     const i = d.internal;
     fixed.push(card({ icon: 'internal', type: 'Dahili Hafıza', page: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
-      total: i.total, used: i.used,
+      total: i.total, used: i.used, free: i.free,
       rows: [row('Boş Alan', gb(i.free)), row('Dosya Sistemi', i.fs_name), row('İçerik', contentText('__internal') || '—'),
              row('Müzik Klasörü', '~/Music · ~/Videos')],
       browse: { root: 'internal', title: 'Dahili Hafıza' } }));
@@ -639,7 +640,7 @@
         button: canMount ? { act: 'mount', part: x.part, label: 'Bağla' } : null, format: x.disk });
     }
     return card({ icon: isSsd ? 'ssd' : 'usb', type, page: pageName, name, status: x.readonly ? 'Bağlı (salt okunur)' : 'Bağlı',
-      total: x.total, used: x.used,
+      total: x.total, used: x.used, free: x.free,
       rows: [row('Boş Alan', gb(x.free)), row('Dosya Sistemi', x.fs_name || '—'),
              row('İçerik', contentText(x.volume) || '…'), row('Bağlama Noktası', x.mountpoint), row('Aygıt', x.dev)],
       browse: x.mountpoint ? { root: x.mountpoint, title: x.label || x.model || type } : null,
