@@ -181,9 +181,22 @@ class DiscManager:
         out.sort(key=lambda d: (bool(d.get("bad")), {"ssd": 0, "usb": 1, "disk": 2, "internal": 3}.get(d["kind"], 2)))
         return out
 
+    async def _destinations(self):
+        """Hedef listesi ayrı iş parçacığında: takılmış bir disk (yanıt vermeyen SSD) arayüzü dondurmasın."""
+        task = getattr(self, "_dest_task", None)
+        if task is None or task.done():
+            task = self._dest_task = asyncio.get_running_loop().run_in_executor(None, self.destinations)
+        try:
+            self._dest_last = await asyncio.wait_for(asyncio.shield(task), 2)
+        except asyncio.TimeoutError:
+            log.info("hedef diskler 2 sn içinde yanıt vermedi; son bilinen liste kullanılıyor")
+        except Exception as e:  # noqa: BLE001
+            log.info("hedef listesi alınamadı: %s", e)
+        return getattr(self, "_dest_last", [])
+
     async def info(self):
         base = {"drive": False, "disc": None, "tools": self.tools(), "apt": APT_HINT, "demo": bool(self.demo),
-                "destinations": self.destinations(), "formats": [{"id": k, "label": v["label"]} for k, v in FORMATS.items()],
+                "destinations": await self._destinations(), "formats": [{"id": k, "label": v["label"]} for k, v in FORMATS.items()],
                 "job": self.job}
         if self.demo:
             return {**base, "drive": True, "disc": self._demo_disc()}
