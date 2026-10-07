@@ -326,6 +326,20 @@ class MusicPlayer:
         await self._mpd("play", pos)
         return await self.publish()
 
+    async def release_cd(self):
+        """Çalma listesi ses CD'siyse boşalt: MPD sürücüyü (duraklatılmışken bile) açık tutar, kopyalama okuyamaz."""
+        if self.folder != CD_FOLDER:
+            return False
+
+        async def run(c):
+            await c.stop()
+            await c.clear()
+        await self.radio._locked(run)
+        self.folder = None
+        await self.publish()
+        await asyncio.sleep(2)          # MPD sürücüyü bıraksın
+        return True
+
     async def play_folder(self, folder, file=None):
         if folder is None:
             raise MusicError("Klasör seçilmedi")

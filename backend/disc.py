@@ -68,6 +68,51 @@ def _mount_of(dev):
     return None
 
 
+_probe = {}         # yol -> (zaman, yazılamıyor mu)
+
+
+def _unwritable(path):
+    """Bağlı görünen ama yazılamayan disk (kablo / besleme / bozuk dosya sistemi): küçük bir deneme dosyasıyla sına.
+    Sonuç 20 sn saklanır; disk bilgisi sık sorulduğu için her seferinde yazmayız."""
+    now = time.monotonic()
+    hit = _probe.get(path)
+    if hit and now - hit[0] < 20:
+        return hit[1]
+    probe = os.path.join(path, ".stm-yazma-denemesi")
+    try:
+        with open(probe, "w") as f:
+            f.write("1")
+        os.unlink(probe)
+        bad = False
+    except OSError:
+        bad = True
+    _probe[path] = (now, bad)
+    return bad
+
+
+def _read_error(msg):
+    """cdparanoia'nın İngilizce hata çıktısını kısa Türkçe iletiye çevir."""
+    low = (msg or "").lower()
+    if "no medium" in low or "not ready" in low or "unable to open disc" in low:
+        return "Sürücüde disk yok ya da disk okunamıyor"
+    return "Okuma hatası (çizik)"
+
+
+def _error_text(e):
+    """Sistem hatasını (İngilizce errno metni) ekranda gösterilecek Türkçe iletiye çevir."""
+    import errno
+    if isinstance(e, OSError):
+        msg = {errno.EIO: "Hedef diske yazılamıyor (disk hatası). Başka bir hedef seçin.",
+               errno.ENOSPC: "Hedef diskte yer kalmadı",
+               errno.EROFS: "Hedef disk salt okunur, yazılamıyor",
+               errno.EACCES: "Hedef klasöre yazma izni yok",
+               errno.ENOENT: "Hedef klasör bulunamadı (disk çıkarılmış olabilir)",
+               errno.ENODEV: "Hedef disk bağlı değil"}.get(e.errno)
+        if msg:
+            return msg
+    return str(e)
+
+
 def set_speed(x=PLAY_SPEED):
     """Sürücünün okuma hızını sınırla (CDROM_SELECT_SPEED); disk değişene kadar geçerli. Olmazsa sessizce geç."""
     import fcntl
@@ -123,7 +168,8 @@ class DiscManager:
             except OSError:
                 free = None
             kind = v.get("kind", "disk")
-            out.append({"id": v["path"], "name": name, "kind": kind, "free": free, "lib": name})
+            bad = _unwritable(v["path"])
+            out.append({"id": v["path"], "name": name, "kind": kind, "free": free, "lib": name, "bad": bad})
         try:
             st = os.statvfs(MUSIC_DIR)
             free = st.f_bavail * st.f_frsize
@@ -131,7 +177,7 @@ class DiscManager:
             free = None
         out.append({"id": "internal", "name": "Dahili Hafıza", "kind": "internal", "free": free, "lib": ""})
         # M.2 SSD önce (müzik arşivi için asıl hedef)
-        out.sort(key=lambda d: {"ssd": 0, "usb": 1, "disk": 2, "internal": 3}.get(d["kind"], 2))
+        out.sort(key=lambda d: (bool(d.get("bad")), {"ssd": 0, "usb": 1, "disk": 2, "internal": 3}.get(d["kind"], 2)))
         return out
 
     async def info(self):
@@ -301,6 +347,8 @@ class DiscManager:
         if dest not in dests:
             raise ValueError("Hedef bulunamadı")
         d = dests[dest]
+        if d.get("bad"):
+            raise ValueError("Hedef diske yazılamıyor (disk hatası). Başka bir hedef seçin.")
         if disc["kind"] == "audio" and not disc.get("demo"):
             missing = [k for k, ok in info["tools"].items() if not ok and (k == "cdparanoia" or k == ("flac" if fmt == "flac" else "lame"))]
             if missing:
@@ -345,7 +393,7 @@ class DiscManager:
             self._set(running=False, paused=False, phase="cancelled", finished=time.time(), current=None, _force=True)
         except Exception as e:  # noqa: BLE001
             log.exception("kopyalama hatası")
-            self._set(running=False, paused=False, phase="error", error=str(e), finished=time.time(), current=None, _force=True)
+            self._set(running=False, paused=False, phase="error", error=_error_text(e), finished=time.time(), current=None, _force=True)
 
     def pause(self):
         if not (self.job and self.job.get("running")) or self.job.get("paused"):
@@ -505,7 +553,9 @@ class DiscManager:
                     raise Cancelled()
                 ok, msg = self._proc.returncode == 0, None
                 if not ok:
-                    msg = (await self._proc.stderr.read()).decode(errors="replace").strip()[-160:] or "okunamadı"
+                    raw = (await self._proc.stderr.read()).decode(errors="replace").strip()[-160:]
+                    log.info("cdparanoia: %s", raw)
+                    msg = _read_error(raw)
                 # 2) kodlama (flac / lame) + etiketler
                 if ok:
                     self._set(phase="encode")
@@ -526,7 +576,10 @@ class DiscManager:
                         out.unlink(missing_ok=True)
                         raise Cancelled()
                     ok = self._proc.returncode == 0
-                    msg = None if ok else err.decode(errors="replace").strip()[-160:]
+                    msg = None
+                    if not ok:                        # kodlayıcının İngilizce çıktısı kayda, ekrana Türkçe ileti
+                        log.info("kodlama hatası: %s", err.decode(errors="replace").strip()[-300:])
+                        msg = "Hedefe yazılamadı"
                 wav.unlink(missing_ok=True)
                 done += nbytes
                 size = out.stat().st_size if ok and out.exists() else 0

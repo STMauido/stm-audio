@@ -662,6 +662,10 @@ async def disc_info():
 @app.post("/api/disc/start")
 async def disc_start(body: DiscStartBody):
     try:
+        await music.release_cd()        # CD çalıyorsa önce bırak: sürücüyü aynı anda iki program okuyamaz
+    except Exception as e:  # noqa: BLE001
+        log.info("CD çalma durdurulamadı: %s", e)
+    try:
         return await disc.start(body.dest, body.folder, body.format, body.tracks, body.path)
     except ValueError as e:
         return _disc_err(e)

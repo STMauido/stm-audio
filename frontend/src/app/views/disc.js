@@ -64,7 +64,7 @@
     const audio = d.kind === 'audio';
     hSub.textContent = audio ? T('Ses CD\'si takılı') : T('Veri diski takılı');
     const dests = info.destinations || [];
-    if (!sel.dest || !dests.some(x => x.id === sel.dest)) sel.dest = dests.length ? dests[0].id : null;
+    if (!sel.dest || !dests.some(x => x.id === sel.dest && !x.bad)) { const ok = dests.find(x => !x.bad); sel.dest = ok ? ok.id : null; sel.path = ''; }
     if (!folderTouched) sel.folder = audio && d.artist && d.album ? d.artist + ' - ' + d.album : (d.label || '');
     const need = audio ? (d.duration || 0) * RATE[sel.format] : d.size || 0;
     const dest = dests.find(x => x.id === sel.dest);
@@ -85,9 +85,9 @@
       '</div>' +
       '<div class="card" style="flex:1;gap:10px">' +
         '<span class="row-label">' + esc(T('Hedef')) + '</span>' +
-        '<div class="chips" id="dDest">' + dests.map(x => '<button class="chip' + (x.id === sel.dest ? ' on' : '') + '" data-id="' + esc(x.id) + '">' +
+        '<div class="chips" id="dDest">' + dests.map(x => '<button class="chip' + (x.id === sel.dest ? ' on' : '') + '" data-id="' + esc(x.id) + '"' + (x.bad ? ' disabled style="opacity:.5"' : '') + '>' +
           '<span class="no-i18n">' + esc(x.kind === 'internal' ? T('Dahili Hafıza') : x.name) + '</span><small>' +
-          esc((x.kind === 'ssd' ? 'SSD · ' : x.kind === 'usb' ? 'USB · ' : '') + T('{a} boş', { a: size(x.free) })) + '</small></button>').join('') + '</div>' +
+          esc(x.bad ? T('Disk hatası') : (x.kind === 'ssd' ? 'SSD · ' : x.kind === 'usb' ? 'USB · ' : '') + T('{a} boş', { a: size(x.free) })) + '</small></button>').join('') + '</div>' +
         (audio ? '<span class="row-label">' + esc(T('Biçim')) + '</span><div class="chips fmt" id="dFmt">' + info.formats.map(f =>
           '<button class="chip' + (f.id === sel.format ? ' on' : '') + '" data-id="' + f.id + '"><span>' + esc(T(f.label)) + '</span><small>' +
           esc(T(FMT_NOTE[f.id])) + ' · ≈ ' + esc(size((d.duration || 0) * RATE[f.id])) + '</small></button>').join('') + '</div>' : '') +
@@ -285,7 +285,8 @@
     if (b.id === 'dStart') {
       b.disabled = true;
       api('start', { dest: sel.dest, folder: (sel.folder || '').trim() || null, format: sel.format, path: sel.path })
-        .then(j => { job = j; cancelArmed = false; render(); }).catch(err => { toast(err.message); b.disabled = false; });
+        // iş anında bittiyse (ör. hedefe yazılamadı) canlı olay yanıttan önce gelir: eski "çalışıyor" yanıtıyla ezme
+        .then(j => { if (!(job && job.started === j.started && !job.running)) job = j; cancelArmed = false; render(); }).catch(err => { toast(err.message); b.disabled = false; });
     } else if (b.id === 'dPause') {
       api(job.paused ? 'resume' : 'pause').then(j => { job = j; render(); }).catch(err => toast(err.message));
     } else if (b.id === 'dCancel') {
