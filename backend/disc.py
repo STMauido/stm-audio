@@ -28,6 +28,8 @@ from storage import MUSIC_DIR, _unescape, mounted
 log = logging.getLogger("disc")
 
 DRIVE = "/dev/sr0"
+PLAY_SPEED = 4      # doğrudan çalarken sürücü hızı (x): ince sürücü tam hızda (24x) diski okuyamıyor, ses takılıyordu
+RIP_SPEED = 8       # kopyalarken sürücü hızı (x)
 CHUNK = 1 << 20                                       # kopyalama parçası (1 MB): duraklat / iptal bu aralıkla denetlenir
 AUDIO_EXT = {"mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "wma", "aiff", "aif", "ape", "wv", "dsf", "dff"}
 VIDEO_EXT = {"mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "vob"}
@@ -64,6 +66,24 @@ def _mount_of(dev):
     except OSError:
         pass
     return None
+
+
+def set_speed(x=PLAY_SPEED):
+    """Sürücünün okuma hızını sınırla (CDROM_SELECT_SPEED); disk değişene kadar geçerli. Olmazsa sessizce geç."""
+    import fcntl
+    try:
+        fd = os.open(DRIVE, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError as e:
+        log.info("sürücü hızı ayarlanamadı: %s", e)
+        return False
+    try:
+        fcntl.ioctl(fd, 0x5322, int(x))
+        return True
+    except OSError as e:
+        log.info("sürücü hızı ayarlanamadı: %s", e)
+        return False
+    finally:
+        os.close(fd)
 
 
 class Paused(Exception):
@@ -467,7 +487,7 @@ class DiscManager:
                 out = target / f"{name}.{ext}"
                 self._set(current=f"{name}.{ext}", phase="rip", current_size=nbytes)
                 # 1) okuma (cdparanoia): ilerleme = wav dosyasının büyüklüğü
-                self._proc = await asyncio.create_subprocess_exec("cdparanoia", "-q", "-d", DRIVE, "-w", str(t["n"]), str(wav),
+                self._proc = await asyncio.create_subprocess_exec("cdparanoia", "-q", "-S", str(RIP_SPEED), "-d", DRIVE, "-w", str(t["n"]), str(wav),
                                                                   stderr=asyncio.subprocess.PIPE)
                 while self._proc.returncode is None:
                     try:

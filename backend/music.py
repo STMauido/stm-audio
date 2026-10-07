@@ -59,7 +59,7 @@ def _float(v):
         return None
 
 
-CD_PREFIX = "cdda://"            # ses CD'si parçaları (MPD cdio_paranoia): cdda:///dev/sr0/<parça>
+CD_PREFIX = "cdda://"            # ses CD'si parçaları (MPD cdio_paranoia): cdda:///<parça>
 CD_FOLDER = "cdda:"              # self.folder değeri: çalma listesi ses CD'si
 
 
@@ -310,11 +310,14 @@ class MusicPlayer:
         self.cd = {"artist": disc.get("artist"), "album": disc.get("album"),
                    "tracks": {t["n"]: {"title": t.get("title"), "duration": t.get("duration")} for t in tracks}}
         await self._take_over()
+        self.radio.slow_until = time.monotonic() + 60     # sürücü dönmeye başlarken MPD uzun süre yanıt vermez
 
         async def run(c):
             await c.clear()
             for t in tracks:
-                await c.add("%s%s/%d" % (CD_PREFIX, self.cd_device, t["n"]))
+                # MPD adresi "cdda://[AYGIT]/PARÇA" biçiminde ve ilk "/" işaretinden bölüyor: aygıt yolu yazılırsa
+                # ("cdda:///dev/sr0/3") "Bad track number" veriyor. Aygıt boş bırakılır: MPD sürücüyü kendisi bulur.
+                await c.add("%s/%d" % (CD_PREFIX, t["n"]))
         await self.radio._locked(run)
         self.folder = CD_FOLDER
         pos = 0
@@ -451,6 +454,8 @@ class MusicPlayer:
 
     # ---------------------------------------------------------------- kapak
     async def cover(self, file):
+        if _is_cd(file):                # CD'de gömülü resim yok; sormak MPD'yi diski okurken kilitler
+            return None
         if file in self._covers:
             return self._covers[file]
         result = None
@@ -469,6 +474,8 @@ class MusicPlayer:
 
     async def thumb(self, file):
         """Listedeki küçük kapak (112 px JPEG): ilk seferde üretilir, data/thumbs'ta saklanır."""
+        if _is_cd(file):
+            return None
         key = hashlib.sha1(file.encode()).hexdigest()
         jpg, none = THUMB_DIR / (key + ".jpg"), THUMB_DIR / (key + ".none")
         if jpg.exists():

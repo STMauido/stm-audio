@@ -24,6 +24,7 @@ STATE_FILE = DATA / "radio_state.json"
 MPD_HOST, MPD_PORT = "localhost", 6600
 RETRY_DELAYS = [3, 5, 10, 20, 30]   # yayın koparsa yeniden deneme aralıkları (sn)
 MPD_TIMEOUT = 8          # MPD bu sürede yanıt vermezse donmuş sayılır ve yeniden başlatılır
+MPD_TIMEOUT_CD = 45      # ses CD'si çalarken: sürücü dönmeye başlarken / parça ararken MPD uzun süre yanıt vermez
 SILENT_AFTER = 15        # "çalıyor" görünüp bu kadar sn ses gelmezse yayın bozuk sayılır
 SILENT_GIVE_UP = 3
 MAX_FAVORITES = 20       # web radyo favori istasyon sınırı (alttaki şerit)       # aynı istasyonda bu kadar sessiz denemeden sonra vazgeç
@@ -151,6 +152,7 @@ class RadioController:
         self.listeners = []             # MPD her değiştiğinde çağrılır: fn(status, song) (ör. müzik çalar)
         self.on_connect = []            # MPD'ye (yeniden) bağlanınca çağrılır (ör. doğru ses çıkışını aç)
         self.last_status, self.last_song = {}, {}
+        self.slow_until = 0.0           # bu ana kadar (monotonic) MPD yavaş yanıt verebilir (CD yükleniyor)
 
     # ---- MPD bağlantısı ----
     async def _ensure(self, client):
@@ -165,7 +167,7 @@ class RadioController:
 
     async def _recover_mpd(self):
         """MPD donduysa (ör. bozuk HLS yayını) öldür; systemd (mpd.socket) ilk bağlantıda yeniden başlatır."""
-        log.warning("MPD %s sn yanıt vermedi, yeniden başlatılıyor", MPD_TIMEOUT)
+        log.warning("MPD yanıt vermedi, yeniden başlatılıyor")
         for pid in os.popen("pgrep -x -u %d mpd" % os.getuid()).read().split():
             try:
                 os.kill(int(pid), signal.SIGKILL)
@@ -182,10 +184,15 @@ class RadioController:
         """MPD komut(lar)ını kilitle ve süre sınırıyla çalıştır; donarsa MPD'yi kurtar."""
         async with self.cmd_lock:
             try:
-                return await asyncio.wait_for(self._with_client(fn), MPD_TIMEOUT)
+                return await asyncio.wait_for(self._with_client(fn), self._timeout())
             except asyncio.TimeoutError:
                 await self._recover_mpd()
                 raise RadioError("Müzik servisi yanıt vermedi ve yeniden başlatıldı, tekrar deneyin", 503)
+
+    def _timeout(self):
+        """Ses CD'si çalarken MPD diski beklerken takılır; o sırada donmuş sayıp öldürme."""
+        cd = str((self.last_song or {}).get("file") or "").startswith("cdda://")
+        return MPD_TIMEOUT_CD if cd or time.monotonic() < self.slow_until else MPD_TIMEOUT
 
     async def _with_client(self, fn):
         await self._ensure(self.cmd)

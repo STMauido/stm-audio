@@ -41,7 +41,7 @@ from standby import Standby
 from leds import Leds
 import lyrics as lyrics_mod
 from storage import Storage, StorageError, browse as browse_dir, search as search_dir
-from disc import DiscManager
+from disc import DiscManager, set_speed as set_cd_speed
 from dac_keeper import DacKeeper
 import files as file_ops
 from video import VideoLibrary
@@ -393,7 +393,11 @@ class CdPlayBody(BaseModel):
 @app.post("/api/music/cd")
 async def music_cd(body: Optional[CdPlayBody] = None):
     """Sürücüdeki ses CD'sini doğrudan çal (kopyalamadan)."""
+    if disc.job and disc.job.get("running"):
+        # sürücüyü aynı anda iki program okuyamaz: kopyalama sürerken çalma "Bad track number" hatası veriyordu
+        return JSONResponse({"error": "CD kopyalanıyor; doğrudan çalmak için kopyalamanın bitmesini bekle"}, status_code=409)
     info = await disc.info()
+    await asyncio.to_thread(set_cd_speed)
     try:
         return await music.play_cd(info.get("disc"), body.track if body else None)
     except MusicError as e:
