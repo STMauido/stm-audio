@@ -123,6 +123,7 @@
           '<div style="text-align:right"><div class="phase">' + esc(phase) + '</div>' +
           '<div class="stats" style="justify-content:flex-end;margin-top:6px"><span><b>' + j.done_items + '</b> / ' + j.total_items + '</span>' +
           (j.speed && !j.paused ? '<span><b>' + esc(size(j.speed)) + '</b>/' + esc(T('sn')) + '</span>' : '') +
+          (j.read_speed && j.phase === 'rip' && !j.paused ? '<span>' + esc(T('okuma hızı {n}x', { n: j.read_speed })) + '</span>' : '') +
           (j.eta != null && !j.paused ? '<span>' + esc(T('kalan {a}', { a: dur(j.eta) })) + '</span>' : '') + '</div></div>' +
         '</div>' +
         '<div class="bar"><i style="width:' + (j.percent || 0) + '%"></i></div>' +

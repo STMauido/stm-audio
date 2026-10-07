@@ -29,7 +29,8 @@ log = logging.getLogger("disc")
 
 DRIVE = "/dev/sr0"
 PLAY_SPEED = 4      # doğrudan çalarken sürücü hızı (x): ince sürücü tam hızda (24x) diski okuyamıyor, ses takılıyordu
-RIP_SPEED = 8       # kopyalarken sürücü hızı (x)
+RIP_SPEEDS = (4, 8, 12, 16, 24)      # kopyalarken sürücü hız kademeleri (x); duruma göre kendiliğinden seçilir
+RIP_START = 2                        # başlangıç kademesi (12x)
 CHUNK = 1 << 20                                       # kopyalama parçası (1 MB): duraklat / iptal bu aralıkla denetlenir
 AUDIO_EXT = {"mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "wma", "aiff", "aif", "ape", "wv", "dsf", "dff"}
 VIDEO_EXT = {"mp4", "mkv", "avi", "mov", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "vob"}
@@ -526,6 +527,7 @@ class DiscManager:
         target.mkdir(parents=True, exist_ok=True)
         ext = FORMATS[fmt]["ext"]
         done = 0
+        step, clean = RIP_START, 0
         with tempfile.TemporaryDirectory(prefix="stm-rip-") as tmp:
             for i, (t, nbytes) in enumerate(zip(sel, bytes_per)):
                 await asyncio.to_thread(self._wait)
@@ -535,27 +537,49 @@ class DiscManager:
                 out = target / f"{name}.{ext}"
                 self._set(current=f"{name}.{ext}", phase="rip", current_size=nbytes)
                 # 1) okuma (cdparanoia): ilerleme = wav dosyasının büyüklüğü
-                self._proc = await asyncio.create_subprocess_exec("cdparanoia", "-q", "-S", str(RIP_SPEED), "-d", DRIVE, "-w", str(t["n"]), str(wav),
-                                                                  stderr=asyncio.subprocess.PIPE)
-                while self._proc.returncode is None:
-                    try:
-                        await asyncio.wait_for(self._proc.wait(), 0.5)
-                    except asyncio.TimeoutError:
-                        pass
+                # Hız kendiliğinden ayarlanır: parça okunamazsa ya da okuma sürünürse bir kademe düş (aynı parçayı yeniden dene),
+                # art arda iki parça rahat okunursa bir kademe çık.
+                while True:
+                    speed = RIP_SPEEDS[step]
+                    self._set(read_speed=speed)
+                    t0, paused0 = time.monotonic(), self.job.get("paused_total", 0)
+                    self._proc = await asyncio.create_subprocess_exec("cdparanoia", "-q", "-S", str(speed), "-d", DRIVE, "-w", str(t["n"]), str(wav),
+                                                                      stderr=asyncio.subprocess.PIPE)
+                    while self._proc.returncode is None:
+                        try:
+                            await asyncio.wait_for(self._proc.wait(), 0.5)
+                        except asyncio.TimeoutError:
+                            pass
+                        if self._cancel.is_set():
+                            raise Cancelled()
+                        try:
+                            cur = wav.stat().st_size
+                        except OSError:
+                            cur = 0
+                        self._set(done_bytes=done + min(cur, nbytes))
                     if self._cancel.is_set():
                         raise Cancelled()
-                    try:
-                        cur = wav.stat().st_size
-                    except OSError:
-                        cur = 0
-                    self._set(done_bytes=done + min(cur, nbytes))
-                if self._cancel.is_set():
-                    raise Cancelled()
-                ok, msg = self._proc.returncode == 0, None
-                if not ok:
+                    ok, msg = self._proc.returncode == 0, None
+                    took = time.monotonic() - t0
+                    rate = nbytes / 176400 / took if took > 0 else 0          # gerçekleşen okuma hızı (x)
+                    steady = self.job.get("paused_total", 0) == paused0 and not self.job.get("paused")
+                    if ok:
+                        if steady and took > 20 and rate < 1.5 and step > 0:     # sürücü zorlanıyor: sonraki parça daha yavaş
+                            step, clean = step - 1, 0
+                            log.info("CD okuma yavaş (%.1fx), hız %dx'e düşürüldü", rate, RIP_SPEEDS[step])
+                        else:
+                            clean += 1
+                            if clean >= 2 and step < len(RIP_SPEEDS) - 1:
+                                step, clean = step + 1, 0
+                        break
                     raw = (await self._proc.stderr.read()).decode(errors="replace").strip()[-160:]
-                    log.info("cdparanoia: %s", raw)
+                    log.info("cdparanoia (%dx): %s", speed, raw)
                     msg = _read_error(raw)
+                    if step == 0 or "disk yok" in msg:
+                        break
+                    step, clean = step - 1, 0                                    # daha yavaş hızda aynı parçayı yeniden dene
+                    wav.unlink(missing_ok=True)
+                    log.info("parça %d okunamadı, %dx hızla yeniden deneniyor", t["n"], RIP_SPEEDS[step])
                 # 2) kodlama (flac / lame) + etiketler
                 if ok:
                     self._set(phase="encode")
