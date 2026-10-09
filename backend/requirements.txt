@@ -5,3 +5,4 @@ dbus-fast==5.0.22
 pillow==12.3.0
 websockets==17.1
 numpy==2.5.3
+mutagen

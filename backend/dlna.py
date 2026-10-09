@@ -187,6 +187,49 @@ _FORMATS = {"mpeg": "MP3", "mp3": "MP3", "flac": "FLAC", "x-flac": "FLAC", "wav"
             "opus": "OPUS", "aiff": "AIFF", "x-aiff": "AIFF", "x-ms-wma": "WMA", "x-ape": "APE", "x-dsd": "DSD", "dsd": "DSD"}
 
 
+def _probe_file(uri):
+    """Şarkının başından birkaç MB indirip gömülü etiketleri oku (bazı telefon uygulamaları kapak / sanatçı yollamıyor).
+    Döner: {"art": (mime, bytes) | None, "title", "artist", "album"}."""
+    import io
+    out = {"art": None, "title": "", "artist": "", "album": ""}
+    try:
+        import mutagen
+        req = urllib.request.Request(uri, headers={"Range": "bytes=0-4194303"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = r.read(4 * 1024 * 1024)
+        f = mutagen.File(io.BytesIO(data))
+    except Exception as e:  # noqa: BLE001
+        log.info("DLNA etiketleri okunamadı: %s", e)
+        return out
+    if f is None:
+        return out
+    tags = f.tags or {}
+
+    def first(*keys):
+        for k in keys:
+            v = tags.get(k) if hasattr(tags, "get") else None
+            if v:
+                v = v[0] if isinstance(v, list) else getattr(v, "text", [v])[0] if hasattr(v, "text") else v
+                return str(v).strip()
+        return ""
+    try:
+        out["title"] = first("TIT2", "title", "\xa9nam")
+        out["artist"] = first("TPE1", "artist", "\xa9ART", "TPE2", "albumartist", "aART")
+        out["album"] = first("TALB", "album", "\xa9alb")
+        pics = getattr(f, "pictures", None) or []
+        if pics:                                              # FLAC
+            out["art"] = (pics[0].mime or "image/jpeg", pics[0].data)
+        elif hasattr(tags, "getall") and tags.getall("APIC"):  # MP3 (ID3)
+            p = tags.getall("APIC")[0]
+            out["art"] = (p.mime or "image/jpeg", p.data)
+        elif tags.get("covr"):                                # M4A
+            c = tags["covr"][0]
+            out["art"] = ("image/png" if getattr(c, "imageformat", 13) == 14 else "image/jpeg", bytes(c))
+    except Exception as e:  # noqa: BLE001
+        log.info("DLNA etiketleri çözülemedi: %s", e)
+    return out
+
+
 class Dlna:
     def __init__(self, radio, music, port=8000):
         self.radio, self.music, self.port = radio, music, port
@@ -202,6 +245,7 @@ class Dlna:
         self._saved_modes = None                 # DLNA çalarken kapatılan tekrar / karışık / tek modları (bitince geri açılır)
         self._last_vol = None
         self._art = (None, None)                 # (adres, (mime, bytes) | None)
+        self._probes = {}                        # adres -> gömülü etiketleri okuyan görev (kapak / sanatçı kumandadan gelmezse)
         self._loading_until = 0.0
         music.dlna = self
         radio.listeners.append(self._on_mpd)
@@ -222,7 +266,9 @@ class Dlna:
         """MPD şarkısı -> Müzik Çalar şarkısı: adlar kumandanın yolladığı bilgiden gelir."""
         f = s.get("file", "")
         m = self.meta if f == self.uri else _parse_didl(self.next_meta_xml)
-        title = m["title"] or s.get("title") or s.get("name") or "DLNA"
+        e = self._probed(f)
+        m = {**m, "artist": m["artist"] or e["artist"], "album": m["album"] or e["album"]}
+        title = m["title"] or e["title"] or s.get("title") or s.get("name") or "DLNA"
         if isinstance(title, list):
             title = title[0]
         fmt = _FORMATS.get(m["mime"].split("/")[-1].lower(), "") if m["mime"] else ""
@@ -230,23 +276,51 @@ class Dlna:
                 "album": m["album"] or s.get("album") or "", "duration": music_mod._float(s.get("duration") or s.get("time")) or m["duration"],
                 "format": fmt or "DLNA"}
 
-    async def cover(self, file):
-        """Kapak: kumandanın verdiği adresten indirilir (telefon / sunucu)."""
-        url = (self.meta if file == self.uri else _parse_didl(self.next_meta_xml))["art"]
-        if not url:
-            return None
-        if self._art[0] == url:
-            return self._art[1]
+    def _probed(self, uri):
+        t = self._probes.get(uri)
+        return t.result() if t and t.done() and not t.cancelled() and not t.exception() else {"art": None, "title": "", "artist": "", "album": ""}
 
-        def fetch():
-            with urllib.request.urlopen(url, timeout=6) as r:
-                return r.headers.get_content_type() or "image/jpeg", r.read(4 * 1024 * 1024)
-        try:
-            art = await asyncio.to_thread(fetch)
-        except Exception as e:  # noqa: BLE001
-            log.info("DLNA kapağı alınamadı (%s): %s", url, e)
-            art = None
-        self._art = (url, art)
+    def _probe(self, uri):
+        """Gömülü etiketleri arka planda oku; bitince ekranı yenile (sanatçı / albüm sonradan gelir)."""
+        if not uri or uri in self._probes:
+            return
+        for old in [u for u in self._probes if not self.owns(u)]:
+            self._probes.pop(old).cancel()
+
+        async def run():
+            info = await asyncio.to_thread(_probe_file, uri)
+            return info
+        task = self._probes[uri] = asyncio.ensure_future(run())
+
+        def done(_t):
+            if self.owns(uri) and getattr(self.music, "publish", None):
+                asyncio.ensure_future(self.music.publish())
+        task.add_done_callback(done)
+
+    async def cover(self, file):
+        """Kapak: kumandanın verdiği adresten (telefon / sunucu); vermediyse dosyaya gömülü resimden."""
+        url = (self.meta if file == self.uri else _parse_didl(self.next_meta_xml))["art"]
+        art = None
+        if url:
+            if self._art[0] == url:
+                art = self._art[1]
+            else:
+                def fetch():
+                    with urllib.request.urlopen(url, timeout=6) as r:
+                        return r.headers.get_content_type() or "image/jpeg", r.read(4 * 1024 * 1024)
+                try:
+                    art = await asyncio.to_thread(fetch)
+                except Exception as e:  # noqa: BLE001
+                    log.info("DLNA kapağı alınamadı (%s): %s", url, e)
+                self._art = (url, art)
+        if not art:
+            self._probe(file)
+            task = self._probes.get(file)
+            if task:
+                try:
+                    art = (await asyncio.wait_for(asyncio.shield(task), 10))["art"]
+                except Exception:  # noqa: BLE001
+                    art = None
         return art
 
     # ---------------------------------------------------------------- yaşam döngüsü
@@ -586,6 +660,8 @@ class Dlna:
             self.next_uri = self.next_meta_xml = ""
             self._art = (None, None)
             log.info("DLNA: %s — %s (%s)", self.meta["artist"], self.meta["title"], uri[:120])
+            if not (self.meta["art"] and self.meta["artist"]):
+                self._probe(uri)
             if was_playing:                       # çalarken yeni şarkı gelirse hemen ona geçilir
                 await self._load(uri)
                 self.state = "TRANSITIONING"
@@ -596,6 +672,7 @@ class Dlna:
             return {}
         if name == "SetNextAVTransportURI":
             self.next_uri, self.next_meta_xml = (a.get("NextURI") or "").strip(), a.get("NextURIMetaData") or ""
+            self._probe(self.next_uri)
             await self._queue_next()
             self._event_avt()
             return {}
