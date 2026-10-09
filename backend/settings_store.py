@@ -46,6 +46,8 @@ DEFAULTS = {
                "standby_clock_size": 208},
     # VU metre / spektrum: tema (mode), ne zaman açılsın (idle | always | standby), boşta bekleme süresi,
     # "bar" (spektrum çubukları) ayarları
+    # DLNA alıcısı (backend/dlna.py): ağdaki telefon / bilgisayar bu cihaza şarkı gönderir; name: ağda görünen ad
+    "dlna": {"enabled": True, "name": "STM.audio"},
     # Müzik Çalar / Web Radyo: kapak görünümü (plain | stack | turntable | sleeve) — kapağa basılı tutunca seçilir
     "music": {"cover_style": "plain", "radio_cover_style": "plain"},
     "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30,

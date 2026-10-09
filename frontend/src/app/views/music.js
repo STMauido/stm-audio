@@ -675,7 +675,8 @@
     '#view-music .mc-glare { background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.10) 45%, transparent 56%);' +
     '  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); }' +
     '@keyframes musicCdSpin { to { transform: rotate(360deg); } }' +
-    '#view-music .cd-mode #favBtn, #view-music .cd-mode #lyricsBtn { opacity: .28; pointer-events: none; }' +
+    '#view-music .cd-mode #favBtn, #view-music .cd-mode #lyricsBtn, #view-music .dlna-mode #favBtn, #view-music .dlna-mode #lyricsBtn { opacity: .28; pointer-events: none; }' +
+    '#view-music .dlna-mode .q-fav-btn { display: none !important; }' +
     '#view-music #cdEjectBtn { display: none; color: var(--text); }' +
     '#view-music .cd-mode #cdEjectBtn { display: inline-flex; }' +
     '#view-music #cdEjectBtn:disabled { opacity: .4; }' +
@@ -717,6 +718,10 @@
     cdEl.classList.toggle('on', on);
     // CD'den çalarken Favori ve Sözler kullanılmaz (CD parçası favorilere eklenmez, sözleri aranmaz)
     screenEl.classList.toggle('cd-mode', on);
+    // ağdan (DLNA) gönderilen şarkıda da Favori ve Sözler kullanılmaz
+    const net = !!(st && st.dlna);
+    screenEl.classList.toggle('dlna-mode', net);
+    if (net && lyrCard.classList.contains('open')) lyrClose();
     if (on && lyrCard.classList.contains('open')) lyrClose();
     cdEl.classList.toggle('spin', on && st.state === 'play');
     coverFx.render();

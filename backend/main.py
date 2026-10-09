@@ -42,6 +42,7 @@ from leds import Leds
 import lyrics as lyrics_mod
 from storage import Storage, StorageError, browse as browse_dir, search as search_dir
 from disc import DiscManager, set_speed as set_cd_speed
+from dlna import Dlna, make_router as dlna_router
 from dac_keeper import DacKeeper
 import files as file_ops
 from video import VideoLibrary
@@ -61,7 +62,7 @@ async def lifespan(_app):
              asyncio.create_task(storage.run()), asyncio.create_task(levels.run()),
              asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
              asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
-             asyncio.create_task(leds.run())]
+             asyncio.create_task(leds.run()), asyncio.create_task(dlna.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -98,6 +99,7 @@ dac_keeper.bt = bluetooth
 radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
 music = MusicPlayer(radio, storage)
+dlna = Dlna(radio, music)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
 videos = VideoLibrary(radio, storage)
 levels = Levels()
@@ -110,6 +112,7 @@ videos.bt = bluetooth
 videos.webapps = webapps
 screen.videos = videos
 app = FastAPI(title="CM5 Media Hub", lifespan=lifespan)
+app.include_router(dlna_router(dlna))     # /dlna/*: ağdaki DLNA kumandaları (eşleşme istemez)
 
 
 @app.middleware("http")
@@ -198,6 +201,11 @@ async def leds_test():
 
 
 # ------------------------------------------------------------------ ayarlar
+@app.get("/api/dlna")
+def dlna_state():
+    return dlna.snapshot()
+
+
 @app.get("/api/wallpapers")
 def wallpapers():
     """Ana ekran arka plan resimleri: frontend/wallpapers/*.jpg (küçükleri thumbs/ altında)."""
@@ -222,6 +230,8 @@ async def put_settings(section: str, values: dict):
     hub.publish("settings", {"section": section, "values": saved})   # açık ekranlar hemen uygulasın
     if section == "screen":
         screen.apply()
+    if section == "dlna":
+        await dlna.apply()
     return saved
 
 

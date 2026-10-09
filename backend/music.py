@@ -67,10 +67,17 @@ def _is_cd(file):
     return (file or "").startswith(CD_PREFIX)
 
 
+DLNA_URIS = set()                # DLNA ile gönderilen şarkı adres(ler)i (backend/dlna.py yazar): müzik çalarınmış gibi gösterilir
+
+
+def _is_dlna(file):
+    return bool(file) and file in DLNA_URIS
+
+
 def _local(song):
-    """Müzik çaların kendi çaldığı şey mi: yerel dosya ya da ses CD'si parçası (radyo akışı değil)."""
+    """Müzik çaların kendi çaldığı şey mi: yerel dosya, ses CD'si parçası ya da DLNA ile gönderilen şarkı (radyo akışı değil)."""
     f = (song or {}).get("file", "")
-    return bool(f) and ("://" not in f or _is_cd(f))
+    return bool(f) and ("://" not in f or _is_cd(f) or _is_dlna(f))
 
 
 def _title_from_file(path):
@@ -108,6 +115,7 @@ class MusicPlayer:
         self.saved_elapsed = saved.get("elapsed") or 0
         self.favorites = set(_read_json(FAV_FILE, []))
         self.cd = None                   # çalan ses CD'sinin bilgisi (play_cd)
+        self.dlna = None                 # DLNA alıcısı (backend/dlna.py bağlar): gönderilen şarkının adı / kapağı
         self.cd_device = "/dev/sr0"
         self.last = None
         self._last_save = 0
@@ -134,10 +142,14 @@ class MusicPlayer:
                 "duration": _float(s.get("duration") or s.get("time")) or t.get("duration"), "format": "CD", "cd_track": n}
 
     def _s(self, s):
-        return self._cd_song(s) if _is_cd(s.get("file", "")) else _song(s)
+        f = s.get("file", "")
+        if _is_dlna(f) and self.dlna:
+            return self.dlna.song(s)
+        return self._cd_song(s) if _is_cd(f) else _song(s)
 
     def _save(self, status=None, song=None):
-        if song and _local(song) and not _is_cd(song.get("file")):      # CD kaldığı yer olarak saklanmaz (disk çıkabilir)
+        # CD (disk çıkabilir) ve DLNA şarkısı (geçici adres) kaldığı yer olarak saklanmaz
+        if song and _local(song) and not _is_cd(song.get("file")) and not _is_dlna(song.get("file")):
             self.saved_file = song["file"]
             self.saved_elapsed = _float((status or {}).get("elapsed")) or 0
         try:
@@ -172,12 +184,14 @@ class MusicPlayer:
             cur = {"file": self.saved_file, "pos": None, "title": _title_from_file(self.saved_file), "artist": "",
                    "album": "", "duration": None, "format": os.path.splitext(self.saved_file)[1].lstrip(".").upper()}
         rate, bits, channels = (status.get("audio", "") + "::").split(":")[:3] if active else ("", "", "")
+        dlna = bool(active and cur and _is_dlna(cur["file"]))
         return {
             "active": active,
             "state": status.get("state") if active else "stop",
-            "folder": self.folder,
-            "folder_name": self.folder_name(self.folder),
+            "folder": None if dlna else self.folder,
+            "folder_name": "DLNA" if dlna else self.folder_name(self.folder),
             "cd": bool(active and cur and _is_cd(cur["file"])),          # ses CD'sinden çalıyor (ekranda CD görseli)
+            "dlna": dlna,                                                # ağdan (DLNA) gönderilen şarkı çalıyor
             "song": cur,
             "favorite": bool(cur and cur["file"] in self.favorites),
             "elapsed": _float(status.get("elapsed")) if active else self.saved_elapsed,
@@ -455,6 +469,8 @@ class MusicPlayer:
     def set_favorite(self, file, on):
         if _is_cd(file):
             raise MusicError("CD parçaları favorilere eklenemez")
+        if _is_dlna(file):
+            raise MusicError("Ağdan gönderilen şarkı favorilere eklenemez")
         if on:
             self.favorites.add(file)
         else:
@@ -470,6 +486,8 @@ class MusicPlayer:
     async def cover(self, file):
         if _is_cd(file):                # CD'de gömülü resim yok; sormak MPD'yi diski okurken kilitler
             return None
+        if _is_dlna(file):              # kapağı kumanda (telefon / sunucu) verir
+            return await self.dlna.cover(file) if self.dlna else None
         if file in self._covers:
             return self._covers[file]
         result = None
@@ -488,7 +506,7 @@ class MusicPlayer:
 
     async def thumb(self, file):
         """Listedeki küçük kapak (112 px JPEG): ilk seferde üretilir, data/thumbs'ta saklanır."""
-        if _is_cd(file):
+        if _is_cd(file) or _is_dlna(file):
             return None
         key = hashlib.sha1(file.encode()).hexdigest()
         jpg, none = THUMB_DIR / (key + ".jpg"), THUMB_DIR / (key + ".none")
