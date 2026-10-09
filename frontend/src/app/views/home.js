@@ -496,8 +496,16 @@
     if (shownLogo === logo) return;
     shownLogo = logo;
     thumb.classList.toggle('has-logo', !!logo);
-    thumb.style.background = logo ? (cover ? '#222' : '#fff') + " url('" + logo + "') center/cover no-repeat" : '';
-    barBg.style.background = logo ? "url('" + logo + "') center/cover no-repeat" : '';
+    const paint = (url, dark) => {
+      thumb.style.background = url ? (dark ? '#222' : '#fff') + " url('" + url + "') center/cover no-repeat" : '';
+      barBg.style.background = url ? "url('" + url + "') center/cover no-repeat" : '';
+    };
+    if (!logo || !cover) return paint(logo, false);
+    // şarkı kapağı: yoksa (kapaksız dosya, ses CD'si) Müzik Çalar'daki gibi varsayılan kapak görünsün
+    const fallback = 'icons/brand/stm-audio-cover.svg', img = new Image();
+    paint(fallback, true);
+    img.onload = () => { if (shownLogo === logo) paint(logo, true); };
+    img.src = logo;
   }
 
   function renderVolume() {
