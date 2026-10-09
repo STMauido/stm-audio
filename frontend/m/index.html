@@ -288,6 +288,11 @@
   .dev { display: none; }
   .dev iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; background: #000; transform-origin: 0 0; }
   body.dev-on .mini, body.dev-on .toast { display: none !important; }
+  /* cihaz sayfası açıkken alttaki sayfa kaymasın: telefonda dokunuş sayfayı oynatıp adres çubuğunu açıp kapatıyor,
+     görünür alan her değiştiğinde sayfa yeniden ölçeklenip titriyordu */
+  html.dev-on, body.dev-on { overflow: hidden; overscroll-behavior: none; }
+  body.dev-on { position: fixed; left: 0; right: 0; top: 0; bottom: 0; }
+  .dev iframe { will-change: transform; backface-visibility: hidden; }
   @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
     section.has-dev > *:not(.dev) { display: none !important; }
     section.has-dev > .dev { display: block; position: fixed; z-index: 3; left: calc(68px + var(--safe-l)); top: 0; right: 0; bottom: 0; background: #000; overflow: hidden; }
@@ -1969,8 +1974,9 @@
   function fitDev(box) {
     var f = box.querySelector('iframe');
     if (!f) return;
-    var r = box.getBoundingClientRect(), k = Math.min(r.width / 1280, r.height / 720);
-    f.style.transform = 'translate(' + Math.round((r.width - 1280 * k) / 2) + 'px,' + Math.round((r.height - 720 * k) / 2) + 'px) scale(' + k + ')';
+    var r = box.getBoundingClientRect(), k = Math.round(Math.min(r.width / 1280, r.height / 720) * 1000) / 1000;
+    var t = 'translate(' + Math.round((r.width - 1280 * k) / 2) + 'px,' + Math.round((r.height - 720 * k) / 2) + 'px) scale(' + k + ')';
+    if (f.style.transform !== t) f.style.transform = t;       // aynıysa dokunma (gereksiz yeniden çizim olmasın)
   }
   function syncDev() {
     var shown = false;
@@ -1988,8 +1994,11 @@
       if (on) { fitDev(box); shown = true; }
     });
     document.body.classList.toggle('dev-on', shown);
+    document.documentElement.classList.toggle('dev-on', shown);
   }
-  window.addEventListener('resize', syncDev);
+  // boyut değişimi (ekranı döndürme, adres çubuğu): art arda gelen olaylar bitince bir kez ölçekle
+  var devT = null;
+  window.addEventListener('resize', function () { clearTimeout(devT); devT = setTimeout(syncDev, 180); });
   if (wideMq.addEventListener) wideMq.addEventListener('change', syncDev);
   // cihaz sayfasındaki ana sayfa düğmesi: "Çalıyor" sekmesine dön
   window.addEventListener('message', function (e) {
