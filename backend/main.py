@@ -198,6 +198,15 @@ async def leds_test():
 
 
 # ------------------------------------------------------------------ ayarlar
+@app.get("/api/wallpapers")
+def wallpapers():
+    """Ana ekran arka plan resimleri: frontend/wallpapers/*.jpg (küçükleri thumbs/ altında)."""
+    d = FRONTEND_DIR / "wallpapers"
+    return {"items": [{"id": f.stem, "url": "wallpapers/" + f.name,
+                       "thumb": "wallpapers/thumbs/" + f.name if (d / "thumbs" / f.name).exists() else "wallpapers/" + f.name}
+                      for f in sorted(d.glob("*.jpg"))] if d.is_dir() else []}
+
+
 @app.get("/api/settings/{section}")
 def get_settings(section: str):
     if section not in settings_store.DEFAULTS:

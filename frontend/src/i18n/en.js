@@ -634,6 +634,8 @@
   'Kapak görünümü': 'Cover style',
   'Çerçeveli': 'Framed',
   'Plak': 'Vinyl',
+  'Ana ekran arka planı': 'Home background',
+  'Resim {n}': 'Image {n}',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',
