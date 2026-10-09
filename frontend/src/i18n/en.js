@@ -662,6 +662,7 @@
   '<b>iPhone:</b> mconnect gibi bir DLNA uygulaması gerekir.': '<b>iPhone:</b> a DLNA app such as mconnect is required.',
   'Telefon ve bu cihaz aynı Wi-Fi ağında olmalı. Şarkı başlayınca radyo ya da müzik durur; ses, ekolayzır ve spektrum normal çalışır.': 'The phone and this device must be on the same Wi-Fi network. When a song starts, radio or music stops; volume, equalizer and spectrum work as usual.',
   'Ağdan gönderilen şarkı favorilere eklenemez': 'A song sent over the network cannot be added to favourites',
+  'Video yalnızca cihazın ekranından oynatılır': 'Video plays only on the device screen',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

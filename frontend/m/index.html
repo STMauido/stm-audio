@@ -670,6 +670,32 @@
 <script src="/src/i18n/en.js"></script>
 <script src="/src/shell/i18n.js"></script>
 <script>
+// Yatay ekranda (telefon yatay, bilgisayar) cihaz ekranının aynısı olan uzaktan arayüze (/r/) geç; dik tutunca bu kompakt
+// kumanda kalır. Yalnız eşleşmiş cihazda (eşleştirme ekranı burada). /m/?compact=1: bu oturumda hep kompakt kumanda.
+(function () {
+  var compact = false;
+  try {
+    if (/[?&]compact=1\b/.test(location.search)) sessionStorage.setItem('stm-compact', '1');
+    if (/[?&]compact=0\b/.test(location.search)) sessionStorage.removeItem('stm-compact');
+    compact = sessionStorage.getItem('stm-compact') === '1';
+  } catch (e) {}
+  function landscape() {
+    var o = screen.orientation && screen.orientation.type;
+    return o ? /landscape/.test(o) : window.matchMedia('(orientation: landscape)').matches;
+  }
+  var busy = false;
+  function route() {
+    if (compact || busy || !landscape()) return;
+    busy = true;
+    fetch('/api/music').then(function (r) { busy = false; if (r.ok) location.replace('/r/'); }).catch(function () { busy = false; });
+  }
+  window.addEventListener('orientationchange', function () { setTimeout(route, 250); });
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', route);
+  setInterval(route, 4000);        // eşleştirme bitince / ekran döndürülünce
+  route();
+})();
+</script>
+<script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };

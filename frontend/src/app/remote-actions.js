@@ -238,6 +238,7 @@
   }, 400);
 
   Live.on('remote', function (e) {
+    if (window.REMOTE) return;                        // kumanda tuşlarını yalnız cihazın ekranı işler (iki kez çalışmasın)
     if (!e || !e.action || e.__seen) return;
     e.__seen = true;                                  // Live.on son olayı yeniden çağırabilir: bir kez işle
     // Spektrum tuşu: spektrum + tema seçici; spektrum açıkken yön / Tamam / Geri temayı seçer (app/viz.js)

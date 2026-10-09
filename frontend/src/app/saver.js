@@ -218,6 +218,7 @@
   var lastView = null;
   setInterval(function () {
     // sayfa değişti (ör. menüden ana ekrana dönüldü): bekleme süresi bu andan itibaren sayılır
+    if (window.REMOTE) return;                    // uzaktan modda (tarayıcı) ekran koruyucu yok
     var v = document.querySelector('.view.active');
     var vid = v ? v.id : null;
     if (vid !== lastView) { lastView = vid; idleSince = Date.now(); }

@@ -576,7 +576,7 @@
       else { overlay.__stopAt = 0; titleEl.textContent = nowPlaying(); updateInfo(); }
       return;
     }
-    if (!cfg.enabled || blockedView() || !playing()) return;
+    if (!cfg.enabled || window.REMOTE || blockedView() || !playing()) return;      // uzaktan modda kendiliğinden açılmaz
     if (document.querySelector('#osk.open')) return;                     // klavye açık: yazı yazılıyor
     if (cfg.when !== 'always' && Date.now() - idleSince >= cfg.delay_s * 1000) show('idle');
   }, 1000);
@@ -584,7 +584,7 @@
   var wasPlaying = false;
   function mediaChanged() {
     var p = playing();
-    if (p && !wasPlaying && cfg.enabled && cfg.when === 'always' && !blockedView()) setTimeout(function () { show('always'); }, 1500);
+    if (p && !wasPlaying && cfg.enabled && !window.REMOTE && cfg.when === 'always' && !blockedView()) setTimeout(function () { show('always'); }, 1500);
     wasPlaying = p;
     if (open) { titleEl.textContent = nowPlaying() || ''; updateInfo(); }
   }

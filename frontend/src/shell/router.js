@@ -1,5 +1,8 @@
   // ---------- kiosk modu (Pi ekranı: http://localhost:8000/?kiosk=1) ----------
   if (/[?&]kiosk=1\b/.test(location.search)) document.documentElement.classList.add('kiosk');
+  // ---------- uzaktan mod (telefon / bilgisayar tarayıcısı: /r/ sayfası bu arayüzü /?remote=1 ile iframe'de açar) ----------
+  // Cihaza özgü davranışlar kapalı: bekleme ekranı, ekran koruyucu, kendiliğinden açılan spektrum, kumanda (IR) tuşları.
+  if (/[?&]remote=1\b/.test(location.search)) { document.documentElement.classList.add('remote'); window.REMOTE = true; }
   // uzun basınca tarayıcı menüsü (kopyala / yapıştır / incele) açılmasın; seçimi base.css kapatır
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);
 
@@ -14,6 +17,10 @@
 
   function showView(id) {
     if (!id || id === __currentView) return;
+    if (window.REMOTE && id === 'video') {            // video cihazın ekranında oynar; tarayıcıda açılırsa ses sisteme gitmez
+      if (window.showToast) window.showToast(window.T ? window.T('Video yalnızca cihazın ekranından oynatılır') : 'Video yalnızca cihazın ekranından oynatılır');
+      return;
+    }
     var next = document.getElementById('view-' + id);
     if (!next) { console.warn('Unknown view:', id); return; }
     document.querySelectorAll('.view.active').forEach(function (v) {
