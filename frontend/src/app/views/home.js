@@ -554,8 +554,8 @@
     };
     const st = document.createElement('style');
     st.textContent =
-      '#view-home .screen { --tile-h: 408px; }' +
-      '#view-home .screen:not(.no-media) { --tile-h: 330px; }' +
+      '#view-home .screen { --tile-h: 356px; }' +
+      '#view-home .screen:not(.no-media) { --tile-h: 300px; }' +
       '#view-home .grid-wrap { align-items: center; justify-content: flex-start; min-height: 0; margin: 0 -44px; }' +
       '#view-home .app-grid { display: flex; flex-wrap: nowrap; gap: 18px; max-width: none; width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 44px 22px;' +
       '  scroll-snap-type: x proximity; scroll-padding-left: 44px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; }' +
