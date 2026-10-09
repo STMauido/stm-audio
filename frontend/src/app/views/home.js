@@ -572,9 +572,9 @@
       '#view-home .app-tile .tile-art { position: absolute; z-index: -1; left: -58px; bottom: -64px; width: 250px; height: 250px; opacity: .13; transform: rotate(-14deg); pointer-events: none; }' +
       '#view-home .app-tile .tile-art svg { width: 100%; height: 100%; }' +
       '#view-home .app-tile .label { order: -1; margin-top: 30px; font: 500 25px "IBM Plex Sans", system-ui, sans-serif; color: #fff; max-width: 204px; text-shadow: 0 2px 8px rgba(0,0,0,.25); }' +
-      '#view-home .app-tile .icon-badge { width: 112px; height: 112px; margin: auto 0; border-radius: 0; background: none !important; box-shadow: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); }' +
+      '#view-home .app-tile .icon-badge { width: 134px; height: 134px; margin: auto 0; border-radius: 0; background: none !important; box-shadow: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); }' +
       '#view-home .app-tile .icon-badge svg { width: 100%; height: 100%; }' +
-      '#view-home .screen:not(.no-media) .app-tile .icon-badge { width: 96px; height: 96px; }' +
+      '#view-home .screen:not(.no-media) .app-tile .icon-badge { width: 112px; height: 112px; }' +
       '#view-home .screen:not(.no-media) .app-tile .label { margin-top: 22px; }' +
       '#view-home .screen:not(.no-media) .grid-wrap { padding-bottom: 86px; }' +
       '#view-home .aux-num { top: 18px; left: auto; right: 16px; }' +
