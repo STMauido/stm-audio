@@ -5,7 +5,7 @@
 // CoverFx({ view, screen, art, key, bg(), playing(), disabled() }) -> { render() }
 (function () {
   var STYLES = [['plain', 'Düz'], ['stack', 'Çerçeveli'], ['turntable', 'Pikap'], ['sleeve', 'Plak']];
-  var BACK = '<div class="fx-f1"></div><div class="fx-f2"></div><div class="fx-vinyl"></div>';
+  var BACK = '<div class="fx-f1"></div><div class="fx-f2"></div><div class="fx-base"></div><div class="fx-vinyl"></div>';
   var FRONT = '<div class="fx-arm"><i></i></div>';
   var css = document.createElement('style');
   css.textContent =
@@ -22,8 +22,11 @@
     '  repeating-radial-gradient(circle, #0a0a0c 0 .5em, #1a1a1f .5em .75em); box-shadow: 0 16px 40px rgba(0,0,0,.6), inset 0 0 0 .5em #26262c; }' +
     '.cs-play.cs-turntable .fx-vinyl, .cs-play.cs-sleeve .fx-vinyl { animation-play-state: running; }' +
     // pikap
-    '.cs-turntable .fx-vinyl { inset: 0; }' +
-    '.cs-turntable .cfx-art { border-radius: 50% !important; border-color: transparent !important; transform: scale(.56); animation: coverSpinLabel 14s linear infinite; animation-play-state: paused; }' +
+    // dış kasa: plağın çevresinde sabit duran (dönmeyen) saydam tabla halkası
+    '.cs-turntable .fx-base { display: block; inset: -4%; border-radius: 50%; background: radial-gradient(circle, rgba(150,190,235,.10) 60%, rgba(150,190,235,.20) 100%);' +
+    '  border: .9em solid rgba(170,205,240,.38); box-shadow: 0 18px 44px rgba(0,0,0,.5), inset 0 0 0 .35em rgba(255,255,255,.07); }' +
+    '.cs-turntable .fx-vinyl { inset: 4%; }' +
+    '.cs-turntable .cfx-art { border-radius: 50% !important; border-color: transparent !important; transform: scale(.52); animation: coverSpinLabel 14s linear infinite; animation-play-state: paused; }' +
     '.cs-turntable .cfx-art::after { display: none !important; }' +
     '.cs-play.cs-turntable .cfx-art { animation-play-state: running; }' +
     '.cs-turntable .fx-arm { display: block; right: -7%; top: -9%; width: 12%; height: 80%; transform-origin: 50% 9%; transform: rotate(6deg); transition: transform .8s cubic-bezier(.22,.61,.36,1);' +
@@ -38,7 +41,7 @@
     '.cs-sleeve .fx-vinyl { top: 4%; bottom: 4%; left: 22%; width: 92%; }' +
     '.cs-sleeve .cfx-art { box-shadow: 10px 0 26px rgba(0,0,0,.55), 0 18px 40px rgba(0,0,0,.45) !important; }' +
     '@keyframes coverSpin { to { transform: rotate(360deg); } }' +
-    '@keyframes coverSpinLabel { from { transform: scale(.56) rotate(0deg); } to { transform: scale(.56) rotate(360deg); } }' +
+    '@keyframes coverSpinLabel { from { transform: scale(.52) rotate(0deg); } to { transform: scale(.52) rotate(360deg); } }' +
     // seçici
     '.cover-pick { position: absolute; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(5,6,10,.72); }' +
     '.cover-pick.open { display: flex; }' +
