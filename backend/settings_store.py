@@ -43,6 +43,8 @@ DEFAULTS = {
                "standby_clock_size": 208},
     # VU metre / spektrum: tema (mode), ne zaman açılsın (idle | always | standby), boşta bekleme süresi,
     # "bar" (spektrum çubukları) ayarları
+    # Müzik Çalar: kapak görünümü (plain | stack | turntable | sleeve) — kapağa basılı tutunca seçilir
+    "music": {"cover_style": "plain"},
     "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30,
                  "bars": 48, "segments": 22, "fall_speed": 4, "side_meters": True,
                  # Buz Kristali modları (app/ice-viz.js): renk paleti, hassasiyet (0.5–2.5), 20 sn'de bir mod değiştir
