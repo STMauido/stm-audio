@@ -228,6 +228,7 @@
     }
     if (!cfg.saver_enabled || !onHome()) return;
     if (window.Viz && (window.Viz.isOpen() || window.Viz.willTakeOver())) return;
+    if (document.querySelector('#homeWallPick.open, .cover-pick.open')) { idleSince = Date.now(); return; }   // seçim kartı açıkken açılma
     if (document.querySelector('#osk.open')) return;
     if (Date.now() - idleSince >= (+cfg.saver_delay_s || 60) * 1000) show();
   }, 1000);
