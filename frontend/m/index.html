@@ -283,6 +283,15 @@
   .sc .field { margin: 6px 0; } .sc .btns { display: flex; gap: 8px; padding: 6px 0 8px; } .sc .btns .btn { flex: 1; }
   .dim { opacity: .4; pointer-events: none; }
 
+  /* Geniş ekranda Web Radyo / Müzik sekmesi: cihaz ekranındaki sayfanın aynısı (iframe, /?remote=1&embed=<sayfa>), alana sığacak
+     şekilde ölçeklenir. Dar (dik telefon) ekranda bu kutu gizlidir, sekmenin kendi listesi görünür. */
+  .dev { display: none; }
+  .dev iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; background: #000; transform-origin: 0 0; }
+  body.dev-on .mini, body.dev-on .toast { display: none !important; }
+  @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
+    section.has-dev > *:not(.dev) { display: none !important; }
+    section.has-dev > .dev { display: block; position: fixed; z-index: 3; left: calc(68px + var(--safe-l)); top: 0; right: 0; bottom: 0; background: #000; overflow: hidden; }
+  }
   /* ================= geniş ekran: yatay telefon, tablet, bilgisayar — solda menü, içerik çok sütun ================= */
   @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
     :root { --rail: 68px; }
@@ -514,6 +523,7 @@
 
   <!-- Radyo -->
   <section id="tab-radio" class="hidden">
+    <div class="dev" data-view="webradio"></div>
     <h2>Web Radyo</h2>
     <div class="toolbar">
       <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rSearch" placeholder="İstasyon ara" type="search"></div>
@@ -573,6 +583,7 @@
 
   <!-- Müzik -->
   <section id="tab-music" class="hidden">
+    <div class="dev" data-view="music"></div>
     <h2>Müzik Çalar</h2>
     <div class="seg"><button class="on" data-mseg="queue">Çalma listesi</button><button data-mseg="folders">Klasörler</button></div>
     <div id="mQueueWrap"><div class="toolbar"><div class="chips" id="mFilter"><button class="chip on" data-mf="all">Tümü</button><button class="chip" data-mf="fav">Favoriler</button></div><span style="flex:1"></span></div><div class="toolbar"><div class="muted" id="mFolderName" style="flex:1;min-width:0;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="lay" data-for="mQueue"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div></div><div class="list" id="mQueue"></div></div>
@@ -669,32 +680,6 @@
 
 <script src="/src/i18n/en.js"></script>
 <script src="/src/shell/i18n.js"></script>
-<script>
-// Yatay ekranda (telefon yatay, bilgisayar) cihaz ekranının aynısı olan uzaktan arayüze (/r/) geç; dik tutunca bu kompakt
-// kumanda kalır. Yalnız eşleşmiş cihazda (eşleştirme ekranı burada). /m/?compact=1: bu oturumda hep kompakt kumanda.
-(function () {
-  var compact = false;
-  try {
-    if (/[?&]compact=1\b/.test(location.search)) sessionStorage.setItem('stm-compact', '1');
-    if (/[?&]compact=0\b/.test(location.search)) sessionStorage.removeItem('stm-compact');
-    compact = sessionStorage.getItem('stm-compact') === '1';
-  } catch (e) {}
-  function landscape() {
-    var o = screen.orientation && screen.orientation.type;
-    return o ? /landscape/.test(o) : window.matchMedia('(orientation: landscape)').matches;
-  }
-  var busy = false;
-  function route() {
-    if (compact || busy || !landscape()) return;
-    busy = true;
-    fetch('/api/music').then(function (r) { busy = false; if (r.ok) location.replace('/r/'); }).catch(function () { busy = false; });
-  }
-  window.addEventListener('orientationchange', function () { setTimeout(route, 250); });
-  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', route);
-  setInterval(route, 4000);        // eşleştirme bitince / ekran döndürülünce
-  route();
-})();
-</script>
 <script>
 (function () {
   'use strict';
@@ -1975,8 +1960,41 @@
     if (t === 'settings') setSseg(sseg);
     window.scrollTo(0, 0);
     try { localStorage.setItem('mh_tab', t); } catch (e) {}
+    if (typeof syncDev === 'function') syncDev();
   }
   document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab); }); });
+
+  // ------------------------------------------------------------ cihaz sayfaları (geniş ekranda Web Radyo / Müzik)
+  var wideMq = window.matchMedia('(min-width: 720px), (orientation: landscape) and (min-width: 520px)');
+  function fitDev(box) {
+    var f = box.querySelector('iframe');
+    if (!f) return;
+    var r = box.getBoundingClientRect(), k = Math.min(r.width / 1280, r.height / 720);
+    f.style.transform = 'translate(' + Math.round((r.width - 1280 * k) / 2) + 'px,' + Math.round((r.height - 720 * k) / 2) + 'px) scale(' + k + ')';
+  }
+  function syncDev() {
+    var shown = false;
+    document.querySelectorAll('.dev').forEach(function (box) {
+      var sec = box.parentNode, on = wideMq.matches && sec.id === 'tab-' + curTab && !document.getElementById('pairView').offsetParent;
+      sec.classList.toggle('has-dev', on);
+      var f = box.querySelector('iframe');
+      if (on && !f) {
+        f = document.createElement('iframe');
+        f.title = box.dataset.view;
+        f.allow = 'autoplay';
+        f.src = '/?remote=1&embed=' + box.dataset.view;
+        box.appendChild(f);
+      } else if (!on && f) f.remove();            // sekmeden çıkınca kapat: arka planda boşa çalışmasın
+      if (on) { fitDev(box); shown = true; }
+    });
+    document.body.classList.toggle('dev-on', shown);
+  }
+  window.addEventListener('resize', syncDev);
+  if (wideMq.addEventListener) wideMq.addEventListener('change', syncDev);
+  // cihaz sayfasındaki ana sayfa düğmesi: "Çalıyor" sekmesine dön
+  window.addEventListener('message', function (e) {
+    if (e.origin === location.origin && e.data && e.data.type === 'stm-nav' && e.data.view === 'home') showTab('now');
+  });
 
   // ------------------------------------------------------------ başlangıç
   function start() {

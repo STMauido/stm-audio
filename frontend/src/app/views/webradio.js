@@ -524,8 +524,8 @@
   // Sayfa açılınca: listeyi yenile; radyo çalmıyorsa son istasyonu başlat
   new MutationObserver(() => {
     if (__VIEW.classList.contains('active')) {
-      // son istasyonu kendiliğinden çal (Ayarlar > Genel Ayarlar > Oynatma'dan kapatılabilir)
-      loadStations().then(() => { if (state && !state.desired && radioCfg.autoplay_page !== false) command('radio/play'); });
+      // son istasyonu kendiliğinden çal (Ayarlar > Genel Ayarlar > Oynatma'dan kapatılabilir; web kumandadan bakınca çalmaz)
+      loadStations().then(() => { if (state && !state.desired && radioCfg.autoplay_page !== false && !window.REMOTE) command('radio/play'); });
     } else {
       queuePanel.classList.remove('open');
       setSorting(false);

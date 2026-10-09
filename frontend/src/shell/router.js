@@ -1,8 +1,11 @@
   // ---------- kiosk modu (Pi ekranı: http://localhost:8000/?kiosk=1) ----------
   if (/[?&]kiosk=1\b/.test(location.search)) document.documentElement.classList.add('kiosk');
-  // ---------- uzaktan mod (telefon / bilgisayar tarayıcısı: /r/ sayfası bu arayüzü /?remote=1 ile iframe'de açar) ----------
+  // ---------- uzaktan mod (telefon / bilgisayar tarayıcısı: web kumanda /m/ bu arayüzün sayfalarını /?remote=1 ile iframe'de açar) ----------
   // Cihaza özgü davranışlar kapalı: bekleme ekranı, ekran koruyucu, kendiliğinden açılan spektrum, kumanda (IR) tuşları.
   if (/[?&]remote=1\b/.test(location.search)) { document.documentElement.classList.add('remote'); window.REMOTE = true; }
+  // gömülü sayfa (web kumanda, /m/): /?remote=1&embed=webradio — yalnız o sayfa gösterilir; başka sayfaya geçiş isteği üst pencereye bildirilir
+  var __embed = (/[?&]embed=([a-z]+)/.exec(location.search) || [])[1];
+  if (window.REMOTE && __embed) window.EMBED = __embed;
   // uzun basınca tarayıcı menüsü (kopyala / yapıştır / incele) açılmasın; seçimi base.css kapatır
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);
 
@@ -17,6 +20,10 @@
 
   function showView(id) {
     if (!id || id === __currentView) return;
+    if (window.EMBED && id !== window.EMBED) {         // gömülü sayfadan çıkılmaz: isteği web kumandaya bildir (ana sayfa -> "Çalıyor" sekmesi)
+      if (__currentView) { try { window.parent.postMessage({ type: 'stm-nav', view: id }, location.origin); } catch (e) {} return; }
+      id = window.EMBED;
+    }
     if (window.REMOTE && id === 'video') {            // video cihazın ekranında oynar; tarayıcıda açılırsa ses sisteme gitmez
       if (window.showToast) window.showToast(window.T ? window.T('Video yalnızca cihazın ekranından oynatılır') : 'Video yalnızca cihazın ekranından oynatılır');
       return;
