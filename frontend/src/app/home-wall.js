@@ -13,7 +13,8 @@
   view.appendChild(pick);
   var css = document.createElement('style');
   css.textContent =
-    '#homeWall { position: absolute; inset: 0; z-index: 0; background: #0b0b0d center / cover no-repeat; opacity: 0; transition: opacity .5s ease; }' +
+    // hafif bulanık: kartlar ve yazılar öne çıksın (kenarlar saydamlaşmasın diye katman ekrandan biraz taşar)
+    '#homeWall { position: absolute; inset: -24px; z-index: 0; background: #0b0b0d center / cover no-repeat; filter: blur(4px); opacity: 0; transition: opacity .5s ease; }' +
     '#view-home .screen.has-wall #homeWall { opacity: 1; }' +
     '#view-home .screen.has-wall .bg-ambient { display: none; }' +
     // resmin üstünde yazılar okunaklı kalsın: üstte ve altta koyu, ortada açık perde
