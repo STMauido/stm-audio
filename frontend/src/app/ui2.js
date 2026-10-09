@@ -5,7 +5,7 @@
    aynen çalışır — seçili öğenin renkli çerçevesi ve dolgusu kaybolmaz. Çerçeve kalınlığı korunur (yerleşim kaymaz),
    yalnız rengi saydam olur. */
 (function () {
-  var PAGES = ['settingsmenu', 'systeminfo', 'audiosettings', 'spectrum', 'leds', 'storage', 'wifi', 'bluetooth', 'screensettings',
+  var PAGES = ['settingsmenu', 'systeminfo', 'audiosettings', 'spectrum', 'leds', 'dlna', 'storage', 'wifi', 'bluetooth', 'screensettings',
     'volumepopup', 'keyboard', 'clocksettings', 'apps', 'remote', 'aux', 'disc'];
   var CARD = ['.card', '.menu-tile', '.modal-card', '.gd-card', '.nd-card', '.dock'];
   var BOX = ['.device-id', '.dac-item', '.spec-item', '.update-row', '.ra-dev', '.filter-row', '.toggle-row', '.hub-item', '.enable-row',

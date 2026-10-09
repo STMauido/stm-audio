@@ -51,6 +51,7 @@ VIEWS = [
     ("aux", "aux-page.html"),
     ("disc", "disc-page.html"),
     ("leds", "led-settings.html"),
+    ("dlna", "dlna-settings.html"),
 ]
 FILE_TO_VIEW = {f: v for v, f in VIEWS}
 

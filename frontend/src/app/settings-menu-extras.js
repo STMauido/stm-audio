@@ -39,7 +39,7 @@
     t.addEventListener('click', function () { showView('leds'); });
   })();
   style.textContent += '#view-settingsmenu .bg-leds { background: linear-gradient(155deg, #b05ad9 0%, #4a3fb0 100%); }';
-  // DLNA kutucuğu: LED kutucuğundan sonra; ayar kartını açar (app/dlna-settings.js)
+  // DLNA kutucuğu: LED kutucuğundan sonra; DLNA ayar sayfasını açar (app/views/dlna.js)
   (function () {
     var leds = menu.querySelector('#rowLeds');
     if (!leds || menu.querySelector('#rowDlna')) return;
@@ -50,7 +50,7 @@
     t.querySelector('.m-title').textContent = 'DLNA';
     t.querySelector('.m-sub').textContent = 'Ağdan müzik gönder';
     leds.after(t);
-    t.addEventListener('click', function () { if (window.DlnaSettings) DlnaSettings.open(); });
+    t.addEventListener('click', function () { showView('dlna'); });
   })();
   style.textContent += '#view-settingsmenu .bg-dlna { background: linear-gradient(155deg, #3fa7d6 0%, #2a5fa8 100%); }';
   // 11 kutucuk: 6 + 5 iki sıra (5'li dizilimde üçüncü sıra başlığın üstüne taşıyordu)
