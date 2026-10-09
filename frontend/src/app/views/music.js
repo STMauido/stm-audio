@@ -676,10 +676,29 @@
     '  -webkit-mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); mask: radial-gradient(circle, transparent 0 16%, #000 16.2% 96.5%, transparent 96.7%); }' +
     '@keyframes musicCdSpin { to { transform: rotate(360deg); } }' +
     '#view-music .cd-mode #favBtn, #view-music .cd-mode #lyricsBtn { opacity: .28; pointer-events: none; }' +
+    '#view-music #cdEjectBtn { display: none; color: var(--text); }' +
+    '#view-music .cd-mode #cdEjectBtn { display: inline-flex; }' +
+    '#view-music #cdEjectBtn:disabled { opacity: .4; }' +
     '#view-music .cd-mode .q-fav-btn { display: none !important; }' +
     '#view-music .cd-mode #tabFavorites { opacity: .28; pointer-events: none; }' +
     '#view-music .art { z-index: 1; }';
   document.head.appendChild(cdStyle);
+  // CD'yi Çıkar: yalnız CD'den çalarken görünür. Çalmayı bırakır (MPD sürücüyü tutmasın), sonra tepsiyi açar.
+  const ejectBtn = document.createElement('button');
+  ejectBtn.className = 'icon-btn toggle-btn';
+  ejectBtn.id = 'cdEjectBtn';
+  ejectBtn.setAttribute('aria-label', "CD'yi Çıkar");
+  ejectBtn.dataset.label = 'Çıkar';
+  ejectBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 10H4z"/><path d="M4 19h16"/></svg>';
+  lyrBtn.parentNode.insertBefore(ejectBtn, lyrBtn);
+  ejectBtn.addEventListener('click', () => {
+    if (ejectBtn.disabled) return;
+    ejectBtn.disabled = true;
+    fetch('/api/disc/eject', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); }))
+      .catch(e => toast(T(e.message)))
+      .then(() => { ejectBtn.disabled = false; });
+  });
   function renderCd() {
     const on = !!(st && st.cd);
     if (on) {                                            // kapağın boyunda, yarısına yakını kapağın solundan taşar
@@ -697,6 +716,9 @@
     cdEl.classList.toggle('spin', on && st.state === 'play');
   }
 
+  // sayfa gizliyken kapak ölçülemez (CD görseli boyutsuz kalıyordu): sayfa açılınca yeniden yerleştir
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) requestAnimationFrame(renderCd); })
+    .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   Live.on('music', s => { st = s; render(); renderCd(); if (lyrCard.classList.contains('open')) { lyrLoad(); lyrTick(); } });
   // USB takılıp kütüphane güncellenince: klasörler ve (çalmıyorsa) son klasörün listesi yenilensin
   Live.on('music_library', () => { loadFolders(); if (!st || !st.active) loadQueue(); });

@@ -630,6 +630,7 @@
   'Sürücüde disk yok ya da disk okunamıyor': 'No disc in the drive, or the disc cannot be read',
   'Hedefe yazılamadı': 'Could not write to the destination',
   'okuma hızı {n}x': 'read speed {n}x',
+  'CD\'yi Çıkar': 'Eject CD',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

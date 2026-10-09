@@ -684,6 +684,10 @@ async def disc_action(action: str, body: Optional[DiscDemoBody] = None):
             disc.clear()
             return await disc.info()
         if action == "eject":
+            try:
+                await music.release_cd()        # CD çalıyorsa önce bırak: MPD sürücüyü tutarken tepsi açılmaz
+            except Exception as e:  # noqa: BLE001
+                log.info("CD çalma durdurulamadı: %s", e)
             return await disc.eject()
         if action == "demo":
             return await disc.set_demo(body.kind if body else None)
