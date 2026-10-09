@@ -683,113 +683,10 @@
     '#view-music .cd-mode #tabFavorites { opacity: .28; pointer-events: none; }' +
     '#view-music .art { z-index: 1; }';
   document.head.appendChild(cdStyle);
-  // ---------------------------------------------------------------- kapak görünümü (kapağa basılı tut -> seçici)
-  // plain: düz kapak · stack: arkasında eğik çerçeveler · turntable: dönen plak + pikap kolu · sleeve: kılıftan çıkan plak.
-  // Süsler kapağın (.art) arkasında / önünde iki katmanda durur; CD çalarken (kendi görseli var) düz görünüm kullanılır.
-  const COVER_STYLES = [['plain', 'Düz'], ['stack', 'Çerçeveli'], ['turntable', 'Pikap'], ['sleeve', 'Plak']];
-  const FX_BACK = '<div class="fx-f1"></div><div class="fx-f2"></div><div class="fx-vinyl"></div>';
-  const FX_FRONT = '<div class="fx-arm"><i></i></div>';
-  let coverStyle = 'plain';
-  const fxBack = document.createElement('div'), fxFront = document.createElement('div');
-  fxBack.className = 'cover-fx back'; fxBack.innerHTML = FX_BACK;
-  fxFront.className = 'cover-fx front'; fxFront.innerHTML = FX_FRONT;
-  screenEl.insertBefore(fxBack, screenEl.querySelector('.bg-scrim') ? screenEl.querySelector('.bg-scrim').nextSibling : screenEl.firstChild);
-  screenEl.appendChild(fxFront);
-  const fxPick = document.createElement('div');
-  fxPick.id = 'coverPick';
-  __VIEW.appendChild(fxPick);              // .screen dışında: seçili görünümün kuralları önizlemelere bulaşmasın
-  const fxStyle = document.createElement('style');
-  const A = '#view-music .art, #coverPick .pv-art';       // gerçek kapak ve seçicideki önizleme aynı kuralları kullanır
-  const sel = (cls, rest) => A.split(', ').map(x => x.replace(/^(#view-music|#coverPick)/, '$1 .' + cls) + (rest || '')).join(', ');
-  fxStyle.textContent =
-    '#view-music .cover-fx { position: absolute; pointer-events: none; }' +
-    '#view-music .cover-fx.back { z-index: 0; } #view-music .cover-fx.front { z-index: 2; }' +
-    '#view-music .art { transition: transform .45s cubic-bezier(.22,.61,.36,1), border-radius .45s ease, box-shadow .45s ease; }' +
-    '.cover-fx > div { display: none; position: absolute; }' +
-    // çerçeveli
-    '.cs-stack .fx-f1, .cs-stack .fx-f2 { display: block; inset: 3%; border-radius: 7%; border: 1.4em solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); }' +
-    '.cs-stack .fx-f1 { transform: rotate(-10deg) translate(-5%, 2%); } .cs-stack .fx-f2 { transform: rotate(8deg) translate(6%, -1%); }' +
-    sel('cs-stack') + ' { transform: scale(.84); box-shadow: 0 0 0 1.6em rgba(255,255,255,.92), 0 18px 40px rgba(0,0,0,.5); border-color: transparent; }' +
-    // plak (pikap ve kılıf ortak)
-    '.cs-turntable .fx-vinyl, .cs-sleeve .fx-vinyl { display: block; border-radius: 50%; animation: coverSpin 14s linear infinite; animation-play-state: paused;' +
-    '  background: conic-gradient(from 20deg, transparent 0 28deg, rgba(255,255,255,.16) 45deg, transparent 62deg 200deg, rgba(255,255,255,.09) 222deg, transparent 240deg),' +
-    '  repeating-radial-gradient(circle, #0a0a0c 0 .5em, #1a1a1f .5em .75em); box-shadow: 0 16px 40px rgba(0,0,0,.6), inset 0 0 0 .5em #26262c; }' +
-    '.cs-play.cs-turntable .fx-vinyl, .cs-play.cs-sleeve .fx-vinyl { animation-play-state: running; }' +
-    // pikap
-    '.cs-turntable .fx-vinyl { inset: 0; }' +
-    sel('cs-turntable') + ' { border-radius: 50%; border-color: transparent; transform: scale(.56); animation: coverSpinLabel 14s linear infinite; animation-play-state: paused; }' +
-    sel('cs-turntable', '::after') + ' { display: none; }' +
-    sel('cs-play.cs-turntable') + ' { animation-play-state: running; }' +
-    '.cs-turntable .fx-arm { display: block; right: -7%; top: -9%; width: 12%; height: 80%; transform-origin: 50% 9%; transform: rotate(6deg); transition: transform .8s cubic-bezier(.22,.61,.36,1);' +
-    '  filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }' +
-    '.cs-play.cs-turntable .fx-arm { transform: rotate(24deg); }' +
-    '.cs-turntable .fx-arm::before { content: ""; position: absolute; left: 50%; top: 2%; width: 86%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%;' +
-    '  background: radial-gradient(circle, #6fa8dc 0 34%, #b9d4ee 36% 62%, #7f93a8 64%); }' +
-    '.cs-turntable .fx-arm i { position: absolute; left: 50%; top: 0; width: 13%; height: 92%; transform: translateX(-50%); border-radius: 99px; background: linear-gradient(90deg, #8fa6bd, #dcebf8 45%, #8fa6bd); }' +
-    '.cs-turntable .fx-arm::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 46%; height: 12%; transform: translateX(-50%); border-radius: 18% 18% 28% 28%;' +
-    '  background: linear-gradient(180deg, #dcebf8, #8fa6bd); }' +
-    // kılıftan çıkan plak
-    '.cs-sleeve .fx-vinyl { top: 4%; bottom: 4%; left: 22%; width: 92%; }' +
-    sel('cs-sleeve') + ' { box-shadow: 10px 0 26px rgba(0,0,0,.55), 0 18px 40px rgba(0,0,0,.45); }' +
-    '@keyframes coverSpin { to { transform: rotate(360deg); } }' +
-    '@keyframes coverSpinLabel { from { transform: scale(.56) rotate(0deg); } to { transform: scale(.56) rotate(360deg); } }' +
-    // seçici
-    '#coverPick { position: absolute; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(5,6,10,.72); }' +
-    '#coverPick.open { display: flex; }' +
-    '#coverPick .cp-card { color: #fff; padding: 26px 30px 30px; border-radius: 24px; background: #101014; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 90px rgba(0,0,0,.7); }' +
-    '#coverPick .cp-title { font: 600 26px "Space Grotesk", sans-serif; margin-bottom: 20px; }' +
-    '#coverPick .cp-row { display: flex; gap: 20px; }' +
-    '#coverPick .cp-opt { width: 216px; padding: 16px 0 14px; border-radius: 18px; border: 2px solid rgba(255,255,255,.10); background: #18181d; color: #fff;' +
-    '  display: flex; flex-direction: column; align-items: center; gap: 12px; font: 600 20px "IBM Plex Sans", sans-serif; }' +
-    '#coverPick .cp-opt.on { border-color: #6FB1EC; background: #1d2530; }' +
-    '#coverPick .pv-box { width: 184px; height: 150px; position: relative; overflow: hidden; pointer-events: none; }' +
-    '#coverPick .pv { position: absolute; left: 32px; top: 15px; width: 120px; height: 120px; font-size: 1.2px; }' +
-    '#coverPick .pv .cover-fx { position: absolute; inset: 0; } #coverPick .pv .cover-fx.front { z-index: 2; }' +
-    '#coverPick .pv-art { position: absolute; inset: 0; z-index: 1; border-radius: 8px; border: 1px solid transparent; background: #030616 center / cover no-repeat; }';
-  document.head.appendChild(fxStyle);
-  function renderFx() {
-    const style = st && st.cd ? 'plain' : coverStyle;
-    COVER_STYLES.forEach(c => screenEl.classList.toggle('cs-' + c[0], c[0] === style));
-    screenEl.classList.toggle('cs-play', !!(st && st.state === 'play'));
-    const a = artEl.offsetWidth ? { w: artEl.offsetWidth, h: artEl.offsetHeight } : null;   // dönüşümden bağımsız ölçü
-    if (!a) return;
-    let x = 0, y = 0;
-    for (let n = artEl; n && n !== screenEl; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
-    [fxBack, fxFront].forEach(l => { l.style.left = x + 'px'; l.style.top = y + 'px'; l.style.width = a.w + 'px'; l.style.height = a.h + 'px'; l.style.fontSize = (a.w / 100) + 'px'; });
-  }
-  function setCoverStyle(v, save) {
-    if (!COVER_STYLES.some(c => c[0] === v)) v = 'plain';
-    coverStyle = v;
-    renderFx();
-    if (save) fetch('/api/settings/music', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cover_style: v }) }).catch(() => {});
-  }
-  function openCoverPick() {
-    if (st && st.cd) return;
-    const bg = artEl.classList.contains('has-cover') ? artEl.style.background : LOGO_BG;
-    fxPick.innerHTML = '<div class="cp-card"><div class="cp-title">' + esc(T('Kapak görünümü')) + '</div><div class="cp-row">' +
-      COVER_STYLES.map(c => '<button class="cp-opt' + (c[0] === coverStyle ? ' on' : '') + '" data-style="' + c[0] + '">' +
-        '<div class="pv-box"><div class="pv cs-' + c[0] + '"><div class="cover-fx back">' + FX_BACK + '</div><div class="pv-art"></div><div class="cover-fx front">' + FX_FRONT + '</div></div></div>' +
-        '<span>' + esc(T(c[1])) + '</span></button>').join('') + '</div></div>';
-    fxPick.querySelectorAll('.pv-art').forEach(e => { e.style.background = bg; });
-    fxPick.classList.add('open');
-  }
-  fxPick.addEventListener('click', e => {
-    const o = e.target.closest('.cp-opt');
-    if (o) setCoverStyle(o.dataset.style, true);
-    if (o || !e.target.closest('.cp-card')) fxPick.classList.remove('open');
-  });
-  let cvHoldT = null, cvHoldXY = null, cvHoldFired = false;
-  const cvHoldEnd = () => { clearTimeout(cvHoldT); cvHoldT = null; };
-  artEl.addEventListener('pointerdown', e => {
-    cvHoldXY = [e.clientX, e.clientY]; cvHoldFired = false;
-    cvHoldT = setTimeout(() => { cvHoldFired = true; openCoverPick(); }, 600);
-  });
-  artEl.addEventListener('pointermove', e => { if (cvHoldT && cvHoldXY && Math.hypot(e.clientX - cvHoldXY[0], e.clientY - cvHoldXY[1]) > 14) cvHoldEnd(); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => artEl.addEventListener(n, cvHoldEnd));
-  artEl.addEventListener('click', e => { if (cvHoldFired) { e.stopPropagation(); e.preventDefault(); cvHoldFired = false; } }, true);
-  artEl.addEventListener('contextmenu', e => e.preventDefault());
-  fetch('/api/settings/music').then(r => r.json()).then(v => setCoverStyle(v.cover_style)).catch(() => {});
-  Live.on('settings', s => { if (s.section === 'music') setCoverStyle(s.values.cover_style); });
+  // kapak görünümü (shell/cover-fx.js): kapağa basılı tut -> seçici. CD çalarken (kendi görseli var) düz görünüm.
+  const coverFx = CoverFx({ view: __VIEW, screen: screenEl, art: artEl, key: 'cover_style',
+    bg: () => artEl.classList.contains('has-cover') ? artEl.style.background : LOGO_BG,
+    playing: () => !!(st && st.state === 'play'), disabled: () => !!(st && st.cd) });
 
   // CD'yi Çıkar: yalnız CD'den çalarken görünür. Çalmayı bırakır (MPD sürücüyü tutmasın), sonra tepsiyi açar.
   const ejectBtn = document.createElement('button');
@@ -822,7 +719,7 @@
     screenEl.classList.toggle('cd-mode', on);
     if (on && lyrCard.classList.contains('open')) lyrClose();
     cdEl.classList.toggle('spin', on && st.state === 'play');
-    renderFx();
+    coverFx.render();
   }
 
   // sayfa gizliyken kapak ölçülemez (CD görseli boyutsuz kalıyordu): sayfa açılınca yeniden yerleştir

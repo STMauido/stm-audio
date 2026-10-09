@@ -131,10 +131,18 @@
     return t('nowPlaying') + (artist ? artist + ' - ' : '') + title;
   }
 
+  // kapak görünümü (shell/cover-fx.js): logoya basılı tut -> seçici (Müzik Çalar'dakiyle aynı görünümler, ayrı seçim)
+  const coverFx = CoverFx({ view: __VIEW, screen: __VIEW.querySelector('.screen'), art, key: 'radio_cover_style',
+    bg: () => art.classList.contains('has-logo') && artLogo.src
+      ? "#fff url('" + artLogo.src.replace(/'/g, "\\'") + "') center / " + (art.classList.contains('wide-logo') ? '76%' : 'cover') + ' no-repeat'
+      : getComputedStyle(art).background,
+    playing: () => !!(state && isOn() && state.state === 'play') });
+
   function renderNowPlaying() {
     const st = currentStation();
     const on = isOn();
     const playing = on && state.state === 'play';
+    coverFx.render();
 
     titleEl.textContent = st ? st.name : t('webRadio');
     albumEl.textContent = st ? (st.genre || t('webRadio')) : t('chooseStation');
