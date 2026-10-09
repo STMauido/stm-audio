@@ -557,10 +557,11 @@
       '#view-home .screen { --tile-h: 356px; }' +
       '#view-home .screen:not(.no-media) { --tile-h: 300px; }' +
       '#view-home .grid-wrap { align-items: center; justify-content: flex-start; min-height: 0; margin: 0 -44px; }' +
-      '#view-home .app-grid { display: flex; flex-wrap: nowrap; gap: 18px; max-width: none; width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 44px 22px;' +
-      '  scroll-snap-type: x proximity; scroll-padding-left: 44px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; }' +
+      // ekrana tam beş kart sığar (5 x 227 + 4 x 24 + iki yanda 25 = 1281): altıncı kart kaydırınca görünür
+      '#view-home .app-grid { display: flex; flex-wrap: nowrap; gap: 24px; max-width: none; width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 29px 22px;' +
+      '  scroll-snap-type: x proximity; scroll-padding-left: 29px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; }' +
       '#view-home .app-grid::-webkit-scrollbar { display: none; }' +
-      '#view-home .app-tile { position: relative; flex: 0 0 216px; height: var(--tile-h); padding: 0; gap: 0; border-radius: 24px; overflow: hidden; scroll-snap-align: start;' +
+      '#view-home .app-tile { position: relative; flex: 0 0 227px; height: var(--tile-h); padding: 0; gap: 0; border-radius: 24px; overflow: hidden; scroll-snap-align: start;' +
       '  justify-content: flex-start; background: linear-gradient(165deg, var(--c1, #555) 0%, var(--c2, #222) 100%); isolation: isolate;' +
       '  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 14px 28px rgba(0,0,0,.45); transition: height .42s cubic-bezier(.22,.61,.36,1), transform .15s ease; }' +
       '#view-home .app-tile:active { transform: scale(.97); }' +
@@ -570,7 +571,7 @@
       '  linear-gradient(180deg, rgba(255,255,255,.10), transparent 38%); }' +
       '#view-home .app-tile .tile-art { position: absolute; z-index: -1; left: -58px; bottom: -64px; width: 250px; height: 250px; opacity: .13; transform: rotate(-14deg); pointer-events: none; }' +
       '#view-home .app-tile .tile-art svg { width: 100%; height: 100%; }' +
-      '#view-home .app-tile .label { order: -1; margin-top: 30px; font: 500 25px "IBM Plex Sans", system-ui, sans-serif; color: #fff; max-width: 190px; text-shadow: 0 2px 8px rgba(0,0,0,.25); }' +
+      '#view-home .app-tile .label { order: -1; margin-top: 30px; font: 500 25px "IBM Plex Sans", system-ui, sans-serif; color: #fff; max-width: 204px; text-shadow: 0 2px 8px rgba(0,0,0,.25); }' +
       '#view-home .app-tile .icon-badge { width: 112px; height: 112px; margin: auto 0; border-radius: 0; background: none !important; box-shadow: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); }' +
       '#view-home .app-tile .icon-badge svg { width: 100%; height: 100%; }' +
       '#view-home .screen:not(.no-media) .app-tile .icon-badge { width: 96px; height: 96px; }' +
