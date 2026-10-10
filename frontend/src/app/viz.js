@@ -14,6 +14,7 @@
   var ORDER = ['amp-gold', 'amp-black-white', 'amp-black-blue', 'amp-emerald', 'amp-orange', 'amp-crystal',
     'gold', 'black', 'blue', 'dash', 'emerald', 'gas', 'orange', 'red', 'tube', 'vertical-linear', 'white-red-needle', 'bar',
     'fire',                                       // Alev (app/fire-viz.js, WebGL)
+    'fireplace',                                  // Şömine (app/fireplace-viz.js, WebGL: kor yatağı fotoğrafı + alevler)
     'neon-green', 'neon-blue',                    // Yeşil Damla, Mavi Neon (app/bar-viz.js, Canvas 2D)
     // Buz Kristali (app/ice-viz.js): canvas görselleştirici, 8 mod
     'ice-kristal', 'ice-duman', 'ice-halka', 'ice-sarkit', 'ice-tunel', 'ice-yildirim', 'ice-aurora', 'ice-kure'];
@@ -25,6 +26,7 @@
     yildirim: 'Yıldırım', aurora: 'Aurora', kure: 'Küre' };
   Object.keys(ICE_NAMES).forEach(function (k) { MODE_NAMES['ice-' + k] = 'Buz · ' + ICE_NAMES[k]; });
   MODE_NAMES.fire = 'Alev';
+  MODE_NAMES.fireplace = 'Şömine';
   MODE_NAMES['neon-green'] = 'Yeşil Damla';
   MODE_NAMES['neon-blue'] = 'Mavi Neon';
 
@@ -69,6 +71,12 @@
     '#viz-overlay .vz-toast { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 10px 22px; border-radius: 999px;' +
     '  background: rgba(0,0,0,.65); color: #fff; font: 500 20px "IBM Plex Sans", system-ui, sans-serif; opacity: 0; transition: opacity .3s; pointer-events: none; }' +
     '#viz-overlay .vz-toast.show { opacity: 1; }' +
+    // konum noktaları (üstte): kaç tema olduğunu ve hangisinde olunduğunu gösterir; açılışta ve tema değişince kısa süre görünür
+    '#viz-overlay .vz-pos { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 7px;' +
+    '  padding: 9px 14px; border-radius: 999px; background: rgba(8,8,11,.55); opacity: 0; transition: opacity .35s ease; pointer-events: none; }' +
+    '#viz-overlay .vz-pos.show { opacity: 1; }' +
+    '#viz-overlay .vz-pos i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.3); transition: width .2s ease, background .2s ease; }' +
+    '#viz-overlay .vz-pos i.on { width: 22px; border-radius: 4px; background: #F2A65A; }' +
     // amfi temaları: kapak ve yazılar (konumlar temanın meters.txt'sinden)
     '#viz-overlay .vz-art { position: absolute; background: #15151a center/cover no-repeat; overflow: hidden; }' +
     '#viz-overlay .vz-art.empty { background: radial-gradient(circle at 50% 40%, #2a2a33, #0d0d11 75%); }' +
@@ -109,7 +117,7 @@
 
   var overlay = document.createElement('div');
   overlay.id = 'viz-overlay';
-  overlay.innerHTML = '<div class="vz-stage"></div><div class="vz-title"></div><div class="vz-toast"></div>' +
+  overlay.innerHTML = '<div class="vz-stage"></div><div class="vz-title"></div><div class="vz-toast"></div><div class="vz-pos"></div>' +
     '<div class="vz-pick"><div class="vz-pick-head">Kaydırarak gez, beğendiğine dokun</div><div class="vz-strip"></div><div class="vz-dots"></div></div>';
   document.body.appendChild(overlay);
   var stage = overlay.querySelector('.vz-stage');
@@ -142,6 +150,7 @@
     if (String(mode).indexOf('ice-') === 0) return buildIce(mode.slice(4));
     if (mode === 'fire') return buildFire();
     if (mode === 'neon-green' || mode === 'neon-blue') return buildBarViz(mode === 'neon-blue' ? 'blue' : 'green');
+    if (mode === 'fireplace') return buildBarViz('fireplace');
     var def = meters && meters[MODE_MAP[mode] || mode];
     if (!def) return buildSpectrum();
     // amfi (1280x720 "genişletilmiş") temaları: ölçek yok, ibre / çubuk konumu göstergenin köşesine göre
@@ -302,8 +311,9 @@
     wrap.className = 'vz-ice';                    // aynı tam ekran kutu
     wrap.style.background = '#000';
     stage.appendChild(wrap);
-    if (!window.BarViz) return;
-    try { barv = BarViz.create(wrap, kind); } catch (e) { barv = null; }
+    try {
+      barv = kind === 'fireplace' ? (window.FireplaceViz ? FireplaceViz.create(wrap) : null) : (window.BarViz ? BarViz.create(wrap, kind) : null);
+    } catch (e) { barv = null; }
   }
   function buildFire() {
     var wrap = document.createElement('div');
@@ -416,6 +426,7 @@
       build(cfg.mode);
       titleEl.textContent = nowPlaying() || '';
       overlay.classList.add('open');
+      showPos(3200);                                // açılışta: sağa sola kaydırınca başka temalar olduğu belli olsun
       // Spektrum açılınca (geçiş bittikten sonra) alttaki sayfayı çizdirme: kat kat sayfa (bulanık arka plan, kartlar) her karede
       // yeniden birleştirilip spektrumun kare hızını düşürüyordu (ana sayfanın üstünde 60 yerine ~35 kare/sn).
       clearTimeout(overlay.__hideT);
@@ -456,10 +467,21 @@
     toastEl.__t = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
   }
 
+  var posEl = overlay.querySelector('.vz-pos');
+  function showPos(ms) {
+    var cur = ORDER.indexOf(cfg.mode);
+    if (posEl.children.length !== ORDER.length) posEl.innerHTML = ORDER.map(function () { return '<i></i>'; }).join('');
+    for (var k = 0; k < posEl.children.length; k++) posEl.children[k].classList.toggle('on', k === cur);
+    posEl.classList.add('show');
+    clearTimeout(posEl.__t);
+    posEl.__t = setTimeout(function () { posEl.classList.remove('show'); }, ms || 2200);
+  }
+
   function setMode(next) {
     cfg.mode = next;
     build(next);
     toast(T(MODE_NAMES[next] || next));
+    showPos();
     fetch('/api/settings/spectrum', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: next }) })
       .catch(function () {});
   }
