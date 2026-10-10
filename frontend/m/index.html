@@ -2,8 +2,10 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0d10">
+<!-- Telefonda sayfa 0,85 ölçekle çizilir: aynı ekrana daha çok şey sığar, her şey daha küçük ve ince görünür
+     (başlangıç ölçeği < 1 olunca tarayıcı sayfayı daha geniş bir alana yerleştirip küçültür). Bilgisayarı etkilemez. -->
+<meta name="viewport" content="width=device-width, initial-scale=0.85, minimum-scale=0.85, maximum-scale=0.85, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#090A1A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -115,7 +117,7 @@
   .sorting .row .handle { display: flex; }
   .sorting .row .star, .sorting .row .edit { display: none; }
   .row.dragging { position: relative; z-index: 5; box-shadow: 0 14px 30px rgba(0,0,0,.55); border-color: var(--accent); transition: none; background: var(--panel-2); }
-  .sort-note { font-size: 14px; color: var(--text-2); background: rgba(242,166,90,.1); border: 1px solid rgba(242,166,90,.3); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .sort-note { font-size: 14px; color: var(--text-2); background: rgba(124,108,255,.1); border: 1px solid rgba(124,108,255,.3); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
   .group-title { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); margin: 18px 4px 8px; }
   .seg { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
   .seg button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 9px; color: var(--text-2); font-weight: 600; }
@@ -174,7 +176,7 @@
 
   /* ---- eşleştirme ---- */
   .pair { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 20px; }
-  .pair .ic { width: 76px; height: 76px; border-radius: 22px; background: rgba(242,166,90,.14); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .pair .ic { width: 76px; height: 76px; border-radius: 22px; background: rgba(124,108,255,.14); color: var(--accent); display: flex; align-items: center; justify-content: center; }
   .pair h1 { margin: 6px 0 0; font-size: 26px; }
   .pair p { margin: 0; color: var(--text-2); max-width: 360px; }
   .pair input { width: 100%; max-width: 320px; height: 52px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); padding: 0 16px; text-align: center; outline: none; }
@@ -269,7 +271,7 @@
   .sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; z-index: 1; }
   .sw i { position: absolute; inset: 0; border-radius: 999px; background: #33333b; transition: background .15s; }
   .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #9a9aa5; transition: transform .15s, background .15s; }
-  .sw input:checked + i { background: rgba(242,166,90,.4); } .sw input:checked + i::after { transform: translateX(18px); background: var(--accent); }
+  .sw input:checked + i { background: rgba(124,108,255,.4); } .sw input:checked + i::after { transform: translateX(18px); background: var(--accent); }
   .sw input:disabled + i { opacity: .4; }
   .chips.tight { gap: 6px; } .chips.tight .chip { padding: 6px 11px; }
   .step { display: flex; align-items: center; gap: 8px; } .step button { width: 38px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); font-size: 20px; line-height: 1; }
@@ -278,7 +280,7 @@
   .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding-bottom: 8px; }
   .theme { border: 1px solid var(--border); background: var(--panel-2); border-radius: 10px; padding: 5px 5px 6px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; font-size: 11.5px; color: var(--text-2); text-align: center; line-height: 1.2; }
   .theme i { display: block; aspect-ratio: 16 / 9; border-radius: 6px; background: #000 center/cover no-repeat; }
-  .theme.on { border-color: var(--accent); color: var(--text); background: rgba(242,166,90,.1); }
+  .theme.on { border-color: var(--accent); color: var(--text); background: rgba(124,108,255,.1); }
   .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding-bottom: 8px; font-size: 13px; } .kv span:nth-child(odd) { color: var(--text-3); } .kv span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
   .sc .field { margin: 6px 0; } .sc .btns { display: flex; gap: 8px; padding: 6px 0 8px; } .sc .btns .btn { flex: 1; }
   .dim { opacity: .4; pointer-events: none; }
@@ -314,7 +316,7 @@
   .rx-body p { margin: 0; color: var(--text-2); line-height: 1.45; }
   .rx-body ul { margin: 0; padding-left: 20px; color: var(--text-2); line-height: 1.5; }
   .rx-box { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  .rx-box.warn { border-color: rgba(242,166,90,.5); }
+  .rx-box.warn { border-color: rgba(124,108,255,.5); }
   .rx-btns { display: flex; gap: 10px; flex-wrap: wrap; }
   .rx-btns .btn { flex: 1; min-height: 50px; white-space: nowrap; }
   .rx-db { font: 700 34px ui-monospace, Menlo, monospace; text-align: center; }
@@ -392,7 +394,7 @@
   .gx-band .gt::after { content: ""; position: absolute; left: 20%; right: 20%; top: 50%; height: 1px; background: rgba(255,255,255,.2); }
   .gx-band .gf { position: absolute; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--accent); opacity: .6; }
   .gx-band .gh { position: absolute; left: 50%; width: 34px; height: 16px; margin: -8px 0 0 -17px; border-radius: 8px; background: var(--text); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px rgba(255,255,255,.16); z-index: 1; }
-  .gx-band.drag .gh { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--accent), 0 0 14px rgba(242,166,90,.6); }
+  .gx-band.drag .gh { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--accent), 0 0 14px rgba(124,108,255,.6); }
   .eqx .chips { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; gap: 6px; }
   .eqx .chips::-webkit-scrollbar { display: none; } .eqx .chip { flex: none; white-space: nowrap; padding: 6px 11px; }
   .px-tabs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; flex: none; }
@@ -442,7 +444,7 @@
   #tab-now .now .fmt { font-size: 11.5px; margin-top: 2px; min-height: 0; align-self: start; }
   #tab-now .now .prog { margin-top: 14px; } #tab-now .now .prog .bar { height: 4px; background: rgba(255,255,255,.14); }
   #tab-now .now .transport { justify-content: center; gap: 16px; margin-top: 12px; }
-  #tab-now .now .transport .big { width: 58px; height: 58px; box-shadow: 0 8px 22px rgba(242,166,90,.3); }
+  #tab-now .now .transport .big { width: 58px; height: 58px; box-shadow: 0 8px 22px rgba(124,108,255,.3); }
   #tab-now .now .vol { margin-top: 12px; padding: 4px 6px 4px 2px; border-radius: 12px; background: rgba(0,0,0,.22); }
   #tab-now .now input[type=range] { background: rgba(255,255,255,.14); height: 4px; }
   .home-side { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
@@ -461,7 +463,7 @@
   .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .qbtn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-align: left; }
   .qbtn svg { color: var(--accent); flex: none; } .qbtn b { display: block; font-weight: 600; font-size: 13.5px; } .qbtn small { display: block; color: var(--text-3); font-size: 12px; }
-  .qbtn.on { border-color: rgba(242,166,90,.5); }
+  .qbtn.on { border-color: rgba(124,108,255,.5); }
   @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
     #tab-now { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start; }
     #tab-now.hidden { display: none; }
@@ -493,6 +495,52 @@
   .vol .val { width: 58px; white-space: nowrap; }
   .gx-bands { padding-top: 6px; } .gx-band .gt { margin: 6px 0; }
   @media (max-width: 560px) { .px-tabs { grid-template-columns: repeat(5, 1fr); } .eqx-head .seg button { white-space: nowrap; font-size: 12px; padding: 6px 2px; } }
+
+  /* ================= tema: lacivert + mor (kaynak: ~/reference/stm-audio.html) =================
+     Renkler, yazı tipi ve yüzeyler bu katmanda; yerleşim yukarıdaki kurallarda. Kart ve düğmelerde kenar çizgisi yok:
+     yüzeyler zeminden renk farkıyla ayrılır, seçili olan çizgiyle değil mor dolguyla gösterilir. */
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/jetbrainsmono-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/jetbrainsmono-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Manrope'; font-style: normal; font-weight: 400 800; font-display: swap; src: url('fonts/manrope-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: 'Manrope'; font-style: normal; font-weight: 400 800; font-display: swap; src: url('fonts/manrope-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  :root {
+    --bg: #090A1A; --panel: #13153A; --panel-2: #1F2250; --border: transparent;
+    --text: #EEF0FF; --text-2: #B4B9E0; --text-3: #8086B8;
+    --accent: #8A7BFF; --accent-ink: #fff; --good: #3DDC84; --bad: #FF5D5D;
+    --grad: linear-gradient(135deg, #4F7BFF 0%, #8A5CFF 62%, #B06BFF 100%); --tint: rgba(124,108,255,.22);
+    --r: 18px;
+  }
+  html, body { font-family: 'Manrope', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  html { background: #090A1A; }
+  body { background: radial-gradient(70% 300px at 8% 0%, rgba(79,123,255,.30), transparent 70%), radial-gradient(60% 320px at 100% 40px, rgba(162,77,255,.28), transparent 70%), #090A1A; background-repeat: no-repeat; }
+  .brand, h2, h3, h4 { letter-spacing: -.2px; }
+  .mono, .rx-db, .rx-count, .rx-bands, .time, [class*="mono"] { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+  /* mor geçişli dolgular: asıl düğmeler ve seçili haplar */
+  .btn.primary, .chip.on, .transport .big, .snav button.on, .standby .wake { background: var(--grad); color: #fff; }
+  .transport .big { box-shadow: 0 8px 22px rgba(110,90,255,.38); }
+  /* seçili / çalan: kenar çizgisi yerine mor dolgu */
+  .source.on, .row.playing, .theme.on, .gcard.playing, .tile.playing, .cell.playing { border-color: transparent; background: var(--tint); }
+  .row.dragging { border-color: transparent; background: var(--panel-2); }
+  .btn.danger { border-color: transparent; background: rgba(255,93,93,.12); }
+  .field input, .search, .pair input { border-color: transparent; background: var(--panel-2); }
+  .field input:focus, .pair input:focus { border-color: transparent; box-shadow: 0 0 0 2px rgba(138,123,255,.6); }
+  .rx-box.warn { border-color: transparent; background: rgba(255,170,90,.10); }
+  .rx-head button, .rx-vol button { border-color: transparent; }
+  /* alt menü: zemin biraz açık, seçili sekme hap biçiminde */
+  .tabs { background: rgba(12,13,34,.94); border-color: transparent; }
+  .tabs button.on { color: var(--accent); }
+  .tabs button.on svg { background: var(--tint); border-radius: 999px; padding: 4px 14px; box-sizing: content-box; margin: -4px 0; }
+  .mini .in { background: #181B44; border-color: transparent; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .qbtn.on, .sort-note, .rx-box.warn { border-color: transparent; }
+  .chip, #peqBands .chip { border-color: transparent !important; }
+  .card .chip:not(.on), .rx-box .chip:not(.on) { background: rgba(255,255,255,.07); }
+  .qbtn.on { background: var(--tint); }
+  .sort-note { background: var(--tint); }
+  .lay { background: var(--panel); } .lay button.on { background: var(--grad); color: #fff; }
+  /* Çalıyor kartı: örnekteki gibi mor-mavi geçişli yüzey */
+  #tab-now .now { background: linear-gradient(160deg, rgba(72,92,220,.42), rgba(130,70,220,.30) 55%, rgba(18,20,56,.92)); border-color: transparent; box-shadow: 0 16px 40px rgba(20,10,80,.35); }
+  #tab-now .now::before { opacity: .35; }
+  #tab-now .now::after { background: linear-gradient(170deg, rgba(74,92,220,.50), rgba(126,72,220,.34) 50%, rgba(19,21,58,.90)); }
 </style>
 </head>
 <body>
@@ -1634,7 +1682,7 @@
       '<div class="sr"><div class="l"><b>' + esc(T(anyOn ? 'Uygulanan' : 'EQ kapalı: uygulanmıyor')) + '</b></div><div class="step"><button data-pre="-0.5"' + (eq.preamp_auto !== false ? ' disabled' : '') + '>−</button><span class="v">' +
       (+eq.preamp_db).toFixed(1) + ' dB</span><button data-pre="0.5"' + (eq.preamp_auto !== false ? ' disabled' : '') + '>+</button></div></div>');
     var names = Object.keys(EQ_PRESETS).concat((eq.user_presets || []).map(function (u) { return u.name; }));
-    h += card('Grafik EQ', '<div class="' + (eq.enabled ? '' : 'dim') + '">' + curveSvg(geqDb, '#F2A65A') +
+    h += card('Grafik EQ', '<div class="' + (eq.enabled ? '' : 'dim') + '">' + curveSvg(geqDb, '#8A7BFF') +
       '<div class="chips tight" id="eqPresets" style="padding-bottom:6px">' + names.map(function (n) { return '<button class="chip' + (n === eq.preset ? ' on' : '') + (EQ_PRESETS[n] ? '' : ' no-i18n') + '" data-name="' + esc(n) + '">' + esc(EQ_PRESETS[n] ? T(n) : n) + '</button>'; }).join('') + '</div>' +
       eq.bands.map(function (v, i) { return '<div class="sl" style="padding:3px 0"><span class="k">' + EQ_F[i] + '</span><input type="range" data-geq="' + i + '" min="-12" max="12" step="1" value="' + Math.round(v) + '"><span class="v">' + (v > 0 ? '+' : '') + Math.round(v) + ' dB</span></div>'; }).join('') +
       '</div>', OPENEQ('g') + sw('@eq', 'enabled', eq.enabled, !eq.available), 'eqc');
@@ -1676,7 +1724,7 @@
         A.eq.bands[+el.dataset.geq] = +el.value; A.eq.preset = 'Özel';
         v.textContent = (+el.value > 0 ? '+' : '') + el.value + ' dB';
         audThrottle('eq', { bands: A.eq.bands.slice(), preset: 'Özel' });
-        if (cv) cv.outerHTML = curveSvg(geqDb, '#F2A65A');
+        if (cv) cv.outerHTML = curveSvg(geqDb, '#8A7BFF');
       } else if (el.dataset.peq) {
         var b = A.peq.bands[peqSel], k = el.dataset.peq, f;
         if (k === 'f') { f = 20 * Math.pow(1000, el.value / 1000); b.f = f >= 1000 ? Math.round(f / 10) * 10 : f >= 100 ? Math.round(f) : +f.toFixed(1); v.textContent = fmtF(b.f) + ' Hz'; }
@@ -1724,7 +1772,7 @@
     var r = box.getBoundingClientRect(), W = r.width, Hh = r.height, d = '', o;
     for (o = -0.5; o <= 9.5001; o += 0.1) d += (d ? 'L' : 'M') + ((o + 0.5) / 10 * W).toFixed(1) + ' ' + gxY(geqDb(31.25 * Math.pow(2, Math.min(o, 9.3))), Hh).toFixed(1) + ' ';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '"><line x1="0" x2="' + W + '" y1="' + Hh / 2 + '" y2="' + Hh / 2 + '" stroke="rgba(255,255,255,.14)"/>' +
-      '<path d="' + d + 'L' + W + ' ' + Hh + ' L0 ' + Hh + 'Z" fill="#F2A65A" opacity=".13"/><path d="' + d + '" fill="none" stroke="#F2A65A" stroke-width="2"/></svg>';
+      '<path d="' + d + 'L' + W + ' ' + Hh + ' L0 ' + Hh + 'Z" fill="#8A7BFF" opacity=".13"/><path d="' + d + '" fill="none" stroke="#8A7BFF" stroke-width="2"/></svg>';
   }
   function gxBand(i) {
     var el = $('gxBands').children[i], v = Math.round(SETX.audio.eq.bands[i]), top = (12 - v) / 24 * 100, f = el.querySelector('.gf');
@@ -2101,11 +2149,11 @@
       '<text x="' + (L - 5) + '" y="' + (y(base + d) + 4) + '" font-size="10" fill="#7d7d88" text-anchor="end">' + (d > 0 ? '+' : '') + d + '</text>'; });
     [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']].forEach(function (t) {
       g += '<line x1="' + x(t[0]) + '" x2="' + x(t[0]) + '" y1="' + Tp + '" y2="' + (H - B) + '" stroke="rgba(255,255,255,.06)"/><text x="' + x(t[0]) + '" y="' + (H - 7) + '" font-size="10" fill="#7d7d88" text-anchor="middle">' + t[1] + '</text>'; });
-    g += '<rect x="' + x(r.range_hz[0]) + '" y="' + Tp + '" width="' + (x(r.range_hz[1]) - x(r.range_hz[0])) + '" height="' + (H - Tp - B) + '" fill="rgba(242,166,90,.06)"/>';
+    g += '<rect x="' + x(r.range_hz[0]) + '" y="' + Tp + '" width="' + (x(r.range_hz[1]) - x(r.range_hz[0])) + '" height="' + (H - Tp - B) + '" fill="rgba(124,108,255,.06)"/>';
     return '<svg class="rx-chart" viewBox="0 0 ' + W + ' ' + H + '">' + g +
       '<path d="' + path(r.target) + '" fill="none" stroke="#7d7d88" stroke-width="1.5" stroke-dasharray="5 4"/>' +
       '<path d="' + path(r.measured) + '" fill="none" stroke="#8fd0ff" stroke-width="1.8" opacity=".85"/>' +
-      '<path d="' + path(r.after) + '" fill="none" stroke="#F2A65A" stroke-width="2.4"/></svg>';
+      '<path d="' + path(r.after) + '" fill="none" stroke="#C9A6FF" stroke-width="2.4"/></svg>';
   }
   function rxSeg(kind, cur, opts) {
     return '<div class="chips tight">' + opts.map(function (o) { return '<button class="chip' + (o[0] === cur ? ' on' : '') + '" data-rx' + kind + '="' + o[0] + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div>';
@@ -2141,7 +2189,7 @@
     } else if (RX.res) {
       var r = RX.res;
       h += '<h4>' + esc(T('Sonuç')) + '</h4>' + rxChart(r) +
-        '<div class="rx-legend"><span><i style="background:#8fd0ff"></i>' + esc(T('Ölçülen')) + '</span><span><i style="background:#F2A65A"></i>' + esc(T('Düzeltilmiş (tahmin)')) + '</span><span><i style="background:#7d7d88"></i>' + esc(T('Hedef')) + '</span></div>';
+        '<div class="rx-legend"><span><i style="background:#8fd0ff"></i>' + esc(T('Ölçülen')) + '</span><span><i style="background:#C9A6FF"></i>' + esc(T('Düzeltilmiş (tahmin)')) + '</span><span><i style="background:#7d7d88"></i>' + esc(T('Hedef')) + '</span></div>';
       if (r.clipped) h += '<div class="rx-box warn"><p>' + esc(T('Kayıt tepe yaptı: ses çok yüksekti. Sesi kısıp yeniden ölç.')) + '</p></div>';
       if (r.low_snr) h += '<div class="rx-box warn"><p>' + esc(T('Ortam gürültüsü test sesine yakın: sesi biraz açıp ya da odayı sessizleştirip yeniden ölç.')) + '</p></div>';
       h += '<div class="rx-box"><span class="rx-lab">' + esc(T('Düzeltme aralığı')) + '</span>' + rxSeg('range', r.opts.range, [['bass', 'Yalnız bas'], ['mid', 'Bas + orta'], ['full', 'Tam']]) +
