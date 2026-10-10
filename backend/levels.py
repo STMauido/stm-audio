@@ -26,6 +26,11 @@ FIFOS = {"mpd": DATA / "viz-mpd.fifo", "bt": DATA / "viz-bt.fifo"}
 RATE = 44100
 FPS = 40
 WINDOW = 1024                 # FFT penceresi (~23 ms: kısa pencere = sese daha yakın)
+# Kalın sesler için uzun pencere: 1024'lük FFT'nin kutuları 43 Hz aralıklı, 500 Hz altındaki ~27 bant yalnızca ~11 kutuya
+# düşüyordu — komşu çubuklar aynı kutuyu gösterip hep birlikte oynuyordu. 4096'lık pencerede kutular 10,8 Hz aralıklı.
+WINDOW_LO = 4096              # ~93 ms; LO_SPLIT altındaki bantlar bundan okunur
+LO_SPLIT = 450.0              # Hz
+LO_GAIN_DB = 3.0              # uzun pencere geniş bantlı sesi kutu başına daha düşük gösterir: dengele
 BUF = RATE                    # kanal başına saklanan örnek (1 sn)
 N_BANDS = 64
 WAVE_POINTS = 128             # dalga biçimi noktası (WINDOW'u tam bölmeli)
@@ -63,16 +68,23 @@ class Levels:
         self.fds = {}
         self.active_until = 0.0
         self.window = np.hanning(WINDOW).astype(np.float32)
-        freqs = np.fft.rfftfreq(WINDOW, 1 / RATE)
+        self.window_lo = np.hanning(WINDOW_LO).astype(np.float32)
         edges = np.geomspace(F_LO, F_HI, N_BANDS + 1)
-        self.band_idx = [np.where((freqs >= edges[i]) & (freqs < edges[i + 1]))[0] for i in range(N_BANDS)]
         centres = np.sqrt(edges[:-1] * edges[1:])
         self.tilt = 3.0 * np.log2(centres / 1000.0)
-        # dar bantlarda (düşük frekans) hiç FFT kutusu düşmeyebilir: en yakın kutuyu kullan
-        for i, idx in enumerate(self.band_idx):
-            if not len(idx):
-                centre = (edges[i] + edges[i + 1]) / 2
-                self.band_idx[i] = np.array([int(np.argmin(np.abs(freqs - centre)))])
+        # Her bant: (uzun pencere mi, kutular | None, alt kutu, kesir). Bant en az bir kutu içeriyorsa o kutuların en yükseği;
+        # kutudan dar bantta (en kalın sesler) iki komşu kutu arasında ara değer — böylece komşu çubuklar aynı kutuya
+        # yapışıp birlikte oynamaz, yumuşak bir geçiş gösterir.
+        self.band_map = []
+        for i in range(N_BANDS):
+            lo = centres[i] < LO_SPLIT
+            n = WINDOW_LO if lo else WINDOW
+            freqs = np.fft.rfftfreq(n, 1 / RATE)
+            idx = np.where((freqs >= edges[i]) & (freqs < edges[i + 1]))[0]
+            pos = centres[i] / (RATE / n)
+            k = int(min(len(freqs) - 2, max(1, np.floor(pos))))
+            self.band_map.append((lo, idx if len(idx) else None, k, float(min(1.0, max(0.0, pos - k)))))
+        self.band_gain = np.array([LO_GAIN_DB if m[0] else 0.0 for m in self.band_map])
 
     # ---------------------------------------------------------------- okuma
     def ready(self, kind="bt"):
@@ -154,7 +166,8 @@ class Levels:
         if not src:
             return {"l": DB_FLOOR, "r": DB_FLOOR, "pl": DB_FLOOR, "pr": DB_FLOOR, "bands": [0.0] * N_BANDS,
                 "wave": [0.0] * WAVE_POINTS, "src": None}
-        block = self._latest(src, WINDOW).astype(np.float32) / 32768.0
+        long_block = self._latest(src, WINDOW_LO).astype(np.float32) / 32768.0
+        block = long_block[-WINDOW:]
         vu = block[-RATE // FPS:]                        # son kare süresi (~33 ms)
         rms = np.sqrt(np.mean(vu * vu, axis=0) + 1e-12)
         peak = np.max(np.abs(vu), axis=0) + 1e-12
@@ -162,7 +175,12 @@ class Levels:
         wave = raw[::WINDOW // WAVE_POINTS][:WAVE_POINTS]
         mono = raw * self.window
         mag = np.abs(np.fft.rfft(mono)) / (WINDOW / 4)
-        db = 20 * np.log10(np.array([mag[idx].max() for idx in self.band_idx]) + 1e-9)
+        mag_lo = np.abs(np.fft.rfft(long_block.mean(axis=1) * self.window_lo)) / (WINDOW_LO / 4)
+        vals = np.empty(N_BANDS)
+        for i, (lo, idx, k, frac) in enumerate(self.band_map):
+            m = mag_lo if lo else mag
+            vals[i] = m[idx].max() if idx is not None else m[k] * (1 - frac) + m[k + 1] * frac
+        db = 20 * np.log10(vals + 1e-9) + self.band_gain
         # müzikte kalın sesler baskındır: oktav başına +3 dB eğim (1 kHz'e göre) çubukları dengeler
         bands = np.clip((db + self.tilt + 65) / 55, 0, 1)
         return {
