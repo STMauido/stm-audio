@@ -43,6 +43,8 @@ import lyrics as lyrics_mod
 from storage import Storage, StorageError, browse as browse_dir, search as search_dir
 from disc import DiscManager, set_speed as set_cd_speed
 from dlna import Dlna, make_router as dlna_router
+import https_server
+from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
 from video import VideoLibrary
@@ -62,7 +64,8 @@ async def lifespan(_app):
              asyncio.create_task(storage.run()), asyncio.create_task(levels.run()),
              asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
              asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
-             asyncio.create_task(leds.run()), asyncio.create_task(dlna.run())]
+             asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
+             asyncio.create_task(https_server.run(app))]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -100,6 +103,7 @@ radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
 music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
+room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
 videos = VideoLibrary(radio, storage)
 levels = Levels()
@@ -201,6 +205,47 @@ async def leds_test():
 
 
 # ------------------------------------------------------------------ ayarlar
+# ------------------------------------------------------------------ oda düzeltme (backend/room.py)
+@app.get("/api/room")
+def room_state():
+    return {**room.state(), "result": room.result(), "https_port": https_server.PORT}
+
+
+@app.get("/api/room/noise.wav")
+async def room_noise():
+    return Response(await asyncio.to_thread(room.noise), media_type="audio/wav")
+
+
+class RoomFitBody(BaseModel):
+    range: Optional[str] = None
+    target: Optional[str] = None
+
+
+@app.post("/api/room/{action}")
+async def room_action(action: str, request: Request):
+    try:
+        if action == "play":
+            return await room.play()
+        if action == "stop":
+            return await room.stop()
+        if action == "analyze":
+            q = request.query_params
+            data = await request.body()
+            if not 48000 <= len(data) <= 12 * 1024 * 1024:
+                raise ValueError("Kayıt boyutu geçersiz")
+            return await asyncio.to_thread(room.analyze_bytes, data, int(q.get("rate", 48000)), float(q.get("ambient", 0)))
+        if action == "fit":
+            body = RoomFitBody(**(await request.json()))
+            return await asyncio.to_thread(room.refit, body.range, body.target)
+        if action == "apply":
+            return await room.apply()
+        if action == "undo":
+            return await room.undo()
+    except (ValueError, RuntimeError) as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    raise HTTPException(404, "Bilinmeyen işlem")
+
+
 @app.get("/api/dlna")
 def dlna_state():
     return dlna.snapshot()

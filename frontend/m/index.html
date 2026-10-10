@@ -297,6 +297,46 @@
     section.has-dev > *:not(.dev) { display: none !important; }
     section.has-dev > .dev { display: block; position: fixed; z-index: 3; left: calc(68px + var(--safe-l)); top: 0; right: 0; bottom: 0; background: #000; overflow: hidden; }
   }
+
+  /* ================= oda düzeltme sihirbazı (Ayarlar > Ses > Oda Düzeltme) ================= */
+  .roomx { position: fixed; inset: 0; z-index: 46; background: var(--bg); display: none; flex-direction: column; padding: calc(var(--safe-t) + 8px) 14px calc(var(--safe-b) + 12px); overflow-y: auto; }
+  .roomx.open { display: flex; }
+  .rx-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex: none; }
+  .rx-head h3 { margin: 0; font-size: 19px; flex: 1; }
+  .rx-head button { width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); display: flex; align-items: center; justify-content: center; }
+  .rx-dots { display: flex; align-items: center; gap: 0; margin: 4px auto 12px; flex: none; }
+  .rx-dots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--text-3); box-sizing: border-box; }
+  .rx-dots i.on { background: var(--accent); border-color: var(--accent); }
+  .rx-dots b { width: 34px; height: 2px; background: var(--border); }
+  .rx-dots b.on { background: var(--accent); }
+  .rx-body { width: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .rx-body h4 { margin: 4px 0 0; font-size: 20px; }
+  .rx-body p { margin: 0; color: var(--text-2); line-height: 1.45; }
+  .rx-body ul { margin: 0; padding-left: 20px; color: var(--text-2); line-height: 1.5; }
+  .rx-box { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .rx-box.warn { border-color: rgba(242,166,90,.5); }
+  .rx-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .rx-btns .btn { flex: 1; min-height: 50px; white-space: nowrap; }
+  .rx-db { font: 700 34px ui-monospace, Menlo, monospace; text-align: center; }
+  .rx-db small { font-size: 15px; color: var(--text-3); font-weight: 500; }
+  .rx-meter { position: relative; height: 34px; border-radius: 8px; overflow: hidden; background: repeating-linear-gradient(90deg, #2a2a31 0 5px, transparent 5px 8px); }
+  .rx-meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(90deg, var(--c, #4ECB71) 0 5px, transparent 5px 8px); transition: width .12s linear; }
+  .rx-scale { position: relative; height: 18px; font-size: 11px; color: var(--text-3); }
+  .rx-scale span { position: absolute; transform: translateX(-50%); }
+  .rx-scale u { position: absolute; top: 0; height: 3px; background: var(--good); text-decoration: none; }
+  .rx-hint { text-align: center; font-weight: 600; }
+  .rx-hint.ok { color: var(--good); } .rx-hint.bad { color: var(--accent); }
+  .rx-vol { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .rx-vol button { width: 58px; height: 50px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); font-size: 24px; }
+  .rx-vol b { min-width: 86px; text-align: center; font-size: 17px; }
+  .rx-count { width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--accent); margin: 10px auto 0; display: flex; align-items: center; justify-content: center; font: 700 38px ui-monospace, Menlo, monospace; }
+  .rx-chart { width: 100%; height: auto; display: block; background: #101014; border-radius: 12px; }
+  .rx-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+  .rx-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .rx-bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; font: 13px ui-monospace, Menlo, monospace; }
+  .rx-bands span { background: var(--panel-2); border-radius: 8px; padding: 7px 9px; }
+  .rx-bands span.cut { color: #8fd0ff; } .rx-bands span.boost { color: var(--accent); }
+  .rx-lab { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
   /* ================= geniş ekran: yatay telefon, tablet, bilgisayar — solda menü, içerik çok sütun ================= */
   @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
     :root { --rail: 68px; }
@@ -670,6 +710,11 @@
 </div>
 
 <!-- tam ekran EQ düzenleyici -->
+<div class="roomx" id="roomx">
+  <div class="rx-head"><button id="rxBack" aria-label="Kapat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h3>Oda Düzeltme</h3></div>
+  <div class="rx-dots" id="rxDots"></div>
+  <div class="rx-body" id="rxBody"></div>
+</div>
 <div class="eqx" id="eqx">
   <div class="eqx-head">
     <button class="back" id="eqxBack" aria-label="Geri"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -1605,6 +1650,8 @@
         '<div class="sl" style="padding:3px 0 8px"><span class="k">Q</span><input type="range" data-peq="q" min="0" max="100" step="1" value="' + Math.round(Math.log(b.q / 0.1) / Math.log(200) * 100) + '"><span class="v">' + (+b.q).toFixed(2) + '</span></div>' +
         '</div>', OPENEQ('p') + sw('@peq', 'enabled', pq.enabled), 'eqc');
     }
+    if (pq.available) h += card('Oda Düzeltme', '<div class="sr"><div class="l"><b>' + esc(T('Telefonun mikrofonuyla odayı ölç')) + '</b><small>' +
+      esc(T('Odanın şişirdiği frekansları bulur, parametrik ekolayzırla bastırır')) + '</small></div><button class="btn" data-room="1">' + esc(T('Başlat')) + '</button></div>');
     h += card('DAC', '<div class="sr col"><div class="l"><b>' + esc(T('Filtre')) + '</b></div><div class="chips tight" id="dacFilter">' + (dac.filters || []).map(function (f) {
         return '<button class="chip' + (f.id === dac.filter ? ' on' : '') + '" data-id="' + esc(f.id) + '">' + esc(T(f.name)) + '</button>'; }).join('') + '</div></div>' +
       '<div class="sr col"><div class="l"><b>' + esc(T('Analog Çıkış Kazancı')) + '</b></div><div class="chips tight" id="dacGain">' + [0, -6].map(function (g) { return '<button class="chip no-i18n' + (dac.gain === g ? ' on' : '') + '" data-g="' + g + '">' + g + ' dB</button>'; }).join('') + '</div></div>' +
@@ -1951,6 +1998,184 @@
       apply(b.dataset.lay);
     });
   });
+
+  // ------------------------------------------------------------ oda düzeltme sihirbazı (backend/room.py)
+  // Adımlar: 0 hazırlık (mikrofon izni; https gerekir) · 1 seviye testi · 2 ölçüm · 3 sonuç (uygula / geri al)
+  var RX = { step: 0, st: null, res: null, stream: null, ctx: null, rec: false, chunks: null, level: -100, playing: false, timer: null, msg: '', count: 0, busy: false };
+  var RX_AMB = 2, RX_SETTLE = 1.5, RX_REC = 8;
+  function rxSecure() { return window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia; }
+  function rxOpen() {
+    $('roomx').classList.add('open'); RX.step = 0; RX.msg = ''; rxDraw();
+    api('room').then(function (s) { RX.st = s; if (s.result) RX.res = s.result; rxDraw(); }).catch(fail);
+  }
+  function rxMicStop() {
+    clearInterval(RX.timer); RX.timer = null; RX.rec = false;
+    if (RX.stream) RX.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (RX.ctx) { try { RX.ctx.close(); } catch (e) {} }
+    RX.stream = RX.ctx = null;
+  }
+  function rxNoise(on) {
+    RX.playing = on;
+    return api(on ? 'room/play' : 'room/stop', { body: {} }).catch(function (e) { RX.playing = false; fail(e); });
+  }
+  function rxClose() {
+    rxMicStop();
+    if (RX.playing) rxNoise(false);
+    $('roomx').classList.remove('open');
+    if (curTab === 'settings' && sseg === 'audio') renderAudio();
+  }
+  function rxMic() {
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }).then(function (stream) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      RX.stream = stream; RX.ctx = new AC();
+      var src = RX.ctx.createMediaStreamSource(stream), node = RX.ctx.createScriptProcessor(4096, 1, 1), mute = RX.ctx.createGain();
+      node.onaudioprocess = function (e) {
+        var d = e.inputBuffer.getChannelData(0), sum = 0;
+        for (var i = 0; i < d.length; i++) sum += d[i] * d[i];
+        RX.level = 10 * Math.log10(sum / d.length + 1e-12);
+        if (RX.rec) RX.chunks.push(new Float32Array(d));
+      };
+      mute.gain.value = 0;                           // hoparlörden geri verme, yalnız dinle
+      src.connect(node); node.connect(mute); mute.connect(RX.ctx.destination);
+      return RX.ctx.resume();
+    });
+  }
+  function rxGo(step) {
+    RX.step = step; clearInterval(RX.timer); RX.timer = null; rxDraw();
+    if (step === 1) RX.timer = setInterval(rxMeter, 120);
+    if (step === 2) rxMeasure();
+  }
+  function rxMeter() {
+    var v = RX.level, m = $('rxFill'), d = $('rxDb'), h = $('rxHint');
+    if (!m) return;
+    var pct = Math.max(0, Math.min(100, (v + 80) / 80 * 100)), ok = v >= -40 && v <= -12;
+    m.style.width = pct + '%'; m.style.setProperty('--c', v > -12 ? '#E85D75' : ok ? '#4ECB71' : '#5B9BD9');
+    d.innerHTML = v.toFixed(1) + ' <small>dB</small>';
+    if (!RX.playing) { h.className = 'rx-hint'; h.textContent = T('Test sesini çal ve seviyeye bak'); }
+    else if (ok) { h.className = 'rx-hint ok'; h.textContent = T('Seviye uygun'); }
+    else { h.className = 'rx-hint bad'; h.textContent = T(v < -40 ? 'Ses az: cihazın sesini aç' : 'Ses çok yüksek: cihazın sesini kıs'); }
+  }
+  function rxWait(sec, msg) {
+    return new Promise(function (ok) {
+      RX.msg = msg; RX.count = Math.ceil(sec); rxDraw();
+      var end = Date.now() + sec * 1000, t = setInterval(function () {       // saate göre: arka planda zamanlayıcı yavaşlasa da süre şaşmaz
+        var left = (end - Date.now()) / 1000;
+        var c = Math.max(0, Math.ceil(left));
+        if (c !== RX.count) { RX.count = c; var el = $('rxCount'); if (el) el.textContent = c + 's'; }
+        if (left <= 0 || RX.step !== 2) { clearInterval(t); ok(); }
+      }, 250);
+    });
+  }
+  function rxMeasure() {
+    var run = ++RX.run || (RX.run = 1), alive = function () { return RX.step === 2 && RX.run === run; };
+    var pre = RX.playing ? rxNoise(false).then(function () { return rxWait(1.2, T('Hazırlanıyor…')); }) : Promise.resolve();
+    pre.then(function () { if (!alive()) throw 0; RX.chunks = []; RX.rec = true; return rxWait(RX_AMB, T('Sessiz ol: ortam sesi ölçülüyor')); })
+      .then(function () { if (!alive()) throw 0; RX.ambN = RX.chunks.reduce(function (n, c) { return n + c.length; }, 0); return rxNoise(true); })
+      .then(function () { if (!alive()) throw 0; return rxWait(RX_SETTLE + RX_REC, T('Ölçülüyor: telefonu oynatma')); })
+      .then(function () {
+        RX.rec = false;
+        var rate = RX.ctx.sampleRate, skip = Math.round(RX_SETTLE * rate), amb = RX.ambN;
+        var total = RX.chunks.reduce(function (n, c) { return n + c.length; }, 0);
+        var all = new Float32Array(total), o = 0;
+        RX.chunks.forEach(function (c) { all.set(c, o); o += c.length; });
+        RX.chunks = null;
+        // ortam kaydı + (gürültünün ilk saniyeleri atılmış) ölçüm kaydı
+        var out = new Float32Array(amb + Math.max(0, total - amb - skip));
+        out.set(all.subarray(0, amb), 0); out.set(all.subarray(amb + skip), amb);
+        rxNoise(false);
+        if (!alive()) throw 0;
+        RX.msg = T('Hesaplanıyor…'); RX.count = 0; rxDraw();
+        return api('room/analyze?rate=' + rate + '&ambient=' + (amb / rate).toFixed(3), { raw: out.buffer });
+      })
+      .then(function (res) { RX.res = res; rxGo(3); })
+      .catch(function (e) { RX.rec = false; if (RX.playing) rxNoise(false); if (e) { fail(e); rxGo(1); } });
+  }
+  function rxChart(r) {
+    var W = 600, H = 230, L = 34, R = 8, Tp = 8, B = 22, lo = Math.log(20), hi = Math.log(20000);
+    var base = r.target.reduce(function (a, b) { return a + b; }, 0) / r.target.length, span = 18;
+    function x(f) { return L + (Math.log(f) - lo) / (hi - lo) * (W - L - R); }
+    function y(d) { return Tp + (span - (d - base)) / (2 * span) * (H - Tp - B); }
+    function path(arr) { return arr.map(function (v, i) { return (i ? 'L' : 'M') + x(r.freqs[i]).toFixed(1) + ' ' + Math.max(Tp, Math.min(H - B, y(v))).toFixed(1); }).join(''); }
+    var g = '';
+    [-12, -6, 0, 6, 12].forEach(function (d) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(base + d) + '" y2="' + y(base + d) + '" stroke="rgba(255,255,255,' + (d ? '.07' : '.18') + ')"/>' +
+      '<text x="' + (L - 5) + '" y="' + (y(base + d) + 4) + '" font-size="10" fill="#7d7d88" text-anchor="end">' + (d > 0 ? '+' : '') + d + '</text>'; });
+    [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']].forEach(function (t) {
+      g += '<line x1="' + x(t[0]) + '" x2="' + x(t[0]) + '" y1="' + Tp + '" y2="' + (H - B) + '" stroke="rgba(255,255,255,.06)"/><text x="' + x(t[0]) + '" y="' + (H - 7) + '" font-size="10" fill="#7d7d88" text-anchor="middle">' + t[1] + '</text>'; });
+    g += '<rect x="' + x(r.range_hz[0]) + '" y="' + Tp + '" width="' + (x(r.range_hz[1]) - x(r.range_hz[0])) + '" height="' + (H - Tp - B) + '" fill="rgba(242,166,90,.06)"/>';
+    return '<svg class="rx-chart" viewBox="0 0 ' + W + ' ' + H + '">' + g +
+      '<path d="' + path(r.target) + '" fill="none" stroke="#7d7d88" stroke-width="1.5" stroke-dasharray="5 4"/>' +
+      '<path d="' + path(r.measured) + '" fill="none" stroke="#8fd0ff" stroke-width="1.8" opacity=".85"/>' +
+      '<path d="' + path(r.after) + '" fill="none" stroke="#F2A65A" stroke-width="2.4"/></svg>';
+  }
+  function rxSeg(kind, cur, opts) {
+    return '<div class="chips tight">' + opts.map(function (o) { return '<button class="chip' + (o[0] === cur ? ' on' : '') + '" data-rx' + kind + '="' + o[0] + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div>';
+  }
+  function rxDraw() {
+    if (!$('roomx').classList.contains('open')) return;
+    var n = RX.step, h = '', st = RX.st || {};
+    $('rxDots').innerHTML = [0, 1, 2, 3].map(function (i) { return (i ? '<b class="' + (i <= n ? 'on' : '') + '"></b>' : '') + '<i class="' + (i <= n ? 'on' : '') + '"></i>'; }).join('');
+    if (n === 0) {
+      h += '<h4>' + esc(T('Odanı ölç, sesi düzelt')) + '</h4><p>' + esc(T('Cihaz bir test sesi çalar, telefon dinleme noktasından dinler; odanın şişirdiği frekanslar parametrik ekolayzırla bastırılır.')) + '</p>';
+      h += '<div class="rx-box"><ul><li>' + esc(T('Telefonu genelde oturduğun yerde, kulak hizasında tut; mikrofonu hoparlörlere dönük olsun.')) + '</li><li>' +
+        esc(T('Oda sessiz olsun; ölçüm yaklaşık 15 saniye sürer.')) + '</li><li>' + esc(T('Çalan müzik durur, ekolayzırlar ölçüm boyunca kapatılır.')) + '</li><li>' +
+        esc(T('Telefon mikrofonu ölçüm mikrofonu değildir: sonuç kabaca doğrudur, en çok bas tepelerinde işe yarar.')) + '</li></ul></div>';
+      if (st.available === false) h += '<div class="rx-box warn"><p>' + esc(T('Parametrik ekolayzır bu cihazda kurulu değil; düzeltme uygulanamaz.')) + '</p></div>';
+      else if (!rxSecure()) {
+        var url = 'https://' + location.hostname + ':' + (st.https_port || 8443) + '/m/?room=1';
+        h += '<div class="rx-box warn"><p><b>' + esc(T('Mikrofon için güvenli bağlantı gerekli')) + '</b></p><p>' +
+          esc(T('Tarayıcı mikrofona yalnızca https adresinde izin verir. Aşağıdaki düğme aynı sayfayı güvenli adresten açar. Sertifikayı cihaz kendi ürettiği için tarayıcı bir kez "güvenli değil" uyarısı gösterir: "Gelişmiş" › "yine de devam et" de.')) +
+          '</p><div class="rx-btns"><a class="btn primary" href="' + esc(url) + '">' + esc(T('Güvenli adresten aç')) + '</a></div></div>';
+      } else h += '<div class="rx-btns"><button class="btn primary" id="rxStart">' + esc(T('Mikrofona izin ver ve başla')) + '</button></div>';
+      if (st.applied) h += '<div class="rx-box"><p><b>' + esc(T('Oda düzeltme şu an uygulanmış')) + '</b></p><p>' + esc(T('{n} süzgeç parametrik ekolayzırda. Geri alınca önceki parametrik ayarın döner.', { n: (st.applied_bands || []).length })) +
+        '</p><div class="rx-btns"><button class="btn" id="rxUndo">' + esc(T('Düzeltmeyi geri al')) + '</button></div></div>';
+    } else if (n === 1) {
+      h += '<h4>' + esc(T('Ses seviyesi')) + '</h4><p>' + esc(T('Test sesini çal; seviye yeşil aralığa (−40 ile −12 dB) gelene kadar cihazın sesini ayarla. Normal dinleme sesin yeterlidir.')) + '</p>';
+      h += '<div class="rx-box"><div class="rx-db" id="rxDb">— <small>dB</small></div><div class="rx-meter"><i id="rxFill"></i></div>' +
+        '<div class="rx-scale"><span style="left:0;transform:none">−80</span><u style="left:50%;width:35%"></u><span style="left:50%">−40</span><span style="left:85%">−12</span><span style="right:0;left:auto;transform:none">0</span></div>' +
+        '<div class="rx-hint" id="rxHint"></div>' +
+        '<div class="rx-vol"><button data-rxvol="-2">−</button><b id="rxVol">' + esc(T('Ses {n}', { n: S.vol.volume == null ? '—' : S.vol.volume })) + '</b><button data-rxvol="2">+</button></div></div>';
+      h += '<div class="rx-btns"><button class="btn" id="rxPlay">' + esc(T(RX.playing ? 'Test sesini durdur' : 'Test sesini çal')) + '</button><button class="btn primary" id="rxNext">' + esc(T('Ölçümü başlat')) + '</button></div>';
+    } else if (n === 2) {
+      h += '<h4>' + esc(T('Ölçüm')) + '</h4><div class="rx-count" id="rxCount">' + (RX.count ? RX.count + 's' : '…') + '</div><p class="rx-hint">' + esc(RX.msg) + '</p>' +
+        '<div class="rx-btns"><button class="btn" id="rxCancel">' + esc(T('Ölçümü durdur')) + '</button></div>';
+    } else if (RX.res) {
+      var r = RX.res;
+      h += '<h4>' + esc(T('Sonuç')) + '</h4>' + rxChart(r) +
+        '<div class="rx-legend"><span><i style="background:#8fd0ff"></i>' + esc(T('Ölçülen')) + '</span><span><i style="background:#F2A65A"></i>' + esc(T('Düzeltilmiş (tahmin)')) + '</span><span><i style="background:#7d7d88"></i>' + esc(T('Hedef')) + '</span></div>';
+      if (r.clipped) h += '<div class="rx-box warn"><p>' + esc(T('Kayıt tepe yaptı: ses çok yüksekti. Sesi kısıp yeniden ölç.')) + '</p></div>';
+      if (r.low_snr) h += '<div class="rx-box warn"><p>' + esc(T('Ortam gürültüsü test sesine yakın: sesi biraz açıp ya da odayı sessizleştirip yeniden ölç.')) + '</p></div>';
+      h += '<div class="rx-box"><span class="rx-lab">' + esc(T('Düzeltme aralığı')) + '</span>' + rxSeg('range', r.opts.range, [['bass', 'Yalnız bas'], ['mid', 'Bas + orta'], ['full', 'Tam']]) +
+        '<span class="rx-lab">' + esc(T('Hedef')) + '</span>' + rxSeg('target', r.opts.target, [['flat', 'Düz'], ['warm', 'Sıcak (bas +)']]) +
+        '<p>' + esc(T('Hedeften sapma: {a} dB → {b} dB', { a: r.dev_before.toFixed(1), b: r.dev_after.toFixed(1) })) + '</p></div>';
+      h += '<div class="rx-box"><span class="rx-lab">' + esc(T('Süzgeçler ({n})', { n: r.bands.length })) + '</span>' + (r.bands.length ? '<div class="rx-bands">' + r.bands.map(function (b) {
+        return '<span class="' + (b.gain < 0 ? 'cut' : 'boost') + '">' + (b.f >= 1000 ? (b.f / 1000).toFixed(2) + ' kHz' : Math.round(b.f) + ' Hz') + ' · ' + (b.gain > 0 ? '+' : '') + b.gain.toFixed(2) + ' dB · Q' + b.q.toFixed(1) + '</span>'; }).join('') + '</div>'
+        : '<p>' + esc(T('Bu aralıkta düzeltilecek belirgin bir sapma yok.')) + '</p>') + '</div>';
+      h += '<div class="rx-btns"><button class="btn" id="rxAgain">' + esc(T('Yeniden ölç')) + '</button><button class="btn primary" id="rxApply"' + (r.bands.length ? '' : ' disabled') + '>' + esc(T('Uygula')) + '</button></div>';
+      h += '<p>' + esc(T('Uygulayınca süzgeçler parametrik ekolayzıra yazılır; şimdiki parametrik ayarın saklanır ve "Düzeltmeyi geri al" ile döner. Grafik ekolayzırına dokunulmaz.')) + '</p>';
+    }
+    $('rxBody').innerHTML = h;
+    if (n === 1) rxMeter();
+  }
+  $('rxBack').addEventListener('click', rxClose);
+  $('roomx').addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    if (t.id === 'rxStart') { t.disabled = true; rxMic().then(function () { rxGo(1); }).catch(function (err) { t.disabled = false; toast(T('Mikrofon açılamadı: {e}', { e: err && err.name === 'NotAllowedError' ? T('izin verilmedi') : (err && err.message) || '?' }), true); }); }
+    else if (t.id === 'rxPlay') { rxNoise(!RX.playing).then(rxDraw); rxDraw(); }
+    else if (t.id === 'rxNext') rxGo(2);
+    else if (t.id === 'rxCancel') { rxNoise(false); rxGo(1); }
+    else if (t.id === 'rxAgain') { if (RX.ctx) rxGo(1); else { RX.step = 0; rxDraw(); } }
+    else if (t.id === 'rxApply') { t.disabled = true; api('room/apply', { body: {} }).then(function (s) { RX.st = Object.assign(RX.st || {}, s); toast(T('Oda düzeltme uygulandı')); rxMicStop(); RX.step = 0; rxDraw(); }).catch(function (e2) { t.disabled = false; fail(e2); }); }
+    else if (t.id === 'rxUndo') { t.disabled = true; api('room/undo', { body: {} }).then(function (s) { RX.st = Object.assign(RX.st || {}, s); toast(T('Düzeltme geri alındı')); rxDraw(); }).catch(function (e3) { t.disabled = false; fail(e3); }); }
+    else if (t.dataset.rxvol) {
+      var v = Math.max(0, Math.min(100, (S.vol.volume || 0) + (+t.dataset.rxvol)));
+      S.vol.volume = v; $('rxVol').textContent = T('Ses {n}', { n: v });
+      api('volume', { body: { volume: v, source: 'mobile' } }).catch(fail);
+    } else if (t.dataset.rxrange || t.dataset.rxtarget) {
+      api('room/fit', { body: { range: t.dataset.rxrange || null, target: t.dataset.rxtarget || null } }).then(function (res) { RX.res = res; rxDraw(); }).catch(fail);
+    }
+  });
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-room]')) rxOpen(); });
+  if (/[?&]room=1\b/.test(location.search)) setTimeout(function () { if ($('pairView').classList.contains('hidden')) { showTab('settings'); rxOpen(); } }, 900);
 
   // ------------------------------------------------------------ sekmeler
   var curTab = 'now';
