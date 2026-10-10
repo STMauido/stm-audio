@@ -40,7 +40,7 @@
     if (cfg.ice_sens != null) { $('iceSensRange').value = cfg.ice_sens; $('iceSensVal').textContent = (+cfg.ice_sens).toFixed(1); }
     $('iceAutoSwitch').checked = !!cfg.ice_auto;
     fireCard.style.display = cfg.mode === 'fire' ? '' : 'none';
-    $('noneCard').style.display = cfg.mode === 'bar' || cfg.mode === 'fire' || isIce ? 'none' : '';
+    $('noneCard').style.display = cfg.mode === 'bar' || cfg.mode === 'fire' || isIce ? 'none' : '';      // Yeşil Damla / Mavi Neon'un ayarı yok
     [['fire_sens', 'fireSens'], ['fire_speed', 'fireSpeed'], ['fire_height', 'fireHeight']].forEach(([k, id]) => {
       if (cfg[k] != null) { $(id + 'Range').value = cfg[k]; $(id + 'Val').textContent = (+cfg[k]).toFixed(k === 'fire_height' ? 2 : 1); }
     });

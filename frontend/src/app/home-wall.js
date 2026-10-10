@@ -21,8 +21,8 @@
   css.textContent =
     '#homeWall { position: absolute; inset: 0; z-index: 0; overflow: hidden; }' +
     // resim katmanı: bulanıkken kenarlar saydamlaşmasın diye ekrandan biraz taşar; yeni resim eskisinin üstünde belirerek gelir
-    '#homeWall > div { position: absolute; inset: -32px; background: #0b0b0d center / cover no-repeat; opacity: 0; transition: opacity .9s ease; }' +
-    '#homeWall > div.on { opacity: 1; }' +
+    '#homeWall > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease; }' +
+    '#homeWall > canvas.on { opacity: 1; }' +
     '#view-home .screen.has-wall .bg-ambient { display: none; }' +
     // resmin üstünde yazılar okunaklı kalsın: üstte ve altta koyu, ortada açık perde
     '#view-home .screen.has-wall .bg-scrim { background: linear-gradient(180deg, rgba(8,9,12,.62) 0%, rgba(8,9,12,.22) 26%, rgba(8,9,12,.22) 72%, rgba(8,9,12,.55) 100%); }' +
@@ -69,9 +69,10 @@
     var img = new Image();
     img.onload = function () {
       if (shown !== it.id) return;
-      var layer = document.createElement('div'), old = Array.prototype.slice.call(holder.children);
-      layer.style.backgroundImage = "url('" + it.url + "')";
-      layer.style.filter = blurCss();
+      var layer = document.createElement('canvas'), old = Array.prototype.slice.call(holder.children);
+      layer.width = 1280; layer.height = 720;
+      layer.__img = img;
+      paint(layer);
       holder.appendChild(layer);
       screen.classList.add('has-wall');
       requestAnimationFrame(function () { requestAnimationFrame(function () { layer.classList.add('on'); }); });
@@ -79,7 +80,16 @@
     };
     img.src = it.url;
   }
-  function blurCss() { var b = +cfg.wall_blur || 0; return b ? 'blur(' + b + 'px)' : 'none'; }
+  // Bulanıklık resme bir kez işlenir (tuvale çizilir). CSS filter ile bırakılınca tarayıcı tam ekran bulanıklığı üstünde bir şey
+  // her kıpırdadığında (kart kaydırma, spektrum) yeniden hesaplıyor, ana sayfada kare hızı düşüyordu.
+  function paint(cv) {
+    var img = cv.__img, g = cv.getContext('2d'), b = +cfg.wall_blur || 0, W = cv.width, H = cv.height, m = b * 3;
+    var k = Math.max((W + 2 * m) / img.naturalWidth, (H + 2 * m) / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    g.filter = b ? 'blur(' + b + 'px)' : 'none';
+    g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, W, H);
+    g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);          // kenarlar saydamlaşmasın diye resim tuvalden biraz taşar
+    g.filter = 'none';
+  }
   function next() {
     if (!items.length) return;
     var i = items.indexOf(byId(shown)), n;
@@ -91,7 +101,7 @@
   function applyCfg(v) {
     var prev = cfg;
     cfg = { wallpaper: v.wallpaper || '', wall_mode: v.wall_mode || 'fixed', wall_interval_s: +v.wall_interval_s || 300, wall_blur: +v.wall_blur || 0 };
-    Array.prototype.forEach.call(holder.children, function (c) { c.style.filter = blurCss(); });
+    Array.prototype.forEach.call(holder.children, function (c) { if (c.__img) paint(c); });
     // sabit modda ya da seçim değiştiyse ayardaki resmi göster; otomatik modda ekrandaki resim kalır
     if (!auto() || cfg.wallpaper !== prev.wallpaper || shown === null) show(cfg.wallpaper || (auto() ? items[0].id : ''));
     if (pick.classList.contains('open')) draw();

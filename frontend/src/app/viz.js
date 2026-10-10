@@ -14,6 +14,7 @@
   var ORDER = ['amp-gold', 'amp-black-white', 'amp-black-blue', 'amp-emerald', 'amp-orange', 'amp-crystal',
     'gold', 'black', 'blue', 'dash', 'emerald', 'gas', 'orange', 'red', 'tube', 'vertical-linear', 'white-red-needle', 'bar',
     'fire',                                       // Alev (app/fire-viz.js, WebGL)
+    'neon-green', 'neon-blue',                    // Yeşil Damla, Mavi Neon (app/bar-viz.js, Canvas 2D)
     // Buz Kristali (app/ice-viz.js): canvas görselleştirici, 8 mod
     'ice-kristal', 'ice-duman', 'ice-halka', 'ice-sarkit', 'ice-tunel', 'ice-yildirim', 'ice-aurora', 'ice-kure'];
   var MODE_NAMES = { bar: 'Çubuk', black: 'Siyah', blue: 'Mavi', dash: 'Kesikli', emerald: 'Zümrüt', gas: 'Gaz', gold: 'Altın',
@@ -24,11 +25,14 @@
     yildirim: 'Yıldırım', aurora: 'Aurora', kure: 'Küre' };
   Object.keys(ICE_NAMES).forEach(function (k) { MODE_NAMES['ice-' + k] = 'Buz · ' + ICE_NAMES[k]; });
   MODE_NAMES.fire = 'Alev';
+  MODE_NAMES['neon-green'] = 'Yeşil Damla';
+  MODE_NAMES['neon-blue'] = 'Mavi Neon';
 
   var cfg = { enabled: true, mode: 'gold', when: 'idle', delay_s: 30, bars: 48, segments: 22, fall_speed: 4, side_meters: true,
     ice_palette: 'ice', ice_sens: 1.2, ice_auto: false, fire_sens: 1.2, fire_speed: 1, fire_height: 1, fire_sparks: true };
   var ice = null;              // IceViz (Buz Kristali modları)
   var fire = null;             // FireViz (Alev)
+  var barv = null;             // BarViz (Yeşil Damla / Mavi Neon)
   var meters = null;           // meters.json
   var open = false;
   var engine = null;           // SpectrumEngine (Çubuk modu)
@@ -42,6 +46,7 @@
   // ---------------------------------------------------------------- katman
   var style = document.createElement('style');
   style.textContent =
+    'html.viz-on .view { visibility: hidden; }' +
     '#viz-overlay { position: absolute; inset: 0; z-index: 900; background: #000; opacity: 0; pointer-events: none;' +
     '  transition: opacity .35s ease; overflow: hidden; touch-action: none; }' +
     '#viz-overlay.open { opacity: 1; pointer-events: auto; }' +
@@ -129,12 +134,14 @@
     if (engine) { engine.destroy(); engine = null; }
     if (ice) { ice.destroy(); ice = null; }
     if (fire) { fire.destroy(); fire = null; }
+    if (barv) { barv.destroy(); barv = null; }
     stage.innerHTML = '';
     needles = []; linear = []; info = null;
     overlay.classList.remove('amp');
     if (mode === 'bar') return buildSpectrum();
     if (String(mode).indexOf('ice-') === 0) return buildIce(mode.slice(4));
     if (mode === 'fire') return buildFire();
+    if (mode === 'neon-green' || mode === 'neon-blue') return buildBarViz(mode === 'neon-blue' ? 'blue' : 'green');
     var def = meters && meters[MODE_MAP[mode] || mode];
     if (!def) return buildSpectrum();
     // amfi (1280x720 "genişletilmiş") temaları: ölçek yok, ibre / çubuk konumu göstergenin köşesine göre
@@ -290,6 +297,14 @@
       probe.src = url;
     }
   }
+  function buildBarViz(kind) {
+    var wrap = document.createElement('div');
+    wrap.className = 'vz-ice';                    // aynı tam ekran kutu
+    wrap.style.background = '#000';
+    stage.appendChild(wrap);
+    if (!window.BarViz) return;
+    try { barv = BarViz.create(wrap, kind); } catch (e) { barv = null; }
+  }
   function buildFire() {
     var wrap = document.createElement('div');
     wrap.className = 'vz-ice';                    // aynı tam ekran kutu
@@ -362,6 +377,7 @@
     levels = s;
     if (ice && open) ice.feed(s);
     if (fire && open) fire.feed(s);
+    if (barv && open) barv.feed(s);
     if (engine && open) {
       engine.feedBars(s.bands || []);
       engine.feedStereo(Math.max(0, (s.pl + 60) / 60), Math.max(0, (s.pr + 60) / 60));
@@ -400,6 +416,10 @@
       build(cfg.mode);
       titleEl.textContent = nowPlaying() || '';
       overlay.classList.add('open');
+      // Spektrum açılınca (geçiş bittikten sonra) alttaki sayfayı çizdirme: kat kat sayfa (bulanık arka plan, kartlar) her karede
+      // yeniden birleştirilip spektrumun kare hızını düşürüyordu (ana sayfanın üstünde 60 yerine ~35 kare/sn).
+      clearTimeout(overlay.__hideT);
+      overlay.__hideT = setTimeout(function () { if (open) document.documentElement.classList.add('viz-on'); }, 600);
       if (window.OSK) window.OSK.close();
       ping(); keepTimer = setInterval(ping, 3000);
       if (!raf) raf = requestAnimationFrame(frame);
@@ -410,6 +430,8 @@
     if (!open) return;
     open = false;
     closePicker();
+    clearTimeout(overlay.__hideT);
+    document.documentElement.classList.remove('viz-on');
     overlay.classList.remove('open');
     clearInterval(keepTimer);
     fetch('/api/viz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"on":false}' }).catch(function () {});
@@ -419,6 +441,7 @@
       if (engine) { engine.destroy(); engine = null; }
       if (ice) { ice.destroy(); ice = null; }
       if (fire) { fire.destroy(); fire = null; }
+      if (barv) { barv.destroy(); barv = null; }
       stage.innerHTML = '';
     }, 400);
     idleSince = Date.now();
