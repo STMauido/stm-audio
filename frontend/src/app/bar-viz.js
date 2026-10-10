@@ -1,8 +1,9 @@
 /* Çubuk spektrumları (kaynak: ~/reference/green-spectrum.html, blue-spectrum.html): Canvas 2D.
-   Spektrum göstergesinin "neon-green" (Yeşil Damla: sıvı damlalı çubuklar + parçacık bulutu) ve "neon-blue"
-   (Mavi Neon: neon çubuklar + yıldızlı gökyüzü + kayan ızgara) temaları (app/viz.js).
+   Spektrum göstergesinin "neon-green" (Yeşil Damla: sıvı damlalı çubuklar + parçacık bulutu), "neon-blue"
+   (Mavi Neon: neon çubuklar + yıldızlı gökyüzü + kayan ızgara) ve "dolphin" (Yunus: su altı, ince camsı çubuklar +
+   aralarından sıçrayan yunuslar; kaynak: dolphin-spectrum.html) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
-   BarViz.create(kutu, 'green' | 'blue', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
+   BarViz.create(kutu, 'green' | 'blue' | 'dolphin', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
   const RENDER = { scale: 1 };              // çizim çözünürlüğü çarpanı (create() ayarlar)
   const VIZ = {
@@ -25,6 +26,23 @@
     gridSpeed: 0.35,
     reflection: 0.28,
     stars: 160,
+    },
+    dolphin: {
+    bars: 128,
+    barWidth: 0.62,        // çubuk genişliği (aralığın oranı)
+    attack: 0.55, decay: 0.12,
+    peakHold: 16, peakFall: 0.005,
+    barAlpha: 0.85,        // çubuk opaklığı — düşürürsen arkadaki yunuslar daha çok görünür
+    glow: 8,               // 0 = parlama kapalı (en hızlı)
+    dolphinAlpha: 0.45,    // yunusların görünürlüğü ("hafif" görünüm)
+    dolphinGlow: 0,        // yunus parlaması (gölge bulanıklığı) Pi'de pahalı: kapalı, ince kenar çizgisi yeterli
+    maxDolphins: 2,
+    spawnMin: 4, spawnMax: 9,   // sn — yunuslar arası süre
+    kickThreshold: 0.05,   // bu kadar sert bas vuruşunda erken sıçrar
+    swimChance: 0.3,       // sıçramak yerine çubukların arkasında yüzme olasılığı
+    rays: 6,               // ışık huzmesi sayısı
+    plankton: 90,
+    bubbleRate: 0.06, maxBubbles: 120,
     },
   };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -386,15 +404,268 @@ class NeonGridSpectrum {
   }
 }
 
+class DolphinSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    this.o = { ...VIZ.dolphin, ...opts }; this.n = this.o.bars;
+    this.sm = new Smoother(this.n, this.o.attack, this.o.decay);
+    this.v = new Float32Array(this.n);
+    this.peak = new Float32Array(this.n); this.hold = new Float32Array(this.n);
+    this.t = 0; this.bass = 0; this.prevBass = 0;
+    this.dolphins = []; this.drops = []; this.bubbles = []; this.plankton = [];
+    this.nextSpawn = 1.5; this.sinceSpawn = 0;
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height;
+    this.S = H / 300;
+    this.x0 = W * 0.02; this.x1 = W * 0.98;
+    this.base = H * 0.97; this.topY = H * 0.14;
+    this.slot = (this.x1 - this.x0) / this.n; this.bw = Math.max(1, this.slot * this.o.barWidth);
+    const g = this.g;
+    this.barGrad = g.createLinearGradient(0, this.topY, 0, this.base);
+    this.barGrad.addColorStop(0, 'rgba(200,250,255,.95)');
+    this.barGrad.addColorStop(0.25, 'rgba(70,215,240,.9)');
+    this.barGrad.addColorStop(0.7, 'rgba(14,120,170,.8)');
+    this.barGrad.addColorStop(1, 'rgba(4,50,85,.75)');
+    this.bg = g.createLinearGradient(0, 0, 0, H);
+    this.bg.addColorStop(0, '#05304d'); this.bg.addColorStop(0.45, '#031c33'); this.bg.addColorStop(1, '#010812');
+    this.plankton = Array.from({ length: this.o.plankton }, () => ({
+      x: Math.random() * W, y: Math.random() * H, r: (0.4 + Math.random() * 1.2) * this.S,
+      vx: (Math.random() - 0.5) * 0.15, vy: (Math.random() - 0.5) * 0.08, ph: Math.random() * 6.28,
+    }));
+    this.dolphins.length = 0; this.drops.length = 0; this.bubbles.length = 0;
+  }
+  surfaceY(x) {
+    const i = Math.max(0, Math.min(this.n - 1, ((x - this.x0) / this.slot) | 0));
+    return this.base - this.v[i] * (this.base - this.topY);
+  }
+
+  /* ---------- yunus üretimi ---------- */
+  spawn(kind) {
+    const W = this.W, H = this.H, o = this.o, dir = Math.random() < 0.5 ? 1 : -1;
+    if (kind === 'leap') {
+      const span = W * (0.22 + Math.random() * 0.22);
+      const x0 = dir > 0 ? W * 0.05 + Math.random() * (W * 0.9 - span) : W * 0.95 - Math.random() * (W * 0.9 - span);
+      this.dolphins.push({
+        kind, dir, x0, span, s: 0, dur: 2.2 + Math.random() * 1.2,
+        yS: H * 1.05, yA: H * (0.05 + Math.random() * 0.2),
+        L: H * (0.32 + Math.random() * 0.12), a: o.dolphinAlpha, tail: Math.random() * 6, out: false,
+      });
+    } else {
+      const L = H * (0.18 + Math.random() * 0.1);
+      this.dolphins.push({
+        kind, dir, s: 0, dur: 9 + Math.random() * 5, L,
+        yB: H * (0.72 + Math.random() * 0.14), amp: H * (0.02 + Math.random() * 0.03),
+        a: o.dolphinAlpha * 0.6, tail: Math.random() * 6,
+      });
+    }
+    this.sinceSpawn = 0;
+    this.nextSpawn = o.spawnMin + Math.random() * (o.spawnMax - o.spawnMin);
+  }
+  // s (0..1) için konum + yön
+  pose(d) {
+    if (d.kind === 'leap') {
+      const s = d.s;
+      const x = d.x0 + d.dir * d.span * s;
+      const y = d.yS + (d.yA - d.yS) * 4 * s * (1 - s);
+      const ang = Math.atan2((d.yA - d.yS) * 4 * (1 - 2 * s), d.dir * d.span);
+      return { x, y, ang };
+    }
+    const W = this.W, s = d.s, ph = s * Math.PI * 4;
+    const sx = d.dir > 0 ? -d.L : W + d.L, ex = d.dir > 0 ? W + d.L : -d.L;
+    const x = sx + (ex - sx) * s, y = d.yB + Math.sin(ph) * d.amp;
+    const ang = Math.atan2(Math.cos(ph) * d.amp * Math.PI * 4, ex - sx);
+    return { x, y, ang };
+  }
+  splash(x, y, power) {
+    const S = this.S, cnt = 10 + (power * 14 | 0);
+    for (let i = 0; i < cnt && this.drops.length < 300; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+      const sp = (1.5 + Math.random() * 3.5) * S * (0.6 + power);
+      this.drops.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.6, max: 1.2, r: (0.6 + Math.random() * 1.4) * S });
+    }
+  }
+
+  update(bands, dt) {
+    const o = this.o, n = this.n, k = dt * 60, S = this.S, W = this.W, H = this.H;
+    const v = this.v = this.sm.step(resample(bands, n), dt);
+    for (let i = 0; i < n; i++) {
+      if (v[i] >= this.peak[i]) { this.peak[i] = v[i]; this.hold[i] = o.peakHold; }
+      else if (this.hold[i] > 0) this.hold[i] -= k;
+      else this.peak[i] = Math.max(v[i], this.peak[i] - o.peakFall * k);
+    }
+    this.t += dt;
+    this.prevBass = this.bass;
+    let b = 0; for (let i = 0; i < 6; i++) b += v[i]; b /= 6;
+    this.bass += (b - this.bass) * Math.min(1, dt * 12);
+
+    // yunus zamanlaması: süre dolunca ya da sert bas vuruşunda
+    this.sinceSpawn += dt;
+    const kick = this.bass - this.prevBass > o.kickThreshold * dt * 60 && this.sinceSpawn > o.spawnMin * 0.6;
+    if (this.dolphins.length < o.maxDolphins && (this.sinceSpawn > this.nextSpawn || kick))
+      this.spawn(Math.random() < o.swimChance ? 'swim' : 'leap');
+
+    for (let i = this.dolphins.length - 1; i >= 0; i--) {
+      const d = this.dolphins[i];
+      d.s += dt / d.dur; d.tail += dt * (d.kind === 'leap' ? 9 : 6);
+      if (d.s >= 1) { this.dolphins.splice(i, 1); continue; }
+      if (d.kind === 'leap') {
+        const p = this.pose(d);
+        const nx = p.x + Math.cos(p.ang) * d.L * 0.5, ny = p.y + Math.sin(p.ang) * d.L * 0.5;
+        const above = ny < this.surfaceY(nx);
+        if (above !== d.out) { d.out = above; this.splash(nx, this.surfaceY(nx), above ? 1 : 0.7); }
+      }
+    }
+    // damlalar
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const p = this.drops[i];
+      p.vy += 0.12 * S * k; p.x += p.vx * k; p.y += p.vy * k; p.life -= dt;
+      if (p.life <= 0 || p.y > H) { this.drops[i] = this.drops[this.drops.length - 1]; this.drops.pop(); }
+    }
+    // kabarcıklar: yüksek çubuklardan
+    for (let i = 0; i < n; i += 3) {
+      if (Math.random() < v[i] * v[i] * o.bubbleRate * k && this.bubbles.length < o.maxBubbles) {
+        const x = this.x0 + (i + 0.5) * this.slot, y = this.base - v[i] * (this.base - this.topY);
+        this.bubbles.push({ x, y, r: (0.8 + Math.random() * 1.8) * S, vy: -(0.4 + Math.random() * 0.8) * S, ph: Math.random() * 6.28, life: 2 + Math.random() * 2 });
+      }
+    }
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const p = this.bubbles[i];
+      p.ph += dt * 4; p.x += Math.sin(p.ph) * 0.3 * S * k; p.y += p.vy * k; p.life -= dt;
+      if (p.life <= 0 || p.y < -5) { this.bubbles[i] = this.bubbles[this.bubbles.length - 1]; this.bubbles.pop(); }
+    }
+    for (const p of this.plankton) {
+      p.x += p.vx * S * k; p.y += p.vy * S * k; p.ph += dt;
+      if (p.x < 0) p.x += W; if (p.x > W) p.x -= W; if (p.y < 0) p.y += H; if (p.y > H) p.y -= H;
+    }
+  }
+
+  /* ---------- yunus silüeti (yerel koordinat: kuyruk -0.5 … burun +0.5) ---------- */
+  drawDolphin(d) {
+    const g = this.g, p = this.pose(d);
+    const fade = Math.min(1, d.s * 8, (1 - d.s) * 8);
+    const a = d.a * fade; if (a < 0.01) return;
+    const flipY = Math.cos(p.ang) < 0 ? -1 : 1;
+    g.save();
+    g.translate(p.x, p.y); g.rotate(p.ang); g.scale(d.L, d.L * flipY);
+    const ta = Math.sin(d.tail) * 0.28, cs = Math.cos(ta), sn = Math.sin(ta);
+    const R = (x, y) => { const dx = x + 0.4; return [-0.4 + dx * cs - y * sn, dx * sn + y * cs]; };
+    const q = (cx, cy, x, y, rot) => {
+      if (rot) { const c = R(cx, cy), e = R(x, y); g.quadraticCurveTo(c[0], c[1], e[0], e[1]); }
+      else g.quadraticCurveTo(cx, cy, x, y);
+    };
+    g.beginPath();
+    g.moveTo(0.52, 0.025);
+    q(0.47, 0.0, 0.40, -0.015);       // gaga üstü
+    q(0.36, -0.085, 0.24, -0.105);    // alın
+    q(0.12, -0.13, 0.04, -0.125);     // sırt
+    q(-0.02, -0.17, -0.11, -0.26);    // sırt yüzgeci ön kenar
+    q(-0.09, -0.17, -0.14, -0.11);    // sırt yüzgeci arka kenar
+    q(-0.28, -0.07, -0.40, -0.022);   // kuyruk sapı
+    q(-0.47, -0.03, -0.58, -0.12, true);  // üst kuyruk kanadı
+    q(-0.54, -0.04, -0.53, 0.0, true);    // kuyruk çentiği
+    q(-0.54, 0.04, -0.58, 0.12, true);    // alt kuyruk kanadı
+    q(-0.47, 0.03, -0.40, 0.025, true);
+    q(-0.22, 0.10, 0.06, 0.105);      // karın
+    q(0.04, 0.16, -0.03, 0.22);       // göğüs yüzgeci
+    q(0.09, 0.17, 0.15, 0.10);
+    q(0.32, 0.09, 0.42, 0.045);       // çene
+    q(0.48, 0.035, 0.52, 0.025);
+    g.closePath();
+    const gr = g.createLinearGradient(0, -0.15, 0, 0.12);
+    gr.addColorStop(0, `rgba(120,185,215,${a})`);
+    gr.addColorStop(1, `rgba(215,240,255,${a})`);
+    if (this.o.dolphinGlow > 0) { g.shadowColor = `rgba(120,220,255,${a})`; g.shadowBlur = this.o.dolphinGlow * this.S; }
+    g.fillStyle = gr; g.fill();
+    g.shadowBlur = 0;
+    g.lineWidth = 1.2 / d.L; g.strokeStyle = `rgba(210,245,255,${a * 0.7})`; g.stroke();
+    g.restore();
+  }
+
+  render() {
+    const g = this.g, W = this.W, H = this.H, S = this.S, n = this.n, v = this.v, o = this.o;
+    const span = this.base - this.topY, bw = this.bw, t = this.t;
+    g.globalCompositeOperation = 'source-over'; g.shadowBlur = 0; g.globalAlpha = 1;
+    g.fillStyle = this.bg; g.fillRect(0, 0, W, H);
+
+    // ışık huzmeleri
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < o.rays; i++) {
+      const cx = W * (0.1 + i / o.rays * 0.9) + Math.sin(t * 0.13 + i * 1.7) * W * 0.05;
+      const wTop = W * 0.02, wBot = W * (0.08 + 0.04 * Math.sin(i * 2.3));
+      const a = (0.05 + 0.04 * Math.sin(t * 0.4 + i * 2.1)) * (0.7 + this.bass * 0.6);
+      const rg = g.createLinearGradient(0, 0, 0, H * 0.9);
+      rg.addColorStop(0, `rgba(140,220,255,${a})`); rg.addColorStop(1, 'rgba(140,220,255,0)');
+      g.fillStyle = rg; g.beginPath();
+      g.moveTo(cx - wTop, 0); g.lineTo(cx + wTop, 0);
+      g.lineTo(cx + wBot + W * 0.08, H * 0.9); g.lineTo(cx - wBot + W * 0.08, H * 0.9); g.closePath(); g.fill();
+    }
+    // plankton
+    for (const p of this.plankton) {
+      g.fillStyle = `rgba(170,230,255,${0.15 + 0.15 * Math.sin(p.ph * 2)})`;
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+
+    // yunuslar (çubukların arkasında)
+    for (const d of this.dolphins) this.drawDolphin(d);
+
+    // çubuklar
+    const path = new Path2D();
+    for (let i = 0; i < n; i++) {
+      const bh = Math.max(1.5 * S, v[i] * span), x = this.x0 + i * this.slot + (this.slot - bw) / 2;
+      path.rect(x, this.base - bh, bw, bh);
+    }
+    // parlama: gölge bulanıklığı (shadowBlur) Pi'de pahalı; yerine çubukların çevresinde yarı saydam hale
+    if (o.glow > 0) {
+      const e = o.glow * S * 0.25;
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(50,190,240,.13)'; g.beginPath();
+      for (let i = 0; i < n; i++) {
+        const bh = Math.max(1.5 * S, v[i] * span), x = this.x0 + i * this.slot + (this.slot - bw) / 2;
+        g.rect(x - e, this.base - bh - e, bw + 2 * e, bh + e);
+      }
+      g.fill(); g.globalCompositeOperation = 'source-over';
+    }
+    g.globalAlpha = o.barAlpha; g.fillStyle = this.barGrad; g.fill(path);
+    g.globalAlpha = 1;
+
+    // tepe parlaklıkları + tepe noktaları
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = 'rgba(220,252,255,.8)';
+    for (let i = 0; i < n; i++) {
+      const x = this.x0 + i * this.slot + (this.slot - bw) / 2;
+      const y = this.base - Math.max(1.5 * S, v[i] * span);
+      g.fillRect(x, y, bw, Math.max(1, S));
+      const py = this.base - this.peak[i] * span - 3 * S;
+      g.fillRect(x, py, bw, Math.max(1, 0.9 * S));
+    }
+    // kabarcıklar
+    g.strokeStyle = 'rgba(190,240,255,.5)'; g.lineWidth = Math.max(1, 0.6 * S);
+    for (const p of this.bubbles) {
+      g.globalAlpha = Math.min(1, p.life);
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.stroke();
+    }
+    // su damlaları
+    for (const p of this.drops) {
+      g.globalAlpha = Math.min(1, p.life * 2) * 0.8;
+      g.fillStyle = 'rgba(200,245,255,1)';
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.2832); g.fill();
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+}
+
   const SRC_BANDS = 64;
   function create(box, kind, opts) {
     opts = opts || {};
     // Pi'de akıcı kalsın diye 0,75 çözünürlükte çizilir, CSS ile ekrana yayılır (ölçüm: Yeşil Damla tam çözünürlükte ~38, 0,75'te ~53 kare/sn)
-    RENDER.scale = opts.scale || 0.75;
+    RENDER.scale = opts.scale || (kind === 'dolphin' ? 1 : 0.75);       // Yunus tam çözünürlükte de 60 kare/sn (ince çubuklar net kalsın)
     const c = document.createElement('canvas');
     c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     box.appendChild(c);
-    const viz = kind === 'blue' ? new NeonGridSpectrum(c, opts.viz) : new ParticleSpectrum(c, opts.viz);
+    const viz = kind === 'blue' ? new NeonGridSpectrum(c, opts.viz) : kind === 'dolphin' ? new DolphinSpectrum(c, opts.viz) : new ParticleSpectrum(c, opts.viz);
     const bands = new Float32Array(SRC_BANDS);
     let sens = opts.sens || 0.85, alive = true, raf = null, last = 0, lastFeed = 0;
     function feed(s) {
