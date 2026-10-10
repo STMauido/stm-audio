@@ -79,7 +79,7 @@ class ParticleSpectrum {
     const W = this.W = this.c.width, H = this.H = this.c.height;
     this.S = H / 300;
     this.x0 = W * 0.04; this.x1 = W * 0.96;
-    this.base = H * 0.88; this.topY = H * 0.10;
+    this.base = H * 0.975; this.topY = H * 0.10;      // çubuklar ekranın en altından başlar (kaynakta 0.88: altta boşluk kalıyordu)
     this.slot = (this.x1 - this.x0) / this.n; this.bw = this.slot * 0.55;
     this.parts.length = 0;
     // çubuk başına sabit renkler (gövde: tabandan tepe çizgisine tek geçiş; damla: düz renk)
