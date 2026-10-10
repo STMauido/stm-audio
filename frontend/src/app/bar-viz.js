@@ -1,9 +1,11 @@
 /* Çubuk spektrumları (kaynak: ~/reference/green-spectrum.html, blue-spectrum.html): Canvas 2D.
    Spektrum göstergesinin "neon-green" (Yeşil Damla: sıvı damlalı çubuklar + parçacık bulutu), "neon-blue"
    (Mavi Neon: neon çubuklar + yıldızlı gökyüzü + kayan ızgara) ve "dolphin" (Yunus: su altı, ince camsı çubuklar +
-   aralarından sıçrayan yunuslar; kaynak: dolphin-spectrum.html) temaları (app/viz.js).
+   aralarından sıçrayan yunuslar; kaynak: dolphin-spectrum.html), "meadow" (Çayır: gece çayırı, spektrumla uzayan çimenler, ateş
+   böcekleri; meadow-spectrum.html), "ocean" (Okyanus: ufka akan dalga satırları, ay; ocean-spectrum.html) ve "rain-glass"
+   (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
-   BarViz.create(kutu, 'green' | 'blue' | 'dolphin', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
+   BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
   const RENDER = { scale: 1 };              // çizim çözünürlüğü çarpanı (create() ayarlar)
   const VIZ = {
@@ -43,6 +45,46 @@
     rays: 6,               // ışık huzmesi sayısı
     plankton: 90,
     bubbleRate: 0.06, maxBubbles: 120,
+    },
+    meadow: {
+    bands: 64,
+    attack: 0.4, decay: 0.08,
+    horizon: 0.6,          // ufuk çizgisi (üstten oran)
+    frontBlades: 220,      // spektrumla uzayan ön çimen sayısı
+    backBlades: 260,       // puslu arka çimenler
+    minH: 0.10, maxH: 0.55,  // ön çimen boyu: sessizken / en uzun
+    wind: 0.35,            // sürekli rüzgâr salınımı
+    seedHeads: 0.12,       // tohum başaklı çimen oranı
+    kickThreshold: 0.04,   // bu kadar sert bas → rüzgâr hamlesi
+    ambientFlies: 18, maxFlies: 70,
+    flyRate: 14,           // tizlerde saniyede doğan ateş böceği
+    moonX: 0.78, moonY: 0.22,
+    seed: 4,
+    },
+    ocean: {
+    bands: 64,
+    attack: 0.5, decay: 0.12,
+    horizon: 0.42,         // ufuk çizgisi (üstten oran)
+    rows: 38,              // dalga satırı sayısı (Pi'de kasarsa 28)
+    stepTime: 0.07,        // sn — spektrum ne sıklıkla bir satır geriye (ufka) akar
+    farDepth: 28,          // en uzak satırın derinliği (büyüdükçe satırlar ufka daha çok sıkışır)
+    waveHeight: 0.42,      // dalga yüksekliği
+    moonX: 0.62, moonY: 0.17,
+    seed: 9,
+    },
+    rain: {
+    bars: 48,
+    attack: 0.5, decay: 0.1,
+    palette: [32, -30, -75, -170], // soldan sağa ışık tonları (hue, kısa yol için eksi): amber → pembe → mor → camgöbeği
+    blur: 14,              // arka plan bulanıklığı (büyüdükçe daha bulanık)
+    bokeh: 28,             // arka plandaki bokeh daire sayısı
+    fog: 0.035,            // cam buğusu
+    lens: 7,               // damla içindeki görüntünün ne kadar geniş alanı topladığı
+    maxSmall: 450, maxBig: 55,
+    rainRate: 6,           // saniyede cama çarpan damla (müzik seviyesiyle artar)
+    slideRadius: 10,      // bu yarıçapı geçen damla kendiliğinden kayar (S birimi)
+    maxRadius: 16,
+    kickThreshold: 0.04, kickSlide: 0.05,   // bas vuruşunda damlaların kayma olasılığı
     },
   };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -657,6 +699,508 @@ class DolphinSpectrum {
   }
 }
 
+class MeadowSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    this.o = { ...VIZ.meadow, ...opts }; this.n = this.o.bands;
+    this.sm = new Smoother(this.n, this.o.attack, this.o.decay);
+    this.v = new Float32Array(this.n);
+    this.t = 0; this.bass = 0; this.prevBass = 0; this.treble = 0; this.level = 0; this.gust = 0;
+    this.flies = [];
+    this.glow = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,210,1)'); gr.addColorStop(0.12, 'rgba(230,255,120,.9)');
+      gr.addColorStop(0.35, 'rgba(190,255,80,.28)'); gr.addColorStop(1, 'rgba(160,255,60,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+    })();
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height, S = this.S = H / 300;
+    const hz = this.hz = H * this.o.horizon, rnd = mulberry32(this.o.seed), g = this.g;
+    this.sky = g.createLinearGradient(0, 0, 0, hz);
+    this.sky.addColorStop(0, '#0a0b26'); this.sky.addColorStop(0.45, '#2b1c48');
+    this.sky.addColorStop(0.8, '#a8506a'); this.sky.addColorStop(1, '#f0995a');
+    this.field = g.createLinearGradient(0, hz, 0, H);
+    this.field.addColorStop(0, '#2a1a30'); this.field.addColorStop(0.4, '#120c18'); this.field.addColorStop(1, '#050408');
+    this.stars = Array.from({ length: 90 }, () => ({ x: rnd() * W, y: Math.pow(rnd(), 2) * hz * 0.6, r: (0.3 + rnd() * 0.8) * S, ph: rnd() * 6.28 }));
+    // uzak tepeler + ağaç hattı
+    const hill = (base, amp, f1, f2, ph) => Array.from({ length: 81 }, (_, i) => {
+      const x = i / 80 * W; return [x, base - amp * (0.6 * Math.sin(i / 80 * f1 + ph) + 0.4 * Math.sin(i / 80 * f2 + ph * 2))];
+    });
+    this.hills = [
+      { pts: hill(hz - H * 0.04, H * 0.05, 5, 13, 1.1), col: 'rgba(110,60,110,.55)' },
+      { pts: hill(hz - H * 0.01, H * 0.035, 7, 17, 2.7), col: 'rgba(60,32,70,.85)' },
+    ];
+    this.treeline = [];
+    for (let x = -W * 0.02; x < W * 1.02; x += W * (0.006 + rnd() * 0.012)) {
+      const dense = 0.5 + 0.5 * Math.sin(x / W * 9 + 1.3);
+      if (rnd() > 0.35 + dense * 0.6) continue;
+      this.treeline.push({ x, r: H * (0.012 + rnd() * 0.022) * (0.6 + dense), h: H * (0.02 + rnd() * 0.05) * (0.5 + dense) });
+    }
+    // çimen yaprakları: arka (sakin) + ön (spektrum)
+    const blades = (count, layer) => Array.from({ length: count }, (_, i) => {
+      const xn = (i + rnd() * 0.9) / count;
+      return { xn, band: Math.min(this.n - 1, xn * this.n | 0), hm: 0.55 + rnd() * 0.6, w: (0.8 + rnd() * 1.4) * S * (layer ? 1.4 : 0.9),
+               lean: (rnd() - 0.5) * 0.35, ph: rnd() * 6.28, seed: rnd() < this.o.seedHeads, layer };
+    });
+    this.back = blades(this.o.backBlades, 0);
+    this.front = blades(this.o.frontBlades, 1);
+    this.flies.length = 0;
+    for (let i = 0; i < this.o.ambientFlies; i++) this.addFly(rnd() * W, hz + rnd() * (H - hz), true);
+  }
+  addFly(x, y, ambient) {
+    if (this.flies.length >= this.o.maxFlies) return;
+    this.flies.push({ x, y, ax: Math.random() * 100, ay: Math.random() * 100, sp: 0.4 + Math.random() * 0.8,
+      blink: Math.random() * 6, rate: 0.6 + Math.random() * 1.4, life: ambient ? 1e9 : 4 + Math.random() * 5, max: 9,
+      size: (0.7 + Math.random() * 0.8) * this.S, rise: ambient ? 0 : -(0.15 + Math.random() * 0.3) * this.S });
+  }
+  update(bands, dt) {
+    const o = this.o, n = this.n, k = dt * 60, W = this.W, H = this.H, S = this.S;
+    const v = this.v = this.sm.step(resample(bands, n), dt);
+    let s = 0, b = 0, tr = 0;
+    for (let i = 0; i < n; i++) s += v[i];
+    for (let i = 0; i < 6; i++) b += v[i];
+    for (let i = n * 0.65 | 0; i < n; i++) tr += v[i];
+    this.level += (s / n - this.level) * Math.min(1, dt * 4);
+    this.prevBass = this.bass; this.bass += (b / 6 - this.bass) * Math.min(1, dt * 12);
+    this.treble += (tr / (n - (n * 0.65 | 0)) - this.treble) * Math.min(1, dt * 8);
+    // bas vuruşu → rüzgâr hamlesi
+    if (this.bass - this.prevBass > o.kickThreshold * k) this.gust = Math.min(1.5, this.gust + 0.6);
+    this.gust *= Math.pow(0.97, k);
+    this.t += dt;
+    // tizlerde uzun çimen uçlarından ateş böceği
+    const exp = this.treble * this.treble * o.flyRate * dt;
+    let cnt = Math.floor(exp) + (Math.random() < exp % 1 ? 1 : 0);
+    while (cnt--) {
+      const bl = this.front[Math.random() * this.front.length | 0];
+      const h = this.bladeH(bl);
+      this.addFly(bl.xn * W, H - h, false);
+    }
+    for (let i = this.flies.length - 1; i >= 0; i--) {
+      const f = this.flies[i];
+      f.ax += dt * f.sp; f.ay += dt * f.sp * 1.3; f.blink += dt * f.rate; f.life -= dt;
+      f.x += (Math.sin(f.ax * 1.7) + Math.sin(f.ax * 0.6 + 2)) * 0.35 * S * k + this.gust * 0.6 * S * k;
+      f.y += (Math.cos(f.ay * 1.3) * 0.3 * S + f.rise) * k;
+      if (f.x < -20) f.x += W + 40; if (f.x > W + 20) f.x -= W + 40;
+      if (f.y > H) f.y = H - 5;
+      if (f.life <= 0 || f.y < this.hz * 0.4) { this.flies[i] = this.flies[this.flies.length - 1]; this.flies.pop(); }
+    }
+  }
+  bladeH(bl) {
+    const H = this.H;
+    if (bl.layer === 0) return H * (0.08 + 0.05 * bl.hm + this.level * 0.06);
+    return H * (this.o.minH + this.v[bl.band] * this.o.maxH) * bl.hm;
+  }
+  bladePath(p, bl, dx) {
+    const W = this.W, H = this.H, t = this.t;
+    const x = bl.xn * W + dx, h = this.bladeH(bl);
+    const wind = Math.sin(bl.xn * 7 + t * 1.1) * 0.5 + Math.sin(bl.xn * 19 - t * 1.9 + bl.ph) * 0.25;
+    const bend = (bl.lean + wind * this.o.wind + this.gust * 0.5) * h * 0.45;
+    const w = bl.w, tipX = x + bend, tipY = H - h;
+    p.moveTo(x - w, H + 2);
+    p.quadraticCurveTo(x - w * 0.6 + bend * 0.15, H - h * 0.55, tipX, tipY);
+    p.quadraticCurveTo(x + w * 0.6 + bend * 0.2, H - h * 0.5, x + w, H + 2);
+    p.closePath();
+    return [tipX, tipY];
+  }
+  render() {
+    const g = this.g, W = this.W, H = this.H, S = this.S, hz = this.hz, t = this.t, o = this.o;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = this.sky; g.fillRect(0, 0, W, hz + 2);
+    for (const st of this.stars) {
+      g.fillStyle = `rgba(255,240,255,${0.25 + 0.3 * Math.sin(t * 1.3 + st.ph)})`;
+      g.fillRect(st.x, st.y, st.r * 1.5, st.r * 1.5);
+    }
+    // ay
+    const mx = W * o.moonX, my = H * o.moonY, mr = H * 0.06;
+    g.globalCompositeOperation = 'lighter';
+    const halo = g.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 6);
+    halo.addColorStop(0, 'rgba(255,230,210,.22)'); halo.addColorStop(1, 'rgba(255,200,200,0)');
+    g.fillStyle = halo; g.fillRect(mx - mr * 6, my - mr * 6, mr * 12, mr * 12);
+    g.globalCompositeOperation = 'source-over';
+    const moon = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, 0, mx, my, mr);
+    moon.addColorStop(0, '#fff6ea'); moon.addColorStop(1, '#f1d2c0');
+    g.fillStyle = moon; g.beginPath(); g.arc(mx, my, mr, 0, 6.2832); g.fill();
+    g.fillStyle = 'rgba(200,170,170,.25)';
+    g.beginPath(); g.arc(mx + mr * 0.25, my + mr * 0.1, mr * 0.22, 0, 6.2832); g.fill();
+    g.beginPath(); g.arc(mx - mr * 0.3, my + mr * 0.35, mr * 0.13, 0, 6.2832); g.fill();
+    // ufuk ışıması
+    g.globalCompositeOperation = 'lighter';
+    const sun = g.createRadialGradient(W * 0.3, hz, 0, W * 0.3, hz, W * 0.5);
+    sun.addColorStop(0, `rgba(255,150,80,${0.25 + this.level * 0.15})`); sun.addColorStop(1, 'rgba(255,120,80,0)');
+    g.fillStyle = sun; g.fillRect(0, hz - W * 0.5, W, W * 0.5);
+    g.globalCompositeOperation = 'source-over';
+    // tepeler + ağaçlar
+    for (const hl of this.hills) {
+      g.fillStyle = hl.col; g.beginPath(); g.moveTo(0, hz + 2);
+      for (const p of hl.pts) g.lineTo(p[0], p[1]); g.lineTo(W, hz + 2); g.closePath(); g.fill();
+    }
+    g.fillStyle = '#1c1124'; g.beginPath();
+    for (const tr of this.treeline) {              // her ağaç: üst üste binen taç kümeleri
+      const blobs = [[0, 1, 1], [-0.65, 0.62, 0.78], [0.62, 0.55, 0.72], [-0.25, 0.3, 0.85], [0.3, 0.25, 0.8]];
+      for (const [dx, dy, rr] of blobs) {
+        const cx = tr.x + dx * tr.r, cy = hz - tr.h * dy, r = tr.r * rr;
+        g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, 6.2832);
+      }
+      g.rect(tr.x - tr.r * 0.9, hz - tr.h * 0.3, tr.r * 1.8, tr.h * 0.3 + 2);
+    }
+    g.fill();
+    // çayır zemini + sis
+    g.fillStyle = this.field; g.fillRect(0, hz, W, H - hz);
+    const mist = g.createLinearGradient(0, hz - H * 0.02, 0, hz + H * 0.12);
+    mist.addColorStop(0, 'rgba(230,160,170,0)'); mist.addColorStop(0.4, `rgba(220,150,170,${0.18 + 0.05 * Math.sin(t * 0.3)})`);
+    mist.addColorStop(1, 'rgba(200,140,170,0)');
+    g.fillStyle = mist; g.fillRect(0, hz - H * 0.02, W, H * 0.14);
+
+    // arka çimenler (puslu)
+    const back = new Path2D();
+    for (const bl of this.back) this.bladePath(back, bl, 0);
+    g.fillStyle = '#2a1830'; g.fill(back);
+
+    // ön çimenler: önce sıcak kenar ışığı, sonra koyu gövde → arkadan aydınlatılmış görünüm
+    const rim = new Path2D(), body = new Path2D(), tips = [];
+    for (const bl of this.front) {
+      this.bladePath(rim, bl, -0.9 * S);
+      tips.push([this.bladePath(body, bl, 0), bl]);
+    }
+    g.fillStyle = `rgba(255,150,100,${0.45 + this.level * 0.3})`; g.fill(rim);
+    g.fillStyle = '#07050b'; g.fill(body);
+    // tohum başakları
+    for (const [[x, y], bl] of tips) {
+      if (!bl.seed) continue;
+      g.fillStyle = '#0b070f';
+      g.beginPath(); g.ellipse(x, y, bl.w * 0.9, bl.w * 2.6, 0.2, 0, 6.2832); g.fill();
+      g.fillStyle = `rgba(255,170,120,${0.3 + this.level * 0.3})`;
+      g.beginPath(); g.ellipse(x - 0.6 * S, y, bl.w * 0.4, bl.w * 2.2, 0.2, 0, 6.2832); g.fill();
+    }
+
+    // ateş böcekleri
+    g.globalCompositeOperation = 'lighter';
+    for (const f of this.flies) {
+      const pulse = Math.max(0, Math.sin(f.blink * Math.PI)) ** 3;
+      const a = (0.3 + 0.7 * pulse) * Math.min(1, f.life) * (0.85 + this.level * 0.5);
+      if (a < 0.03) continue;
+      const r = f.size * (8 + 6 * pulse);
+      g.globalAlpha = Math.min(1, a);
+      g.drawImage(this.glow, f.x - r, f.y - r, r * 2, r * 2);
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+}
+
+class OceanSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    this.o = { ...VIZ.ocean, ...opts }; this.n = this.o.bands;
+    this.sm = new Smoother(this.n, this.o.attack, this.o.decay);
+    this.v = new Float32Array(this.n);
+    this.hist = Array.from({ length: this.o.rows + 1 }, () => new Float32Array(this.n));
+    this.head = 0; this.acc = 0;
+    this.t = 0; this.level = 0; this.bass = 0;
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height, S = this.S = H / 300, g = this.g;
+    const hz = this.hz = H * this.o.horizon, rnd = mulberry32(this.o.seed);
+    this.sky = g.createLinearGradient(0, 0, 0, hz);
+    this.sky.addColorStop(0, '#02040c'); this.sky.addColorStop(0.7, '#0a1530'); this.sky.addColorStop(1, '#1a2a4c');
+    this.stars = Array.from({ length: 160 }, () => ({ x: rnd() * W, y: Math.pow(rnd(), 1.3) * hz * 0.92, r: (0.3 + rnd() * 0.9) * S, ph: rnd() * 6.28, sp: 0.5 + rnd() * 2 }));
+    this.clouds = Array.from({ length: 7 }, () => ({ x: rnd(), y: 0.12 + rnd() * 0.5, w: 0.15 + rnd() * 0.25, h: 0.02 + rnd() * 0.03, sp: 0.002 + rnd() * 0.004 }));
+    this.M = Math.max(40, Math.min(140, W / (8 * S) | 0));   // satır başına nokta
+  }
+  sample(arr, xn) {
+    const p = xn * (this.n - 1), a = p | 0, b = Math.min(this.n - 1, a + 1), f = p - a;
+    return arr[a] * (1 - f) + arr[b] * f;
+  }
+  update(bands, dt) {
+    const o = this.o, n = this.n;
+    const v = this.v = this.sm.step(resample(bands, n), dt);
+    let s = 0, b = 0; for (let i = 0; i < n; i++) s += v[i]; for (let i = 0; i < 6; i++) b += v[i];
+    this.level += (s / n - this.level) * Math.min(1, dt * 4);
+    this.bass += (b / 6 - this.bass) * Math.min(1, dt * 10);
+    this.t += dt;
+    // en öndeki satır sürekli güncel spektrumu taşır; belli aralıkla geçmişe itilir
+    this.hist[this.head].set(v);
+    this.acc += dt;
+    while (this.acc >= o.stepTime) {
+      this.acc -= o.stepTime;
+      this.head = (this.head + 1) % this.hist.length;
+      this.hist[this.head].set(v);
+    }
+  }
+  render() {
+    const g = this.g, W = this.W, H = this.H, S = this.S, hz = this.hz, t = this.t, o = this.o;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = this.sky; g.fillRect(0, 0, W, hz + 1);
+    for (const st of this.stars) {
+      g.fillStyle = `rgba(220,230,255,${0.35 + 0.35 * Math.sin(t * st.sp + st.ph)})`;
+      g.fillRect(st.x, st.y, st.r * 1.5, st.r * 1.5);
+    }
+    // ay + hale
+    const mx = W * o.moonX, my = H * o.moonY, mr = H * 0.075;
+    g.globalCompositeOperation = 'lighter';
+    const halo = g.createRadialGradient(mx, my, mr, mx, my, mr * 7);
+    halo.addColorStop(0, 'rgba(190,210,255,.28)'); halo.addColorStop(1, 'rgba(160,190,255,0)');
+    g.fillStyle = halo; g.fillRect(mx - mr * 7, my - mr * 7, mr * 14, mr * 14);
+    g.globalCompositeOperation = 'source-over';
+    const moon = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, 0, mx, my, mr);
+    moon.addColorStop(0, '#ffffff'); moon.addColorStop(1, '#d8e2f5');
+    g.fillStyle = moon; g.beginPath(); g.arc(mx, my, mr, 0, 6.2832); g.fill();
+    g.fillStyle = 'rgba(150,165,200,.22)';
+    g.beginPath(); g.arc(mx + mr * 0.3, my - mr * 0.1, mr * 0.25, 0, 6.2832); g.fill();
+    g.beginPath(); g.arc(mx - mr * 0.25, my + mr * 0.35, mr * 0.16, 0, 6.2832); g.fill();
+    // ince bulutlar (ay önünden geçer)
+    for (const cl of this.clouds) {
+      const x = ((cl.x + t * cl.sp) % 1.4) * W - W * 0.2, y = cl.y * hz, w = cl.w * W, h = cl.h * H;
+      const gr = g.createRadialGradient(x, y, 0, x, y, w * 0.5);
+      gr.addColorStop(0, 'rgba(60,75,110,.35)'); gr.addColorStop(1, 'rgba(60,75,110,0)');
+      g.save(); g.translate(x, y); g.scale(1, h / w); g.translate(-x, -y);
+      g.fillStyle = gr; g.fillRect(x - w * 0.5, y - w * 0.5, w, w); g.restore();
+    }
+    // ufuk pusu
+    const haze = g.createLinearGradient(0, hz - H * 0.05, 0, hz + H * 0.02);
+    haze.addColorStop(0, 'rgba(60,80,130,0)'); haze.addColorStop(1, 'rgba(70,95,150,.5)');
+    g.fillStyle = haze; g.fillRect(0, hz - H * 0.05, W, H * 0.07);
+
+    // deniz tabanı (en uzak satırın arkası)
+    const seaBg = g.createLinearGradient(0, hz, 0, H);
+    seaBg.addColorStop(0, '#1d3058'); seaBg.addColorStop(0.15, '#0e1a36'); seaBg.addColorStop(1, '#040812');
+    g.fillStyle = seaBg; g.fillRect(0, hz, W, H - hz);
+    // deniz: arkadan öne satır satır (ressam algoritması)
+    const R = o.rows, L = this.hist.length, frac = this.acc / o.stepTime, M = this.M;
+    const sea = H - hz, mxn = o.moonX;
+    for (let r = R - 1; r >= 0; r--) {
+      const z = Math.exp((r + frac) * Math.log(o.farDepth) / R);   // derinlik (üstel)
+      const persp = 1 / z, y0 = hz + sea * persp;      // satırın taban çizgisi
+      if (y0 < hz + 0.5) continue;
+      const arr = this.hist[(this.head - r + L * 4) % L];
+      const amp = sea * o.waveHeight * persp;
+      const near = 1 - r / R;
+      g.beginPath();
+      const pts = new Float32Array((M + 1) * 2);
+      for (let i = 0; i <= M; i++) {
+        const xn = i / M, x = xn * W;
+        const base = Math.sin(xn * 9 + t * 0.9 + r * 0.7) * 0.18 + Math.sin(xn * 23 - t * 1.4 + r * 1.3) * 0.08;
+        const spec = this.sample(arr, xn);
+        const y = y0 - amp * (spec * (0.85 + 0.15 * Math.sin(xn * 40 + r)) + base * (0.5 + this.level));
+        pts[i * 2] = x; pts[i * 2 + 1] = y;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      // satırın altını doldur (arkadaki satırları örter)
+      const yb = Math.min(H, y0 + sea * persp * 0.35 + 2);
+      g.lineTo(W, yb); g.lineTo(0, yb); g.closePath();
+      const far = 1 - near;
+      const fg = g.createLinearGradient(0, y0 - amp, 0, y0 + sea * persp * 0.25 + 2);
+      fg.addColorStop(0, `rgb(${22 + 30 * far | 0},${38 + 44 * far | 0},${70 + 60 * far | 0})`);
+      fg.addColorStop(1, `rgb(${3 + 20 * far | 0},${7 + 30 * far | 0},${16 + 46 * far | 0})`);
+      g.fillStyle = fg; g.fill();
+      // dalga sırtı: ay yoluna yakın kısımlar parlak
+      const pw = 0.06 + near * 0.16;                    // ay yolu genişliği öne doğru açılır
+      const gr = g.createLinearGradient(0, 0, W, 0);
+      const base = 0.05 + near * 0.16;
+      gr.addColorStop(0, `rgba(120,160,230,${base})`);
+      gr.addColorStop(Math.max(0, mxn - pw), `rgba(140,175,240,${base + 0.08})`);
+      gr.addColorStop(mxn, `rgba(235,242,255,${Math.min(1, 0.15 + near * near * 0.8)})`);
+      gr.addColorStop(Math.min(1, mxn + pw), `rgba(140,175,240,${base + 0.08})`);
+      gr.addColorStop(1, `rgba(120,160,230,${base})`);
+      g.strokeStyle = gr; g.lineWidth = Math.max(0.6, (0.3 + near * 1.6) * S);
+      g.beginPath();
+      for (let i = 0; i <= M; i++) i ? g.lineTo(pts[i * 2], pts[i * 2 + 1]) : g.moveTo(pts[0], pts[1]);
+      g.stroke();
+      // ay yolunda parıltılar
+      g.globalCompositeOperation = 'lighter';
+      const sparks = 2 + near * 7 | 0;
+      for (let k = 0; k < sparks; k++) {
+        const ph = Math.sin(t * (2 + k) + r * 3.1 + k * 1.7);
+        if (ph < 0.55) continue;
+        const xn = mxn + Math.sin(r * 12.9898 + k * 78.233) * pw * 0.9;
+        const i = Math.max(0, Math.min(M, Math.round(xn * M)));
+        const len = (2 + near * 9) * S * (ph - 0.5) * 2;
+        g.fillStyle = `rgba(255,255,255,${(ph - 0.55) * 1.8})`;
+        g.fillRect(pts[i * 2] - len / 2, pts[i * 2 + 1] - 0.5 * S, len, Math.max(1, (0.6 + near) * S));
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    // ay yolunun su üstündeki yumuşak ışığı
+    g.globalCompositeOperation = 'lighter';
+    g.save(); g.beginPath(); g.rect(0, hz, W, H - hz); g.clip();
+    const ry = H - hz, rx = W * 0.14;
+    const el = g.createRadialGradient(mx, hz, 0, mx, hz, ry);
+    el.addColorStop(0, 'rgba(180,205,255,.22)'); el.addColorStop(0.5, 'rgba(160,190,255,.07)'); el.addColorStop(1, 'rgba(160,190,255,0)');
+    g.translate(mx, hz); g.scale(rx / ry, 1); g.translate(-mx, -hz);
+    g.fillStyle = el; g.fillRect(mx - ry, hz, ry * 2, ry); g.restore();
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+class RainGlassSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    this.o = { ...VIZ.rain, ...opts }; this.n = this.o.bars;
+    this.sm = new Smoother(this.n, this.o.attack, this.o.decay);
+    this.v = new Float32Array(this.n);
+    this.t = 0; this.bass = 0; this.prevBass = 0; this.level = 0;
+    this.low = document.createElement('canvas');   // çok bulanık arka plan
+    this.mid = document.createElement('canvas');   // damla içinden görünen (daha net)
+    this.smallLayer = document.createElement('canvas');
+    this.smallDirty = true; this.smallTimer = 0;
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height; this.S = H / 300;
+    this.low.width = Math.max(8, W / this.o.blur | 0); this.low.height = Math.max(4, H / this.o.blur | 0);
+    this.mid.width = W / 2 | 0; this.mid.height = H / 2 | 0;
+    this.smallLayer.width = W; this.smallLayer.height = H;
+    const rnd = mulberry32(5);
+    this.bokeh = Array.from({ length: this.o.bokeh }, () => ({
+      x: rnd(), y: 0.15 + rnd() * 0.7, r: 0.04 + rnd() * 0.09, sp: (rnd() - 0.5) * 0.01, ph: rnd() * 6.28 }));
+    this.small = []; this.big = [];
+    for (let i = 0; i < this.o.maxSmall * 0.7; i++) this.addSmall(Math.random() * W, Math.random() * H);
+    for (let i = 0; i < this.o.maxBig * 0.85; i++) this.addBig(Math.random() * W, Math.random() * H * 0.9);
+    this.smallDirty = true;
+  }
+  hueAt(x) {   // amber → pembe → camgöbeği şehir paleti
+    const p = this.o.palette, f = x * (p.length - 1), i = Math.min(p.length - 2, f | 0), k = f - i;
+    return p[i] + (p[i + 1] - p[i]) * k;
+  }
+  addSmall(x, y, r) {
+    if (this.small.length >= this.o.maxSmall) this.small.splice(Math.random() * this.small.length | 0, 1);
+    this.small.push({ x, y, r: r || (0.5 + Math.random() * 1.6) * this.S });
+    this.smallDirty = true;
+  }
+  addBig(x, y, r) {
+    if (this.big.length >= this.o.maxBig) return;
+    this.big.push({ x, y, r: r || (3.5 + Math.pow(Math.random(), 1.6) * 7) * this.S, vy: 0, target: 0, timer: 0, sliding: false, trail: 0 });
+  }
+
+  /* arka sahne: neon sütunlar + bokeh (bulanıklık için küçük canvas'a çizilir) */
+  drawScene(cv) {
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height, n = this.n, v = this.v, t = this.t;
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#07040f'); bg.addColorStop(0.6, '#0d0a1c'); bg.addColorStop(1, '#140a14');
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+    // bokeh daireleri
+    for (const b of this.bokeh) {
+      const x = ((b.x + t * b.sp) % 1 + 1) % 1, lv = v[Math.min(n - 1, x * n | 0)];
+      const hue = this.hueAt(x), r = b.r * h * (0.8 + lv * 0.6);
+      const gr = g.createRadialGradient(x * w, b.y * h, 0, x * w, b.y * h, r);
+      const a = 0.05 + lv * 0.28 * (0.7 + 0.3 * Math.sin(t * 0.7 + b.ph));
+      gr.addColorStop(0, `hsla(${hue},90%,65%,${a})`); gr.addColorStop(0.85, `hsla(${hue},90%,60%,${a * 0.8})`);
+      gr.addColorStop(1, `hsla(${hue},90%,60%,0)`);
+      g.fillStyle = gr; g.fillRect(x * w - r, b.y * h - r, r * 2, r * 2);
+    }
+    // spektrum: neon ışık sütunları
+    const slot = w / n, bw = slot * 0.55;
+    for (let i = 0; i < n; i++) {
+      const x = i / (n - 1), hue = this.hueAt(x), bh = (0.04 + v[i] * 0.8) * h;
+      const gr = g.createLinearGradient(0, h - bh, 0, h);
+      gr.addColorStop(0, `hsla(${hue},100%,72%,.95)`); gr.addColorStop(1, `hsla(${hue + 15},100%,45%,.5)`);
+      g.fillStyle = gr; g.fillRect(i * slot + (slot - bw) / 2, h - bh, bw, bh);
+    }
+    // zemin yansıması gibi alt ışıma
+    const fl = g.createLinearGradient(0, h * 0.75, 0, h);
+    fl.addColorStop(0, 'rgba(255,140,80,0)'); fl.addColorStop(1, `rgba(255,120,90,${0.08 + this.level * 0.15})`);
+    g.fillStyle = fl; g.fillRect(0, h * 0.75, w, h * 0.25);
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  update(bands, dt) {
+    const o = this.o, n = this.n, S = this.S, W = this.W, H = this.H, k = dt * 60;
+    const v = this.v = this.sm.step(resample(bands, n), dt);
+    let s = 0, b = 0; for (let i = 0; i < n; i++) s += v[i]; for (let i = 0; i < 6; i++) b += v[i];
+    this.level += (s / n - this.level) * Math.min(1, dt * 4);
+    this.prevBass = this.bass; this.bass += (b / 6 - this.bass) * Math.min(1, dt * 12);
+    const kick = this.bass - this.prevBass > o.kickThreshold * k;
+    this.t += dt;
+
+    // cama yeni çarpan yağmur
+    const rate = o.rainRate * (0.4 + this.level) * dt;
+    let cnt = Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+    while (cnt--) {
+      if (Math.random() < 0.6) this.addSmall(Math.random() * W, Math.random() * H);
+      else this.addBig(Math.random() * W, Math.random() * H * 0.85);
+    }
+    // büyük damlalar: dur-kalk kayma, iz bırakma, birleşme
+    for (let i = this.big.length - 1; i >= 0; i--) {
+      const d = this.big[i];
+      if (!d.sliding && (d.r > o.slideRadius * S || (kick && Math.random() < o.kickSlide))) d.sliding = true;
+      if (d.sliding) {
+        d.timer -= dt;
+        if (d.timer <= 0) { d.target = (Math.random() < 0.15 ? 0 : (0.6 + Math.random() * 2.2)) * S * (d.r / (5 * S)); d.timer = 0.15 + Math.random() * 0.4; }
+        d.vy += (d.target - d.vy) * Math.min(1, dt * 6);
+        const dy = d.vy * k; d.y += dy; d.x += (Math.random() - 0.5) * 0.4 * S * Math.min(1, dy);
+        d.trail += dy;
+        if (d.trail > d.r * 0.9) { d.trail = 0; this.addSmall(d.x + (Math.random() - 0.5) * d.r * 0.4, d.y - d.r * 1.3, d.r * (0.18 + Math.random() * 0.15)); d.r *= 0.985; }
+        // yoldaki küçük damlaları yut
+        for (let j = this.small.length - 1; j >= 0; j--) {
+          const sd = this.small[j], dx = sd.x - d.x, dyy = sd.y - d.y;
+          if (dyy > -d.r * 0.2 && dx * dx + dyy * dyy < d.r * d.r * 1.2) { d.r = Math.sqrt(d.r * d.r + sd.r * sd.r * 0.5); this.small.splice(j, 1); this.smallDirty = true; }
+        }
+        // büyük damlalarla birleş
+        for (let j = this.big.length - 1; j >= 0; j--) {
+          if (j === i) continue;
+          const e = this.big[j], dx = e.x - d.x, dyy = e.y - d.y;
+          if (dx * dx + dyy * dyy < (d.r + e.r) * (d.r + e.r) * 0.6) {
+            d.r = Math.min(o.maxRadius * S, Math.sqrt(d.r * d.r + e.r * e.r));
+            this.big.splice(j, 1); if (j < i) i--;
+          }
+        }
+        if (d.y - d.r > H) { this.big.splice(i, 1); }
+      }
+    }
+    // küçük damla katmanını ara sıra yeniden çiz
+    this.smallTimer -= dt;
+    if (this.smallDirty && this.smallTimer <= 0) { this.drawSmallLayer(); this.smallTimer = 0.1; }
+  }
+  drawSmallLayer() {
+    const g = this.smallLayer.getContext('2d');
+    g.clearRect(0, 0, this.W, this.H);
+    for (const d of this.small) {
+      g.fillStyle = 'rgba(0,0,8,.35)'; g.beginPath(); g.arc(d.x, d.y + d.r * 0.25, d.r, 0, 6.2832); g.fill();
+      g.fillStyle = 'rgba(200,215,255,.26)'; g.beginPath(); g.arc(d.x, d.y, d.r * 0.85, 0, 6.2832); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(d.x - d.r * 0.35, d.y - d.r * 0.4, Math.max(1, d.r * 0.4), Math.max(1, d.r * 0.4));
+    }
+    this.smallDirty = false;
+  }
+  render() {
+    const g = this.g, W = this.W, H = this.H, o = this.o;
+    this.drawScene(this.low); this.drawScene(this.mid);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(this.low, 0, 0, W, H);
+    // cam buğusu
+    g.fillStyle = `rgba(160,175,210,${o.fog})`; g.fillRect(0, 0, W, H);
+    g.drawImage(this.smallLayer, 0, 0);
+    // büyük damlalar: içlerinde ters dönmüş net görüntü
+    const m = this.mid.width / W;
+    for (const d of this.big) {
+      const r = d.r, ry = r * (d.sliding ? 1.18 : 1.05), sw = r * o.lens;
+      g.save();
+      g.beginPath(); g.ellipse(d.x, d.y, r, ry, 0, 0, 6.2832); g.clip();
+      g.translate(d.x, d.y); g.scale(-1, -1);
+      g.drawImage(this.mid, (d.x - sw / 2) * m, (d.y - sw / 2) * m, sw * m, sw * m, -r, -ry, r * 2, ry * 2);
+      g.restore();
+      // kenar gölgesi + parlama
+      const rg = g.createRadialGradient(d.x - r * 0.15, d.y - r * 0.25, r * 0.2, d.x, d.y, r * 1.08);
+      rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.72, 'rgba(0,0,10,0)'); rg.addColorStop(1, 'rgba(0,0,12,.6)');
+      g.fillStyle = rg; g.beginPath(); g.ellipse(d.x, d.y, r, ry, 0, 0, 6.2832); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.7)';
+      g.beginPath(); g.ellipse(d.x - r * 0.35, d.y - ry * 0.45, r * 0.18, r * 0.12, -0.6, 0, 6.2832); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = Math.max(1, r * 0.08);
+      g.beginPath(); g.ellipse(d.x, d.y, r * 0.8, ry * 0.8, 0, 0.3, 1.6); g.stroke();
+    }
+    // köşe kararması
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
+}
+
   const SRC_BANDS = 64;
   function create(box, kind, opts) {
     opts = opts || {};
@@ -665,7 +1209,8 @@ class DolphinSpectrum {
     const c = document.createElement('canvas');
     c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     box.appendChild(c);
-    const viz = kind === 'blue' ? new NeonGridSpectrum(c, opts.viz) : kind === 'dolphin' ? new DolphinSpectrum(c, opts.viz) : new ParticleSpectrum(c, opts.viz);
+    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum };
+    const viz = new (KINDS[kind] || ParticleSpectrum)(c, opts.viz);
     const bands = new Float32Array(SRC_BANDS);
     let sens = opts.sens || 0.85, alive = true, raf = null, last = 0, lastFeed = 0;
     function feed(s) {
