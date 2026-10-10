@@ -31,6 +31,7 @@ WINDOW = 1024                 # FFT penceresi (~23 ms: kısa pencere = sese daha
 WINDOW_LO = 4096              # ~93 ms; LO_SPLIT altındaki bantlar bundan okunur
 LO_SPLIT = 450.0              # Hz
 LO_GAIN_DB = 3.0              # uzun pencere geniş bantlı sesi kutu başına daha düşük gösterir: dengele
+TOP_MIN = 44                  # çubuklar en az bu banda (~4 kHz) kadar yayılır (yalnız bas çalan bir an ekranı germesin)
 BUF = RATE                    # kanal başına saklanan örnek (1 sn)
 N_BANDS = 64
 WAVE_POINTS = 128             # dalga biçimi noktası (WINDOW'u tam bölmeli)
@@ -85,6 +86,10 @@ class Levels:
             k = int(min(len(freqs) - 2, max(1, np.floor(pos))))
             self.band_map.append((lo, idx if len(idx) else None, k, float(min(1.0, max(0.0, pos - k)))))
         self.band_gain = np.array([LO_GAIN_DB if m[0] else 0.0 for m in self.band_map])
+        # Kaynağın en ince sesi nerede bitiyorsa çubuklar oraya kadar yayılır: web radyoları (sıkıştırılmış yayın) ~13 kHz
+        # üstünü hiç göndermez, o yüzden en sağdaki çubuklar hiç oynamıyordu. Her bandın son ~15 sn'deki tepesi izlenir.
+        self.band_peak = np.zeros(N_BANDS)
+        self.top = float(N_BANDS - 1)       # şu an kullanılan en üst bant (yavaşça değişir)
 
     # ---------------------------------------------------------------- okuma
     def ready(self, kind="bt"):
@@ -183,6 +188,12 @@ class Levels:
         db = 20 * np.log10(vals + 1e-9) + self.band_gain
         # müzikte kalın sesler baskındır: oktav başına +3 dB eğim (1 kHz'e göre) çubukları dengeler
         bands = np.clip((db + self.tilt + 65) / 55, 0, 1)
+        self.band_peak = np.maximum(self.band_peak * 0.995, bands)
+        live = np.where(self.band_peak > 0.05)[0]
+        want = float(max(TOP_MIN, live[-1])) if len(live) else float(N_BANDS - 1)
+        self.top += (want - self.top) * (0.2 if want > self.top else 0.02)      # yukarı hızlı (ince ses geldi), aşağı yavaş
+        if self.top < N_BANDS - 1.05:
+            bands = np.interp(np.linspace(0, self.top, N_BANDS), np.arange(N_BANDS), bands)
         return {
             "l": round(float(20 * np.log10(rms[0])), 1), "r": round(float(20 * np.log10(rms[1])), 1),
             "pl": round(float(20 * np.log10(peak[0])), 1), "pr": round(float(20 * np.log10(peak[1])), 1),
