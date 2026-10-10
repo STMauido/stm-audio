@@ -72,7 +72,7 @@
     '#viz-overlay .vz-toast { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 10px 22px; border-radius: 999px;' +
     '  background: rgba(0,0,0,.65); color: #fff; font: 500 20px "IBM Plex Sans", system-ui, sans-serif; opacity: 0; transition: opacity .3s; pointer-events: none; }' +
     '#viz-overlay .vz-toast.show { opacity: 1; }' +
-    // konum noktaları (üstte): kaç tema olduğunu ve hangisinde olunduğunu gösterir; açılışta ve tema değişince kısa süre görünür
+    // konum noktaları (üstte): kaç tema olduğunu ve hangisinde olunduğunu gösterir; yalnız tema değiştirilince kısa süre görünür
     '#viz-overlay .vz-pos { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 7px;' +
     '  padding: 9px 14px; border-radius: 999px; background: rgba(8,8,11,.55); opacity: 0; transition: opacity .35s ease; pointer-events: none; }' +
     '#viz-overlay .vz-pos.show { opacity: 1; }' +
@@ -427,7 +427,6 @@
       build(cfg.mode);
       titleEl.textContent = nowPlaying() || '';
       overlay.classList.add('open');
-      showPos(3200);                                // açılışta: sağa sola kaydırınca başka temalar olduğu belli olsun
       // Spektrum açılınca (geçiş bittikten sonra) alttaki sayfayı çizdirme: kat kat sayfa (bulanık arka plan, kartlar) her karede
       // yeniden birleştirilip spektrumun kare hızını düşürüyordu (ana sayfanın üstünde 60 yerine ~35 kare/sn).
       clearTimeout(overlay.__hideT);
@@ -442,6 +441,7 @@
     if (!open) return;
     open = false;
     closePicker();
+    posEl.classList.remove('show');
     clearTimeout(overlay.__hideT);
     document.documentElement.classList.remove('viz-on');
     overlay.classList.remove('open');
