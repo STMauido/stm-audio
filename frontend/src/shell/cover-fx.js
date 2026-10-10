@@ -125,6 +125,7 @@
     // sayfa gizliyken kapak ölçülemez: sayfa açılınca yeniden yerleştir
     new MutationObserver(function () { if (o.view.classList.contains('active')) requestAnimationFrame(render); })
       .observe(o.view, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('player-layout', function () { requestAnimationFrame(render); });   // çalar düzeni değişti: kapak yer değiştirdi
     return { render: render };
   };
 })();

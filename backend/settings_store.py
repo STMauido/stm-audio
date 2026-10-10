@@ -49,7 +49,8 @@ DEFAULTS = {
     # DLNA alıcısı (backend/dlna.py): ağdaki telefon / bilgisayar bu cihaza şarkı gönderir; name: ağda görünen ad
     "dlna": {"enabled": True, "name": "STM.audio"},
     # Müzik Çalar / Web Radyo: kapak görünümü (plain | stack | turntable | sleeve) — kapağa basılı tutunca seçilir
-    "music": {"cover_style": "plain", "radio_cover_style": "plain"},
+    "music": {"cover_style": "plain", "radio_cover_style": "plain",
+              "player_layout": "classic"},      # çalar düzeni: classic | side (solda büyük kapak) — app/player-layout.js
     "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30,
                  "bars": 48, "segments": 22, "fall_speed": 4, "side_meters": True,
                  # Buz Kristali modları (app/ice-viz.js): renk paleti, hassasiyet (0.5–2.5), 20 sn'de bir mod değiştir

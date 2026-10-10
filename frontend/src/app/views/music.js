@@ -730,6 +730,7 @@
   // sayfa gizliyken kapak ölçülemez (CD görseli boyutsuz kalıyordu): sayfa açılınca yeniden yerleştir
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) requestAnimationFrame(renderCd); })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('player-layout', () => requestAnimationFrame(renderCd));    // çalar düzeni değişti: CD görseli kapağı izlesin
   Live.on('music', s => { st = s; render(); renderCd(); if (lyrCard.classList.contains('open')) { lyrLoad(); lyrTick(); } });
   // USB takılıp kütüphane güncellenince: klasörler ve (çalmıyorsa) son klasörün listesi yenilensin
   Live.on('music_library', () => { loadFolders(); if (!st || !st.active) loadQueue(); });
