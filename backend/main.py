@@ -102,6 +102,7 @@ dac_keeper.bt = bluetooth
 radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
 airplay = AirPlay(radio, audio, bluetooth, dac_keeper)
+bluetooth.airplay = airplay
 
 
 async def _before_play():

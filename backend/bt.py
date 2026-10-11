@@ -271,6 +271,12 @@ class Bluetooth:
                 await self.radio.stop_any()
             except Exception as e:  # noqa: BLE001
                 log.warning("radyo durdurulamadı: %s", e)
+            airplay = getattr(self, "airplay", None)
+            if airplay:                          # AirPlay çalıyorsa bırak: DAC'ı iki kaynak birden açamaz
+                try:
+                    await airplay.release_dac()
+                except Exception as e:  # noqa: BLE001
+                    log.info("AirPlay bırakılamadı: %s", e)
             await self._kill_strays()
             if getattr(self, "dac_keeper", None):
                 await self.dac_keeper.release(hold=6.0)     # DAC'ı uyanık tutan sessizlik çalarını çek
