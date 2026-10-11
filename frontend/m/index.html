@@ -143,6 +143,24 @@
   .sheet { position: fixed; inset: 0; z-index: 41; overflow-y: auto; background: var(--bg); transform: translateX(105%); transition: transform .25s cubic-bezier(.22,.61,.36,1);
     padding: calc(var(--safe-t) + 4px) 0 calc(28px + var(--safe-b)); }
   .sheet.open { transform: translateX(0); }
+  .row.psel { box-shadow: inset 0 0 0 2px var(--accent); }
+  .pl-bar { position: fixed; left: 10px; right: 10px; bottom: calc(var(--tab-h) + var(--mini-h) + var(--safe-b) + 14px); z-index: 30; display: none; align-items: center; gap: 8px; padding: 10px 12px;
+    border-radius: 16px; background: #1b1c3a; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+  .pl-bar.on { display: flex; } .pl-bar .n { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-bar .btn { height: 40px; padding: 0 14px; font-size: 14px; flex: none; }
+  @media (min-width: 900px) { .pl-bar { left: calc(var(--rail) + var(--safe-l) + 10px); bottom: calc(var(--mini-h) + 14px); } }
+  .row .trash { color: var(--text-3); } .row .trash.sure { color: #fff; background: var(--bad); width: auto; padding: 0 12px; font-weight: 700; font-size: 13px; }
+  .row.off { opacity: .45; }
+  .hrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel); }
+  .hrow .tm { flex: none; width: 46px; font: 600 13px ui-monospace, monospace; color: var(--accent); }
+  .hrow .tx { flex: 1; min-width: 0; } .hrow .tx b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hrow .tx small { display: block; font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hday { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding: 10px 4px 2px; }
+  .ntf { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.06); } .ntf:first-child { border-top: 0; }
+  .ntf .ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(245,180,60,.16); color: #F5B43C; }
+  .ntf .ic.g { background: rgba(78,203,113,.14); color: #4ECB71; } .ntf .ic.b { background: rgba(232,93,117,.14); color: var(--bad); }
+  .ntf b { display: block; font-size: 14.5px; } .ntf small { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
+  .pbar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 4px; } .pbar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
   .dir-btn { flex: none; height: 38px; padding: 0 16px; font-size: 14px; border-radius: 10px; }
   #dList { grid-template-columns: 1fr !important; }
   .sheet .page { max-width: 680px; margin: 0 auto; padding: 0 16px; }
@@ -660,6 +678,7 @@
     <h2>Web Radyo</h2>
     <div class="toolbar">
       <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rSearch" placeholder="İstasyon ara" type="search"></div>
+      <button class="icon-btn" id="rHist" aria-label="Çalan şarkılar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
     </div>
     <div class="toolbar">
       <div class="chips" style="flex:1">
@@ -763,6 +782,20 @@
   <button class="btn hidden" id="dMore" style="width:100%;margin-top:10px">Daha fazla göster</button>
   <div class="d" style="margin:16px 0 0;font-size:12px;color:var(--text-3);text-align:center">Kaynak: radio-browser.info açık istasyon dizini</div>
 </div></div>
+<div class="sheet" id="hSheet"><div class="page">
+  <div class="ptop"><button class="back" id="hBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Web Radyo</button><span style="flex:1"></span><button class="btn" id="hClear" style="height:38px;padding:0 14px;font-size:14px">Temizle</button></div>
+  <h3>Çalan Şarkılar</h3>
+  <div class="list" id="hList" style="grid-template-columns:1fr"></div>
+</div></div>
+<div class="sheet" id="pSheet"><div class="page">
+  <div class="ptop"><button class="back" id="pBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Müzik Çalar</button></div>
+  <h3 id="pTitle">Çalma listesi oluştur</h3>
+  <div class="field"><input id="pName" maxlength="40" placeholder="Yeni liste adı" autocomplete="off"></div>
+  <button class="btn primary" id="pMake" style="width:100%" disabled>Oluştur</button>
+  <div class="group-title hidden" id="pOr">ya da var olan listeye ekle</div>
+  <div class="list" id="pList" style="grid-template-columns:1fr"></div>
+</div></div>
+<div class="pl-bar" id="plBar"><span class="n" id="plN"></span><button class="btn" id="plCancel">Vazgeç</button><button class="btn primary" id="plGo">Çalma listesi oluştur</button></div>
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"><div class="page">
   <div class="ptop"><button class="back" id="sBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>İstasyonlar</button></div>
@@ -932,6 +965,9 @@
       else if (m.type === 'music_favorites') { if (s) { S.queue.forEach(function (q) { if (q.file === s.file) q.favorite = s.favorite; }); if (S.music && S.music.song && S.music.song.file === s.file) S.music.favorite = s.favorite; renderQueue(); renderNow(); } }
       else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
+      else if (m.type === 'radio_history') { if (s && s.cleared) HIST = []; else if (s && s.item) { HIST.unshift(s.item); HIST.length = Math.min(HIST.length, 200); } if (histOpen()) histRender(); }
+      else if (m.type === 'playback') { SETX.playback = s; if (curTab === 'settings' && sseg === 'system' && !setBusy) renderSystem(); }
+      else if (m.type === 'notifications') { ntfLive(s); }
       else if (m.type === 'music_playlists') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
       else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
     };
@@ -1326,6 +1362,30 @@
   });
   $('eAdd').addEventListener('click', function () { openSheet(null); });
 
+  // ---- radyo geçmişi (backend/radio_history.py): çalan son şarkılar, saatiyle
+  var HIST = [], histSure = null;
+  function histRender() {
+    var loc = I18N.locale(), today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString(), day = null;
+    $('hList').innerHTML = HIST.length ? HIST.map(function (x) {
+      var d = new Date(x.t * 1000), key = d.toDateString(), head = '';
+      if (key !== day) { day = key; head = '<div class="hday' + (key === today || key === yest ? '' : ' no-i18n') + '">' + esc(key === today ? T('Bugün') : key === yest ? T('Dün') : d.toLocaleDateString(loc, { day: 'numeric', month: 'long', weekday: 'long' })) + '</div>'; }
+      return head + '<div class="hrow no-i18n"><span class="tm">' + d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) + '</span><div class="tx"><b>' + esc(x.title) + '</b><small>' + esc([x.artist, x.station].filter(Boolean).join(' · ')) + '</small></div></div>';
+    }).join('') : '<div class="empty">' + esc(T('Henüz kayıt yok. Radyo çalarken şarkı adı gönderen istasyonların şarkıları burada birikir.')) + '</div>';
+    $('hClear').textContent = T(histSure ? 'Emin misin?' : 'Temizle'); $('hClear').classList.toggle('danger', !!histSure); $('hClear').classList.toggle('confirm', !!histSure);
+    $('hClear').classList.toggle('hidden', !HIST.length);
+  }
+  function histOpen() { return $('hSheet').classList.contains('open'); }
+  $('rHist').addEventListener('click', function () {
+    histSure = null; histRender(); $('hSheet').scrollTop = 0; $('sheetBg').classList.add('open'); $('hSheet').classList.add('open');
+    api('radio/history?limit=200').then(function (d) { HIST = d.items || []; histRender(); }).catch(fail);
+  });
+  $('hBack').addEventListener('click', function () { $('sheetBg').classList.remove('open'); $('hSheet').classList.remove('open'); });
+  $('hClear').addEventListener('click', function () {
+    if (!histSure) { histSure = setTimeout(function () { histSure = null; histRender(); }, 5000); histRender(); return; }
+    clearTimeout(histSure); histSure = null;
+    api('radio/history', { method: 'DELETE' }).then(function () { HIST = []; histRender(); }).catch(fail);
+  });
+
   // ---- istasyon dizini (backend/station_dir.py, radio-browser.info): ara, türe / ülkeye göre süz, tek dokunuşla ekle
   var DIR = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, busy: false, changed: false };
   var DTAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz', 'Caz'], ['classical', 'Klasik'], ['news', 'Haber'], ['folk', 'Türkü'], ['arabesk', 'Arabesk'],
@@ -1408,10 +1468,10 @@
     if (!items.length) { $('mQueue').innerHTML = '<div class="empty">' + esc(T('Henüz favori yok. Şarkının yanındaki yıldıza dokun.')) + '</div>'; return; }
     $('mQueue').innerHTML = items.map(function (s) {
       // kapak: küçük resim (cihaz ekranındaki listeyle aynı kaynak); yoksa STM.audio logosu. Görünür olunca yüklenir.
-      return '<div class="row" data-pos="' + s.pos + '"><img class="logo qc" loading="lazy" alt="" src="/api/music/thumb?file=' + encodeURIComponent(s.file) +
+      return '<div class="row' + (plSel && plSel[s.file] ? ' psel' : '') + '" data-pos="' + s.pos + '"><img class="logo qc" loading="lazy" alt="" src="/api/music/thumb?file=' + encodeURIComponent(s.file) +
         '" onerror="this.onerror=null;this.src=\'/icons/brand/stm-audio-cover.svg\'"><div class="info"><div class="name">' + esc(s.title || s.file) + '</div>' +
         '<div class="meta">' + esc([s.artist, fmtTime(s.duration)].filter(Boolean).join(' · ')) + '</div></div>' +
-        (String(s.file).indexOf('cdda://') === 0 ? '' : '<button class="icon-btn star' + (s.favorite ? ' on' : '') + '" data-fav="1" aria-label="Favori">' + (s.favorite ? ICON.starOn : ICON.star) + '</button>') + '</div>';
+        (plSel || String(s.file).indexOf('cdda://') === 0 ? '' : '<button class="icon-btn star' + (s.favorite ? ' on' : '') + '" data-fav="1" aria-label="Favori">' + (s.favorite ? ICON.starOn : ICON.star) + '</button>') + '</div>';
     }).join('');
     renderQueuePlaying();
   }
@@ -1432,8 +1492,47 @@
     renderQueue(); renderNow();
     api('music/favorite', { method: 'PUT', body: { file: file, on: on } }).then(function () { toast(on ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı'); }).catch(fail);
   }
+  // ---- çalma listesi oluşturma (seçim modu): Klasörler > "Yeni çalma listesi" ile açılır; şarkılara dokunarak seç
+  var plSel = null;
+  function plCount() { return plSel ? Object.keys(plSel).length : 0; }
+  function plBarRender() {
+    $('plBar').classList.toggle('on', !!plSel);
+    if (!plSel) return;
+    var n = plCount();
+    $('plN').textContent = n ? T('{n} seçili', { n: n }) : T('Şarkılara dokunarak seç');
+    $('plGo').disabled = !n;
+  }
+  function plStop() { plSel = null; plBarRender(); renderQueue(); }
+  function plSheetClose() { $('sheetBg').classList.remove('open'); $('pSheet').classList.remove('open'); }
+  function plDone(r, name) { toast(r.added ? T('{n} şarkı eklendi: {a}', { n: r.added, a: name }) : T('Şarkılar zaten bu listede')); plSheetClose(); plStop(); S.folders = null; }
+  $('plCancel').addEventListener('click', plStop);
+  $('plGo').addEventListener('click', function () {
+    $('pTitle').textContent = T('Çalma listesi oluştur · {n} şarkı', { n: plCount() });
+    $('pName').value = ''; $('pMake').disabled = true; $('pList').innerHTML = ''; $('pOr').classList.add('hidden');
+    $('pSheet').scrollTop = 0; $('sheetBg').classList.add('open'); $('pSheet').classList.add('open');
+    api('music/playlists').then(function (d) {
+      var own = d.playlists.filter(function (x) { return !x.builtin; });
+      $('pOr').classList.toggle('hidden', !own.length);
+      $('pList').innerHTML = own.map(function (x) { return '<div class="row" data-id="' + esc(x.id) + '"><div class="info"><div class="name no-i18n">' + esc(x.name) + '</div><div class="meta">' + x.count + ' şarkı</div></div></div>'; }).join('');
+    }).catch(fail);
+  });
+  $('pBack').addEventListener('click', plSheetClose);
+  $('pName').addEventListener('input', function () { $('pMake').disabled = !this.value.trim(); });
+  $('pMake').addEventListener('click', function () {
+    var name = $('pName').value.trim();
+    api('music/playlists', { body: { name: name, files: Object.keys(plSel || {}) } }).then(function (r) { plDone(r, name); }).catch(fail);
+  });
+  $('pList').addEventListener('click', function (e) {
+    var row = e.target.closest('.row'); if (!row) return;
+    api('music/playlists/' + encodeURIComponent(row.dataset.id), { method: 'PUT', body: { add: Object.keys(plSel || {}) } }).then(function (r) { plDone(r, row.querySelector('.name').textContent); }).catch(fail);
+  });
   $('mQueue').addEventListener('click', function (e) {
     var row = e.target.closest('.row'); if (!row) return;
+    if (plSel) {
+      var q0 = S.queue.filter(function (q) { return q.pos === +row.dataset.pos; })[0];
+      if (q0 && String(q0.file).indexOf('cdda://') !== 0) { if (plSel[q0.file]) delete plSel[q0.file]; else plSel[q0.file] = 1; row.classList.toggle('psel', !!plSel[q0.file]); plBarRender(); }
+      return;
+    }
     if (e.target.closest('[data-fav]')) {
       var it = S.queue.filter(function (q) { return q.pos === +row.dataset.pos; })[0];
       if (it) setSongFav(it.file, !it.favorite);
@@ -1450,13 +1549,17 @@
     var d = S.folders, groups = (d && d.groups) || [];
     if (!groups.length) { $('mFolders').innerHTML = '<div class="empty">Müzik bulunamadı. USB bellek ya da SSD tak.</div>'; return; }
     // çalma listeleri (Favoriler + cihazda oluşturulan listeler): klasör gibi çalınır
-    var pls = ((d && d.playlists) || []).filter(function (x) { return x.available; });
-    var plHtml = pls.length ? '<div class="group-title">Çalma listeleri</div><div class="list">' + pls.map(function (x) {
-      return '<div class="row" data-path="' + esc(x.path) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
+    var pls = (d && d.playlists) || [];
+    var PLUS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    var plHtml = '<div class="group-title">Çalma listeleri</div><div class="list">' +
+      '<div class="row" data-plnew="1"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' + PLUS + '</div><div class="info"><div class="name">Yeni çalma listesi</div><div class="meta">Şarkıları seç, ad ver</div></div></div>' +
+      pls.map(function (x) {
+      return '<div class="row' + (x.available ? '' : ' off') + '" data-path="' + esc(x.path) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
         (x.builtin ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z"/></svg>'
           : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M17 18.5V9l4-1.2"/><circle cx="15.2" cy="18.5" r="1.9"/></svg>') + '</div>' +
-        '<div class="info"><div class="name' + (x.builtin ? '' : ' no-i18n') + '">' + esc(x.name) + '</div><div class="meta">' + x.available + ' şarkı</div></div></div>';
-    }).join('') + '</div>' : '';
+        '<div class="info"><div class="name' + (x.builtin ? '' : ' no-i18n') + '">' + esc(x.name) + '</div><div class="meta">' + (x.available < x.count ? x.available + ' / ' + x.count : x.count) + ' şarkı</div></div>' +
+        (x.builtin ? '' : '<button class="icon-btn trash" data-pldel="' + esc(x.id) + '" aria-label="Listeyi sil"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>') + '</div>';
+    }).join('') + '</div>';
     $('mFolders').innerHTML = plHtml + groups.map(function (g) {
       return '<div class="group-title">' + esc(g.source) + '</div><div class="list">' + g.folders.map(function (f) {
         return '<div class="row" data-path="' + esc(f.path) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
@@ -1466,7 +1569,18 @@
     }).join('');
   }
   $('mFolders').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-pldel]');
+    if (del) {                                             // listeyi sil: iki dokunuşla (şarkı dosyalarına dokunulmaz)
+      if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = T('Sil?'); setTimeout(function () { if (del.isConnected) renderFolders(); }, 4000); return; }
+      api('music/playlists/' + encodeURIComponent(del.dataset.pldel), { method: 'DELETE' }).then(function () { toast(T('Liste silindi')); S.folders = null; loadFolders(); }).catch(fail);
+      return;
+    }
     var row = e.target.closest('.row'); if (!row) return;
+    if (row.dataset.plnew) {
+      if (!S.queue.length || (S.music && (S.music.cd || S.music.dlna))) { toast(T('Önce şarkıların olduğu bir klasör seç'), true); return; }
+      plSel = {}; setMseg('queue'); renderQueue(); plBarRender(); return;
+    }
+    if (row.classList.contains('off')) { toast(T('Bu listedeki şarkılara ulaşılamıyor; diski takılı mı?'), true); return; }
     api('music/folder', { body: { path: row.dataset.path } }).then(function () { toast('Çalınıyor: ' + row.querySelector('.name').textContent); setMseg('queue'); }).catch(fail);
   });
 
@@ -1738,6 +1852,23 @@
     h += card('Uyku zamanlayıcı', '<div class="sr col"><div class="l"><small>' + esc(mins ? T('{n} dk sonra beklemeye geçecek', { n: mins }) : T('Süre dolunca çalma durur, cihaz beklemeye geçer')) + '</small></div>' +
       '<div class="chips tight" data-sec="@sleep">' + [[0, 'Kapalı'], [15, '15 dk'], [30, '30 dk'], [60, '1 saat'], [90, '90 dk'], [120, '2 saat']].map(function (o) {
         return '<button class="chip' + ((sl.minutes || 0) === o[0] ? ' on' : '') + '" data-val="' + o[0] + '">' + esc(T(o[1])) + '</button>'; }).join('') + '</div></div>');
+    var nf = SETX.ntf;
+    if (nf) h += card('Bildirimler', nf.items.length ? nf.items.map(function (n) {
+      return '<div class="ntf"><span class="ic' + (n.kind === 'installed' ? ' g' : n.kind === 'error' ? ' b' : '') + '">' + NTF_IC + '</span><div style="flex:1;min-width:0"><b' + (n.tkey ? ' class="no-i18n"' : '') + '>' + esc(ntfTitle(n)) + '</b>' +
+        (n.body ? '<small>' + esc(String(n.body).replace(/[#*`]/g, '').slice(0, 220)) + '</small>' : '') + '<small class="no-i18n">' + esc(new Date(n.time * 1000).toLocaleString(I18N.locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</small></div></div>';
+    }).join('') + '<div class="btns" style="margin-top:8px"><button class="btn" id="ntfClear">' + esc(T('Tümünü temizle')) + '</button></div>'
+      : '<div class="l"><small class="muted">' + esc(T('Bildirim yok. Disk, sıcaklık, besleme ve internet sorunları burada görünür.')) + '</small></div>');
+    var pb = SETX.playback, ps = SET.playback;
+    if (pb && ps) {
+      var j = pb.job, pbh = chipsT('playback', 'crossfade_s', ps.crossfade_s, [[0, 'Kapalı'], [2, '2 sn'], [4, '4 sn'], [6, '6 sn'], [8, '8 sn'], [10, '10 sn']], 'Yumuşak geçiş') +
+        rowT('Ses düzeyi eşitleme', 'Yalnız ölçülmüş şarkılarda etkilidir', sw('playback', 'normalize', !!ps.normalize)) +
+        '<div class="l" style="padding:8px 0 2px"><small class="muted no-i18n">' + esc(T('Ölçülmüş şarkı') + ': ' + (pb.total == null ? '…' : pb.measured + ' / ' + pb.total)) + '</small></div>';
+      if (j) pbh += '<div class="pbar"><i style="width:' + (j.total ? Math.round(100 * j.done / j.total) : 0) + '%"></i></div><div class="l"><small class="muted no-i18n">' + esc(T(j.mode === 'scan' ? 'Ölçülüyor' : 'Siliniyor') + ' ' + j.done + ' / ' + j.total) + '</small></div>';
+      pbh += '<div class="btns" style="margin-top:8px"><button class="btn primary" data-pbact="' + (j ? 'stop' : 'scan') + '"' + (!j && pb.total != null && pb.measured >= pb.total ? ' disabled' : '') + '>' + esc(T(j ? 'Durdur' : 'Şarkıları ölç')) + '</button>' +
+        '<button class="btn danger" data-pbact="clear"' + (j || !pb.measured ? ' disabled' : '') + '>' + esc(T('Ölçümleri sil')) + '</button></div>' +
+        '<div class="l" style="padding-top:8px"><small class="muted">' + esc(T('Ölçüm, her şarkının ses düzeyini dosyanın etiketine yazar; sesin kendisi değişmez ve "Ölçümleri sil" ile geri alınır. Şarkı başına birkaç saniye sürer; bu sırada müzik dinleyebilirsin.')) + '</small></div>';
+      h += card('Müzik Çalma', pbh);
+    }
     if (ax) h += card('AUX girişleri', [0, 1].map(function (i) {
       return '<div class="field"><label>AUX ' + (i + 1) + '</label><input class="auxn" data-i="' + i + '" maxlength="16" placeholder="AUX ' + (i + 1) + '" value="' + esc(ax.names[i] || '') + '"></div>'; }).join('') +
       '<div class="btns"><button class="btn primary" id="auxSave">' + esc(T('Kaydet')) + '</button></div>', '', '');
@@ -1775,7 +1906,26 @@
       '<div class="btns"><button class="btn danger" data-power="reboot">' + esc(T('Yeniden başlat')) + '</button><button class="btn danger" data-power="poweroff">' + esc(T('Kapat')) + '</button></div>');
     $('setSystem').innerHTML = h;
   }
+  // bildirimler (backend/notifications.py; donanım sağlığı uyarıları: backend/health.py)
+  var NTF_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg>';
+  var ntfSeen = null;
+  function ntfTitle(n) { return n.tkey ? T(n.tkey, n.targs || {}) : n.title; }
+  function ntfLive(st) {
+    if (!st) return;
+    var warn = st.items.filter(function (n) { return n.kind === 'warning'; });
+    if (ntfSeen) { var fresh = warn.filter(function (n) { return !n.read && ntfSeen.indexOf(n.id) < 0; }); if (fresh.length) toast(ntfTitle(fresh[0]), true); }
+    ntfSeen = warn.map(function (n) { return n.id; });
+    SETX.ntf = st;
+    if (curTab === 'settings' && sseg === 'system' && !setBusy) renderSystem();
+  }
+  api('notifications').then(ntfLive).catch(function () {});
   $('setSystem').addEventListener('click', function (e) {
+    if (e.target.id === 'ntfClear') { api('notifications', { method: 'DELETE' }).then(function (st) { SETX.ntf = st; ntfSeen = []; renderSystem(); }).catch(fail); return; }
+    var pa = e.target.closest('[data-pbact]');
+    if (pa) {
+      if (pa.dataset.pbact === 'clear' && !pa.classList.contains('confirm')) { pa.classList.add('confirm'); pa.textContent = T('Emin misin?'); setTimeout(function () { if (pa.isConnected) renderSystem(); }, 4000); return; }
+      api('playback/' + pa.dataset.pbact, { body: {} }).then(function (st) { SETX.playback = st; renderSystem(); }).catch(fail); return;
+    }
     var c = e.target.closest('[data-sec="@sleep"] .chip');
     if (c) { api('sleep', { body: { minutes: +c.dataset.val } }).then(function (s) { SETX.sleep = s; renderSystem(); }).catch(fail); return; }
     if (e.target.id === 'auxSave') {
@@ -2055,8 +2205,10 @@
     spectrum: { secs: ['spectrum'], render: renderSpectrum, load: function () { loadSets(['spectrum'], renderSpectrum); } },
     leds: { secs: ['leds'], render: renderLeds, load: function () { loadSets(['leds'], renderLeds); } },
     screen: { secs: ['screen', 'clock', 'general'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general'], renderScreen); } },
-    system: { secs: ['aux', 'radio'], render: renderSystem, load: function () {
-      loadSets(['aux', 'radio'], renderSystem);
+    system: { secs: ['aux', 'radio', 'playback'], render: renderSystem, load: function () {
+      loadSets(['aux', 'radio', 'playback'], renderSystem);
+      api('playback').then(function (v) { SETX.playback = v; renderSystem(); }).catch(function () {});
+      api('notifications').then(function (v) { SETX.ntf = v; renderSystem(); }).catch(function () {});
       api('system').then(function (v) { SETX.system = v; renderSystem(); }).catch(function () {});
       api('storage').then(function (v) { SETX.storage = v; renderSystem(); }).catch(function () {});
       api('sleep').then(function (v) { SETX.sleep = v; renderSystem(); }).catch(function () {});
@@ -2148,7 +2300,9 @@
     'Radyo': ['#2FA59B', 'Açılışta ve sayfada kendiliğinden çal', '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>'],
     'Cihaz': ['#3F86D9', 'Ad · sürüm · donanım bilgisi', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'],
     'Depolama': ['#7C6CFF', 'Diskler ve boş alan', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
-    'Yedekleme': ['#3DAA6A', 'Ayarları ve listeleri yedekle, geri yükle', '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3M4 12v5c0 1.7 3.6 3 8 3"/><path d="M18 14v6M15 17l3 3 3-3"/>'],
+    'Bildirimler': ['#F5B43C', 'Güncelleme ve donanım uyarıları', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
+    'Müzik Çalma': ['#3DAA6A', 'Yumuşak geçiş · ses düzeyi eşitleme', '<path d="M3 17c5 0 6-10 11-10h7"/><path d="M3 7c5 0 6 10 11 10h7"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/>'],
+    'Yedekleme': ['#2FA59B', 'Ayarları ve listeleri yedekle, geri yükle', '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3M4 12v5c0 1.7 3.6 3 8 3"/><path d="M18 14v6M15 17l3 3 3-3"/>'],
     'Güç': ['#FF5D5D', 'Yeniden başlat · kapat', '<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
   };
   // kartın Türkçe başlığı (data-ct): ekrandaki yazı İngilizce'ye çevrilmiş olabilir, simge / açıklama Türkçe başlıkla bulunur

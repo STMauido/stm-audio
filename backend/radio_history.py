@@ -14,6 +14,7 @@ log = logging.getLogger("radio_history")
 
 FILE = Path(__file__).resolve().parent.parent / "data" / "radio_history.json"
 MAX = 500
+ADS = {"reklam", "reklamlar", "advert", "advertisement", "ads", "jingle", "spot"}     # yayının "sanatçı" diye yolladığı reklam etiketleri
 SAVE_EVERY_S = 20
 
 
@@ -21,7 +22,8 @@ class RadioHistory:
     def __init__(self, radio):
         self.radio = radio
         try:
-            self.items = [x for x in json.loads(FILE.read_text(encoding="utf-8")) if isinstance(x, dict)][-MAX:]
+            self.items = [x for x in json.loads(FILE.read_text(encoding="utf-8"))
+                          if isinstance(x, dict) and (x.get("artist") or "").casefold() not in ADS][-MAX:]
         except (OSError, ValueError):
             self.items = []
         self._dirty_at = None
@@ -39,6 +41,8 @@ class RadioHistory:
             return self._flush()
         # istasyonun kendi adını / sloganını şarkı diye yollayan yayınlar: kayıt değil
         if not artist and (self._same(title, station["name"]) or self._same(title, st.get("stream_name") or "")):
+            return self._flush()
+        if artist.casefold() in ADS:                 # reklam kuşağı: kayıt değil
             return self._flush()
         last = self.items[-1] if self.items else None
         if last and last["sid"] == station["id"] and self._same(last["title"], title) and self._same(last["artist"], artist):
