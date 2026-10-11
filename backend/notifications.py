@@ -38,7 +38,7 @@ def state():
 
 
 def add(kind, title, body="", key=None, action=None, extra=None):
-    """kind: update | installed | error | info. action: ekranda dokununca açılacak yer (ör. "update")."""
+    """kind: update | installed | error | info | warning (donanım sağlığı, backend/health.py). action: ekranda dokununca açılacak yer (ör. "update")."""
     items = [n for n in _load() if not (key and n.get("key") == key)]
     item = {"id": uuid.uuid4().hex[:10], "kind": kind, "title": title, "body": body, "key": key,
             "action": action, "time": time.time(), "read": False, **(extra or {})}

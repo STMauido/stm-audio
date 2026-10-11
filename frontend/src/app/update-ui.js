@@ -54,6 +54,7 @@
     '.ntf-item.unread { border-color: rgba(242,166,90,.4); }' +
     '.ntf-item .ic { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(242,166,90,.14); color: #F2A65A; }' +
     '.ntf-item.installed .ic { background: rgba(78,203,113,.14); color: #4ECB71; } .ntf-item.error .ic { background: rgba(232,93,117,.14); color: #E85D75; }' +
+    '.ntf-item.warning .ic { background: rgba(245,180,60,.16); color: #F5B43C; } ' +
     '.ntf-item .tx { flex: 1; min-width: 0; } .ntf-item .t { font-size: 18px; font-weight: 600; }' +
     '.ntf-item .b { font-size: 15px; color: rgba(255,255,255,.55); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }' +
     '.ntf-item .w { font-size: 13px; color: rgba(255,255,255,.35); margin-top: 5px; }' +
@@ -215,19 +216,32 @@
     nov.classList.add('open'); renderPanel();
     if (N.unread) post('/api/notifications/read').then(function (s) { N = s; renderBell(); }).catch(function () {});
   }
+  // donanım sağlığı uyarıları (backend/health.py): başlık kalıbı çevrilebilir, dokununca ilgili sayfa açılır
+  var GO = { storage: 'storage', system: 'systeminfo', wifi: 'wifi' }, seenWarn = null;
+  function ntfTitle(n) { return n.tkey && window.T ? T(n.tkey, n.targs || {}) : n.title; }
+  ICONS.warning = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L2.5 20h19L12 3.500z"/><path d="M12 10v4.5M12 17.5v.01"/></svg>';
+  function warnToast() {                              // yeni gelen uyarı ekranda bir kez kısaca görünür
+    var ids = N.items.filter(function (n) { return n.kind === 'warning'; }).map(function (n) { return n.id; });
+    if (seenWarn) {
+      var fresh = N.items.filter(function (n) { return n.kind === 'warning' && !n.read && seenWarn.indexOf(n.id) < 0; });
+      if (fresh.length && window.showToast) showToast(ntfTitle(fresh[0]), 5000);
+    }
+    seenWarn = ids;
+  }
   function closePanel() { nov.classList.remove('open'); }
   function renderPanel() {
     var list = nov.querySelector('.ntf-list');
     list.innerHTML = N.items.length ? N.items.map(function (n) {
       return '<button class="ntf-item ' + esc(n.kind) + (n.read ? '' : ' unread') + '" data-id="' + esc(n.id) + '">' +
-        '<span class="ic">' + (ICONS[n.kind] || ICONS.info) + '</span><span class="tx"><div class="t">' + esc(n.title) + '</div>' +
+        '<span class="ic">' + (ICONS[n.kind] || ICONS.info) + '</span><span class="tx"><div class="t' + (n.tkey ? ' no-i18n' : '') + '">' + esc(ntfTitle(n)) + '</div>' +
         (n.body ? '<div class="b">' + esc(n.body.replace(/[#*`]/g, '')) + '</div>' : '') + '<div class="w">' + ago(n.time) + '</div></span></button>';
     }).join('') : '<div class="ntf-empty">Bildirim yok</div>';
   }
   nov.querySelector('.ntf-list').addEventListener('click', function (e) {
     var b = e.target.closest('.ntf-item'); if (!b) return;
     var n = N.items.find(function (x) { return x.id === b.dataset.id; }); if (!n) return;
-    if (n.action === 'update' || n.kind === 'error') open();
+    if (n.kind === 'warning') { closePanel(); if (GO[n.action] && window.showView) showView(GO[n.action]); }     // sağlık uyarısı: ilgili sayfa
+    else if (n.action === 'update' || n.kind === 'error') open();
     else if (n.action === 'notes') openNotes(n);
   });
   var bell = null;
@@ -260,6 +274,7 @@
   });
   Live.on('notifications', function (s) {
     N = s || N; renderBell(); if (nov.classList.contains('open')) renderPanel();
+    warnToast();
     // güncellemeden sonra ilk açılış: "neler yeni" penceresi bir kez
     var want = null; try { want = localStorage.getItem('mh_show_notes'); } catch (e) {}
     if (want) {
