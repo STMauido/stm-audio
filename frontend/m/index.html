@@ -339,6 +339,35 @@
   .rx-bands span { background: var(--panel-2); border-radius: 8px; padding: 7px 9px; }
   .rx-bands span.cut { color: #8fd0ff; } .rx-bands span.boost { color: var(--accent); }
   .rx-lab { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+
+  /* ---- Ayarlar: menü satırları + açılan bölüm (telefon ayarları gibi) ---- */
+  .smenu { display: flex; flex-direction: column; gap: 2px; background: var(--panel); border-radius: var(--r); padding: 6px; }
+  .srow { display: flex; align-items: center; gap: 13px; width: 100%; padding: 10px 8px; border: 0; border-radius: 12px; background: transparent; text-align: left; color: var(--text); }
+  .srow:active { background: var(--panel-2); }
+  .srow i { width: 36px; height: 36px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+  .srow span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .srow b { font-size: 15px; font-weight: 700; }
+  .srow small { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .chev { color: var(--text-3); flex: none; }
+  .shead { display: none; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .shead h3 { margin: 0; font-size: 20px; }
+  .shback { width: 38px; height: 38px; border-radius: 11px; border: 0; background: var(--panel); color: var(--text); display: flex; align-items: center; justify-content: center; }
+  /* dar ekran: menü ya da açılan bölüm (ikisinden biri) */
+  @media not ((min-width: 720px) or ((orientation: landscape) and (min-width: 520px))) {
+    #tab-settings:not(.s-open) > [id^="set"] { display: none !important; }
+    #tab-settings.s-open > .smenu, #tab-settings.s-open > h2 { display: none; }
+    #tab-settings.s-open > .shead { display: flex; }
+  }
+  @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
+    /* geniş ekran: menü solda sabit, seçili bölüm sağda (her zaman biri açık) */
+    #tab-settings { display: grid; grid-template-columns: 290px minmax(0, 1fr); column-gap: 18px; align-items: start; }
+    #tab-settings.hidden { display: none; }
+    #tab-settings > * { grid-column: 2; }
+    #tab-settings > h2 { grid-column: 1 / -1; display: block !important; }
+    #tab-settings > .smenu { grid-column: 1; grid-row: 2 / span 30; display: flex !important; position: sticky; top: 10px; }
+    #tab-settings > .shead { display: none !important; }
+    .srow.on { background: var(--tint, rgba(124,108,255,.22)); }
+  }
   /* ================= geniş ekran: yatay telefon, tablet, bilgisayar — solda menü, içerik çok sütun ================= */
   @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
     :root { --rail: 68px; }
@@ -635,7 +664,9 @@
   <!-- Ayarlar -->
   <section id="tab-settings" class="hidden">
     <h2>Ayarlar</h2>
-    <div class="snav"><button class="on" data-sseg="audio">Ses</button><button data-sseg="spectrum">Spektrum</button><button data-sseg="screen">Ekran ve saat</button><button data-sseg="leds">LED</button><button data-sseg="system">Sistem</button><button data-sseg="stations">İstasyonlar</button><button data-sseg="devices">Cihazlar</button><button data-sseg="software">Yazılım</button></div>
+    <!-- telefon ayarları gibi: önce menü (satırlar), dokununca o bölüm açılır; geniş ekranda menü solda, bölüm sağda -->
+    <div class="smenu"><button class="srow" data-sseg="audio"><i style="background:#7C6CFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></i><span><b>Ses</b><small>Ekolayzır · DAC · Oda düzeltme</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="spectrum"><i style="background:#E0559B"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V12M10 20V6M15 20v-9M20 20V4"/></svg></i><span><b>Spektrum</b><small>Tema · Ne zaman açılsın</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="screen"><i style="background:#E8873A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><span><b>Ekran ve saat</b><small>Parlaklık · Bekleme · Saat</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="leds"><i style="background:#B05AD9"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></i><span><b>LED</b><small>Renk · Parlaklık · Davranış</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="system"><i style="background:#5A6B8C"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></i><span><b>Sistem</b><small>Uyku · Yeniden başlat · Bilgi</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="stations"><i style="background:#2FA59B"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg></i><span><b>İstasyonlar</b><small>Ekle · Düzenle · Sırala</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="devices"><i style="background:#3F86D9"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></i><span><b>Cihazlar</b><small>Eşleşmiş telefon ve bilgisayarlar</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="srow" data-sseg="software"><i style="background:#3DAA6A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></i><span><b>Yazılım</b><small>Sürüm · Güncelleme</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <div class="shead"><button class="shback" id="sBackMenu" aria-label="Ayarlar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h3 id="sTitleNow">Ses</h3></div>
     <div id="setAudio" class="sgrid"></div>
     <div id="setSpectrum" class="sgrid hidden"></div>
     <div id="setScreen" class="sgrid hidden"></div>
@@ -1933,13 +1964,23 @@
     sseg = v;
     try { localStorage.setItem('mh_sseg', v); } catch (e) {}
     document.querySelectorAll('[data-sseg]').forEach(function (b) { b.classList.toggle('on', b.dataset.sseg === v); });
+    var row = document.querySelector('.srow[data-sseg="' + v + '"] b'); $('sTitleNow').textContent = row ? row.textContent : '';
     Object.keys(SSEGS).forEach(function (k) { $(SSEGS[k]).classList.toggle('hidden', k !== v); });
     if (SETPAGES[v]) SETPAGES[v].load();
     if (v !== 'stations' && sorting) setSorting(false);
     if (v === 'devices') loadDevices();
     if (v === 'software') loadUpdate();
   }
-  document.querySelectorAll('[data-sseg]').forEach(function (b) { b.addEventListener('click', function () { setSseg(b.dataset.sseg); }); });
+  // telefonun geri tuşu / hareketi: açık bölümden menüye döner (sayfadan çıkmaz)
+  function sOpen(on) {
+    var el = $('tab-settings'), was = el.classList.contains('s-open');
+    el.classList.toggle('s-open', !!on); window.scrollTo(0, 0);
+    if (on && !was) { try { history.pushState({ sopen: 1 }, ''); } catch (e) {} }
+    else if (!on && was && history.state && history.state.sopen) { try { history.back(); } catch (e) {} }
+  }
+  window.addEventListener('popstate', function () { $('tab-settings').classList.remove('s-open'); });
+  document.querySelectorAll('[data-sseg]').forEach(function (b) { b.addEventListener('click', function () { setSseg(b.dataset.sseg); sOpen(true); }); });
+  $('sBackMenu').addEventListener('click', function () { sOpen(false); });
   function ago(t) {
     if (!t) return '—';
     var sec = Math.max(0, Date.now() / 1000 - t);
@@ -2235,7 +2276,7 @@
     $('mini').classList.toggle('hidden', t === 'now');
     document.body.classList.toggle('on-now', t === 'now');
     if (t === 'music' && mseg === 'folders') loadFolders();
-    if (t === 'settings') setSseg(sseg);
+    if (t === 'settings') { setSseg(sseg); if (curTab === 'settings') $('tab-settings').classList.remove('s-open'); }   // sekmeye girince menü
     window.scrollTo(0, 0);
     try { localStorage.setItem('mh_tab', t); } catch (e) {}
     if (typeof syncDev === 'function') syncDev();
