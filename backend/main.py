@@ -44,6 +44,7 @@ from storage import Storage, StorageError, browse as browse_dir, search as searc
 from disc import DiscManager, set_speed as set_cd_speed
 from dlna import Dlna, make_router as dlna_router
 import https_server
+from airplay import AirPlay
 from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
@@ -65,7 +66,7 @@ async def lifespan(_app):
              asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
              asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
-             asyncio.create_task(https_server.run(app))]
+             asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -79,7 +80,6 @@ relay = PowerButtonRelay()
 standby.relay = relay
 audio = AudioDSP(radio)
 bluetooth = Bluetooth(radio)
-radio.before_play = lambda: bluetooth.release_dac(pause_phone=True)
 standby.bt = bluetooth
 audio.on_route_change.append(bluetooth.restart_audio)
 audio.bt = bluetooth
@@ -101,6 +101,14 @@ dac_keeper = DacKeeper(radio)
 dac_keeper.bt = bluetooth
 radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
+airplay = AirPlay(radio, audio, bluetooth, dac_keeper)
+
+
+async def _before_play():
+    """Radyo / müzik / DLNA başlıyor: telefon (Bluetooth) ve AirPlay susar, DAC boşalır."""
+    await bluetooth.release_dac(pause_phone=True)
+    await airplay.release_dac()
+radio.before_play = _before_play
 music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
 room = Room(radio, audio)
@@ -246,6 +254,32 @@ async def room_action(action: str, request: Request):
     raise HTTPException(404, "Bilinmeyen işlem")
 
 
+@app.get("/api/airplay")
+def airplay_state():
+    return airplay.snapshot()
+
+
+@app.get("/api/airplay/cover")
+def airplay_cover():
+    if not airplay.art:
+        raise HTTPException(404, "Kapak yok")
+    return Response(airplay.art[1], media_type=airplay.art[0], headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/airplay/{action}")
+async def airplay_action(action: str, request: Request):
+    """shairport-sync'in çalma başı / sonu bildirimi (yalnız cihazın kendisinden)."""
+    if request.client and request.client.host not in ("127.0.0.1", "::1"):
+        raise HTTPException(403, "Yalnız cihaz içinden")
+    if action == "begin":
+        await airplay.begin()
+    elif action == "end":
+        await airplay.end()
+    else:
+        raise HTTPException(404, "Bilinmeyen işlem")
+    return {"ok": True}
+
+
 @app.get("/api/dlna")
 def dlna_state():
     return dlna.snapshot()
@@ -277,6 +311,8 @@ async def put_settings(section: str, values: dict):
         screen.apply()
     if section == "dlna":
         await dlna.apply()
+    if section == "airplay":
+        await airplay.apply()
     return saved
 
 

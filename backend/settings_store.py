@@ -48,6 +48,8 @@ DEFAULTS = {
     # "bar" (spektrum çubukları) ayarları
     # DLNA alıcısı (backend/dlna.py): ağdaki telefon / bilgisayar bu cihaza şarkı gönderir; name: ağda görünen ad
     "dlna": {"enabled": True, "name": "STM.audio"},
+    # AirPlay alıcısı (backend/airplay.py, shairport-sync): iPhone / iPad / Mac'ten ses; name: listede görünen ad
+    "airplay": {"enabled": True, "name": "STM.audio"},
     # Müzik Çalar / Web Radyo: kapak görünümü (plain | stack | turntable | sleeve) — kapağa basılı tutunca seçilir
     "music": {"cover_style": "plain", "radio_cover_style": "plain",
               "player_layout": "classic"},      # çalar düzeni: classic | side (solda büyük kapak) — app/player-layout.js

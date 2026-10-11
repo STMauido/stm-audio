@@ -22,10 +22,26 @@
     $('dlnaHelp').innerHTML =
       '<p>' + T('<b>Android:</b> BubbleUPnP ya da Hi-Fi Cast gibi bir uygulamada oynatıcı olarak <b>{n}</b> seç, sonra şarkını çal.', { n: esc(name) }) + '</p>' +
       '<p>' + T('<b>Windows:</b> müzik dosyasına sağ tıkla → <b>Cihaza yayınla</b> → <b>{n}</b>.', { n: esc(name) }) + '</p>' +
-      '<p>' + T('<b>iPhone:</b> mconnect gibi bir DLNA uygulaması gerekir.') + '</p>' +
+      '<p>' + T('<b>iPhone / Mac:</b> Denetim Merkezi\'nde ses çıkışı (AirPlay) düğmesine dokun, <b>{n}</b> seç.', { n: esc(name) }) + '</p>' +
       '<p>' + T('Telefon ve bu cihaz aynı Wi-Fi ağında olmalı. Şarkı başlayınca radyo ya da müzik durur; ses, ekolayzır ve spektrum normal çalışır.') + '</p>';
   }
-  function load() { fetch('/api/dlna').then(r => r.json()).then(s => { st = s; render(); }).catch(() => {}); }
+  function load() {
+    fetch('/api/dlna').then(r => r.json()).then(s => { st = s; render(); }).catch(() => {});
+    fetch('/api/airplay').then(r => r.json()).then(renderAp).catch(() => {});
+  }
+  // AirPlay (backend/airplay.py): aç / kapat, durum; kurulu değilse kurulum komutu
+  let ap = null;
+  function renderAp(s) {
+    if (s) ap = s;
+    if (!ap) return;
+    $('apCard').classList.toggle('no-ap', !ap.installed);
+    $('apEnabled').checked = !!ap.enabled; $('apEnabled').disabled = !ap.installed;
+    $('apState').textContent = !ap.enabled ? T('Kapalı') : !ap.running ? T('Başlatılamadı') : ap.playing ? T('Çalıyor') + (ap.client ? ' · ' + ap.client : '') : T('Hazır, bekliyor');
+    $('apSong').textContent = ap.playing && ap.title ? (ap.artist ? ap.artist + ' – ' : '') + ap.title : '—';
+  }
+  $('apEnabled').addEventListener('change', e => fetch('/api/settings/airplay', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled: e.target.checked }) }).then(() => setTimeout(load, 800)).catch(() => {}));
+  Live.on('airplay', s => { if (__VIEW.classList.contains('active')) renderAp(s); else ap = s; });
   function put(v) {
     typing = false;
     fetch('/api/settings/dlna', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) }).then(load).catch(() => {});
@@ -35,7 +51,10 @@
   saveBtn.addEventListener('click', () => {
     const v = nameEl.value.trim().slice(0, 24);
     nameEl.blur(); if (window.OSK) OSK.close();
-    if (v) put({ name: v });
+    if (v) {
+      put({ name: v });
+      fetch('/api/settings/airplay', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v }) }).catch(() => {});   // aynı ad AirPlay'de de
+    }
   });
   $('backBtn').addEventListener('click', () => { typing = false; showView('settingsmenu'); });
   $('homeBtn').addEventListener('click', () => { typing = false; showView('home'); });

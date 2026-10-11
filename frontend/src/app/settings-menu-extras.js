@@ -47,7 +47,7 @@
     t.id = 'rowDlna';
     t.querySelector('.m-icon').className = 'm-icon bg-dlna';
     t.querySelector('.m-icon').innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M8.5 12.5a5 5 0 0 1 7 0M10.6 10.4a2 2 0 0 1 2.8 0" transform="translate(0 -1.5)"/></svg>';
-    t.querySelector('.m-title').textContent = 'DLNA';
+    t.querySelector('.m-title').textContent = 'DLNA · AirPlay';
     t.querySelector('.m-sub').textContent = 'Ağdan müzik gönder';
     leds.after(t);
     t.addEventListener('click', function () { showView('dlna'); });

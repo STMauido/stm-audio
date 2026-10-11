@@ -33,6 +33,7 @@ class DacKeeper:
     def __init__(self, radio):
         self.radio = radio
         self.bt = None
+        self.airplay = None             # AirPlay alıcısı (backend/airplay.py) çalarken DAC onundur
         self.proc = None
         self.hold_until = 0.0           # release() sonrası bu ana kadar yeniden başlama (çalacak olan DAC'ı açsın)
         self._lock = asyncio.Lock()
@@ -44,7 +45,8 @@ class DacKeeper:
         """Biri DAC'ı açmak üzere: radyo çalmak istiyor, MPD çalıyor ya da telefon sesi geliyor."""
         st = (self.radio.last_status or {}).get("state")
         bt_playing = bool(self.bt and (self.bt.aplay or getattr(self.bt, "_taking", False)))
-        return st == "play" or bt_playing
+        airplay = bool(self.airplay and self.airplay.playing)
+        return st == "play" or bt_playing or airplay
 
     async def _start(self):
         try:

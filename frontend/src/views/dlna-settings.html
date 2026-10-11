@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>DLNA</title>
+<title>DLNA ve AirPlay</title>
 <style>
   :root { --accent: #F2A65A; --bg: #0B0B0D; --panel: #131316; --panel-2: #17171B; --border: #3A3A42; --text: #F5F4F1; --text-2: #C9C9CE; --text-3: #8C8C93; }
   * { box-sizing: border-box; }
@@ -45,6 +45,9 @@
   .help p { margin: 0 0 12px; } .help p:last-child { margin-bottom: 0; }
   .help b { color: var(--text); font-weight: 600; }
   .dim { opacity: .4; pointer-events: none; }
+  .ap-install { display: none; font-size: 16px; line-height: 1.45; color: #F2A65A; }
+  .ap-install code { display: block; margin-top: 6px; color: var(--text); font: 15px 'IBM Plex Mono', monospace; }
+  #apCard.no-ap .ap-install { display: block; } #apCard.no-ap .row { display: none; }
 </style>
 </head>
 <body>
@@ -53,7 +56,7 @@
   <div class="header">
     <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
     <button class="home-btn" id="homeBtn" aria-label="Ana sayfa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg></button>
-    <h1 class="h-title no-i18n">DLNA</h1>
+    <h1 class="h-title">DLNA ve AirPlay</h1>
   </div>
   <div class="layout">
     <div class="col">
@@ -73,9 +76,18 @@
         </div>
       </div>
     </div>
+    <div class="col">
+    <div class="card" id="apCard">
+      <div class="card-title">AirPlay alıcısı<label class="switch"><input type="checkbox" id="apEnabled"><span class="track"></span><span class="thumb"></span></label></div>
+      <div class="card-note">iPhone, iPad ve Mac'ten ses gönder (Denetim Merkezi › ses çıkışı). Ağda görünen ad DLNA ile aynı.</div>
+      <div class="row"><span>Durum</span><span id="apState">—</span></div>
+      <div class="row"><span>Çalan</span><span class="no-i18n" id="apSong">—</span></div>
+      <div class="ap-install" id="apInstall">Kurulu değil. Bir kez şu komutu çalıştır: <code class="no-i18n">sudo bash ~/mediaplayer/config/airplay/install.sh</code></div>
+    </div>
     <div class="card">
       <div class="card-title">Nasıl kullanılır</div>
       <div class="help" id="dlnaHelp"></div>
+    </div>
     </div>
   </div>
 </div>
