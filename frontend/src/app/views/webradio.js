@@ -138,11 +138,79 @@
       : getComputedStyle(art).background,
     playing: () => !!(state && isOn() && state.state === 'play') });
 
+  // ---------------------------------------------------------------- Sanatçı kartı (Bilgi düğmesi)
+  // Yayının gönderdiği "sanatçı – şarkı" bilgisinden sanatçı aranır (Vikipedi; backend/lyrics.py, Müzik Çalar'daki kartla aynı
+  // kaynak): fotoğraf, kısa tanım, tarihçe. Kart açıkken şarkı değişirse yeni sanatçıya geçer.
+  const infoBtn = document.createElement('button');
+  infoBtn.className = 'icon-btn';
+  infoBtn.id = 'radioInfoBtn';
+  infoBtn.setAttribute('aria-label', 'Sanatçı bilgisi');
+  infoBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+  $('favBtn').parentNode.insertBefore(infoBtn, $('favBtn'));
+  const infoCard = document.createElement('div');
+  infoCard.id = 'radioInfoCard';
+  infoCard.innerHTML =
+    '<div class="ri-head"><div class="ri-ht"><div class="ri-title no-i18n"></div><div class="ri-sub no-i18n"></div></div>' +
+    '<button class="ri-close" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+    '<div class="ri-body"><div class="ri-img"></div><div class="ri-col"><div class="ri-name no-i18n"></div><div class="ri-desc no-i18n"></div><div class="ri-text no-i18n"></div><div class="ri-src"></div></div></div>';
+  (__VIEW.querySelector('.screen') || __VIEW).appendChild(infoCard);
+  const infoStyle = document.createElement('style');
+  infoStyle.textContent =
+    '#view-webradio #radioInfoCard { position: absolute; inset: 18px; z-index: 40; display: none; flex-direction: column; gap: 14px; padding: 22px 26px 24px; border-radius: 24px;' +
+    '  background: #101014; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 90px rgba(0,0,0,.7); }' +
+    '#view-webradio #radioInfoCard.open { display: flex; }' +
+    '#view-webradio .ri-head { display: flex; align-items: center; gap: 16px; flex: none; }' +
+    '#view-webradio .ri-ht { flex: 1; min-width: 0; }' +
+    '#view-webradio .ri-title { font: 600 28px "Space Grotesk", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .ri-sub { font-size: 18px; color: #8C8C93; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .ri-close { width: 60px; height: 60px; flex: none; border-radius: 16px; border: none; background: #24242b; color: #fff; display: flex; align-items: center; justify-content: center; }' +
+    '#view-webradio .ri-body { flex: 1; min-height: 0; display: flex; gap: 26px; }' +
+    '#view-webradio .ri-img { flex: 0 0 400px; border-radius: 18px; background: #1a1a1f center 20% / cover no-repeat; display: none; }' +
+    '#view-webradio .ri-img.on { display: block; }' +
+    '#view-webradio .ri-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 6px; scrollbar-width: none; }' +
+    '#view-webradio .ri-col::-webkit-scrollbar { display: none; }' +
+    '#view-webradio .ri-name { font: 600 34px "Space Grotesk", sans-serif; }' +
+    '#view-webradio .ri-desc { font-size: 19px; color: #F2A65A; margin-top: -4px; }' +
+    '#view-webradio .ri-text { font-size: 20px; line-height: 1.55; color: #C9C9CE; white-space: pre-line; }' +
+    '#view-webradio .ri-src { font-size: 14px; color: #6f6f78; margin-top: auto; padding-top: 8px; }' +
+    '#view-webradio #radioInfoBtn { color: var(--text); }';
+  document.head.appendChild(infoStyle);
+  let infoKey = null;
+  function infoLoad() {
+    const st = currentStation(), set = (c, t) => { infoCard.querySelector(c).textContent = t || ''; };
+    const artist = (state && state.artist) || '', title = (state && state.title) || '';
+    set('.ri-title', st ? st.name : T('Web Radyo'));
+    set('.ri-sub', title ? (artist ? artist + ' — ' : '') + title : T('Şarkı bilgisi yok'));
+    const key = artist + '|' + (artist ? '' : title);
+    if (key === infoKey) return;
+    infoKey = key;
+    infoCard.querySelector('.ri-img').classList.remove('on');
+    set('.ri-name', artist || title); set('.ri-desc', ''); set('.ri-src', '');
+    if (!artist && !title) { set('.ri-text', T('Bu istasyon şarkı bilgisi göndermiyor.')); return; }
+    set('.ri-text', T('Sanatçı bilgisi aranıyor…'));
+    fetch('/api/music/artist?name=' + encodeURIComponent(artist) + '&alt=' + encodeURIComponent(title)).then(r => r.json()).then(a => {
+      if (key !== infoKey) return;
+      if (!a.found) {
+        set('.ri-text', T(a.error === 'busy' ? 'Bilgi servisi şu an cevap vermiyor.' : a.error ? 'Bilgi alınamadı: internet bağlantısı yok' : 'Bu sanatçı hakkında bilgi bulunamadı'));
+        if (a.error) infoKey = null;                // geçici hata: bir sonraki açılışta yeniden dene
+        return;
+      }
+      set('.ri-name', a.name); set('.ri-desc', a.description ? a.description.charAt(0).toLocaleUpperCase('tr') + a.description.slice(1) : '');
+      set('.ri-text', a.text); set('.ri-src', T('Kaynak: Vikipedi'));
+      const img = infoCard.querySelector('.ri-img');
+      if (a.image) { img.style.backgroundImage = "url('" + a.image.replace(/'/g, '%27') + "')"; img.classList.add('on'); }
+      infoCard.querySelector('.ri-col').scrollTop = 0;
+    }).catch(() => { if (key === infoKey) { set('.ri-text', T('Bilgi alınamadı: internet bağlantısı yok')); infoKey = null; } });
+  }
+  infoBtn.addEventListener('click', () => { infoCard.classList.add('open'); infoLoad(); });
+  infoCard.querySelector('.ri-close').addEventListener('click', () => infoCard.classList.remove('open'));
+
   function renderNowPlaying() {
     const st = currentStation();
     const on = isOn();
     const playing = on && state.state === 'play';
     coverFx.render();
+    if (infoCard.classList.contains('open')) infoLoad();          // şarkı değişti: kart yeni sanatçıya geçsin
 
     titleEl.textContent = st ? st.name : t('webRadio');
     albumEl.textContent = st ? (st.genre || t('webRadio')) : t('chooseStation');

@@ -233,7 +233,10 @@ def _wiki(lang, name):
     hint = {"tr": " şarkıcı", "en": " singer"}[lang]
     want = _fold(name)
     ids = []
-    for q in (name + hint, name):
+    # Radyo yayınları adı çoğu zaman BÜYÜK HARFLE ve Türkçe karaktersiz yollar ("FERDI TAYFUR"): Türkçe Vikipedi araması
+    # büyük I'yı "ı" sayıp hiçbir şey bulamıyor. Böyle adlar baş harfi büyük biçimde aranır ("Ferdi Tayfur").
+    ask = " ".join(w.capitalize() for w in name.lower().split()) if name.isupper() else name
+    for q in (ask + hint, ask):
         res = _get(api + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": q, "srlimit": 5, "format": "json"}))
         for h in ((res or {}).get("query") or {}).get("search", []):
             if _fold(re.sub(r"\([^)]*\)", "", h["title"])) == want and h["pageid"] not in ids:

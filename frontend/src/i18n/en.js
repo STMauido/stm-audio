@@ -792,6 +792,8 @@
   'İstasyon eklemek, logo ve ad değiştirmek için <b>Ayarlar › İstasyonlar</b> bölümüne git.': 'To add stations or change logos and names, go to <b>Settings › Stations</b>.',
   'Büyük Yazı': 'Large Text',
   'Tam Ekran Kapak': 'Full-Screen Cover',
+  'Sanatçı bilgisi': 'Artist info',
+  'Bu istasyon şarkı bilgisi göndermiyor.': 'This station does not send song information.',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',
