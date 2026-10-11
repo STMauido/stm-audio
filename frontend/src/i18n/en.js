@@ -752,6 +752,8 @@
   'Ekle · Düzenle · Sırala': 'Add · Edit · Sort',
   'Eşleşmiş telefon ve bilgisayarlar': 'Paired phones and computers',
   'Sürüm · Güncelleme': 'Version · Update',
+  'Test sesini çal; seviye yeşil aralığa (−30 ile −12 dB) gelene kadar cihazın sesini aç. Ortam gürültüsünün çok üstünde olmalı; normal dinleme sesinden biraz yüksek olabilir.': 'Play the test sound and turn the device up until the level is in the green range (−30 to −12 dB). It should be well above the room noise; a little louder than normal listening is fine.',
+  'Uyarıya rağmen uygula': 'Apply anyway',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',
