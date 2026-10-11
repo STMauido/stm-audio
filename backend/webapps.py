@@ -982,6 +982,11 @@ class WebApps:
             await self.radio.stop_any()
         except Exception as e:  # noqa: BLE001
             log.warning("radyo durdurulamadı: %s", e)
+        for other in getattr(self, "receivers", ()):          # AirPlay / Spotify Connect alıcıları (main.py bağlar)
+            try:
+                await other.release_dac()
+            except Exception as e:  # noqa: BLE001
+                log.warning("alıcı bırakılamadı: %s", e)
         await self._wait_dac_free()
 
         profile = DATA / app

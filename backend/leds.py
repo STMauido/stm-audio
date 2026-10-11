@@ -219,6 +219,8 @@ class Leds:
         app = getattr(self.webapps, "current", None)
         if app in PALETTES:
             return ("app", app)                           # YouTube / YouTube Music / Spotify penceresi açık
+        if getattr(getattr(self, "spconnect", None), "playing", False):
+            return ("app", "spotify")                     # Spotify Connect ile çalıyor
         if self.bt is not None and getattr(self.bt, "aplay", None):
             return ("app", "bt")                          # telefondan Bluetooth ile ses geliyor
         ms = getattr(self.music, "last", None) or {}

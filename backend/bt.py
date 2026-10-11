@@ -277,6 +277,12 @@ class Bluetooth:
                     await airplay.release_dac()
                 except Exception as e:  # noqa: BLE001
                     log.info("AirPlay bırakılamadı: %s", e)
+            spc = getattr(self, "spconnect", None)
+            if spc:
+                try:
+                    await spc.release_dac()
+                except Exception as e:  # noqa: BLE001
+                    log.info("Spotify Connect bırakılamadı: %s", e)
             await self._kill_strays()
             if getattr(self, "dac_keeper", None):
                 await self.dac_keeper.release(hold=6.0)     # DAC'ı uyanık tutan sessizlik çalarını çek

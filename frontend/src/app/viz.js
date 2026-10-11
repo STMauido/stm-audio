@@ -262,7 +262,9 @@
   }
   // çalan kaynağın bilgisi: {title, artist, album, art, logo, rate, remaining}
   function current() {
-    var b = media.bt, m = media.music, r = media.radio, a = media.airplay;
+    var b = media.bt, m = media.music, r = media.radio, a = media.airplay, sc = media.spconnect;
+    if (sc && sc.playing) return { title: sc.title || 'Spotify', artist: sc.artist || '', album: sc.album || '', art: sc.art || null,
+      remaining: sc.duration ? (sc.duration - sc.position) / 1000 - (Date.now() / 1000 - sc.at) : null };
     if (a && a.playing) return { title: a.title || 'AirPlay', artist: a.artist || '', album: a.album || '', art: a.art || null };
     if (b && b.streaming && b.now) return { title: b.now.title || 'Bluetooth', artist: b.now.artist || '', album: b.now.album || '' };
     if (m && m.active && m.state === 'play' && m.song) {
@@ -401,9 +403,10 @@
   });
 
   // ---------------------------------------------------------------- aç / kapa
-  var media = { radio: null, music: null, bt: null, app: null, airplay: null };
+  var media = { radio: null, music: null, bt: null, app: null, airplay: null, spconnect: null };
   function nowPlaying() {
-    var b = media.bt, m = media.music, r = media.radio, a = media.airplay;
+    var b = media.bt, m = media.music, r = media.radio, a = media.airplay, sc = media.spconnect;
+    if (sc && sc.playing) return sc.title ? (sc.artist ? sc.artist + ' — ' : '') + sc.title : 'Spotify';
     if (a && a.playing) return a.title ? (a.artist ? a.artist + ' — ' : '') + a.title : 'AirPlay' + (a.client ? ' · ' + a.client : '');
     if (b && b.streaming && b.now) return b.now.title ? (b.now.artist ? b.now.artist + ' — ' : '') + b.now.title : 'Bluetooth';
     if (m && m.active && m.state === 'play' && m.song) return (m.song.artist ? m.song.artist + ' — ' : '') + m.song.title;
@@ -643,6 +646,7 @@
   Live.on('radio', function (s) { media.radio = s; mediaChanged(); });
   Live.on('music', function (s) { media.music = s; mediaChanged(); });
   Live.on('bt', function (s) { media.bt = s; mediaChanged(); });
+  Live.on('spconnect', function (s) { media.spconnect = s; mediaChanged(); });     // Spotify Connect (backend/spconnect.py)
   Live.on('airplay', function (s) { media.airplay = s; mediaChanged(); });         // iPhone'dan AirPlay (backend/airplay.py)
   Live.on('app', function (s) { media.app = s; if (s && s.active) hide(); idleSince = Date.now(); });
   Live.on('standby', function (s) { if (s.active) hide(); idleSince = Date.now(); });

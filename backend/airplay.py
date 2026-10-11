@@ -168,6 +168,12 @@ metadata = {
             await self.radio.stop_any()
         except Exception as e:  # noqa: BLE001
             log.info("radyo durdurulamadı: %s", e)
+        sp = getattr(self, "spconnect", None)
+        if sp:                               # Spotify Connect çalıyorsa bırak: DAC'ı iki kaynak birden açamaz
+            try:
+                await sp.release_dac()
+            except Exception as e:  # noqa: BLE001
+                log.info("Spotify Connect bırakılamadı: %s", e)
         try:
             await self.keeper.release(hold=6.0)
         except Exception:  # noqa: BLE001

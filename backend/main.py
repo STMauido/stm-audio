@@ -46,6 +46,7 @@ from dlna import Dlna, make_router as dlna_router
 import https_server
 import backup
 from airplay import AirPlay
+from spconnect import SpotifyConnect
 from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
@@ -67,7 +68,8 @@ async def lifespan(_app):
              asyncio.create_task(remote.run()), asyncio.create_task(updater.run()),
              asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
-             asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run())]
+             asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
+             asyncio.create_task(spconnect.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -104,17 +106,23 @@ radio.dac_keeper = dac_keeper
 bluetooth.dac_keeper = dac_keeper
 airplay = AirPlay(radio, audio, bluetooth, dac_keeper)
 bluetooth.airplay = airplay
+spconnect = SpotifyConnect(radio, audio, bluetooth, dac_keeper)
+spconnect.airplay = airplay
+airplay.spconnect = spconnect
+webapps.receivers = (airplay, spconnect)
 
 
 async def _before_play():
     """Radyo / müzik / DLNA başlıyor: telefon (Bluetooth) ve AirPlay susar, DAC boşalır."""
     await bluetooth.release_dac(pause_phone=True)
     await airplay.release_dac()
+    await spconnect.release_dac()
 radio.before_play = _before_play
 music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
+leds.spconnect = spconnect
 videos = VideoLibrary(radio, storage)
 levels = Levels()
 remote = Remote(radio, standby)
@@ -337,6 +345,30 @@ async def airplay_action(action: str, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/spconnect")
+def spconnect_state():
+    return spconnect.snapshot()
+
+
+@app.post("/api/spconnect/install")
+async def spconnect_install():
+    """Spotify Connect alıcısını (go-librespot) indir ve başlat; ilerleme "spconnect" kanalında."""
+    try:
+        asyncio.create_task(spconnect.install())
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"ok": True}
+
+
+@app.post("/api/spconnect/{action}")
+async def spconnect_action(action: str):
+    try:
+        await spconnect.control(action)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"ok": True}
+
+
 @app.get("/api/dlna")
 def dlna_state():
     return dlna.snapshot()
@@ -370,6 +402,8 @@ async def put_settings(section: str, values: dict):
         await dlna.apply()
     if section == "airplay":
         await airplay.apply()
+    if section == "spconnect":
+        await spconnect.apply()
     return saved
 
 

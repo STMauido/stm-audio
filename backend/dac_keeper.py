@@ -33,6 +33,7 @@ class DacKeeper:
     def __init__(self, radio):
         self.radio = radio
         self.bt = None
+        self.spconnect = None           # Spotify Connect alıcısı (backend/spconnect.py)
         self.airplay = None             # AirPlay alıcısı (backend/airplay.py) çalarken DAC onundur
         self.proc = None
         self.hold_until = 0.0           # release() sonrası bu ana kadar yeniden başlama (çalacak olan DAC'ı açsın)
@@ -46,7 +47,8 @@ class DacKeeper:
         st = (self.radio.last_status or {}).get("state")
         bt_playing = bool(self.bt and (self.bt.aplay or getattr(self.bt, "_taking", False)))
         airplay = bool(self.airplay and self.airplay.playing)
-        return st == "play" or bt_playing or airplay
+        spc = bool(self.spconnect and (self.spconnect.playing or self.spconnect._holds_pcm()))
+        return st == "play" or bt_playing or airplay or spc
 
     async def _start(self):
         try:

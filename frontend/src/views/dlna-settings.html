@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>DLNA ve AirPlay</title>
+<title>Ağdan Çalma</title>
 <style>
   :root { --accent: #F2A65A; --bg: #0B0B0D; --panel: #131316; --panel-2: #17171B; --border: #3A3A42; --text: #F5F4F1; --text-2: #C9C9CE; --text-3: #8C8C93; }
   * { box-sizing: border-box; }
@@ -48,22 +48,52 @@
   .ap-install { display: none; font-size: 16px; line-height: 1.45; color: #F2A65A; }
   .ap-install code { display: block; margin-top: 6px; color: var(--text); font: 15px 'IBM Plex Mono', monospace; }
   #apCard.no-ap .ap-install { display: block; } #apCard.no-ap .row { display: none; }
+  #spCard.no-ap .ap-install { display: flex; align-items: center; justify-content: space-between; gap: 12px; } #spCard.no-ap .row { display: none; }
+  #spCard .btn { height: 48px; padding: 0 20px; flex: none; }
+  .layout { display: none !important; }
+  .screen[data-pg="dlna"] .layout[data-pg="dlna"], .screen[data-pg="airplay"] .layout[data-pg="airplay"], .screen[data-pg="spotify"] .layout[data-pg="spotify"] { display: grid !important; }
+  .hub { position: relative; z-index: 1; flex: 1; margin-top: 76px; display: none; gap: 22px; align-items: center; justify-content: center; padding-bottom: 40px; }
+  .screen[data-pg="hub"] .hub { display: flex; }
+  .hub-tile { width: 372px; height: 340px; border: none; border-radius: 28px; padding: 30px 26px; color: var(--text); cursor: pointer; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 20%, #17171c) 0%, color-mix(in srgb, var(--c) 7%, #131316) 100%); box-shadow: 0 10px 28px rgba(0,0,0,.4); }
+  .hub-tile:active { transform: scale(.97); }
+  .hub-ic { width: 96px; height: 96px; border-radius: 26px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px;
+    background: linear-gradient(155deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+  .hub-name { font: 600 26px 'Space Grotesk', sans-serif; }
+  .hub-sub { font-size: 17px; line-height: 1.35; color: var(--text-2); }
+  .hub-st { margin-top: auto; font-size: 17px; font-weight: 600; padding: 8px 18px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--text-2); }
+  .hub-st.on { color: color-mix(in srgb, var(--c) 70%, #fff); background: color-mix(in srgb, var(--c) 18%, transparent); }
 </style>
 </head>
 <body>
-<div class="screen" id="screen">
+<div class="screen" id="screen" data-pg="hub">
   <div class="bg-ambient"></div><div class="bg-scrim"></div>
   <div class="header">
     <button class="home-btn" id="backBtn" aria-label="Ayarlar menüsüne dön"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
     <button class="home-btn" id="homeBtn" aria-label="Ana sayfa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg></button>
-    <h1 class="h-title">DLNA ve AirPlay</h1>
+    <h1 class="h-title">Ağdan Çalma</h1>
   </div>
-  <div class="layout">
+  <div class="hub" id="hub">
+    <button class="hub-tile" data-go="dlna" style="--c:#3fa7d6">
+      <span class="hub-ic"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+      <span class="hub-name no-i18n">DLNA</span><span class="hub-sub">Android ve Windows'tan müzik gönder</span><span class="hub-st" id="hubDlna">—</span>
+    </button>
+    <button class="hub-tile" data-go="airplay" style="--c:#8f8cf0">
+      <span class="hub-ic"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/><path d="M12 15l5 6H7l5-6z"/></svg></span>
+      <span class="hub-name no-i18n">AirPlay</span><span class="hub-sub">iPhone, iPad ve Mac'ten ses gönder</span><span class="hub-st" id="hubAp">—</span>
+    </button>
+    <button class="hub-tile" data-go="spotify" style="--c:#1DB954">
+      <span class="hub-ic"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.2 9.6c3.4-1 7-.7 9.9 1M7.9 12.7c2.7-.8 5.5-.5 7.8.9M8.7 15.6c1.9-.5 3.8-.3 5.5.7"/></svg></span>
+      <span class="hub-name no-i18n">Spotify Connect</span><span class="hub-sub">Spotify uygulamasından bu cihazda çal</span><span class="hub-st" id="hubSp">—</span>
+    </button>
+  </div>
+  <div class="layout" data-pg="dlna">
     <div class="col">
       <div class="card">
         <div class="card-title">DLNA alıcısı<label class="switch"><input type="checkbox" id="dlnaEnabled"><span class="track"></span><span class="thumb"></span></label></div>
         <div class="card-note">Aynı ağdaki telefon ya da bilgisayardan bu cihaza müzik gönder.</div>
-        <span class="label">Ağda görünen ad</span>
+        <span class="label">Ağda görünen ad (AirPlay ve Spotify'da da aynı)</span>
         <div class="name-row" id="nameRow"><input type="text" id="dlnaName" maxlength="24" autocomplete="off"><button class="btn primary" id="dlnaSave" disabled>Kaydet</button></div>
       </div>
       <div class="card" id="statusCard">
@@ -76,19 +106,39 @@
         </div>
       </div>
     </div>
+    <div class="col"><div class="card"><div class="card-title">Nasıl kullanılır</div><div class="help" id="dlnaHelp"></div></div></div>
+  </div>
+  <div class="layout" data-pg="airplay">
     <div class="col">
-    <div class="card" id="apCard">
-      <div class="card-title">AirPlay alıcısı<label class="switch"><input type="checkbox" id="apEnabled"><span class="track"></span><span class="thumb"></span></label></div>
-      <div class="card-note">iPhone, iPad ve Mac'ten ses gönder (Denetim Merkezi › ses çıkışı). Ağda görünen ad DLNA ile aynı.</div>
-      <div class="row"><span>Durum</span><span id="apState">—</span></div>
-      <div class="row"><span>Çalan</span><span class="no-i18n" id="apSong">—</span></div>
-      <div class="ap-install" id="apInstall">Kurulu değil. Bir kez şu komutu çalıştır: <code class="no-i18n">sudo bash ~/mediaplayer/config/airplay/install.sh</code></div>
+      <div class="card" id="apCard">
+        <div class="card-title">AirPlay alıcısı<label class="switch"><input type="checkbox" id="apEnabled"><span class="track"></span><span class="thumb"></span></label></div>
+        <div class="card-note">iPhone, iPad ve Mac'ten bu cihaza ses gönder.</div>
+        <div>
+          <div class="row"><span>Durum</span><span id="apState">—</span></div>
+          <div class="row"><span>Ağda görünen ad</span><span class="no-i18n" id="apName">—</span></div>
+          <div class="row"><span>Gönderen</span><span class="no-i18n" id="apClient">—</span></div>
+          <div class="row"><span>Çalan</span><span class="no-i18n" id="apSong">—</span></div>
+        </div>
+        <div class="ap-install" id="apInstall">Kurulu değil. Bir kez şu komutu çalıştır: <code class="no-i18n">sudo bash ~/mediaplayer/config/airplay/install.sh</code></div>
+      </div>
     </div>
-    <div class="card">
-      <div class="card-title">Nasıl kullanılır</div>
-      <div class="help" id="dlnaHelp"></div>
+    <div class="col"><div class="card"><div class="card-title">Nasıl kullanılır</div><div class="help" id="apHelp"></div></div></div>
+  </div>
+  <div class="layout" data-pg="spotify">
+    <div class="col">
+      <div class="card" id="spCard">
+        <div class="card-title">Spotify Connect<label class="switch"><input type="checkbox" id="spEnabled"><span class="track"></span><span class="thumb"></span></label></div>
+        <div class="card-note">Spotify uygulamasının cihaz listesinden bu cihazı seç. Spotify Premium gerekir.</div>
+        <div>
+          <div class="row"><span>Durum</span><span id="spState">—</span></div>
+          <div class="row"><span>Ağda görünen ad</span><span class="no-i18n" id="spName">—</span></div>
+          <div class="row"><span>Hesap</span><span class="no-i18n" id="spUser">—</span></div>
+          <div class="row"><span>Çalan</span><span class="no-i18n" id="spSong">—</span></div>
+        </div>
+        <div class="ap-install" id="spInstall"><span id="spInstallText">Kurulu değil.</span><button class="btn primary" id="spInstallBtn">Kur</button></div>
+      </div>
     </div>
-    </div>
+    <div class="col"><div class="card"><div class="card-title">Nasıl kullanılır</div><div class="help" id="spHelp"></div></div></div>
   </div>
 </div>
 <script></script>
