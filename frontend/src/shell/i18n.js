@@ -23,6 +23,7 @@
 
   var lang = 'tr';
   var exact = null, patterns = null, rich = null;
+  var templ = null;                   // değişkenli anahtarın kendisi -> çeviri (JS'te T('Resim {n}', {n: 3}) gibi çağrılar için)
   var textState = new WeakMap();      // metin düğümü -> {orig, out}
   var attrState = new WeakMap();      // öğe -> {ad: {orig, out}}
   var missing = null;                 // geliştirme: I18N.collect() açıkken çevrilemeyen metinler
@@ -31,10 +32,11 @@
   function esc(s) { return s.replace(/[.*+?^$()|[\]\\]/g, '\\$&'); }
 
   function compile() {
-    exact = new Map(); patterns = []; rich = new Map();
+    exact = new Map(); patterns = []; rich = new Map(); templ = new Map();
     var d = DICTS[lang] || {};
     Object.keys(d).forEach(function (k) {
       var v = d[k], key = norm(k);
+      if (/\{\w+\}/.test(key)) templ.set(key, v);
       if (key.indexOf('<') >= 0) { rich.set(key, v); return; }
       if (!/\{\w+\}/.test(key)) { exact.set(key, v); return; }
       var names = [], lit = 0;
@@ -188,7 +190,10 @@
   }
 
   function T(s, vars) {
-    var out = tr(s);
+    // değişkenli kalıp (ör. 'Resim {n}') önce kalıbın kendisiyle aranır: değişken yerine konduktan sonra aranınca
+    // <b> içeren kalıplar hiç bulunmuyordu (DLNA sayfasındaki kullanım bilgisi Türkçe kalıyordu)
+    var hit = lang !== 'tr' && s != null && templ ? templ.get(norm(String(s))) : null;
+    var out = hit != null ? hit : tr(s);
     if (vars) out = out.replace(/\{(\w+)\}/g, function (_, n) { return n in vars ? vars[n] : _; });
     return out;
   }

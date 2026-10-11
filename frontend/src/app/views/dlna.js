@@ -59,5 +59,7 @@
   $('backBtn').addEventListener('click', () => { typing = false; showView('settingsmenu'); });
   $('homeBtn').addEventListener('click', () => { typing = false; showView('home'); });
   Live.on('dlna', s => { st = s; if (__VIEW.classList.contains('active')) render(); });
+  document.addEventListener('langchange', () => { render(); renderAp(); });     // kullanım bilgisi JS ile yazılıyor: dil değişince yeniden
+
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) { typing = false; load(); } }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   load();

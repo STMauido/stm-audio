@@ -144,7 +144,10 @@ async def lan_auth(request, call_next):
 async def no_stale_html(request, call_next):
     """index.html güncellenince Chromium eski sürümü önbellekten göstermesin."""
     response = await call_next(request)
-    if response.headers.get("content-type", "").startswith("text/html"):
+    # web kumandanın ayrı yüklediği betikler (/src/i18n/en.js, /src/shell/i18n.js) de: telefon eski sözlüğü önbellekten
+    # kullanınca yeni eklenen çeviriler görünmüyordu. no-cache = her seferinde sorar, değişmediyse yeniden indirmez.
+    path = request.url.path
+    if response.headers.get("content-type", "").startswith("text/html") or (path.startswith(("/src/", "/m/")) and path.endswith(".js")):
         response.headers["Cache-Control"] = "no-cache"
     return response
 
@@ -1522,4 +1525,19 @@ LOGOS_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/logos", StaticFiles(directory=LOGOS_DIR), name="logos")
 
 # En sonda olmalı: /api dışındaki her isteği frontend dosyalarına yönlendirir
+@app.get("/m/")
+@app.get("/m/index.html")
+def web_remote_page():
+    """Web kumanda: ayrı yüklenen betiklere (sözlük, çevirici) dosya tarihini sürüm olarak ekle. Telefon tarayıcısı eski
+    sözlüğü önbellekte tutunca yeni çeviriler görünmüyordu; adres değişince yenisini indirir."""
+    page = (FRONTEND_DIR / "m" / "index.html").read_text(encoding="utf-8")
+    for rel in ("src/i18n/en.js", "src/shell/i18n.js"):
+        try:
+            v = int((FRONTEND_DIR / rel).stat().st_mtime)
+        except OSError:
+            continue
+        page = page.replace('src="/%s"' % rel, 'src="/%s?v=%d"' % (rel, v))
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

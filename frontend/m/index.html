@@ -1538,7 +1538,7 @@
   // ses ayarları /api/audio. Denetimler veri öznitelikleriyle tanımlanır: data-sec + data-key (+ data-val).
   var SET = {}, SETX = { audio: null, sleep: null, system: null, storage: null }, setBusy = false;
   function H(tag, cls, html) { return '<' + tag + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</' + tag + '>'; }
-  function card(title, body, extra, cls) { return '<div class="card sc' + (cls ? ' ' + cls : '') + '"><div class="t"><span>' + esc(T(title)) + '</span>' + (extra || '') + '</div>' + body + '</div>'; }
+  function card(title, body, extra, cls) { return '<div class="card sc' + (cls ? ' ' + cls : '') + '" data-ct="' + esc(title) + '"><div class="t"><span>' + esc(T(title)) + '</span>' + (extra || '') + '</div>' + body + '</div>'; }
   function rowT(label, desc, ctl) { return '<div class="sr"><div class="l"><b>' + esc(T(label)) + '</b>' + (desc ? '<small>' + esc(T(desc)) + '</small>' : '') + '</div>' + ctl + '</div>'; }
   function sw(sec, key, on, dis) { return '<label class="sw"><input type="checkbox" data-sec="' + sec + '" data-key="' + key + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><i></i></label>'; }
   function chipsT(sec, key, cur, opts, label) {
@@ -2006,7 +2006,8 @@
     'Depolama': ['#7C6CFF', 'Diskler ve boş alan', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
     'Güç': ['#FF5D5D', 'Yeniden başlat · kapat', '<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
   };
-  function cardTitle(c) { var sp = c.querySelector('.t > span'); return sp ? sp.textContent.trim() : ''; }
+  // kartın Türkçe başlığı (data-ct): ekrandaki yazı İngilizce'ye çevrilmiş olabilir, simge / açıklama Türkçe başlıkla bulunur
+  function cardTitle(c) { if (c.dataset.ct) return c.dataset.ct; var sp = c.querySelector('.t > span'); return sp ? sp.textContent.trim() : ''; }
   function secName(v) { var b = document.querySelector('.srow[data-sseg="' + v + '"] b'); return b ? b.textContent : ''; }
   function subRow(t) {
     var inf = SUBINFO[t] || ['#5A6B8C', '', '<circle cx="12" cy="12" r="3"/>'];
