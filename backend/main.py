@@ -44,6 +44,7 @@ from storage import Storage, StorageError, browse as browse_dir, search as searc
 from disc import DiscManager, set_speed as set_cd_speed
 from dlna import Dlna, make_router as dlna_router
 import https_server
+import backup
 from airplay import AirPlay
 from room import Room
 from dac_keeper import DacKeeper
@@ -256,6 +257,58 @@ async def room_action(action: str, request: Request):
     except (ValueError, RuntimeError) as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     raise HTTPException(404, "Bilinmeyen işlem")
+
+
+# ------------------------------------------------------------------ yedekleme (backend/backup.py)
+@app.get("/api/backup")
+async def backup_state():
+    return {"summary": await asyncio.to_thread(backup.summary), "targets": await asyncio.to_thread(backup.targets),
+            "backups": await asyncio.to_thread(backup.found)}
+
+
+@app.get("/api/backup/download")
+async def backup_download():
+    data, name = await asyncio.to_thread(backup.make)
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="%s"' % name})
+
+
+class BackupBody(BaseModel):
+    target: Optional[str] = None        # yedeğin yazılacağı disk (bağlama yolu)
+    path: Optional[str] = None          # geri yüklenecek, diskteki yedek dosyası
+
+
+@app.post("/api/backup/save")
+async def backup_save(body: BackupBody):
+    try:
+        return await asyncio.to_thread(backup.save_to, body.target or "")
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/backup/restore")
+async def backup_restore(request: Request):
+    """Geri yükle: gövde ya yedek dosyasının kendisi (web kumandadan yükleme) ya da {"path": diskteki yedek}.
+    Dosyalar yerine konduktan sonra arka uç yeniden başlar (ayarlar açılışta okunur)."""
+    try:
+        if request.headers.get("content-type", "").startswith("application/json"):
+            body = BackupBody(**(await request.json()))
+            data = await asyncio.to_thread(backup.read_from, body.path or "")
+        else:
+            data = await request.body()
+        info = await asyncio.to_thread(backup.restore, data)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    asyncio.get_running_loop().call_later(1.5, lambda: os._exit(0))      # systemd yeniden başlatır
+    return {**info, "restarting": True}
+
+
+@app.post("/api/backup/inspect")
+async def backup_inspect(request: Request):
+    """Yüklenmeden önce yedeğin ne olduğunu göster (sürüm, tarih)."""
+    try:
+        return await asyncio.to_thread(backup.inspect, await request.body())
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
 
 
 @app.get("/api/airplay")
