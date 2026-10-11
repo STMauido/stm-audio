@@ -89,4 +89,18 @@
   }
   storage();
   Live.on('storage', storage);
+
+  // Büyük kartlar simgenin rengini hafifçe taşır: simgedeki geçişin ilk rengi kartın zeminine düşük yoğunlukta verilir
+  // (simgeyle karışmasın diye soluk ve koyu). Renk simgenin kendi kuralından okunur: yeni kutucuk eklenince kendiliğinden.
+  style.textContent +=
+    '#view-settingsmenu .menu-grid .menu-tile { background: linear-gradient(160deg, rgba(var(--tc, 120,120,130), .24) 0%, rgba(var(--tc, 120,120,130), .08) 70%), #16161b; }' +
+    '#view-settingsmenu .menu-grid .menu-tile:hover { background: linear-gradient(160deg, rgba(var(--tc, 120,120,130), .30) 0%, rgba(var(--tc, 120,120,130), .11) 70%), #18181e; }';
+  function tint() {
+    menu.querySelectorAll('.menu-tile').forEach(function (t) {
+      var ic = t.querySelector('.m-icon'), m = ic && /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(ic).backgroundImage + getComputedStyle(ic).backgroundColor);
+      if (m) t.style.setProperty('--tc', m[1] + ',' + m[2] + ',' + m[3]);
+    });
+  }
+  tint();
+  setTimeout(tint, 1500);                 // sonradan eklenen kutucuklar (LED, DLNA) ve stiller yerleşince
 })();
