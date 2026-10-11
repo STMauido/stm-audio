@@ -88,7 +88,7 @@ class Health:
 
     def check(self):
         # ---- diskler
-        seen = set()
+        seen, rows = set(), []
         disks = [("Dahili hafıza", "/", "internal", False)]
         disks += [(n, v["path"], v.get("kind"), v.get("readonly")) for n, v in mounted().items() if not str(v.get("dev", "")).startswith("/dev/sr")]
         for name, path, kind, ro in disks:
@@ -102,6 +102,7 @@ class Health:
             # düzelme eşiği biraz yukarıda: sınırda gidip gelirken bildirim açılıp kapanmasın
             if ("disk-full:" + name) in self.active and not low:
                 low = free < 3 * 1024 ** 3 if kind == "internal" else free < 0.07 * size
+            rows.append({"name": name, "kind": kind, "free": free, "size": size, "readonly": bool(ro), "low": bool(low)})
             key = "disk-full:" + name
             seen.add(key)
             self._state(key, low and not ro, "{a} dolmak üzere", {"a": name},
@@ -140,7 +141,19 @@ class Health:
         self.offline = 0 if online else self.offline + 1
         self._state("net-down", self.offline >= 3, "İnternet bağlantısı yok", {},
                     "Web radyo, Spotify ve güncellemeler çalışmaz. Wi-Fi ya da kabloyu denetle.", "wifi")
-        self.status = {"temp": temp, "online": online, "io_errors": n, "active": sorted(self.active), "at": time.time()}
+        self.status = {"temp": temp, "online": online, "io_errors": n, "active": sorted(self.active), "at": time.time(),
+                       "disks": rows, "undervoltage_now": "undervoltage" in (thr.get("now") or []),
+                       "undervoltage_past": "undervoltage" in (thr.get("since_boot") or []),
+                       "throttled_past": bool(set(thr.get("since_boot") or []) & {"throttled", "soft_temp_limit"})}
+
+    async def fresh(self, max_age=30):
+        """Cihaz Sağlığı sayfası için: son denetim eskiyse şimdi bir kez daha bak."""
+        if not self.status or time.time() - self.status.get("at", 0) > max_age:
+            try:
+                await asyncio.to_thread(self.check)
+            except Exception as e:  # noqa: BLE001
+                log.warning("sağlık denetimi yapılamadı: %s", e)
+        return self.status
 
     async def run(self):
         await asyncio.sleep(90)                      # açılış: diskler bağlansın, ağ gelsin

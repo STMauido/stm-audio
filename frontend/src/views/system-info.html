@@ -76,6 +76,19 @@
   .page { position: absolute; inset: 0; display: flex; gap: 22px; padding-bottom: 22px; transition: transform .38s cubic-bezier(.22,.61,.36,1); }
   .page-1 { transform: translateX(0); }
   .page-2 { transform: translateX(100%); }
+  .page-h { transform: translateX(100%); }
+  .hl-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .hl-card .card-title { font-size: 24px; }
+  .hl-sum { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; margin: 6px 0 18px; }
+  .hl-dot { width: 14px; height: 14px; border-radius: 50%; background: #4ECB71; flex: none; }
+  .hl-sum.warn .hl-dot, .hl-item.warn .hl-dot { background: #F5B43C; } .hl-sum.bad .hl-dot, .hl-item.bad .hl-dot { background: #E85D75; }
+  .hl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hl-item { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; background: #23232b; min-width: 0; }
+  .hl-item .tx { flex: 1; min-width: 0; }
+  .hl-item b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hl-item small { display: block; font-size: 15px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hl-item.warn small { color: #F5B43C; } .hl-item.bad small { color: #E85D75; }
+  .hl-foot { margin-top: auto; padding-top: 14px; font-size: 15px; color: var(--text-3); }
   .pager.on-2 .page-1 { transform: translateX(-100%); }
   .pager.on-2 .page-2 { transform: translateX(0); }
   .page-3 { transform: translateX(200%); }
@@ -371,6 +384,16 @@
     <!-- /page-1 -->
 
     <!-- sayfa 2: yazılım -->
+    <!-- Cihaz Sağlığı (backend/health.py; app/health-ui.js doldurur) -->
+    <div class="page page-h">
+      <div class="card hl-card">
+        <div class="card-title">Cihaz Sağlığı</div>
+        <div class="hl-sum" id="hlSum"><span class="hl-dot"></span><span id="hlSumText">…</span></div>
+        <div class="hl-grid" id="hlGrid"></div>
+        <div class="hl-foot">Bir sorun görülünce ana sayfadaki zil simgesine uyarı düşer.</div>
+      </div>
+    </div>
+
     <div class="page page-sw">
     <div class="card sw-card">
       <div class="card-title">Yazılım</div>
@@ -444,6 +467,7 @@
     <span class="page-dot" data-page="1"></span>
     <span class="page-dot" data-page="2"></span>
     <span class="page-dot" data-page="3"></span>
+    <span class="page-dot" data-page="4"></span>
   </div>
 
 

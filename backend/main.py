@@ -1182,9 +1182,9 @@ class DirectoryAdd(BaseModel):
 
 
 @app.get("/api/hardware-health")
-def hardware_health_state():
-    """Son donanım sağlığı denetiminin özeti (sıcaklık, internet, açık uyarılar)."""
-    return hw_health.status
+async def hardware_health_state():
+    """Donanım sağlığı özeti (sıcaklık, besleme, diskler, internet); 30 sn'den eskiyse yeniden denetlenir."""
+    return await hw_health.fresh()
 
 
 @app.get("/api/radio/history")

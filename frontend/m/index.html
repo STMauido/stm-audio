@@ -868,7 +868,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var S = { radio: null, stations: [], music: null, queue: [], folders: null, bt: null, vol: { volume: 0, muted: false } };
+  var S = { radio: null, stations: [], music: null, queue: [], folders: null, bt: null, sp: null, ap: null, vol: { volume: 0, muted: false } };
   var ICON = {
     play: '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
     pause: '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
@@ -965,6 +965,9 @@
       else if (m.type === 'music_favorites') { if (s) { S.queue.forEach(function (q) { if (q.file === s.file) q.favorite = s.favorite; }); if (S.music && S.music.song && S.music.song.file === s.file) S.music.favorite = s.favorite; renderQueue(); renderNow(); } }
       else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
+      else if (m.type === 'spconnect') { S.sp = s; renderNow(); netLive(); }
+      else if (m.type === 'airplay') { S.ap = s; renderNow(); netLive(); }
+      else if (m.type === 'dlna') { SETX.dlna = s; netLive(); }
       else if (m.type === 'radio_history') { if (s && s.cleared) HIST = []; else if (s && s.item) { HIST.unshift(s.item); HIST.length = Math.min(HIST.length, 200); } if (histOpen()) histRender(); }
       else if (m.type === 'playback') { SETX.playback = s; if (curTab === 'settings' && sseg === 'system' && !setBusy) renderSystem(); }
       else if (m.type === 'notifications') { ntfLive(s); }
@@ -995,22 +998,30 @@
 
   // ------------------------------------------------------------ çalan kaynak
   function source() {
-    var b = S.bt, m = S.music, r = S.radio;
+    var b = S.bt, m = S.music, r = S.radio, sp = S.sp, ap = S.ap;
+    if (sp && sp.playing) return 'spotify';                 // Spotify Connect (backend/spconnect.py)
+    if (ap && ap.playing) return 'airplay';                 // AirPlay (backend/airplay.py)
     if (b && b.streaming) return 'bt';
     // telefonda çalıyor ama ses henüz cihaza geçmedi (ör. radyo az önce DAC'ı aldı): yine de telefonu göster
     if (b && b.now && b.now.status === 'playing' && !(r && r.desired) && !(m && m.state === 'play')) return 'bt';
     if (r && r.desired) return 'radio';
+    if (sp && sp.active && sp.paused && sp.title && !(m && m.state === 'play')) return 'spotify';   // Spotify duraklatılmış: devam ettirilebilsin
     if (m && m.active && m.song) return 'music';
     return 'radio';
   }
   function isPlaying() {
     var src = source(), b = S.bt, m = S.music, r = S.radio;
+    if (src === 'spotify') return !!(S.sp && S.sp.playing);
+    if (src === 'airplay') return true;
     if (src === 'bt') return !!(b && b.streaming && (!b.now || b.now.status !== 'paused'));
     if (src === 'music') return !!(m && m.state === 'play');
     return !!(r && r.desired);
   }
   function nowInfo() {
     var src = source(), b = S.bt, m = S.music, r = S.radio;
+    if (src === 'spotify') { var sp = S.sp; return { src: 'Spotify', title: sp.title || 'Spotify', sub: sp.artist || '', fmt: sp.album || '', art: sp.art || null, artName: sp.title || 'Spotify' }; }
+    if (src === 'airplay') { var ap = S.ap; return { src: 'AirPlay', title: ap.title || 'AirPlay', sub: ap.artist || ap.client || '', fmt: [ap.album, ap.title ? ap.client : ''].filter(Boolean).join(' · '),
+      art: ap.art || null, artName: ap.title || 'AirPlay' }; }
     if (src === 'bt') {
       var n = (b && b.now) || {}, dev = (b && (b.devices || []).find(function (d) { return d.connected; })) || {};
       return { src: 'Bluetooth', title: n.title || dev.name || 'Bluetooth', sub: n.artist || (n.title ? (n.device || dev.name) : 'Telefondan çalınıyor'),
@@ -1086,12 +1097,16 @@
 
   function toggle() {
     var src = source();
+    if (src === 'spotify') return api('spconnect/toggle', { body: {} }).catch(fail);
+    if (src === 'airplay') return toast(T('AirPlay, gönderen cihazdan yönetilir'));
     if (src === 'bt') return api('bt/player/' + (isPlaying() ? 'Pause' : 'Play'), { body: {} }).catch(fail);
     if (src === 'music') return api('music/toggle', { body: {} }).catch(fail);
     return api(S.radio && S.radio.desired ? 'radio/stop' : 'radio/play', { body: {} }).catch(fail);
   }
   function step(d) {
     var src = source();
+    if (src === 'spotify') return api('spconnect/' + (d > 0 ? 'next' : 'prev'), { body: {} }).catch(fail);
+    if (src === 'airplay') return toast(T('AirPlay, gönderen cihazdan yönetilir'));
     if (src === 'bt') return api('bt/player/' + (d > 0 ? 'Next' : 'Previous'), { body: {} }).catch(fail);
     if (src === 'music') return api('music/' + (d > 0 ? 'next' : 'prev'), { body: {} }).catch(fail);
     return api('radio/' + (d > 0 ? 'next' : 'prev'), { body: {} }).catch(fail);
@@ -1858,6 +1873,17 @@
         (n.body ? '<small>' + esc(String(n.body).replace(/[#*`]/g, '').slice(0, 220)) + '</small>' : '') + '<small class="no-i18n">' + esc(new Date(n.time * 1000).toLocaleString(I18N.locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</small></div></div>';
     }).join('') + '<div class="btns" style="margin-top:8px"><button class="btn" id="ntfClear">' + esc(T('Tümünü temizle')) + '</button></div>'
       : '<div class="l"><small class="muted">' + esc(T('Bildirim yok. Disk, sıcaklık, besleme ve internet sorunları burada görünür.')) + '</small></div>');
+    var dl = SETX.dlna, apx = S.ap, spx = S.sp;
+    if (dl && apx && spx && SET.dlna && SET.airplay && SET.spconnect) {
+      var stTxt = function (o, playing) { return T(!o.enabled ? 'Kapalı' : !o.running ? 'Başlatılamadı' : playing ? 'Çalıyor' : 'Hazır, bekliyor'); };
+      var nb = '<div class="field"><label>' + esc(T('Ağda görünen ad')) + '</label><input id="netName" maxlength="24" autocomplete="off" value="' + esc(dl.name || 'STM.audio') + '"></div>' +
+        '<div class="btns"><button class="btn primary" id="netSave">' + esc(T('Kaydet')) + '</button></div>' +
+        '<div class="sr"><div class="l"><b class="no-i18n">DLNA</b><small>' + esc(T('Android ve Windows\'tan müzik gönder')) + ' · ' + esc(stTxt(dl, dl.state === 'PLAYING')) + '</small></div>' + sw('dlna', 'enabled', !!SET.dlna.enabled) + '</div>' +
+        '<div class="sr"><div class="l"><b class="no-i18n">AirPlay</b><small>' + esc(T('iPhone, iPad ve Mac\'ten ses gönder')) + ' · ' + esc(apx.installed ? stTxt(apx, apx.playing) : T('Kurulu değil.')) + '</small></div>' + sw('airplay', 'enabled', !!SET.airplay.enabled, !apx.installed) + '</div>' +
+        '<div class="sr"><div class="l"><b class="no-i18n">Spotify Connect</b><small>' + esc(T('Spotify uygulamasından bu cihazda çal')) + ' · ' + esc(spx.installing ? T('İndiriliyor…') : spx.installed ? stTxt(spx, spx.playing) : T(spx.error || 'Kurulu değil.')) + '</small></div>' +
+        (spx.installed ? sw('spconnect', 'enabled', !!SET.spconnect.enabled) : '<button class="btn primary" id="spInstall" style="height:38px;padding:0 16px;flex:none"' + (spx.installing ? ' disabled' : '') + '>' + esc(T('Kur')) + '</button>') + '</div>';
+      h += card('Ağdan Çalma', nb);
+    }
     var pb = SETX.playback, ps = SET.playback;
     if (pb && ps) {
       var j = pb.job, pbh = chipsT('playback', 'crossfade_s', ps.crossfade_s, [[0, 'Kapalı'], [2, '2 sn'], [4, '4 sn'], [6, '6 sn'], [8, '8 sn'], [10, '10 sn']], 'Yumuşak geçiş') +
@@ -1919,7 +1945,20 @@
     if (curTab === 'settings' && sseg === 'system' && !setBusy) renderSystem();
   }
   api('notifications').then(ntfLive).catch(function () {});
+  // ağ alıcıları (DLNA / AirPlay / Spotify Connect): durum değişince Sistem > Ağdan Çalma kartı tazelenir
+  function netLive() { if (curTab === 'settings' && sseg === 'system' && !setBusy && document.activeElement && document.activeElement.id !== 'netName') renderSystem(); }
+  api('spconnect').then(function (v) { S.sp = v; renderNow(); }).catch(function () {});
+  api('airplay').then(function (v) { S.ap = v; renderNow(); }).catch(function () {});
   $('setSystem').addEventListener('click', function (e) {
+    if (e.target.id === 'spInstall') { e.target.disabled = true; api('spconnect/install', { body: {} }).catch(fail); return; }
+    if (e.target.id === 'netSave') {
+      var nm = (document.getElementById('netName').value || '').trim().slice(0, 24);
+      if (!nm) return;
+      Promise.all(['dlna', 'airplay', 'spconnect'].map(function (x) { return putSet(x, { name: nm }); })).then(function () {
+        toast(T('Kaydedildi')); return api('dlna').then(function (v) { SETX.dlna = v; renderSystem(); });
+      }).catch(fail);
+      return;
+    }
     if (e.target.id === 'ntfClear') { api('notifications', { method: 'DELETE' }).then(function (st) { SETX.ntf = st; ntfSeen = []; renderSystem(); }).catch(fail); return; }
     var pa = e.target.closest('[data-pbact]');
     if (pa) {
@@ -2205,8 +2244,9 @@
     spectrum: { secs: ['spectrum'], render: renderSpectrum, load: function () { loadSets(['spectrum'], renderSpectrum); } },
     leds: { secs: ['leds'], render: renderLeds, load: function () { loadSets(['leds'], renderLeds); } },
     screen: { secs: ['screen', 'clock', 'general'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general'], renderScreen); } },
-    system: { secs: ['aux', 'radio', 'playback'], render: renderSystem, load: function () {
-      loadSets(['aux', 'radio', 'playback'], renderSystem);
+    system: { secs: ['aux', 'radio', 'playback', 'dlna', 'airplay', 'spconnect'], render: renderSystem, load: function () {
+      loadSets(['aux', 'radio', 'playback', 'dlna', 'airplay', 'spconnect'], renderSystem);
+      api('dlna').then(function (v) { SETX.dlna = v; renderSystem(); }).catch(function () {});
       api('playback').then(function (v) { SETX.playback = v; renderSystem(); }).catch(function () {});
       api('notifications').then(function (v) { SETX.ntf = v; renderSystem(); }).catch(function () {});
       api('system').then(function (v) { SETX.system = v; renderSystem(); }).catch(function () {});
@@ -2300,6 +2340,7 @@
     'Radyo': ['#2FA59B', 'Açılışta ve sayfada kendiliğinden çal', '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>'],
     'Cihaz': ['#3F86D9', 'Ad · sürüm · donanım bilgisi', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'],
     'Depolama': ['#7C6CFF', 'Diskler ve boş alan', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
+    'Ağdan Çalma': ['#3FA7D6', 'DLNA · AirPlay · Spotify Connect', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'],
     'Bildirimler': ['#F5B43C', 'Güncelleme ve donanım uyarıları', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
     'Müzik Çalma': ['#3DAA6A', 'Yumuşak geçiş · ses düzeyi eşitleme', '<path d="M3 17c5 0 6-10 11-10h7"/><path d="M3 7c5 0 6 10 11 10h7"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/>'],
     'Yedekleme': ['#2FA59B', 'Ayarları ve listeleri yedekle, geri yükle', '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3M4 12v5c0 1.7 3.6 3 8 3"/><path d="M18 14v6M15 17l3 3 3-3"/>'],
