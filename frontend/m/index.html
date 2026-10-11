@@ -491,6 +491,7 @@
   .fav.on i { outline-color: var(--accent); } .fav.on { color: var(--accent); }
   .fav span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .playall { width: 100%; margin: 2px 0 10px; height: 42px; border-radius: 12px; }
   .qbtn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-align: left; }
   .qbtn svg { color: var(--accent); flex: none; } .qbtn b { display: block; font-weight: 600; font-size: 13.5px; } .qbtn small { display: block; color: var(--text-3); font-size: 12px; }
   .qbtn.on { border-color: rgba(124,108,255,.5); }
@@ -638,6 +639,8 @@
     <div class="quick">
       <button class="qbtn" id="qSleep"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span><b>Uyku</b><small id="qSleepV">Kapalı</small></span></button>
       <button class="qbtn" id="qEq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v10M19 18v2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/></svg><span><b>Ekolayzır</b><small id="qEqV">—</small></span></button>
+      <button class="qbtn" id="qQueue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12M3 12h12M3 18h8"/><path d="M17 15v6l4-3z"/></svg><span><b>Kuyruk</b><small id="qQueueV">—</small></span></button>
+      <button class="qbtn" id="qOut"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></svg><span><b>Çıkış</b><small id="qOutV">—</small></span></button>
     </div>
     <div class="hsec" id="hFavSec"><div class="hsec-t"><span id="hFavT">Favori radyolar</span><button class="hlink" id="hFavAll">Tümü</button></div><div class="favs" id="hFavs"></div></div>
     </div>
@@ -711,7 +714,7 @@
     <div class="dev" data-view="music"></div>
     <h2>Müzik Çalar</h2>
     <div class="seg"><button class="on" data-mseg="queue">Çalma listesi</button><button data-mseg="folders">Klasörler</button></div>
-    <div id="mQueueWrap"><div class="toolbar"><div class="chips" id="mFilter"><button class="chip on" data-mf="all">Tümü</button><button class="chip" data-mf="fav">Favoriler</button></div><span style="flex:1"></span></div><div class="toolbar"><div class="muted" id="mFolderName" style="flex:1;min-width:0;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="lay" data-for="mQueue"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div></div><div class="list" id="mQueue"></div></div>
+    <div id="mQueueWrap"><div class="toolbar"><div class="chips" id="mFilter"><button class="chip on" data-mf="all">Tümü</button><button class="chip" data-mf="fav">Favoriler</button></div><span style="flex:1"></span></div><div class="toolbar"><div class="muted" id="mFolderName" style="flex:1;min-width:0;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="lay" data-for="mQueue"><button data-lay="list" aria-label="Liste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button><button data-lay="grid" aria-label="Izgara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg></button></div></div><button class="btn primary playall" id="mPlayAll"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l13 7-13 7z"/></svg><span id="mPlayAllT">Tümünü çal</span></button><div class="list" id="mQueue"></div></div>
     <div id="mFolders" class="hidden"></div>
   </section>
 
@@ -1314,7 +1317,7 @@
   }
   document.querySelectorAll('[data-mseg]').forEach(function (b) { b.addEventListener('click', function () { setMseg(b.dataset.mseg); }); });
   function loadQueue() {
-    return api('music/queue').then(function (d) { S.queue = d.items || []; renderQueue(); }).catch(function () {});
+    return api('music/queue').then(function (d) { S.queue = d.items || []; renderQueue(); renderQuick(); }).catch(function () {});
   }
   function renderQueue() {
     var m = S.music;
@@ -2134,8 +2137,27 @@
     var on = A && (A.eq.enabled || (A.peq && A.peq.enabled));
     $('qEqV').textContent = !A ? '—' : !on ? T('Kapalı') : A.eq.enabled ? (EQ_PRESETS[A.eq.preset] || A.eq.preset === 'Özel' ? T(A.eq.preset) : A.eq.preset) : T('Parametrik EQ');
     $('qEq').classList.toggle('on', !!on);
+    // Kuyruk: müzik çalma listesindeki şarkı sayısı · Çıkış: sesin gittiği yer (DAC ya da Bluetooth hoparlör)
+    var n = (S.queue || []).length;
+    $('qQueueV').textContent = n ? T('{n} şarkı', { n: n }) : T('Boş');
+    var o = A && A.output;
+    $('qOutV').textContent = !o ? '—' : o.current === 'bt' ? 'Bluetooth' + (o.speaker && (o.speaker.name || o.speaker.alias) ? ' · ' + (o.speaker.name || o.speaker.alias) : '') : T('Yerel DAC');
+    $('qOut').classList.toggle('on', !!(o && o.current === 'bt'));
+    var pa = $('mPlayAllT'); if (pa) pa.textContent = n ? T('Tümünü çal · {n} şarkı', { n: n }) : T('Tümünü çal');
   }
   $('qSleep').addEventListener('click', function () { api('sleep/cycle', { body: {} }).then(function (s) { SETX.sleep = s; renderQuick(); toast(s.minutes ? T('Uyku zamanlayıcı: {n} dk', { n: s.minutes }) : T('Uyku zamanlayıcı kapalı')); }).catch(fail); });
+  $('qQueue').addEventListener('click', function () { showTab('music'); setMseg('queue'); });
+  $('qOut').addEventListener('click', function () {
+    var o = SETX.audio && SETX.audio.output;
+    if (!o) return;
+    if (o.current !== 'bt' && !o.speaker) return toast(T('Bluetooth hoparlör bağlı değil; ses yerel DAC\'tan çıkıyor'));
+    var to = o.current === 'bt' ? 'dac' : 'bt';
+    api('audio/output', { method: 'PUT', body: { output: to } }).then(function (st) {
+      if (st && st.output) SETX.audio = st; else if (SETX.audio) SETX.audio.output.current = to;
+      renderQuick(); toast(to === 'bt' ? T('Ses Bluetooth hoparlöre gidiyor') : T('Ses yerel DAC\'tan çıkıyor'));
+    }).catch(fail);
+  });
+  $('mPlayAll').addEventListener('click', function () { api('music/play', { body: { pos: 0 } }).then(function () { toast(T('Çalma listesi baştan çalıyor')); }).catch(fail); });
   $('qEq').addEventListener('click', function () { api('audio').then(function (st) { SETX.audio = st; eqxOpen(st.eq.enabled || !(st.peq && st.peq.enabled) ? 'g' : 'p'); }).catch(fail); });
   function loadHome() {
     api('sleep').then(function (v) { SETX.sleep = v; renderQuick(); }).catch(function () {});
