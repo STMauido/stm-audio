@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import time
+import uuid
 from pathlib import Path
 
 import hub
@@ -22,6 +23,7 @@ log = logging.getLogger("music")
 DATA = Path(__file__).resolve().parent.parent / "data"
 STATE_FILE = DATA / "music_state.json"
 FAV_FILE = DATA / "music_favorites.json"
+PL_FILE = DATA / "playlists.json"              # kullanıcının çalma listeleri: [{"id", "name", "files": [...]}]
 SAVE_EVERY_S = 10
 COVER_CACHE = 64
 THUMB_DIR = DATA / "thumbs"                     # listedeki küçük kapaklar (diskte önbellek)
@@ -61,6 +63,15 @@ def _float(v):
 
 CD_PREFIX = "cdda://"            # ses CD'si parçaları (MPD cdio_paranoia): cdda:///<parça>
 CD_FOLDER = "cdda:"              # self.folder değeri: çalma listesi ses CD'si
+
+
+PL_PREFIX = "pl:"                # self.folder değeri: çalma listesi ("pl:<id>"); "pl:favorites" = tüm favoriler
+PL_FAV = PL_PREFIX + "favorites"
+PL_MAX = 2000                    # bir listedeki en çok şarkı
+
+
+def _is_pl(folder):
+    return isinstance(folder, str) and folder.startswith(PL_PREFIX)
 
 
 def _is_cd(file):
@@ -114,6 +125,7 @@ class MusicPlayer:
         self.saved_file = saved.get("file")
         self.saved_elapsed = saved.get("elapsed") or 0
         self.favorites = set(_read_json(FAV_FILE, []))
+        self.playlists = [p for p in _read_json(PL_FILE, []) if isinstance(p, dict) and p.get("id")]
         self.cd = None                   # çalan ses CD'sinin bilgisi (play_cd)
         self.dlna = None                 # DLNA alıcısı (backend/dlna.py bağlar): gönderilen şarkının adı / kapağı
         self.cd_device = "/dev/sr0"
@@ -164,6 +176,9 @@ class MusicPlayer:
         if path == CD_FOLDER:
             cd = self.cd or {}
             return "Ses CD'si" + (" · " + cd["album"] if cd.get("album") else "")
+        if _is_pl(path):
+            pl = self._pl(path)
+            return "Favoriler" if path == PL_FAV else ("Liste · " + pl[0] if pl else "Çalma listesi")
         path = path.replace("_", " ")
         if path == "":
             return "Tüm Müzikler"
@@ -227,6 +242,9 @@ class MusicPlayer:
 
     # ---------------------------------------------------------------- kütüphane
     async def _count(self, path):
+        if _is_pl(path):
+            pl = self._pl(path)
+            return self._available(pl[1], await self._tops()) if pl else 0
         try:
             r = await self._mpd("count", f"(base {_quote(path)})")
             return int(r.get("songs", 0))
@@ -288,7 +306,11 @@ class MusicPlayer:
         if self.folder is None:
             return empty
         try:
-            found = await self._mpd("find", f"(base {_quote(self.folder)})")
+            if _is_pl(self.folder):
+                pl = self._pl(self.folder)
+                found = await self._pl_songs(pl[1]) if pl else []
+            else:
+                found = await self._mpd("find", f"(base {_quote(self.folder)})")
         except Exception:  # noqa: BLE001 — birim takılı değil
             return empty
         out = []
@@ -307,9 +329,25 @@ class MusicPlayer:
         self.radio.release_for_music()
 
     async def _load(self, folder):
+        files = None
+        if _is_pl(folder):                           # çalma listesi: şarkılar tek tek, listedeki sırayla
+            pl = self._pl(folder)
+            if not pl:
+                raise MusicError("Çalma listesi bulunamadı", 404)
+            files = [s["file"] for s in await self._pl_songs(pl[1])]
+            if not files:
+                raise MusicError("Bu listedeki şarkılara ulaşılamıyor; diski takılı mı?", 404)
+
         async def run(c):
             await c.clear()
-            await c.add(folder)
+            if files is None:
+                await c.add(folder)
+                return
+            for f in files:
+                try:
+                    await c.add(f)
+                except Exception:  # noqa: BLE001 — bu arada silinmiş dosya
+                    pass
         await self.radio._locked(run)
         self.folder = folder
         self._save()
@@ -422,6 +460,11 @@ class MusicPlayer:
             if not found:
                 raise MusicError("Şarkı listede yok", 404)
         await self._mpd("deleteid", found[0]["id"])
+        if _is_pl(self.folder) and self.folder != PL_FAV:        # çalma listesinden çalıyor: şarkı listeden de çıkar
+            for p in self.playlists:
+                if PL_PREFIX + p["id"] == self.folder and file in p["files"]:
+                    p["files"].remove(file)
+                    self._pl_save()
         return await self.publish()
 
     async def _queue_is_music(self):
@@ -481,6 +524,110 @@ class MusicPlayer:
             self.last["favorite"] = bool(on)
             hub.publish("music", self.last)
         return {"file": file, "favorite": bool(on)}
+
+    # ---------------------------------------------------------------- çalma listeleri
+    def _pl(self, folder):
+        """Klasör değeri ("pl:<id>") -> (ad, dosyalar) | None"""
+        if folder == PL_FAV:
+            return ("Favoriler", sorted(self.favorites))
+        for p in self.playlists:
+            if PL_PREFIX + p["id"] == folder:
+                return (p["name"], list(p["files"]))
+        return None
+
+    def _pl_save(self):
+        _write_json(PL_FILE, self.playlists)
+        hub.publish("music_playlists", {"t": time.time()})
+
+    async def _tops(self):
+        """Kütüphanedeki üst klasörler (takılı diskler): listedeki şarkıların ulaşılabilirliğini hızlıca saymak için."""
+        try:
+            return {e["directory"] for e in await self._mpd("lsinfo", "") if "directory" in e}
+        except Exception:  # noqa: BLE001
+            return set()
+
+    @staticmethod
+    def _available(files, tops):
+        return sum(1 for f in files if "/" not in f or f.split("/", 1)[0] in tops)
+
+    async def _pl_songs(self, files):
+        """Listedeki dosyaların kütüphanede bulunanları (etiketleriyle), listedeki sırayla."""
+        tops, out = await self._tops(), []
+        for f in files[:PL_MAX]:
+            if "/" in f and f.split("/", 1)[0] not in tops:
+                continue                             # diski takılı değil: sorma
+            try:
+                found = await self._mpd("find", f"(file == {_quote(f)})")
+            except Exception:  # noqa: BLE001
+                found = []
+            if found and found[0].get("file"):
+                out.append(found[0])
+        return out
+
+    async def playlists_list(self):
+        tops = await self._tops()
+        favs = sorted(self.favorites)
+        out = [{"id": "favorites", "path": PL_FAV, "name": "Favoriler", "count": len(favs),
+                "available": self._available(favs, tops), "builtin": True}]
+        for p in self.playlists:
+            out.append({"id": p["id"], "path": PL_PREFIX + p["id"], "name": p["name"], "count": len(p["files"]),
+                        "available": self._available(p["files"], tops), "builtin": False})
+        return out
+
+    @staticmethod
+    def _pl_clean(files):
+        seen, out = set(), []
+        for f in files or []:
+            if isinstance(f, str) and f and f not in seen and not _is_cd(f) and not _is_dlna(f):
+                seen.add(f)
+                out.append(f)
+        return out
+
+    def _pl_find(self, pid):
+        for p in self.playlists:
+            if p["id"] == pid:
+                return p
+        raise MusicError("Çalma listesi bulunamadı", 404)
+
+    def pl_create(self, name, files=None):
+        name = " ".join((name or "").split())[:40]
+        if not name:
+            raise MusicError("Listeye bir ad ver")
+        if any(p["name"].casefold() == name.casefold() for p in self.playlists):
+            raise MusicError("Bu adda bir liste zaten var")
+        if len(self.playlists) >= 100:
+            raise MusicError("En fazla 100 liste olabilir")
+        p = {"id": uuid.uuid4().hex[:10], "name": name, "files": self._pl_clean(files)[:PL_MAX], "created": time.time()}
+        self.playlists.append(p)
+        self._pl_save()
+        return {"id": p["id"], "path": PL_PREFIX + p["id"], "name": name, "count": len(p["files"]), "added": len(p["files"])}
+
+    def pl_update(self, pid, name=None, add=None, remove=None):
+        p = self._pl_find(pid)
+        added = 0
+        if name is not None:
+            name = " ".join(name.split())[:40]
+            if not name:
+                raise MusicError("Listeye bir ad ver")
+            if any(o is not p and o["name"].casefold() == name.casefold() for o in self.playlists):
+                raise MusicError("Bu adda bir liste zaten var")
+            p["name"] = name
+        if remove:
+            gone = set(remove)
+            p["files"] = [f for f in p["files"] if f not in gone]
+        if add:
+            have = set(p["files"])
+            new = [f for f in self._pl_clean(add) if f not in have][:max(0, PL_MAX - len(p["files"]))]
+            p["files"].extend(new)
+            added = len(new)
+        self._pl_save()
+        return {"id": p["id"], "path": PL_PREFIX + p["id"], "name": p["name"], "count": len(p["files"]), "added": added}
+
+    def pl_delete(self, pid):
+        p = self._pl_find(pid)
+        self.playlists.remove(p)
+        self._pl_save()
+        return {"ok": True}
 
     # ---------------------------------------------------------------- kapak
     async def cover(self, file):

@@ -143,6 +143,8 @@
   .sheet { position: fixed; inset: 0; z-index: 41; overflow-y: auto; background: var(--bg); transform: translateX(105%); transition: transform .25s cubic-bezier(.22,.61,.36,1);
     padding: calc(var(--safe-t) + 4px) 0 calc(28px + var(--safe-b)); }
   .sheet.open { transform: translateX(0); }
+  .dir-btn { flex: none; height: 38px; padding: 0 16px; font-size: 14px; border-radius: 10px; }
+  #dList { grid-template-columns: 1fr !important; }
   .sheet .page { max-width: 680px; margin: 0 auto; padding: 0 16px; }
   .sheet .ptop { display: flex; align-items: center; gap: 6px; height: 56px; margin-left: -8px; }
   .sheet .ptop .back { display: flex; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 16px; padding: 8px; }
@@ -684,9 +686,10 @@
     <div id="setStations" class="hidden">
     <div class="card set-card">
       <div class="t">Radyo İstasyonları</div>
-      <div class="d">Yeni istasyon ekle; ad, yayın adresi ve logoyu değiştirmek için istasyona dokun.</div>
+      <div class="d">Dizinden istasyon bul ya da adresini kendin yaz; ad, yayın adresi ve logoyu değiştirmek için istasyona dokun.</div>
       <div class="btns">
-        <button class="btn primary" id="eAdd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Yeni istasyon</button>
+        <button class="btn primary hidden" id="eFind"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>İstasyon bul</button>
+        <button class="btn" id="eAdd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Yeni istasyon</button>
         <button class="btn" id="eSort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Sırala</button>
       </div>
     </div>
@@ -750,6 +753,16 @@
 </div></nav>
 
 <!-- istasyon ekle / düzenle (tam sayfa) -->
+<div class="sheet" id="dSheet"><div class="page">
+  <div class="ptop"><button class="back" id="dBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>İstasyonlar</button></div>
+  <h3>İstasyon bul</h3>
+  <div class="field"><input id="dQ" type="search" maxlength="60" placeholder="İstasyon adı yaz (ör. Kral, Jazz, BBC)" autocomplete="off" enterkeyhint="search"></div>
+  <div class="seg" id="dCountry"><button class="on" data-c="TR">Türkiye</button><button data-c="">Tüm dünya</button></div>
+  <div class="chips tight" id="dTags" style="margin-bottom:14px"></div>
+  <div class="list" id="dList"></div>
+  <button class="btn hidden" id="dMore" style="width:100%;margin-top:10px">Daha fazla göster</button>
+  <div class="d" style="margin:16px 0 0;font-size:12px;color:var(--text-3);text-align:center">Kaynak: radio-browser.info açık istasyon dizini</div>
+</div></div>
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"><div class="page">
   <div class="ptop"><button class="back" id="sBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>İstasyonlar</button></div>
@@ -919,6 +932,7 @@
       else if (m.type === 'music_favorites') { if (s) { S.queue.forEach(function (q) { if (q.file === s.file) q.favorite = s.favorite; }); if (S.music && S.music.song && S.music.song.file === s.file) S.music.favorite = s.favorite; renderQueue(); renderNow(); } }
       else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
+      else if (m.type === 'music_playlists') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
       else if (m.type === 'storage') { S.folders = null; if (curTab === 'music' && mseg === 'folders') loadFolders(); }
     };
   }
@@ -1312,6 +1326,67 @@
   });
   $('eAdd').addEventListener('click', function () { openSheet(null); });
 
+  // ---- istasyon dizini (backend/station_dir.py, radio-browser.info): ara, türe / ülkeye göre süz, tek dokunuşla ekle
+  var DIR = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, busy: false, changed: false };
+  var DTAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz', 'Caz'], ['classical', 'Klasik'], ['news', 'Haber'], ['folk', 'Türkü'], ['arabesk', 'Arabesk'],
+    ['slow', 'Slow'], ['dance', 'Dans'], ['oldies', 'Nostalji'], ['chillout', 'Dinlendirici']];
+  $('dTags').innerHTML = DTAGS.map(function (t) { return '<button class="chip' + (t[0] === '' ? ' on' : '') + '" data-tag="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+  function dirRender(msg) {
+    var el = $('dList');
+    if (msg) { el.innerHTML = '<div class="empty">' + esc(msg) + '</div>'; $('dMore').classList.add('hidden'); return; }
+    el.innerHTML = DIR.items.length ? DIR.items.map(function (it, i) {
+      var meta = [it.tags.slice(0, 2).join(', '), it.codec && it.bitrate ? it.codec + ' ' + it.bitrate + ' kbps' : it.codec, DIR.country ? '' : it.country].filter(Boolean).join(' · ');
+      return '<div class="row" data-i="' + i + '"><div class="logo"></div>' +
+        '<div class="info"><div class="name no-i18n">' + esc(it.name) + '</div><div class="meta no-i18n">' + esc(meta || '—') + '</div></div>' +
+        (it.added ? '<button class="btn dir-btn" data-play="' + i + '">Çal</button>' : '<button class="btn primary dir-btn" data-add="' + i + '">Ekle</button>') + '</div>';
+    }).join('') : '<div class="empty">Eşleşen istasyon bulunamadı.</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('.row'), function (row, i) { setLogo(row.querySelector('.logo'), DIR.items[i].favicon, DIR.items[i].name, DIR.items[i].uuid); });
+    $('dMore').classList.toggle('hidden', !DIR.more);
+  }
+  function dirLoad(more) {
+    var seq = ++DIR.seq, off = more ? DIR.offset : 0;
+    if (!more) dirRender('Aranıyor…');
+    $('dMore').disabled = true;
+    api('radio/directory?q=' + encodeURIComponent(DIR.q) + '&country=' + DIR.country + '&tag=' + encodeURIComponent(DIR.tag) + '&offset=' + off).then(function (d) {
+      if (seq !== DIR.seq) return;
+      DIR.items = more ? DIR.items.concat(d.items) : d.items; DIR.offset = d.offset; DIR.more = d.more;
+      dirRender();
+    }).catch(function (e) { if (seq === DIR.seq) { if (more) fail(e); else dirRender(e.message); } })
+      .then(function () { $('dMore').disabled = false; });
+  }
+  $('eFind').addEventListener('click', function () {
+    DIR.changed = false; $('dSheet').scrollTop = 0; $('sheetBg').classList.add('open'); $('dSheet').classList.add('open');
+    if (!DIR.items.length) dirLoad();
+  });
+  $('dBack').addEventListener('click', function () {
+    $('sheetBg').classList.remove('open'); $('dSheet').classList.remove('open');
+    if (DIR.changed) loadStations();
+  });
+  var dirT = null;
+  $('dQ').addEventListener('input', function () { var v = this.value.trim(); clearTimeout(dirT); dirT = setTimeout(function () { if (v !== DIR.q) { DIR.q = v; dirLoad(); } }, 450); });
+  $('dQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
+  $('dCountry').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.classList.contains('on')) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    DIR.country = b.dataset.c; dirLoad();
+  });
+  $('dTags').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b || b.classList.contains('on')) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    DIR.tag = b.dataset.tag; dirLoad();
+  });
+  $('dMore').addEventListener('click', function () { dirLoad(true); });
+  $('dList').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-add]'), pl = e.target.closest('[data-play]'), b = a || pl; if (!b) return;
+    var it = DIR.items[+(a ? a.dataset.add : pl.dataset.play)]; if (!it) return;
+    b.disabled = true;
+    api('radio/directory/add', { body: { uuid: it.uuid, play: !!pl } }).then(function (st) {
+      it.added = true; DIR.changed = true;
+      toast(pl ? 'Çalınıyor' : st.existing ? 'Bu istasyon zaten listende' : 'İstasyon eklendi');
+      dirRender();
+    }).catch(function (err) { b.disabled = false; fail(err); });
+  });
+
   // ------------------------------------------------------------ Müzik
   var mseg = 'queue';
   function setMseg(s) {
@@ -1374,7 +1449,15 @@
   function renderFolders() {
     var d = S.folders, groups = (d && d.groups) || [];
     if (!groups.length) { $('mFolders').innerHTML = '<div class="empty">Müzik bulunamadı. USB bellek ya da SSD tak.</div>'; return; }
-    $('mFolders').innerHTML = groups.map(function (g) {
+    // çalma listeleri (Favoriler + cihazda oluşturulan listeler): klasör gibi çalınır
+    var pls = ((d && d.playlists) || []).filter(function (x) { return x.available; });
+    var plHtml = pls.length ? '<div class="group-title">Çalma listeleri</div><div class="list">' + pls.map(function (x) {
+      return '<div class="row" data-path="' + esc(x.path) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
+        (x.builtin ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z"/></svg>'
+          : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M17 18.5V9l4-1.2"/><circle cx="15.2" cy="18.5" r="1.9"/></svg>') + '</div>' +
+        '<div class="info"><div class="name' + (x.builtin ? '' : ' no-i18n') + '">' + esc(x.name) + '</div><div class="meta">' + x.available + ' şarkı</div></div></div>';
+    }).join('') + '</div>' : '';
+    $('mFolders').innerHTML = plHtml + groups.map(function (g) {
       return '<div class="group-title">' + esc(g.source) + '</div><div class="list">' + g.folders.map(function (f) {
         return '<div class="row" data-path="' + esc(f.path) + '"><div class="logo" style="background:var(--panel-2);color:var(--accent)">' +
           '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>' +

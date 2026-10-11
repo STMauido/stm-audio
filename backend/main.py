@@ -47,6 +47,7 @@ import https_server
 import backup
 from airplay import AirPlay
 from spconnect import SpotifyConnect
+import station_dir
 from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
@@ -527,6 +528,7 @@ async def music_state():
 @app.get("/api/music/folders")
 async def music_folders():
     out = await music.folders()
+    out["playlists"] = await music.playlists_list()
     try:                                                    # sürücüde ses CD'si varsa: klasör listesinin başında seçenek
         d = (await disc.info()).get("disc")
         if d and d.get("kind") == "audio" and not d.get("demo"):
@@ -598,6 +600,33 @@ async def music_cd(body: Optional[CdPlayBody] = None):
 class RemoveBody(BaseModel):
     pos: int
     file: str
+
+
+class PlaylistBody(BaseModel):
+    name: Optional[str] = None
+    files: Optional[list[str]] = None       # yeni liste: ilk şarkılar
+    add: Optional[list[str]] = None
+    remove: Optional[list[str]] = None
+
+
+@app.get("/api/music/playlists")
+async def music_playlists():
+    return {"playlists": await music.playlists_list()}
+
+
+@app.post("/api/music/playlists")              # {option} yolundan önce olmalı
+def music_playlist_create(body: PlaylistBody):
+    return music.pl_create(body.name, body.files)
+
+
+@app.put("/api/music/playlists/{pid}")
+def music_playlist_update(pid: str, body: PlaylistBody):
+    return music.pl_update(pid, body.name, body.add, body.remove)
+
+
+@app.delete("/api/music/playlists/{pid}")
+def music_playlist_delete(pid: str):
+    return music.pl_delete(pid)
 
 
 @app.post("/api/music/remove")                 # {option} yolundan önce olmalı
@@ -1118,6 +1147,25 @@ def radio_favorite(body: FavoriteBody):
 @app.post("/api/radio/stations")
 def radio_add_station(body: StationBody):
     return radio.add_station(body.name, body.url, body.genre)
+
+
+class DirectoryAdd(BaseModel):
+    uuid: str
+    play: bool = False
+
+
+@app.get("/api/radio/directory")
+async def radio_directory(q: str = "", country: str = "", tag: str = "", offset: int = 0):
+    """İstasyon dizininde (radio-browser.info) arama."""
+    return await asyncio.to_thread(station_dir.search, q, country, tag, offset)
+
+
+@app.post("/api/radio/directory/add")
+async def radio_directory_add(body: DirectoryAdd):
+    st = await asyncio.to_thread(station_dir.add, radio, body.uuid)
+    if body.play:
+        await radio.play(st["id"])
+    return st
 
 
 @app.delete("/api/radio/stations/{sid}")
