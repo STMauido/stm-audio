@@ -205,6 +205,76 @@
   infoBtn.addEventListener('click', () => { infoCard.classList.add('open'); infoLoad(); });
   infoCard.querySelector('.ri-close').addEventListener('click', () => infoCard.classList.remove('open'));
 
+  // ---------------------------------------------------------------- Geçmiş kartı (backend/radio_history.py)
+  // Radyoda çalan son şarkılar, saatiyle: "az önce ne çalmıştı?". Kart açıkken yeni şarkı gelince başa eklenir.
+  const histBtn = document.createElement('button');
+  histBtn.className = 'icon-btn';
+  histBtn.id = 'radioHistBtn';
+  histBtn.setAttribute('aria-label', 'Çalan şarkılar');
+  histBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7.5V12l3 2"/></svg>';
+  infoBtn.parentNode.insertBefore(histBtn, infoBtn);
+  const histCard = document.createElement('div');
+  histCard.id = 'radioHistCard';
+  histCard.innerHTML = '<div class="ri-head"><div class="ri-ht"><div class="ri-title">Çalan Şarkılar</div><div class="ri-sub" id="rhSub"></div></div>' +
+    '<button class="rh-clear">Temizle</button>' +
+    '<button class="ri-close" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+    '<div class="rh-list"></div>';
+  infoCard.parentNode.appendChild(histCard);
+  const histStyle = document.createElement('style');
+  histStyle.textContent =
+    '#view-webradio #radioHistCard { position: absolute; inset: 18px; z-index: 40; display: none; flex-direction: column; gap: 14px; padding: 22px 26px 24px; border-radius: 24px;' +
+    '  background: #15151a; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07); }' +
+    '#view-webradio #radioHistCard.open { display: flex; }' +
+    '#view-webradio #radioHistBtn { color: var(--text); }' +
+    '#view-webradio .rh-clear { height: 60px; padding: 0 22px; flex: none; border-radius: 16px; border: none; background: #24242b; color: #C9C9CE; font: 600 18px "IBM Plex Sans", sans-serif; }' +
+    '#view-webradio .rh-clear.sure { background: #E5484D; color: #fff; }' +
+    '#view-webradio .rh-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; }' +
+    '#view-webradio .rh-list::-webkit-scrollbar { display: none; }' +
+    '#view-webradio .rh-day { font: 500 14px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #8C8C93; padding: 8px 4px 2px; }' +
+    '#view-webradio .rh-row { display: flex; align-items: center; gap: 18px; padding: 12px 18px; border-radius: 16px; background: #1e1e25; flex: none; }' +
+    '#view-webradio .rh-time { font: 500 19px "IBM Plex Mono", monospace; color: #F2A65A; flex: none; width: 62px; }' +
+    '#view-webradio .rh-tx { flex: 1; min-width: 0; }' +
+    '#view-webradio .rh-song { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .rh-artist { font-size: 17px; color: #C9C9CE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .rh-st { font-size: 16px; color: #8C8C93; flex: none; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .rh-empty { font-size: 20px; color: #8C8C93; padding: 30px 4px; }';
+  document.head.appendChild(histStyle);
+  let hist = [], histSure = null;
+  const esc2 = v => { const e = document.createElement('div'); e.textContent = v == null ? '' : v; return e.innerHTML; };
+  function histRender() {
+    const loc = window.I18N ? I18N.locale() : 'tr-TR', today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString();
+    let day = null;
+    const html = hist.map(x => {
+      const d = new Date(x.t * 1000), key = d.toDateString();
+      let head = '';
+      if (key !== day) {
+        day = key;
+        head = '<div class="rh-day' + (key === today || key === yest ? '' : ' no-i18n') + '">' +
+          esc2(key === today ? T('Bugün') : key === yest ? T('Dün') : d.toLocaleDateString(loc, { day: 'numeric', month: 'long', weekday: 'long' })) + '</div>';
+      }
+      return head + '<div class="rh-row no-i18n"><span class="rh-time">' + d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) + '</span>' +
+        '<div class="rh-tx"><div class="rh-song">' + esc2(x.title) + '</div>' + (x.artist ? '<div class="rh-artist">' + esc2(x.artist) + '</div>' : '') + '</div>' +
+        '<span class="rh-st">' + esc2(x.station) + '</span></div>';
+    }).join('');
+    histCard.querySelector('.rh-list').innerHTML = html || '<div class="rh-empty">' + esc2(T('Henüz kayıt yok. Radyo çalarken şarkı adı gönderen istasyonların şarkıları burada birikir.')) + '</div>';
+    $('rhSub').textContent = hist.length ? T('Son {n} şarkı', { n: hist.length }) : '';
+    const c = histCard.querySelector('.rh-clear');
+    c.textContent = T(histSure ? 'Emin misin?' : 'Temizle'); c.classList.toggle('sure', !!histSure); c.style.display = hist.length ? '' : 'none';
+  }
+  function histLoad() { fetch('/api/radio/history?limit=200').then(r => r.json()).then(d => { hist = d.items || []; histRender(); }).catch(() => {}); }
+  histBtn.addEventListener('click', () => { infoCard.classList.remove('open'); histCard.classList.add('open'); histSure = null; histRender(); histLoad(); });
+  histCard.querySelector('.ri-close').addEventListener('click', () => histCard.classList.remove('open'));
+  histCard.querySelector('.rh-clear').addEventListener('click', () => {
+    if (!histSure) { histSure = setTimeout(() => { histSure = null; histRender(); }, 5000); histRender(); return; }     // iki dokunuşla onay
+    clearTimeout(histSure); histSure = null;
+    fetch('/api/radio/history', { method: 'DELETE' }).then(() => { hist = []; histRender(); }).catch(() => {});
+  });
+  Live.on('radio_history', m => {
+    if (m.cleared) hist = []; else if (m.item) { hist.unshift(m.item); hist.length = Math.min(hist.length, 200); }
+    if (histCard.classList.contains('open')) histRender();
+  });
+  document.addEventListener('langchange', () => { if (histCard.classList.contains('open')) histRender(); });
+
   function renderNowPlaying() {
     const st = currentStation();
     const on = isOn();

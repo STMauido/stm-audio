@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 FOLDER = "STM.audio-yedek"
 # data/ altından yedeğe giren dosya ve klasörler
-FILES = ["settings.json", "stations.json", "music_favorites.json", "playlists.json", "music_state.json", "radio_state.json", "remote.json",
+FILES = ["settings.json", "stations.json", "music_favorites.json", "playlists.json", "radio_history.json", "music_state.json", "radio_state.json", "remote.json",
          "clients.json", "video_state.json", "video_meta.json", "mheq.bin", "alsaequal.bin"]
 DIRS = ["logos", "room"]
 MAX_SIZE = 40 * 1024 * 1024

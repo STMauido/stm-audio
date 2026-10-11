@@ -49,6 +49,7 @@ from airplay import AirPlay
 from spconnect import SpotifyConnect
 import station_dir
 from playback import Playback
+from radio_history import RadioHistory
 from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
@@ -123,6 +124,7 @@ radio.before_play = _before_play
 music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
 playback = Playback(music)
+radio_history = RadioHistory(radio)
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
 leds.spconnect = spconnect
@@ -1175,6 +1177,17 @@ def radio_add_station(body: StationBody):
 class DirectoryAdd(BaseModel):
     uuid: str
     play: bool = False
+
+
+@app.get("/api/radio/history")
+def radio_history_list(limit: int = 200):
+    """Web radyoda çalan son şarkılar (en yeni önce)."""
+    return radio_history.list(limit)
+
+
+@app.delete("/api/radio/history")
+def radio_history_clear():
+    return radio_history.clear()
 
 
 @app.get("/api/radio/directory")
