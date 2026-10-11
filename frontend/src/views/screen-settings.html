@@ -149,6 +149,17 @@
     color: var(--text-3); font-size: 16px; cursor: pointer; transition: all .15s ease;
   }
   .t-chip:hover { color: var(--text-2); }
+  .pb-job { display: none; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .pb-job.on { display: flex; }
+  .pb-bar { height: 10px; border-radius: 999px; background: #0E0E11; overflow: hidden; }
+  .pb-bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
+  .pb-job-text { font-size: 15px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-btns { display: flex; gap: 10px; margin-top: 14px; }
+  .pb-btns .t-chip { flex: 1; text-align: center; border-radius: 14px; padding: 14px 10px; font-size: 17px; font-weight: 600; color: var(--text); }
+  .pb-btns .t-chip.pb-main { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .pb-btns .t-chip:disabled { opacity: .35; pointer-events: none; }
+  .pb-fine { font-size: 14px; line-height: 1.45; color: var(--text-3); margin-top: 14px; }
+  #xfChips .t-chip { min-width: 76px; text-align: center; }
   .lang-row { gap: 14px; margin-top: 6px; }
   .lang-chip { display: inline-flex; align-items: center; gap: 14px; min-width: 240px; padding: 18px 26px; font-size: 22px; }
   .lang-flag { width: 44px; height: 44px; flex: none; }
@@ -400,7 +411,30 @@
       </div>
     </div>
 
-    <!-- sayfa 6: dil (settings "general") -->
+    <!-- sayfa 6: müzik çalma (backend/playback.py; app/playback-ui.js): yumuşak geçiş + ses düzeyi eşitleme -->
+    <div class="page" data-page="music" data-title="Müzik Çalma">
+      <div class="card">
+        <div class="card-title">Yumuşak Geçiş</div>
+        <div class="card-note">Şarkı biterken sonraki şarkı üzerine binerek başlar. Yalnız müzik çalarda; radyoyu etkilemez.</div>
+        <div class="chip-row" id="xfChips"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Ses Düzeyi Eşitleme</div>
+        <div class="card-note" style="margin-bottom:14px">Yüksek kayıtlı şarkıları kısar, sessiz olanları açar; şarkıdan şarkıya ses sıçramaz.</div>
+        <div class="always-on-row">
+          <div class="always-on-text">
+            <span class="always-on-name">Eşitlemeyi Aç</span>
+            <span class="always-on-desc">Yalnız ölçülmüş şarkılarda etkilidir · <span class="no-i18n" id="normCount">—</span> <span>ölçülmüş</span></span>
+          </div>
+          <label class="switch"><input type="checkbox" id="normOn"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="pb-job" id="pbJob"><div class="pb-bar"><i id="jobBar"></i></div><div class="pb-job-text no-i18n" id="jobText"></div></div>
+        <div class="pb-btns"><button class="t-chip pb-main" id="scanBtn">Şarkıları ölç</button><button class="t-chip" id="clearBtn">Ölçümleri sil</button></div>
+        <div class="pb-fine">Ölçüm, her şarkının ses düzeyini dosyanın etiketine yazar; sesin kendisi değişmez ve "Ölçümleri sil" ile geri alınır. Şarkı başına birkaç saniye sürer; bu sırada müzik dinleyebilirsin.</div>
+      </div>
+    </div>
+
+    <!-- sayfa 7: dil (settings "general") -->
     <div class="page" data-page="language" data-title="Dil">
       <div class="card">
         <div class="card-title">Dil</div>
@@ -420,6 +454,7 @@
     <span class="page-dot" data-page="3"></span>
     <span class="page-dot" data-page="4"></span>
     <span class="page-dot" data-page="5"></span>
+    <span class="page-dot" data-page="6"></span>
   </div>
 </div>
 

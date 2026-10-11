@@ -50,6 +50,8 @@ DEFAULTS = {
     "dlna": {"enabled": True, "name": "STM.audio"},
     # AirPlay alıcısı (backend/airplay.py, shairport-sync): iPhone / iPad / Mac'ten ses; name: listede görünen ad
     "airplay": {"enabled": True, "name": "STM.audio"},
+    # Çalma ayarları (backend/playback.py): şarkılar arası yumuşak geçiş (sn) ve ses düzeyi eşitleme (ReplayGain)
+    "playback": {"crossfade_s": 0, "normalize": False},
     # Spotify Connect alıcısı (backend/spconnect.py, go-librespot): Spotify uygulamasından cihazı hoparlör olarak seçme
     "spconnect": {"enabled": True, "name": "STM.audio", "bitrate": 320, "normalise": False},
     # Müzik Çalar / Web Radyo: kapak görünümü (plain | stack | turntable | sleeve) — kapağa basılı tutunca seçilir

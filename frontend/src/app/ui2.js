@@ -42,6 +42,9 @@
   // Sistem sayfasına özel küçük düzeltmeler
   css += '#view-systeminfo .spec-item { padding: 12px 16px; border-radius: 16px; } #view-systeminfo .spec-grid { gap: 10px; }' +
     '#view-systeminfo .ra-url { border-color: transparent; background: color-mix(in srgb, var(--accent) 13%, #23232b); box-shadow: ' + EDGE + '; border-radius: 16px; }';
+  // Genel Ayarlar başka ekran barındırdığı için kendi kuralları @scope içinde (düşük öncelik): seçili seçenek dolgusu
+  // yukarıdaki düğme kuralının altında kalıyordu; burada açıkça geri verilir.
+  css += '#view-screensettings .t-chip.active, #view-screensettings .pb-btns .t-chip.pb-main { background: #F5F4F1; color: #0B0B0D; }';
   css += '#view-keyboard .toggle-row { border-radius: 14px; padding-left: 14px; padding-right: 14px; margin-bottom: 8px; }';
   var st = document.createElement('style');
   st.textContent = css;

@@ -48,6 +48,7 @@ import backup
 from airplay import AirPlay
 from spconnect import SpotifyConnect
 import station_dir
+from playback import Playback
 from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
@@ -70,7 +71,7 @@ async def lifespan(_app):
              asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
              asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
-             asyncio.create_task(spconnect.run())]
+             asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run())]
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -121,6 +122,7 @@ async def _before_play():
 radio.before_play = _before_play
 music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
+playback = Playback(music)
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
 leds.spconnect = spconnect
@@ -346,6 +348,25 @@ async def airplay_action(action: str, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/playback")
+async def playback_state():
+    """Çalma ayarları + kütüphanede kaç şarkının ses düzeyi ölçülmüş."""
+    return await playback.refresh()
+
+
+@app.post("/api/playback/{action}")
+async def playback_action(action: str):
+    """scan: ölçülmemiş şarkıları ölç ve etiketle; clear: etiketleri sil; stop: süren işi durdur."""
+    try:
+        if action == "stop":
+            playback.stop()
+        else:
+            playback.start(action)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return playback.snapshot()
+
+
 @app.get("/api/spconnect")
 def spconnect_state():
     return spconnect.snapshot()
@@ -405,6 +426,8 @@ async def put_settings(section: str, values: dict):
         await airplay.apply()
     if section == "spconnect":
         await spconnect.apply()
+    if section == "playback":
+        await playback.apply()
     return saved
 
 
