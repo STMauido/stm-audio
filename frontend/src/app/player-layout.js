@@ -1,11 +1,22 @@
 // ---------------------------------------------------------------- çalar görünümü (Web Radyo + Müzik Çalar düzeni)
 // Ayar: settings "music".player_layout — classic: kapak ortada, altında ilerleme çubuğu ve düğmeler (ilk tasarım) ·
-// side: solda büyük kapak, sağda bilgi, biçim satırı, düğmeler ve en altta ilerleme çubuğu.
+// side: solda büyük kapak, sağda bilgi, biçim satırı, düğmeler ve en altta ilerleme çubuğu ·
+// text: kapaksız; solda büyük yazı, sağda büyük ses değeri, süre, ilerleme çubuğu ve küçük düğmeler ·
+// full: kapak tüm ekranı kaplar; bilgi, düğmeler ve ilerleme çubuğu altta.
 // Seçim: Genel Ayarlar > Oynatma > Çalar Görünümü kartı. Düzen yalnız CSS ile değişir (sayfaların DOM'u aynı kalır).
 (function () {
   var music = document.querySelector('#view-music .screen'), radio = document.querySelector('#view-webradio .screen');
   var css = document.createElement('style');
   var M = '#view-music .lay-side', R = '#view-webradio .lay-side';
+  var MT = '#view-music .lay-text', RT = '#view-webradio .lay-text', MF = '#view-music .lay-full', RF = '#view-webradio .lay-full';
+  var SMALL = function (P) {            // küçük düğme sırası (text / full düzenleri)
+    return P + ' .transport-center { order: -1; gap: 10px; margin-right: 8px; }' +
+      P + ' .transport-center .icon-btn { width: 60px; height: 60px; } ' + P + ' .transport-center .icon-btn svg { width: 40px; height: 40px; }' +
+      P + ' .play-big { width: 76px; height: 76px; } ' + P + ' .play-big svg { width: 36px; height: 36px; }' +
+      P + ' .side-controls { width: auto; gap: 2px; } ' + P + ' .side-controls.end { gap: 2px; }' +
+      P + ' .side-controls .icon-btn { width: 52px; height: 52px; }' +
+      P + ' .toggle-btn::after, ' + P + ' #queueBtn::after { display: none; }';
+  };
   css.textContent =
     // ---- Müzik Çalar: .top-row ve .progress "contents" olur; çocukları panelin ızgarasına doğrudan yerleşir
     M + ' .panel { width: 1160px; height: 468px; display: grid; grid-template-columns: 524px auto 1fr auto; grid-template-rows: 1fr auto auto auto; gap: 0; row-gap: 20px; align-items: center; }' +
@@ -39,18 +50,79 @@
     R + ' .transport-center .icon-btn { width: 68px; height: 68px; } ' + R + ' .transport-center .icon-btn svg { width: 46px; height: 46px; }' +
     R + ' .play-big { width: 88px; height: 88px; } ' + R + ' .play-big svg { width: 42px; height: 42px; }' +
     R + ' .side-controls { width: auto; gap: 4px; }' +
+    // ==== Büyük Yazı (text): kapak yok; sol sütun yazı, sağ sütun ses + süre + çubuk + düğmeler
+    '.lay-vol { display: none; }' +
+    MT + ' .cover-fx, ' + MT + ' #musicCd, ' + RT + ' .cover-fx, ' + MF + ' .cover-fx, ' + MF + ' #musicCd { display: none !important; }' +
+    MT + ' .art, ' + RT + ' .art, ' + MF + ' .art { display: none; }' +
+    MT + ' .panel { width: 1170px; display: grid; grid-template-columns: minmax(0, 1fr) 470px; grid-template-rows: auto auto auto auto; column-gap: 56px; row-gap: 18px; align-items: center; }' +
+    MT + ' .top-row, ' + MT + ' .progress { display: contents; }' +
+    MT + ' .info { grid-column: 1; grid-row: 1 / span 3; gap: 12px; min-width: 0; }' +
+    MT + ' .title { font-size: 68px; line-height: 1.06; } ' + MT + ' .album { font-size: 34px; } ' + MT + ' .artist { font-size: 28px; }' +
+    MT + ' .progress-top { grid-column: 1; grid-row: 4; justify-content: flex-start; }' +
+    MT + ' .progress-top span { font-size: 26px !important; color: var(--text-2) !important; }' +
+    MT + ' .lay-vol, ' + RT + ' .lay-vol { display: block; grid-column: 2; grid-row: 1; text-align: right; font: 700 104px/1 "Space Grotesk", sans-serif; letter-spacing: -.02em; white-space: nowrap; }' +
+    '.lay-vol small { font: 500 30px "IBM Plex Sans", sans-serif; color: var(--text-2); margin-left: 8px; letter-spacing: 0; }' +
+    MT + ' .time-row { grid-column: 2; grid-row: 2; justify-content: flex-end; gap: 12px; font-size: 40px; color: var(--text); }' +
+    MT + ' #timeElapsed::after { content: " /"; color: var(--text-3); }' +
+    MT + ' .track { grid-column: 2; grid-row: 3; height: 10px; }' +
+    MT + ' .controls-row { grid-column: 2; grid-row: 4; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(MT) +
+    // Web Radyo
+    RT + ' .panel { width: 1170px; display: grid; grid-template-columns: minmax(0, 1fr) 470px; grid-template-rows: auto auto auto; column-gap: 56px; row-gap: 20px; align-items: center; }' +
+    RT + ' .top-row, ' + RT + ' .info-col { display: contents; }' +
+    RT + ' .info { grid-column: 1; grid-row: 1 / span 3; gap: 12px; min-width: 0; }' +
+    RT + ' .title { font-size: 68px; line-height: 1.06; } ' + RT + ' .album { font-size: 32px; } ' + RT + ' .artist { font-size: 26px; }' +
+    RT + ' .live-row { grid-column: 2; grid-row: 2; } ' + RT + ' .live-elapsed { font-size: 34px; color: var(--text); }' +
+    RT + ' .controls-row { grid-column: 2; grid-row: 3; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(RT) +
+    // ==== Tam Ekran Kapak (full): kapak arka planda net; bilgi + düğmeler + çubuk altta
+    MF + ' .bg-ambient { inset: 0; filter: none; transform: none; opacity: 1; }' +
+    MF + ' .bg-scrim { background: linear-gradient(180deg, rgba(8,8,10,.30) 0%, rgba(8,8,10,.10) 38%, rgba(8,8,10,.55) 68%, rgba(8,8,10,.92) 100%); }' +
+    MF + ' .center { align-items: flex-end; }' +
+    MF + ' .panel { width: 1190px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 36px; row-gap: 10px; align-items: end; padding-bottom: 4px; }' +
+    MF + ' .top-row, ' + MF + ' .progress { display: contents; }' +
+    MF + ' .info { grid-column: 1; grid-row: 1; gap: 4px; min-width: 0; text-shadow: 0 2px 10px rgba(0,0,0,.6); }' +
+    MF + ' .title { font-size: 42px; } ' + MF + ' .album { font-size: 22px; } ' + MF + ' .artist { font-size: 19px; color: var(--text-2); }' +
+    MF + ' .fmt-row { margin-top: 4px; } ' + MF + ' .progress-top { display: none; }' +
+    MF + ' .controls-row { grid-column: 2; grid-row: 1; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(MF) +
+    MF + ' .track { grid-column: 1 / -1; grid-row: 2; height: 6px; } ' + MF + ' .time-row { grid-column: 1 / -1; grid-row: 3; }' +
+    // Web Radyo: logo küçük kare olarak solda kalır (logolar tam ekrana büyütülünce bozuluyor), arka plan logonun bulanığı
+    RF + ' .bg-scrim { background: linear-gradient(180deg, rgba(8,8,10,.35) 0%, rgba(8,8,10,.30) 45%, rgba(8,8,10,.86) 100%); }' +
+    RF + ' .center { align-items: flex-end; }' +
+    RF + ' .panel { width: 1190px; display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 28px; row-gap: 10px; align-items: center; padding-bottom: 6px; }' +
+    RF + ' .top-row, ' + RF + ' .info-col { display: contents; }' +
+    RF + ' .art { grid-column: 1; grid-row: 1 / span 2; width: 150px; height: 150px; }' +
+    RF + ' .info { grid-column: 2; grid-row: 1; gap: 4px; min-width: 0; } ' + RF + ' .title { font-size: 42px; } ' + RF + ' .album { font-size: 22px; } ' + RF + ' .artist { font-size: 19px; }' +
+    RF + ' .live-row { grid-column: 2; grid-row: 2; }' +
+    RF + ' .controls-row { grid-column: 3; grid-row: 1 / span 2; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(RF) +
     // ---- ayar kartı
-    '#layoutCard .lo-row { display: flex; gap: 16px; margin-top: 6px; }' +
-    '#layoutCard .lo-opt { flex: 1; padding: 14px 14px 12px; border-radius: 16px; border: 2px solid rgba(255,255,255,.10); background: #18181d; color: #fff;' +
-    '  display: flex; flex-direction: column; align-items: center; gap: 12px; font: 600 20px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
+    '#layoutCard .lo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }' +
+    '#layoutCard .lo-opt { padding: 10px 12px 10px; border-radius: 16px; border: 2px solid rgba(255,255,255,.10); background: #18181d; color: #fff;' +
+    '  display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 18px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
     '#layoutCard .lo-opt.on { border-color: #6FB1EC; background: #1d2530; }' +
-    '#layoutCard .lo-pv { width: 100%; max-width: 330px; }';
+    '#layoutCard .lo-pv { width: 100%; max-width: 236px; }';
   document.head.appendChild(css);
 
+  var LAYOUTS = ['classic', 'side', 'text', 'full'];
   var current = 'classic';
+  // büyük ses değeri (text düzeni): Live 'volume' + ses göstergesinin birimi (yüzde | dB)
+  var vol = null, unit = 'percent', volEls = [];
+  [music, radio].forEach(function (s) {
+    var panel = s && s.querySelector('.panel');
+    if (!panel) return;
+    var el = document.createElement('div'); el.className = 'lay-vol no-i18n';
+    panel.appendChild(el); volEls.push(el);
+  });
+  function drawVol() {
+    var t = !vol || vol.volume == null ? '—' : vol.muted ? '<small style="margin:0;font-size:44px">' + (window.T ? T('Sessiz') : 'Sessiz') + '</small>'
+      : unit === 'db' ? (vol.volume - 100).toFixed(1).replace('-', '−') + '<small>dB</small>' : vol.volume + '<small>%</small>';
+    volEls.forEach(function (e) { e.innerHTML = t; });
+  }
+  Live.on('volume', function (s) { vol = s; drawVol(); });
+  // 'volume' olayı yalnız ses değişince gelir: açılıştaki değer radyo durumundan alınır
+  Live.on('radio', function (s) { if (s && s.volume != null && (!vol || vol.volume !== s.volume || !!vol.muted !== !!s.muted)) { vol = { volume: s.volume, muted: s.muted }; drawVol(); } });
+  fetch('/api/settings/volume').then(function (r) { return r.json(); }).then(function (v) { unit = v.popup_unit; drawVol(); }).catch(function () {});
   function apply(v) {
-    current = v === 'side' ? 'side' : 'classic';
-    [music, radio].forEach(function (s) { if (s) s.classList.toggle('lay-side', current === 'side'); });
+    current = LAYOUTS.indexOf(v) >= 0 ? v : 'classic';
+    [music, radio].forEach(function (s) { if (s) LAYOUTS.forEach(function (l) { if (l !== 'classic') s.classList.toggle('lay-' + l, current === l); }); });
     document.querySelectorAll('#layoutCard .lo-opt').forEach(function (b) { b.classList.toggle('on', b.dataset.layout === current); });
     // kapak süsleri ve CD görseli kapağın yerine göre konumlanır: düzen değişince yeniden yerleşsinler
     window.dispatchEvent(new Event('player-layout'));
@@ -62,6 +134,12 @@
     if (kind === 'side') s += '<rect x="10" y="14" width="58" height="58" rx="5" fill="#6FB1EC"/><rect x="80" y="16" width="56" height="8" rx="3" fill="' + a + '"/><rect x="80" y="29" width="40" height="5" rx="2.5" fill="' + b + '"/>' +
       '<rect x="80" y="39" width="30" height="5" rx="2.5" fill="' + b + '"/><circle cx="87" cy="57" r="4" fill="' + b + '"/><circle cx="102" cy="57" r="7" fill="none" stroke="' + a + '" stroke-width="1.6"/><circle cx="117" cy="57" r="4" fill="' + b + '"/>' +
       '<rect x="80" y="70" width="70" height="3" rx="1.5" fill="' + b + '"/><rect x="80" y="70" width="26" height="3" rx="1.5" fill="' + a + '"/>';
+    else if (kind === 'text') s += '<rect x="12" y="18" width="62" height="11" rx="3" fill="' + a + '"/><rect x="12" y="35" width="46" height="6" rx="3" fill="' + b + '"/><rect x="12" y="46" width="36" height="6" rx="3" fill="' + b + '"/>' +
+      '<rect x="98" y="14" width="50" height="16" rx="4" fill="#6FB1EC"/><rect x="108" y="37" width="40" height="6" rx="3" fill="' + a + '"/><rect x="92" y="50" width="56" height="3" rx="1.5" fill="' + b + '"/><rect x="92" y="50" width="22" height="3" rx="1.5" fill="' + a + '"/>' +
+      '<circle cx="112" cy="68" r="3.5" fill="' + b + '"/><circle cx="126" cy="68" r="6" fill="none" stroke="' + a + '" stroke-width="1.5"/><circle cx="140" cy="68" r="3.5" fill="' + b + '"/>';
+    else if (kind === 'full') s += '<rect width="160" height="90" rx="8" fill="#3d6f9c"/><rect y="40" width="160" height="50" fill="url(#lofade)"/><defs><linearGradient id="lofade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0d11" stop-opacity="0"/><stop offset="1" stop-color="#0d0d11"/></linearGradient></defs>' +
+      '<rect x="12" y="56" width="50" height="8" rx="3" fill="' + a + '"/><rect x="12" y="68" width="34" height="4" rx="2" fill="' + b + '"/><circle cx="116" cy="64" r="3.5" fill="' + b + '"/><circle cx="130" cy="64" r="6" fill="none" stroke="' + a + '" stroke-width="1.5"/><circle cx="144" cy="64" r="3.5" fill="' + b + '"/>' +
+      '<rect x="12" y="80" width="136" height="3" rx="1.5" fill="' + b + '"/><rect x="12" y="80" width="48" height="3" rx="1.5" fill="' + a + '"/>';
     else s += '<rect x="26" y="9" width="38" height="38" rx="5" fill="#6FB1EC"/><rect x="74" y="14" width="56" height="8" rx="3" fill="' + a + '"/><rect x="74" y="27" width="40" height="5" rx="2.5" fill="' + b + '"/>' +
       '<rect x="74" y="37" width="30" height="5" rx="2.5" fill="' + b + '"/><rect x="26" y="55" width="108" height="3" rx="1.5" fill="' + b + '"/><rect x="26" y="55" width="40" height="3" rx="1.5" fill="' + a + '"/>' +
       '<circle cx="62" cy="74" r="4" fill="' + b + '"/><circle cx="80" cy="74" r="7" fill="none" stroke="' + a + '" stroke-width="1.6"/><circle cx="98" cy="74" r="4" fill="' + b + '"/>';
@@ -74,7 +152,9 @@
     card.id = 'layoutCard';
     card.innerHTML = '<div class="card-title">Çalar Görünümü</div><div class="card-note">Web Radyo ve Müzik Çalar sayfalarının düzeni.</div>' +
       '<div class="lo-row"><button class="lo-opt" data-layout="classic">' + pv('classic') + '<span>Klasik</span></button>' +
-      '<button class="lo-opt" data-layout="side">' + pv('side') + '<span>Büyük Kapak</span></button></div>';
+      '<button class="lo-opt" data-layout="side">' + pv('side') + '<span>Büyük Kapak</span></button>' +
+      '<button class="lo-opt" data-layout="text">' + pv('text') + '<span>Büyük Yazı</span></button>' +
+      '<button class="lo-opt" data-layout="full">' + pv('full') + '<span>Tam Ekran Kapak</span></button></div>';
     page.appendChild(card);
     card.addEventListener('click', function (e) {
       var b = e.target.closest('.lo-opt');
@@ -84,5 +164,8 @@
     });
   }
   fetch('/api/settings/music').then(function (r) { return r.json(); }).then(function (v) { apply(v.player_layout); }).catch(function () {});
-  Live.on('settings', function (s) { if (s.section === 'music' && s.values.player_layout !== current) apply(s.values.player_layout); });
+  Live.on('settings', function (s) {
+    if (s.section === 'music' && s.values.player_layout !== current) apply(s.values.player_layout);
+    if (s.section === 'volume') { unit = s.values.popup_unit; drawVol(); }
+  });
 })();

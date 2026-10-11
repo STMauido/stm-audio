@@ -790,6 +790,8 @@
   'Wi-Fi de bağlı': 'Wi-Fi also connected',
   'kablo bağlı': 'cable connected',
   'İstasyon eklemek, logo ve ad değiştirmek için <b>Ayarlar › İstasyonlar</b> bölümüne git.': 'To add stations or change logos and names, go to <b>Settings › Stations</b>.',
+  'Büyük Yazı': 'Large Text',
+  'Tam Ekran Kapak': 'Full-Screen Cover',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',
