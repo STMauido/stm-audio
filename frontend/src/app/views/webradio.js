@@ -627,6 +627,12 @@
   arrowL.className = 'fav-arrow left'; arrowL.innerHTML = ARROW('M15 6l-6 6 6 6'); arrowL.setAttribute('aria-label', 'Önceki favoriler');
   arrowR.className = 'fav-arrow right'; arrowR.innerHTML = ARROW('M9 6l6 6-6 6'); arrowR.setAttribute('aria-label', 'Sonraki favoriler');
   favWrap.append(arrowL, arrowR);
+  // "+ İstasyon Bul": şeridin sağında sabit durur, favoriler arkasından kayar (İstasyon Bul kartını açar)
+  const addBtn = document.createElement('button');
+  addBtn.className = 'fav-preset fav-add';
+  addBtn.innerHTML = '<span class="fav-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="fav-name">İstasyon Bul</span>';
+  addBtn.addEventListener('click', () => findOpen());
+  favWrap.appendChild(addBtn);
   const favStyle = document.createElement('style');
   favStyle.textContent =
     '#view-webradio .fav-wrap { position: relative; flex: none; z-index: 1; }' +
@@ -645,7 +651,13 @@
     '  display: flex; align-items: center; justify-content: center; color: #F5F4F1; cursor: pointer; z-index: 2;' +
     '  background: rgba(12,12,16,.78); box-shadow: 0 0 18px 6px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }' +
     '#view-webradio .fav-arrow.left { left: 0; }' +
-    '#view-webradio .fav-arrow.right { right: 0; }' +
+    '#view-webradio .fav-arrow.right { right: 152px; }' +
+    // sabit "+" kutucuğu: şerit onun genişliği kadar sağdan boşluk bırakır, opak zemini arkasından geçen favorileri örter
+    '#view-webradio .favorites-strip { padding-right: 152px; }' +
+    '#view-webradio .fav-add { position: absolute; right: 0; top: 12px; bottom: 2px; width: 140px; z-index: 3; padding: 13px 8px 12px; gap: 8px; border-radius: 16px;' +
+    '  background: #1b1b21; border-color: rgba(255,255,255,.14); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: -14px 0 18px 2px rgba(11,11,13,.85); }' +
+    '#view-webradio .fav-add .fav-logo { width: 62px; height: 62px; }' +
+    '#view-webradio .fav-add .fav-name { font-size: 15.5px; color: #F5F4F1; }' +
     '#view-webradio .fav-arrow.show { opacity: 1; pointer-events: auto; }';
   document.head.appendChild(favStyle);
   function updateArrows() {
@@ -673,12 +685,6 @@
       btn.addEventListener('click', () => playStation(st.id));
       favoritesStripEl.appendChild(btn);
     });
-    // şeridin sonunda "+": istasyon dizininde ara ve ekle (aşağıdaki İstasyon Bul kartı)
-    const add = document.createElement('button');
-    add.className = 'fav-preset fav-add';
-    add.innerHTML = '<span class="fav-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="fav-name">İstasyon Bul</span>';
-    add.addEventListener('click', findOpen);
-    favoritesStripEl.appendChild(add);
     // çalan istasyon görünür olsun
     const act = favoritesStripEl.querySelector('.fav-preset.active');
     if (act) act.scrollIntoView({ inline: 'nearest', block: 'nearest' });
