@@ -162,7 +162,7 @@
   .ntf b { display: block; font-size: 14.5px; } .ntf small { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
   .pbar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 4px; } .pbar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
   .dir-btn { flex: none; height: 38px; padding: 0 16px; font-size: 14px; border-radius: 10px; }
-  #dList { grid-template-columns: 1fr !important; }
+  #dirList { grid-template-columns: 1fr !important; }
   .sheet .page { max-width: 680px; margin: 0 auto; padding: 0 16px; }
   .sheet .ptop { display: flex; align-items: center; gap: 6px; height: 56px; margin-left: -8px; }
   .sheet .ptop .back { display: flex; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 16px; padding: 8px; }
@@ -707,7 +707,7 @@
       <div class="t">Radyo İstasyonları</div>
       <div class="d">Dizinden istasyon bul ya da adresini kendin yaz; ad, yayın adresi ve logoyu değiştirmek için istasyona dokun.</div>
       <div class="btns">
-        <button class="btn primary hidden" id="eFind"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>İstasyon bul</button>
+        <button class="btn primary" id="eFind"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>İstasyon bul</button>
         <button class="btn" id="eAdd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Yeni istasyon</button>
         <button class="btn" id="eSort"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Sırala</button>
       </div>
@@ -778,7 +778,7 @@
   <div class="field"><input id="dQ" type="search" maxlength="60" placeholder="İstasyon adı yaz (ör. Kral, Jazz, BBC)" autocomplete="off" enterkeyhint="search"></div>
   <div class="seg" id="dCountry"><button class="on" data-c="TR">Türkiye</button><button data-c="">Tüm dünya</button></div>
   <div class="chips tight" id="dTags" style="margin-bottom:14px"></div>
-  <div class="list" id="dList"></div>
+  <div class="list" id="dirList"></div>
   <button class="btn hidden" id="dMore" style="width:100%;margin-top:10px">Daha fazla göster</button>
   <div class="d" style="margin:16px 0 0;font-size:12px;color:var(--text-3);text-align:center">Kaynak: radio-browser.info açık istasyon dizini</div>
 </div></div>
@@ -1403,11 +1403,12 @@
 
   // ---- istasyon dizini (backend/station_dir.py, radio-browser.info): ara, türe / ülkeye göre süz, tek dokunuşla ekle
   var DIR = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, busy: false, changed: false };
-  var DTAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz', 'Caz'], ['classical', 'Klasik'], ['news', 'Haber'], ['folk', 'Türkü'], ['arabesk', 'Arabesk'],
-    ['slow', 'Slow'], ['dance', 'Dans'], ['oldies', 'Nostalji'], ['chillout', 'Dinlendirici']];
+  // tür düğmeleri: Türk istasyonlarında etiketler dağınık (İngilizce + Türkçe), bu yüzden bir tür birkaç etiketi birlikte arar
+  var DTAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz|caz', 'Caz'], ['classical|klasik', 'Klasik'], ['news|haber|talk', 'Haber'], ['folk|türkü|halk', 'Türkü'], ['arabesk|damar', 'Arabesk'],
+    ['slow|love|romantik', 'Slow'], ['dance|house|electronic|club', 'Dans'], ['oldies|80s|90s|nostalji', 'Nostalji'], ['chillout|lounge|ambient', 'Dinlendirici']];
   $('dTags').innerHTML = DTAGS.map(function (t) { return '<button class="chip' + (t[0] === '' ? ' on' : '') + '" data-tag="' + t[0] + '">' + t[1] + '</button>'; }).join('');
   function dirRender(msg) {
-    var el = $('dList');
+    var el = $('dirList');
     if (msg) { el.innerHTML = '<div class="empty">' + esc(msg) + '</div>'; $('dMore').classList.add('hidden'); return; }
     el.innerHTML = DIR.items.length ? DIR.items.map(function (it, i) {
       var meta = [it.tags.slice(0, 2).join(', '), it.codec && it.bitrate ? it.codec + ' ' + it.bitrate + ' kbps' : it.codec, DIR.country ? '' : it.country].filter(Boolean).join(' · ');
@@ -1415,7 +1416,15 @@
         '<div class="info"><div class="name no-i18n">' + esc(it.name) + '</div><div class="meta no-i18n">' + esc(meta || '—') + '</div></div>' +
         (it.added ? '<button class="btn dir-btn" data-play="' + i + '">Çal</button>' : '<button class="btn primary dir-btn" data-add="' + i + '">Ekle</button>') + '</div>';
     }).join('') : '<div class="empty">Eşleşen istasyon bulunamadı.</div>';
-    Array.prototype.forEach.call(el.querySelectorAll('.row'), function (row, i) { setLogo(row.querySelector('.logo'), DIR.items[i].favicon, DIR.items[i].name, DIR.items[i].uuid); });
+    // logo: dizindeki adres çoğu kez sitenin küçük simgesi, bazen de ölü; yüklenene kadar (ya da yüklenmezse) baş harfler
+    Array.prototype.forEach.call(el.querySelectorAll('.row'), function (row, i) {
+      var it = DIR.items[i], box = row.querySelector('.logo');
+      setLogo(box, null, it.name, it.uuid);
+      if (!it.favicon) return;
+      var im = new Image();
+      im.onload = function () { if (box.isConnected && im.naturalWidth > 1) setLogo(box, it.favicon, it.name, it.uuid); };
+      im.src = it.favicon;
+    });
     $('dMore').classList.toggle('hidden', !DIR.more);
   }
   function dirLoad(more) {
@@ -1451,7 +1460,7 @@
     DIR.tag = b.dataset.tag; dirLoad();
   });
   $('dMore').addEventListener('click', function () { dirLoad(true); });
-  $('dList').addEventListener('click', function (e) {
+  $('dirList').addEventListener('click', function (e) {
     var a = e.target.closest('[data-add]'), pl = e.target.closest('[data-play]'), b = a || pl; if (!b) return;
     var it = DIR.items[+(a ? a.dataset.add : pl.dataset.play)]; if (!it) return;
     b.disabled = true;

@@ -1,10 +1,13 @@
 """İstasyon dizini: radio-browser.info (gönüllülerin tuttuğu açık dizin, ~50 bin istasyon) içinde ada / ülkeye / türe göre
 arama ve bulunan istasyonu tek dokunuşla listeye ekleme (ad, yayın adresi, tür ve logo birlikte gelir).
 
-Dizin birkaç sunucudan yayınlanır; biri yanıt vermezse sıradaki denenir, çalışan hatırlanır. Aramalar 10 dk bellekte tutulur.
+Dizin birkaç sunucudan yayınlanır ve sunucular zamanla değişir (2025'te de1 dışındakiler kapandı): dizinin önerdiği gibi
+önce resmi liste sorulur (all.api.radio-browser.info'nun DNS kayıtları + ters adları), sonra bilinen adlar denenir.
+Biri yanıt vermezse sıradaki denenir, çalışan hatırlanır. Aramalar 10 dk bellekte tutulur.
 """
 import json
 import logging
+import socket
 import time
 import urllib.parse
 import urllib.request
@@ -13,14 +16,39 @@ from radio import RadioError, load_stations
 
 log = logging.getLogger("station_dir")
 
-HOSTS = ["de1.api.radio-browser.info", "de2.api.radio-browser.info", "fi1.api.radio-browser.info",
-         "nl1.api.radio-browser.info", "all.api.radio-browser.info"]
+POOL = "all.api.radio-browser.info"                 # DNS kayıtları = o an çalışan sunucular
+FALLBACK = ["de1.api.radio-browser.info", "de2.api.radio-browser.info", "fi1.api.radio-browser.info", POOL]
+HOSTS_TTL_S = 3600
 AGENT = "STM.audio/1.0 (CM5 Media Hub)"
 CACHE_S = 600
 MAX_LOGO = 8 * 1024 * 1024
 _cache = {}          # (yol, parametreler) -> (an, sonuç)
 _seen = {}           # uuid -> istasyon (son aramalarda görülenler: eklerken istemciye güvenmeden buradan alınır)
 _good = None         # son çalışan sunucu
+_hosts = (0.0, [])   # (an, resmi listeden bulunan sunucu adları)
+
+
+def _servers():
+    """Denenecek sunucular: son çalışan, resmi listedekiler, sonra bilinen adlar."""
+    global _hosts
+    if time.monotonic() - _hosts[0] > HOSTS_TTL_S or not _hosts[1]:
+        found = []
+        try:
+            for ip in sorted({a[4][0] for a in socket.getaddrinfo(POOL, 443, proto=socket.IPPROTO_TCP)}):
+                try:
+                    name = socket.gethostbyaddr(ip)[0]
+                except OSError:
+                    continue
+                if name.endswith(".radio-browser.info") and name not in found:
+                    found.append(name)
+        except OSError:
+            pass
+        _hosts = (time.monotonic(), found)
+    out = []
+    for h in ([_good] if _good else []) + _hosts[1] + FALLBACK:
+        if h and h not in out:
+            out.append(h)
+    return out
 
 
 def _get(path, params=None, timeout=8):
@@ -28,17 +56,20 @@ def _get(path, params=None, timeout=8):
     global _good
     qs = ("?" + urllib.parse.urlencode(params)) if params else ""
     last = None
-    for host in ([_good] if _good else []) + [h for h in HOSTS if h != _good]:
-        try:
-            req = urllib.request.Request("https://%s/json/%s%s" % (host, path, qs), headers={"User-Agent": AGENT})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                data = json.loads(r.read(4 * 1024 * 1024))
-            _good = host
-            return data
-        except Exception as e:  # noqa: BLE001
-            last = e
-            if _good == host:
-                _good = None
+    for attempt in range(2):                         # dizin ara sıra tek isteği düşürüyor: kısa aradan sonra bir tur daha
+        if attempt:
+            time.sleep(0.8)
+        for host in _servers():
+            try:
+                req = urllib.request.Request("https://%s/json/%s%s" % (host, path, qs), headers={"User-Agent": AGENT})
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    data = json.loads(r.read(4 * 1024 * 1024))
+                _good = host
+                return data
+            except Exception as e:  # noqa: BLE001
+                last = e
+                if _good == host:
+                    _good = None
     log.info("istasyon dizinine ulaşılamadı: %s", last)
     raise RadioError("İstasyon dizinine ulaşılamadı; biraz sonra yeniden dene", 502)
 
@@ -52,33 +83,53 @@ def _item(s, have):
     tags = [t.strip() for t in (s.get("tags") or "").split(",") if t.strip()][:4]
     return {"uuid": s.get("stationuuid"), "name": " ".join((s.get("name") or "").split())[:80], "url": url,
             "favicon": (s.get("favicon") or "").strip() or None, "tags": tags, "country": s.get("countrycode") or "",
-            "codec": (s.get("codec") or "").upper(), "bitrate": s.get("bitrate") or 0, "votes": s.get("votes") or 0,
+            "codec": "" if (s.get("codec") or "").upper() == "UNKNOWN" else (s.get("codec") or "").upper(),
+            "bitrate": s.get("bitrate") or 0, "votes": s.get("votes") or 0, "clicks": s.get("clickcount") or 0,
             "added": _norm(url) in have or _norm(s.get("url")) in have}
 
 
-def search(q="", country="", tag="", offset=0, limit=40):
-    """Dizinde ara: en çok dinlenenler önce. {"items": [...], "more": bool}"""
-    q, country, tag = (q or "").strip()[:60], (country or "").strip().upper()[:2], (tag or "").strip().lower()[:40]
-    limit, offset = max(1, min(int(limit), 60)), max(0, int(offset))
-    params = {"order": "clickcount", "reverse": "true", "hidebroken": "true", "limit": limit + 1, "offset": offset}
-    if q:
-        params["name"] = q
-    if country:
-        params["countrycode"] = country
-    if tag:
-        params["tag"] = tag
+def _query(params):
     key = ("search", tuple(sorted(params.items())))
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < CACHE_S:
-        raw = hit[1]
+        return hit[1]
+    raw = _get("stations/search", params)
+    if len(_cache) > 200:
+        _cache.clear()
+    _cache[key] = (time.monotonic(), raw)
+    return raw
+
+
+def search(q="", country="", tag="", offset=0, limit=40):
+    """Dizinde ara: en çok dinlenenler önce. {"items": [...], "more": bool}
+    tag birden çok etiket olabilir ("folk|türkü|halk"): her biri ayrı sorulur, sonuçlar birleştirilir (Türk
+    istasyonlarında tür etiketleri dağınık: aynı tür için İngilizce ve Türkçe adlar kullanılmış)."""
+    q, country = (q or "").strip()[:60], (country or "").strip().upper()[:2]
+    tags = [t.strip().lower()[:40] for t in (tag or "").split("|") if t.strip()][:5]
+    limit, offset = max(1, min(int(limit), 60)), max(0, int(offset))
+    base = {"order": "clickcount", "reverse": "true", "hidebroken": "true"}
+    if q:
+        base["name"] = q
+    if country:
+        base["countrycode"] = country
+    if len(tags) > 1:                                # birleşik arama: sayfalama yok, en çok dinlenen ilk 60
+        seen, raw = set(), []
+        for t in tags:
+            for st in _query(dict(base, tag=t, limit=60, offset=0)):
+                if st.get("stationuuid") not in seen:
+                    seen.add(st.get("stationuuid"))
+                    raw.append(st)
+        raw.sort(key=lambda st: st.get("clickcount") or 0, reverse=True)
+        raw, more, nxt = raw[:60], False, 0
     else:
-        raw = _get("stations/search", params)
-        if len(_cache) > 200:
-            _cache.clear()
-        _cache[key] = (time.monotonic(), raw)
+        if tags:
+            base["tag"] = tags[0]
+        raw = _query(dict(base, limit=limit + 1, offset=offset))
+        more, nxt = len(raw) > limit, offset + limit
+        raw = raw[:limit]
     have = {_norm(s.get("url")) for s in load_stations()}
     items, urls = [], set()
-    for s in raw[:limit]:
+    for s in raw:
         it = _item(s, have)
         if not it["uuid"] or not it["name"] or not it["url"].startswith(("http://", "https://")) or _norm(it["url"]) in urls:
             continue
@@ -88,7 +139,7 @@ def search(q="", country="", tag="", offset=0, limit=40):
     if len(_seen) > 3000:
         for k in list(_seen)[:1000]:
             _seen.pop(k, None)
-    return {"items": items, "more": len(raw) > limit, "offset": offset + limit}
+    return {"items": items, "more": more, "offset": nxt}
 
 
 def _fetch_logo(url):
