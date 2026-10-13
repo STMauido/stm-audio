@@ -389,6 +389,25 @@
     #tab-settings > .shead { display: none !important; }
     .srow.on { background: var(--tint, rgba(124,108,255,.22)); }
   }
+  /* ================= bilgisayar ekranı (>= 1100 px): ayar kartları boşluksuz sütunlara akar, ekolayzır geniş ================= */
+  @media (min-width: 1100px) {
+    #tab-settings { grid-template-columns: 300px minmax(0, 1fr); column-gap: 22px; max-width: 1560px; }
+    /* kartlar ızgara satırlarına değil sütunlara dizilir: kısa kartın altında boşluk kalmaz */
+    .sgrid { display: block; column-width: 380px; column-gap: 16px; }
+    .sgrid > .card.sc { display: inline-block; width: 100%; margin: 0 0 16px; break-inside: avoid; vertical-align: top; }
+    .sgrid > .card.sc.wide { column-span: all; }
+    .sgrid > .ssub { display: none !important; }
+    .sgrid .sc { padding: 16px 18px; } .sgrid .sc > .t { font-size: 16px; margin-bottom: 10px; }
+    .sgrid .sr .l b { font-size: 14.5px; } .sgrid .sr .l small { font-size: 12.5px; }
+    /* Ses: solda ekolayzırlar (geniş), sağda ön kazanç / oda düzeltme / DAC */
+    #setAudio.acols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+    #setAudio.acols .acol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    #setAudio.acols .acol > .card.sc { display: block; margin: 0; }
+    #setAudio.acols .curve { height: 170px; }
+    #setAudio.acols .geq-rows { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: 34px; row-gap: 2px; margin-top: 4px; }
+    #setAudio.acols .sl { padding: 6px 0 !important; } #setAudio.acols .sl .k { width: 38px; font-size: 13.5px; } #setAudio.acols .sl .v { font-size: 13.5px; }
+    #setAudio.acols .chips.tight { gap: 8px; padding-bottom: 10px !important; }
+  }
   /* ================= geniş ekran: yatay telefon, tablet, bilgisayar — solda menü, içerik çok sütun ================= */
   @media (min-width: 720px), (orientation: landscape) and (min-width: 520px) {
     :root { --rail: 68px; }
@@ -2014,19 +2033,19 @@
   function peqDbAll(f) { var d = 0; SETX.audio.peq.bands.forEach(function (b) { d += bqDb(b.type, b.f, b.gain, b.q, f); }); return d; }
   function renderAudio() {
     var A = SETX.audio; if (!A) return;
-    var eq = A.eq, pq = A.peq || { available: false, bands: [] }, dac = A.dac || {}, h = '';
+    var eq = A.eq, pq = A.peq || { available: false, bands: [] }, dac = A.dac || {}, C = {};
     var anyOn = eq.enabled || (pq.available && pq.enabled);
-    h += card('Ön Kazanç', rowT('Otomatik', 'Eğrinin en yüksek noktası kadar kısar, ses yırtılmaz', sw('@eq', 'preamp_auto', eq.preamp_auto !== false)) +
+    C.pre = card('Ön Kazanç', rowT('Otomatik', 'Eğrinin en yüksek noktası kadar kısar, ses yırtılmaz', sw('@eq', 'preamp_auto', eq.preamp_auto !== false)) +
       '<div class="sr"><div class="l"><b>' + esc(T(anyOn ? 'Uygulanan' : 'EQ kapalı: uygulanmıyor')) + '</b></div><div class="step"><button data-pre="-0.5"' + (eq.preamp_auto !== false ? ' disabled' : '') + '>−</button><span class="v">' +
       (+eq.preamp_db).toFixed(1) + ' dB</span><button data-pre="0.5"' + (eq.preamp_auto !== false ? ' disabled' : '') + '>+</button></div></div>');
     var names = Object.keys(EQ_PRESETS).concat((eq.user_presets || []).map(function (u) { return u.name; }));
-    h += card('Grafik EQ', '<div class="' + (eq.enabled ? '' : 'dim') + '">' + curveSvg(geqDb, '#8A7BFF') +
+    C.geq = card('Grafik EQ', '<div class="' + (eq.enabled ? '' : 'dim') + '">' + curveSvg(geqDb, '#8A7BFF') +
       '<div class="chips tight" id="eqPresets" style="padding-bottom:6px">' + names.map(function (n) { return '<button class="chip' + (n === eq.preset ? ' on' : '') + (EQ_PRESETS[n] ? '' : ' no-i18n') + '" data-name="' + esc(n) + '">' + esc(EQ_PRESETS[n] ? T(n) : n) + '</button>'; }).join('') + '</div>' +
-      eq.bands.map(function (v, i) { return '<div class="sl" style="padding:3px 0"><span class="k">' + EQ_F[i] + '</span><input type="range" data-geq="' + i + '" min="-12" max="12" step="1" value="' + Math.round(v) + '"><span class="v">' + (v > 0 ? '+' : '') + Math.round(v) + ' dB</span></div>'; }).join('') +
+      '<div class="geq-rows">' + eq.bands.map(function (v, i) { return '<div class="sl" style="padding:3px 0"><span class="k">' + EQ_F[i] + '</span><input type="range" data-geq="' + i + '" min="-12" max="12" step="1" value="' + Math.round(v) + '"><span class="v">' + (v > 0 ? '+' : '') + Math.round(v) + ' dB</span></div>'; }).join('') + '</div>' +
       '</div>', OPENEQ('g') + sw('@eq', 'enabled', eq.enabled, !eq.available), 'eqc');
     if (pq.available) {
       var b = pq.bands[peqSel] || pq.bands[0];
-      h += card('Parametrik EQ', '<div class="' + (pq.enabled ? '' : 'dim') + '">' + curveSvg(peqDbAll, '#A77BF3') +
+      C.peq = card('Parametrik EQ', '<div class="' + (pq.enabled ? '' : 'dim') + '">' + curveSvg(peqDbAll, '#A77BF3') +
         '<div class="chips tight" id="peqBands" style="padding-bottom:6px">' + pq.bands.map(function (x, i) { return '<button class="chip no-i18n' + (i === peqSel ? ' on' : '') + '" data-i="' + i + '" style="' + (i === peqSel ? '' : 'border-color:' + PEQ_COL[i] + '66;') +
           (x.type !== 'off' && Math.abs(x.gain) >= 0.01 && i !== peqSel ? 'color:' + PEQ_COL[i] : '') + '">' + fmtF(x.f) + '</button>'; }).join('') + '</div>' +
         '<div class="chips tight" id="peqType" style="padding-bottom:4px">' + [['peak', 'Tepe'], ['lowshelf', 'Alçak raf'], ['highshelf', 'Yüksek raf'], ['off', 'Kapalı']].map(function (o) {
@@ -2036,14 +2055,20 @@
         '<div class="sl" style="padding:3px 0 8px"><span class="k">Q</span><input type="range" data-peq="q" min="0" max="100" step="1" value="' + Math.round(Math.log(b.q / 0.1) / Math.log(200) * 100) + '"><span class="v">' + (+b.q).toFixed(2) + '</span></div>' +
         '</div>', OPENEQ('p') + sw('@peq', 'enabled', pq.enabled), 'eqc');
     }
-    if (pq.available) h += card('Oda Düzeltme', '<div class="sr"><div class="l"><b>' + esc(T('Telefonun mikrofonuyla odayı ölç')) + '</b><small>' +
+    if (pq.available) C.room = card('Oda Düzeltme', '<div class="sr"><div class="l"><b>' + esc(T('Telefonun mikrofonuyla odayı ölç')) + '</b><small>' +
       esc(T('Odanın şişirdiği frekansları bulur, parametrik ekolayzırla bastırır')) + '</small></div><button class="btn" data-room="1">' + esc(T('Başlat')) + '</button></div>');
-    h += card('DAC', '<div class="sr col"><div class="l"><b>' + esc(T('Filtre')) + '</b></div><div class="chips tight" id="dacFilter">' + (dac.filters || []).map(function (f) {
+    C.dac = card('DAC', '<div class="sr col"><div class="l"><b>' + esc(T('Filtre')) + '</b></div><div class="chips tight" id="dacFilter">' + (dac.filters || []).map(function (f) {
         return '<button class="chip' + (f.id === dac.filter ? ' on' : '') + '" data-id="' + esc(f.id) + '">' + esc(T(f.name)) + '</button>'; }).join('') + '</div></div>' +
       '<div class="sr col"><div class="l"><b>' + esc(T('Analog Çıkış Kazancı')) + '</b></div><div class="chips tight" id="dacGain">' + [0, -6].map(function (g) { return '<button class="chip no-i18n' + (dac.gain === g ? ' on' : '') + '" data-g="' + g + '">' + g + ' dB</button>'; }).join('') + '</div></div>' +
       rowT('Sessizlikte Otomatik Sustur', 'Sinyal yokken çıkışı susturur', sw('@dac', 'auto_mute', !!dac.auto_mute)));
+    // bilgisayar ekranı: ekolayzırlar solda geniş sütunda, diğer ayarlar sağda (dar ekranda kartlar alt alta / alt menüde)
+    var J = function (keys) { return keys.map(function (k) { return C[k] || ''; }).join(''); };
+    var h = deskMq.matches ? '<div class="acol main">' + J(['geq', 'peq']) + '</div><div class="acol">' + J(['pre', 'room', 'dac']) + '</div>' : J(['pre', 'geq', 'peq', 'room', 'dac']);
+    $('setAudio').classList.toggle('acols', deskMq.matches);
     $('setAudio').innerHTML = h;
   }
+  var deskMq = window.matchMedia('(min-width: 1100px)');
+  if (deskMq.addEventListener) deskMq.addEventListener('change', function () { if (SETX.audio) renderAudio(); });
   function OPENEQ(t) { return '<button class="open-eq" data-eqx="' + t + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/></svg>' + esc(T('Tam ekran')) + '</button>'; }
   function audPut(path, body, quiet) { return api('audio/' + path, { method: 'PUT', body: body }).then(function (st) { SETX.audio = st; if (!quiet && !setBusy) { renderAudio(); renderEqx(); } }).catch(fail); }
   function audThrottle(path, body) {                    // sürüklerken anında duyulsun, saniyede en çok ~8 istek
