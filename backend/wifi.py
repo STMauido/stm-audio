@@ -49,8 +49,9 @@ def _explain(err):
 
 def _nmcli(*args, timeout=15, check=True):
     try:
-        # LC_ALL=C: iletiler sistem dilinden bağımsız, hep aynı (İngilizce) kalıpta gelsin ki _explain tanıyabilsin
-        p = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout, env=dict(os.environ, LC_ALL="C"))
+        # LC_ALL=C.UTF-8: iletiler sistem dilinden bağımsız, hep aynı (İngilizce) kalıpta gelsin ki _explain tanıyabilsin.
+        # Düz "C" olmaz: ağ adlarındaki Türkçe harfleri "?" yapar (ad bozulur, o ağa bağlanılamaz)
+        p = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout, env=dict(os.environ, LC_ALL="C.UTF-8"))
     except subprocess.TimeoutExpired:
         raise WifiError("İşlem zaman aşımına uğradı", 504)
     if check and p.returncode != 0:
@@ -235,7 +236,12 @@ def networks(rescan=False):
         n["signal"] = max(n["signal"], int(signal or 0))
         n["secured"] = n["secured"] or bool(security and security != "--")
         n["connected"] = n["connected"] or in_use == "*"
-    items = sorted(found.values(), key=lambda n: (not n["connected"], -n["signal"]))
+    for n in found.values():
+        n["in_range"] = True
+    for ssid in saved:                               # kayıtlı ama şu an kapsamada olmayan ağlar: unutulabilsin diye listede
+        if ssid not in found:
+            found[ssid] = {"ssid": ssid, "signal": 0, "secured": True, "connected": False, "saved": True, "in_range": False}
+    items = sorted(found.values(), key=lambda n: (not n["connected"], not n["in_range"], -n["signal"]))
     return {"networks": items, "rescanned": rescan and scanned}
 
 
@@ -262,6 +268,15 @@ def connect(ssid, password=None, hidden=False):
         if hidden:
             args += ["hidden", "yes"]
         _nmcli(*args, timeout=40)
+    return status()
+
+
+def forget(ssid):
+    """Kayıtlı ağı unut: şifresi ve IP ayarıyla birlikte silinir (bağlıysa bağlantı da kesilir)."""
+    name = _saved_wifi().get((ssid or "").strip())
+    if not name:
+        raise WifiError("Kayıtlı ağ bulunamadı", 404)
+    _nmcli("connection", "delete", "id", name)
     return status()
 
 

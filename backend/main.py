@@ -508,6 +508,18 @@ def wifi_connect(body: ConnectBody):
     return wifi.connect(body.ssid, body.password, body.hidden)
 
 
+class ForgetBody(BaseModel):
+    ssid: str
+
+
+@app.post("/api/wifi/forget")
+def wifi_forget(body: ForgetBody, request: Request):
+    """Kayıtlı ağı unut. Yalnız cihazın kendi ekranından: ağdan gelen istek bağlantıyı koparıp cihazı erişilmez bırakabilir."""
+    if request.client and request.client.host not in ("127.0.0.1", "::1"):
+        raise HTTPException(403, "Yalnız cihaz ekranından")
+    return wifi.forget(body.ssid)
+
+
 @app.post("/api/wifi/disconnect")
 def wifi_disconnect():
     return wifi.disconnect()

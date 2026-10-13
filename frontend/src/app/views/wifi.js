@@ -118,7 +118,7 @@
     if (wfSub.dataset.k !== t) { wfSub.dataset.k = t; wfSub.textContent = t; }
   }
   wfDots.addEventListener('click', e => { const d = e.target.closest('.page-dot'); if (d) goWfPage(Array.prototype.indexOf.call(wfDots.children, d)); });
-  PageSwipe(__VIEW, { next: () => goWfPage(wfPage + 1), prev: () => goWfPage(wfPage - 1),
+  PageSwipe(__VIEW, { next: () => goWfPage(wfPage + 1), prev: () => goWfPage(wfPage - 1), ignore: '.wf-swipe',   // kayıtlı ağ satırı: kaydırma "Unut"u açar
                      enabled: () => !__VIEW.querySelector('.modal-overlay.open, .modal.open') && !(window.OSK && OSK.isOpen()) });
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) goWfPage(0); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   goWfPage(0);
@@ -170,6 +170,7 @@
   }
 
   function renderList() {
+    if (swipe || swipeOpen) return;                           // bir satır "Unut" için açık: otomatik yenileme onu kapatmasın
     listEl.innerHTML = '';
     if (!nets.length) {
       listEl.innerHTML = '<div class="device-row"><div class="device-info"><span class="d-name">' +
@@ -180,7 +181,8 @@
       const s = bars(n.signal);
       const row = document.createElement('div');
       row.className = 'device-row' + (n.connected ? ' connected' : '');
-      const status = n.connected ? 'Bağlı' : (n.saved ? 'Kayıtlı · ' : '') + strengthLabel(s);
+      const away = n.in_range === false;                       // kayıtlı ama kapsama dışında
+      const status = n.connected ? 'Bağlı' : away ? 'Kayıtlı · kapsama dışında' : (n.saved ? 'Kayıtlı · ' : '') + strengthLabel(s);
       row.innerHTML =
         '<div class="device-icon">' + signalIcon(s) + '</div>' +
         '<div class="device-info"><span class="d-name">' + esc(n.ssid) + (n.secured ? ' ' + lockIcon : '') +
@@ -188,17 +190,97 @@
         '<div class="device-actions">' +
         (n.connected
           ? '<button class="device-btn" data-action="disconnect">Bağlantıyı Kes</button>'
-          : '<button class="device-btn primary" data-action="connect">Bağlan</button>') +
+          : away ? '' : '<button class="device-btn primary" data-action="connect">Bağlan</button>') +
         '</div>';
       const btn = row.querySelector('button');
-      btn.addEventListener('click', () => {
+      if (btn) btn.addEventListener('click', () => {
+        if (swipeAte) return;                                  // satır kaydırıldı: dokunuş sayılmasın
         if (n.connected) doDisconnect(btn);
         else if (n.secured && !n.saved) openPasswordModal(n.ssid);
         else doConnect(n.ssid, null, false, btn);
       });
+      if (away) row.classList.add('away');
+      if (n.saved) {                                           // kayıtlı ağ: sola kaydırınca arkasından "Unut" çıkar
+        const wrap = document.createElement('div');
+        wrap.className = 'wf-swipe';
+        wrap.dataset.ssid = n.ssid;
+        wrap.innerHTML = '<button class="wf-forget">Unut</button>';
+        wrap.appendChild(row);
+        listEl.appendChild(wrap);
+        return;
+      }
       listEl.appendChild(row);
     });
   }
+
+  // ------------------------------------------------------------ kayıtlı ağı unut (satırı sola kaydır)
+  // Düğme satırın arkasında durur; yanlışlıkla basılmasın diye ancak satır sola çekilince görünür. Unutulan ağın şifresi
+  // ve IP ayarı silinir (sabit IP yüzünden bağlanamayan ağı sıfırdan kurmak için). Başka yere dokununca satır kapanır.
+  const FORGET_W = 132;
+  let swipe = null, swipeOpen = null, swipeAte = false;
+  (function () {
+    const st = document.createElement('style');
+    st.textContent =
+      '#view-wifi .wf-swipe { position: relative; flex: none; border-radius: 14px; overflow: hidden; touch-action: pan-y; }' +
+      '#view-wifi .wf-swipe * { touch-action: pan-y; }' +
+      '#view-wifi .wf-swipe .device-row { position: relative; z-index: 1; transition: transform .2s ease; will-change: transform; }' +
+      '#view-wifi .wf-swipe.drag .device-row { transition: none; }' +
+      '#view-wifi .wf-forget { position: absolute; top: 0; right: 0; bottom: 0; width: ' + FORGET_W + 'px; border: none; border-radius: 0 14px 14px 0; background: #E5484D; color: #fff;' +
+      '  font: 600 18px "IBM Plex Sans", sans-serif; visibility: hidden; }' +
+      '#view-wifi .wf-swipe.open .wf-forget, #view-wifi .wf-swipe.drag .wf-forget { visibility: visible; }' +
+      '#view-wifi .wf-forget:disabled { opacity: .5; }' +
+      '#view-wifi .device-row.away { opacity: .6; }' +
+      '#view-wifi .wf-hint { font-size: 14px; color: #8C8C93; padding: 10px 4px 0; flex: none; }';
+    document.head.appendChild(st);
+    const hint = document.createElement('div');
+    hint.className = 'wf-hint';
+    hint.textContent = 'Kayıtlı ağı unutmak için satırını sola kaydırın.';
+    listEl.after(hint);
+  })();
+  function swipeSet(wrap, x, open) {
+    wrap.querySelector('.device-row').style.transform = x ? 'translateX(' + x + 'px)' : '';
+    wrap.classList.toggle('open', !!open);
+  }
+  function swipeClose() { if (swipeOpen) { swipeSet(swipeOpen, 0, false); swipeOpen = null; } }
+  listEl.addEventListener('pointerdown', e => {
+    const wrap = e.target.closest('.wf-swipe');
+    if (swipeOpen && swipeOpen !== wrap) swipeClose();
+    if (!wrap || e.target.closest('.wf-forget')) return;
+    swipe = { wrap, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: swipeOpen === wrap ? -FORGET_W : 0, on: false, x: 0 };
+  });
+  listEl.addEventListener('pointermove', e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+    if (!swipe.on) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }     // dikey: liste kayıyor
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      swipe.on = true; swipe.wrap.classList.add('drag');
+      try { listEl.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
+    }
+    swipe.x = Math.max(-FORGET_W, Math.min(0, swipe.base + dx));
+    swipe.wrap.querySelector('.device-row').style.transform = 'translateX(' + swipe.x + 'px)';
+  });
+  function swipeEnd(e) {
+    if (!swipe || (e && e.pointerId !== swipe.id)) return;
+    const s = swipe; swipe = null;
+    if (!s.on) return;
+    s.wrap.classList.remove('drag');
+    const open = s.x < -FORGET_W / 2;
+    swipeSet(s.wrap, open ? -FORGET_W : 0, open);
+    swipeOpen = open ? s.wrap : null;
+    swipeAte = true; setTimeout(() => { swipeAte = false; }, 350);                         // kaydırmanın sonundaki "click" yutulsun
+  }
+  listEl.addEventListener('pointerup', swipeEnd);
+  listEl.addEventListener('pointercancel', swipeEnd);
+  listEl.addEventListener('scroll', swipeClose, { passive: true });
+  listEl.addEventListener('click', e => {
+    const b = e.target.closest('.wf-forget');
+    if (!b) return;
+    const ssid = b.parentNode.dataset.ssid;
+    b.disabled = true;
+    api('forget', { ssid }).then(s => { state = s; swipeOpen = null; renderStatus(); if (window.showToast) showToast(T('{a} unutuldu', { a: ssid }), 3000); return refreshNetworks(false); })
+      .catch(err => { b.disabled = false; showError(err.message); });
+  });
 
   // ------------------------------------------------------------ veri
   async function refreshStatus() {
