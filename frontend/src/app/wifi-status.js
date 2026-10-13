@@ -31,7 +31,8 @@
   btn.style.position = 'relative';
   btn.appendChild(bandEl);
   var bst = document.createElement('style');
-  bst.textContent = '#view-home .wifi-band { position: absolute; left: 34px; top: 2px; min-width: 26px; height: 20px; padding: 0 5px; border-radius: 10px; display: none; align-items: center; justify-content: center;' +
+  // rozet sağ kenarından sabitlenir (left + translateX(-100%)): "2.4G" gibi uzun yazı ağ adına doğru değil, simgenin üstüne doğru genişler
+  bst.textContent = '#view-home .wifi-band { position: absolute; left: 60px; top: 2px; transform: translateX(-100%); min-width: 26px; height: 20px; padding: 0 5px; white-space: nowrap; letter-spacing: -.3px; border-radius: 10px; display: none; align-items: center; justify-content: center;' +
     ' font: 700 12px "IBM Plex Mono", monospace; background: #2b2b35; color: #C9C9CE; box-shadow: 0 0 0 2px #0e0e12; }' +
     '#view-home .wifi-band.on { display: flex; } #view-home .wifi-band.g5 { background: #2aa893; color: #06221d; }';
   document.head.appendChild(bst);
