@@ -237,7 +237,7 @@
     } catch (e) {
       restore();
       // Kayıtlı ağın şifresi değişmişse şifre iste
-      if (/Şifre/.test(e.message) && !password) { openPasswordModal(ssid); setModalError(e.message); }
+      if (/[Şş]ifre/.test(e.message) && !password) { openPasswordModal(ssid); setModalError(e.message); }
       else if (password !== null && pwModal.classList.contains('open')) setModalError(e.message);
       else showError(e.message);
       return false;

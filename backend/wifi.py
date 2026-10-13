@@ -1,10 +1,12 @@
 """WiFi yönetimi: NetworkManager (nmcli) üzerinden tarama, bağlanma, IP ayarı (DHCP / sabit)."""
 import ipaddress
+import logging
 import os
 import re
 import subprocess
 
 IFACE = "wlan0"
+log = logging.getLogger("wifi")
 
 
 class WifiError(Exception):
@@ -14,20 +16,45 @@ class WifiError(Exception):
         self.status = status
 
 
+# nmcli hata iletileri (İngilizce) -> ekranda gösterilecek Türkçe açıklama. Sıra önemli: özel olan önce.
+# Parantezli sayılar NetworkManager'ın bağlantı hata kodlarıdır ("Connection activation failed: (7) Secrets were required...").
+_ERRORS = [
+    (r"not authori[sz]ed|insufficient privileges|permission denied", "Ağ ayarlarını değiştirme yetkisi yok (polkit izni gerekli)", 403),
+    (r"property is invalid|invalid.*(psk|password|key)|key-mgmt", "Şifre geçersiz (en az 8 karakter olmalı)", 401),
+    (r"secrets were required|\(7\)|no secrets|wrong password|bad password", "Şifre yanlış ya da eksik", 401),
+    (r"\(8\)|\(9\)|\(10\)|\(11\)|supplicant|802-1x|authentication", "Ağ kimliği doğrulayamadı; şifreyi denetleyin", 401),
+    (r"no network with ssid|\(53\)|network could not be found|ssid-not-found", "Ağ bulunamadı: kapsama dışında ya da adı yanlış", 404),
+    (r"\(5\)|ip configuration could not be reserved|ip-config", "IP adresi alınamadı: modem adres vermedi", 502),
+    (r"timeout.*expired|timed out|timeout was reached", "Ağ yanıt vermedi (zaman aşımı); yeniden deneyin", 504),
+    (r"networkmanager is not running", "Ağ servisi çalışmıyor", 500),
+    (r"wi-?fi is disabled|wireless is disabled|radio.*disabled", "Wi-Fi kapalı; önce açın", 409),
+    (r"no wi-?fi device|device .* not found|no suitable device|device not found", "Wi-Fi donanımı bulunamadı", 500),
+    (r"scanning not allowed|scan.*not allowed", "Şu an tarama yapılamıyor; birkaç saniye sonra deneyin", 409),
+    (r"not an active connection|no active connection|is not active", "Etkin bir bağlantı yok", 409),
+    (r"unknown connection|cannot find connection|no such connection", "Kayıtlı ağ bulunamadı", 404),
+    (r"invalid.*(address|prefix|gateway|dns|ip)|failed to modify ipv4", "IP, maske, ağ geçidi veya DNS geçersiz", 400),
+    (r"\(2\)|\(3\)|\(4\)|\(6\)|device.*disconnected|could not be readied|configuration failed|carrier", "Bağlantı koptu; yeniden deneyin", 502),
+    (r"activation failed|failed to add/activate|failed to activate", "Bağlantı kurulamadı; ağı ve şifreyi denetleyin", 502),
+]
+
+
+def _explain(err):
+    """nmcli'nin hata çıktısı -> (Türkçe ileti, HTTP durumu). Tanınmayan hata günlüğe yazılır, ekrana genel bir açıklama gider."""
+    for pattern, message, status in _ERRORS:
+        if re.search(pattern, err, re.I):
+            return message, status
+    log.warning("tanınmayan nmcli hatası: %s", err[-300:])
+    return "Ağ işlemi tamamlanamadı; yeniden deneyin", 500
+
+
 def _nmcli(*args, timeout=15, check=True):
     try:
-        p = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout)
+        # LC_ALL=C: iletiler sistem dilinden bağımsız, hep aynı (İngilizce) kalıpta gelsin ki _explain tanıyabilsin
+        p = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout, env=dict(os.environ, LC_ALL="C"))
     except subprocess.TimeoutExpired:
         raise WifiError("İşlem zaman aşımına uğradı", 504)
     if check and p.returncode != 0:
-        err = (p.stderr or p.stdout).strip()
-        if re.search(r"not authori[sz]ed|insufficient privileges|permission denied", err, re.I):
-            raise WifiError("Ağ ayarlarını değiştirme yetkisi yok (polkit izni gerekli)", 403)
-        if re.search(r"secrets were required|802-1x|psk|password", err, re.I):
-            raise WifiError("Şifre yanlış ya da eksik", 401)
-        if re.search(r"no network with ssid", err, re.I):
-            raise WifiError("Ağ bulunamadı", 404)
-        raise WifiError(err.splitlines()[-1] if err else "nmcli hatası", 500)
+        raise WifiError(*_explain((p.stderr or p.stdout).strip()))
     return p.stdout
 
 
