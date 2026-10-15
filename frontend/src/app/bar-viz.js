@@ -3,9 +3,10 @@
    (Mavi Neon: neon çubuklar + yıldızlı gökyüzü + kayan ızgara) ve "dolphin" (Yunus: su altı, ince camsı çubuklar +
    aralarından sıçrayan yunuslar; kaynak: dolphin-spectrum.html), "meadow" (Çayır: gece çayırı, spektrumla uzayan çimenler, ateş
    böcekleri; meadow-spectrum.html), "ocean" (Okyanus: ufka akan dalga satırları, ay; ocean-spectrum.html) ve "rain-glass"
-   (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) temaları (app/viz.js).
+   (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) ve "drop-peak" (Düşen Peak:
+   üstten inen çubuklar, çubuk geri çekilince ucundaki peak kopup düşer; drop-peak-spectrum.html) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
-   BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
+   BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass' | 'drop-peak', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
   const RENDER = { scale: 1 };              // çizim çözünürlüğü çarpanı (create() ayarlar)
   const VIZ = {
@@ -85,6 +86,24 @@
     slideRadius: 10,      // bu yarıçapı geçen damla kendiliğinden kayar (S birimi)
     maxRadius: 16,
     kickThreshold: 0.04, kickSlide: 0.05,   // bas vuruşunda damlaların kayma olasılığı
+    },
+    'drop-peak': {
+    bars: 56,
+    barWidth: 0.68,        // çubuk genişliği (aralığın oranı)
+    attack: 0.55, decay: 0.16,
+    maxLen: 0.72,          // çubuğun inebileceği en uzun mesafe (ekran yüksekliği oranı)
+    hueFrom: 200, hueTo: 320,   // soldan sağa renk: mavi → mor → pembe
+    glow: 8,               // 0 = parlama kapalı; Pi'de shadowBlur yerine arkada geniş şerit çizilir
+    capHeight: 3,          // peak kalınlığı
+    capGap: 2,             // peak ile çubuk ucu arası boşluk
+    release: 0.08,         // çubuk ucu bu kadar geri çekilince peak kopar
+    cooldown: 0.35,        // sn — aynı çubuktan iki kopma arası en az süre
+    minRelease: 0.12,      // çok kısa çubukların peak'i koparılmaz
+    startSpeed: 0.6,       // kopunca ilk düşüş hızı
+    gravity: 0.016,        // düşüş ivmesi (büyüdükçe daha hızlı düşer)
+    trail: 0.06,           // düşen peak'in arkasındaki iz uzunluğu
+    fadeSpeed: 3,          // ekranın altına yaklaşınca sönme hızı
+    maxDrops: 400,
     },
   };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -1201,6 +1220,125 @@ class RainGlassSpectrum {
   }
 }
 
+class DropPeakSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    this.o = { ...VIZ['drop-peak'], ...opts }; this.n = this.o.bars;
+    this.sm = new Smoother(this.n, this.o.attack, this.o.decay);
+    this.v = new Float32Array(this.n);
+    this.prev = new Float32Array(this.n);
+    // ucunda taşınan peak (çubuğa yapışık): konum 0..1 (0 = üst)
+    this.cap = new Float32Array(this.n);
+    this.cool = new Float32Array(this.n);   // sütun başına kopma bekleme süresi
+    this.drops = [];   // kopup düşen peak'ler
+    this.t = 0;
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height; this.S = H / 300;
+    this.x0 = W * 0.02; this.x1 = W * 0.98;
+    this.top = H * 0.02; this.bottom = H;
+    this.slot = (this.x1 - this.x0) / this.n; this.bw = Math.max(1, this.slot * this.o.barWidth);
+    this.capH = Math.max(2, this.o.capHeight * this.S);
+    const g = this.g;
+    this.bg = g.createLinearGradient(0, 0, 0, H);
+    this.bg.addColorStop(0, '#090b14'); this.bg.addColorStop(1, '#020205');
+    this.drops.length = 0;
+  }
+  hue(i) { const x = i / (this.n - 1); return this.o.hueFrom + (this.o.hueTo - this.o.hueFrom) * x; }
+  yOf(f) { return this.top + f * (this.bottom - this.top) * this.o.maxLen; }   // çubuk uzunluğu → ekran y
+
+  update(bands, dt) {
+    const o = this.o, n = this.n, k = dt * 60;
+    const v = this.v = this.sm.step(resample(bands, n), dt);
+    this.t += dt;
+    const span = this.bottom - this.top;
+    for (let i = 0; i < n; i++) {
+      const tip = v[i];                       // çubuğun ulaştığı yer (0..1, maxLen'e göre)
+      this.cool[i] -= dt;
+      if (tip >= this.cap[i]) {
+        this.cap[i] = tip;                    // itiliyor → ileri
+      } else if (this.cool[i] <= 0 && this.cap[i] - tip > o.release && this.cap[i] > o.minRelease) {
+        // çubuk geri çekildi → peak kopar, aşağı düşmeye devam eder
+        const y = this.yOf(this.cap[i]);
+        const pushSpeed = Math.max(0, (this.cap[i] - this.prev[i])) * span * o.maxLen / Math.max(dt, 1e-3);
+        if (this.drops.length < o.maxDrops)
+          this.drops.push({ i, y, vy: Math.max(o.startSpeed * this.S * 60, pushSpeed * 0.3), life: 1 });
+        this.cap[i] = tip;                    // yeni peak çubuğun ucunda doğar
+        this.cool[i] = o.cooldown;
+      }
+      this.prev[i] = this.cap[i];
+    }
+    // düşen peak'ler: yerçekimi gibi hızlanır, altta kaybolur
+    const H = this.H, grav = o.gravity * this.S * 60 * 60;
+    for (let j = this.drops.length - 1; j >= 0; j--) {
+      const d = this.drops[j];
+      d.vy += grav * dt; d.y += d.vy * dt;
+      // yolda çubuğun içine girmesin: çubuk onu yakalarsa yeniden ucun önüne itilir
+      const tipY = this.yOf(v[d.i]);
+      if (tipY > d.y) d.y = tipY;
+      if (d.y > H - this.capH * 3) d.life -= dt * o.fadeSpeed;   // alta yaklaşırken söner
+      if (d.y > H + this.capH || d.life <= 0) { this.drops[j] = this.drops[this.drops.length - 1]; this.drops.pop(); }
+    }
+  }
+
+  render() {
+    const g = this.g, W = this.W, H = this.H, S = this.S, n = this.n, o = this.o, v = this.v;
+    const bw = this.bw, ch = this.capH;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.shadowBlur = 0;
+    g.fillStyle = this.bg; g.fillRect(0, 0, W, H);
+
+    // üst kenar ışığı (çubukların çıktığı yer)
+    const tg = g.createLinearGradient(0, 0, 0, H * 0.08);
+    tg.addColorStop(0, 'rgba(120,170,255,.18)'); tg.addColorStop(1, 'rgba(120,170,255,0)');
+    g.fillStyle = tg; g.fillRect(0, 0, W, H * 0.08);
+
+    // çubuklar (üstten aşağı)
+    for (let i = 0; i < n; i++) {
+      const x = this.x0 + i * this.slot + (this.slot - bw) / 2;
+      const yEnd = this.yOf(v[i]);
+      const hu = this.hue(i);
+      if (yEnd - this.top < 1) continue;
+      const gr = g.createLinearGradient(0, this.top, 0, yEnd);
+      gr.addColorStop(0, `hsla(${hu},85%,22%,.9)`);
+      gr.addColorStop(0.75, `hsla(${hu},95%,48%,.95)`);
+      gr.addColorStop(1, `hsla(${hu - 10},100%,68%,1)`);
+      if (o.glow > 0) {                         // parlama: shadowBlur Pi'de pahalı; arkada geniş, yarı saydam şerit yeterli
+        const gw = o.glow * S * 0.6;
+        g.fillStyle = `hsla(${hu},100%,55%,.10)`; g.fillRect(x - gw, this.top, bw + gw * 2, yEnd - this.top + gw);
+      }
+      g.fillStyle = gr; g.fillRect(x, this.top, bw, yEnd - this.top);
+    }
+    g.shadowBlur = 0;
+
+    // çubuğa yapışık peak'ler
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const x = this.x0 + i * this.slot + (this.slot - bw) / 2;
+      const y = this.yOf(this.cap[i]) + o.capGap * S;
+      g.fillStyle = `hsla(${this.hue(i) - 10},100%,75%,.95)`;
+      g.fillRect(x, y, bw, ch);
+    }
+    // düşen peak'ler + iz
+    for (const d of this.drops) {
+      const x = this.x0 + d.i * this.slot + (this.slot - bw) / 2, hu = this.hue(d.i);
+      const y = d.y + o.capGap * S;
+      const trail = Math.min(H * 0.25, d.vy * o.trail);
+      if (trail > 2) {
+        const tr = g.createLinearGradient(0, y - trail, 0, y);
+        tr.addColorStop(0, `hsla(${hu},100%,60%,0)`); tr.addColorStop(1, `hsla(${hu},100%,65%,${0.45 * d.life})`);
+        g.fillStyle = tr; g.fillRect(x + bw * 0.2, y - trail, bw * 0.6, trail);
+      }
+      g.globalAlpha = d.life;
+      g.fillStyle = `hsla(${hu - 10},100%,78%,1)`;
+      g.fillRect(x, y, bw, ch);
+      g.globalAlpha = 1;
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
   const SRC_BANDS = 64;
   function create(box, kind, opts) {
     opts = opts || {};
@@ -1209,7 +1347,7 @@ class RainGlassSpectrum {
     const c = document.createElement('canvas');
     c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     box.appendChild(c);
-    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum };
+    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum, 'drop-peak': DropPeakSpectrum };
     const viz = new (KINDS[kind] || ParticleSpectrum)(c, opts.viz);
     const bands = new Float32Array(SRC_BANDS);
     let sens = opts.sens || 0.85, alive = true, raf = null, last = 0, lastFeed = 0;

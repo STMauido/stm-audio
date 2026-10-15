@@ -17,6 +17,7 @@
     'fireplace',                                  // Şömine (app/fireplace-viz.js, WebGL: kor yatağı fotoğrafı + alevler)
     'neon-green', 'neon-blue', 'dolphin',         // Yeşil Damla, Mavi Neon, Yunus (app/bar-viz.js, Canvas 2D)
     'meadow', 'ocean', 'rain-glass',              // Çayır, Okyanus, Yağmurlu Cam (app/bar-viz.js)
+    'drop-peak',                                  // Düşen Peak (app/bar-viz.js)
     // Buz Kristali (app/ice-viz.js): canvas görselleştirici, 8 mod
     'ice-kristal', 'ice-duman', 'ice-halka', 'ice-sarkit', 'ice-tunel', 'ice-yildirim', 'ice-aurora', 'ice-kure'];
   var MODE_NAMES = { bar: 'Çubuk', black: 'Siyah', blue: 'Mavi', dash: 'Kesikli', emerald: 'Zümrüt', gas: 'Gaz', gold: 'Altın',
@@ -34,6 +35,7 @@
   MODE_NAMES.meadow = 'Çayır';
   MODE_NAMES.ocean = 'Okyanus';
   MODE_NAMES['rain-glass'] = 'Yağmurlu Cam';
+  MODE_NAMES['drop-peak'] = 'Düşen Peak';
 
   var cfg = { enabled: true, mode: 'gold', when: 'idle', delay_s: 30, bars: 48, segments: 22, fall_speed: 4, side_meters: true,
     ice_palette: 'ice', ice_sens: 1.2, ice_auto: false, fire_sens: 1.2, fire_speed: 1, fire_height: 1, fire_sparks: true };
@@ -155,7 +157,7 @@
     if (String(mode).indexOf('ice-') === 0) return buildIce(mode.slice(4));
     if (mode === 'fire') return buildFire();
     if (mode === 'neon-green' || mode === 'neon-blue') return buildBarViz(mode === 'neon-blue' ? 'blue' : 'green');
-    if (['fireplace', 'dolphin', 'meadow', 'ocean', 'rain-glass'].indexOf(mode) >= 0) return buildBarViz(mode);
+    if (['fireplace', 'dolphin', 'meadow', 'ocean', 'rain-glass', 'drop-peak'].indexOf(mode) >= 0) return buildBarViz(mode);
     var def = meters && meters[MODE_MAP[mode] || mode];
     if (!def) return buildSpectrum();
     // amfi (1280x720 "genişletilmiş") temaları: ölçek yok, ibre / çubuk konumu göstergenin köşesine göre
