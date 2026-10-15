@@ -204,6 +204,12 @@
   }
   .modal-close:hover { background: #1F1F24; color: var(--text); }
   .folder-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; min-height: 0; }
+  /* klasör penceresinin kaydırma çubuğu: Sıradakiler listesiyle aynı (geniş dokunma alanı, ince yuvarlak tutamak, ok yok) */
+  .folder-list::-webkit-scrollbar { width: 24px; }
+  .folder-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+  .folder-list::-webkit-scrollbar-track, .folder-list::-webkit-scrollbar-track-piece, .folder-list::-webkit-scrollbar-corner { background: transparent; }
+  .folder-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; min-height: 40px; }
+  .folder-list::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.4); background-clip: padding-box; }
   .folder-source-label {
     font-size: 11px; color: var(--text-4); letter-spacing: .06em; text-transform: uppercase;
     font-family: 'IBM Plex Mono', ui-monospace, monospace; padding: 10px 4px 4px;
