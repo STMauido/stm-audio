@@ -1,51 +1,31 @@
-/* Kayan yazı: metin kutuya sığmıyorsa önce başı sabit görünür, sonra sonuna kadar kayar,
-   kısa durur, başa döner ve tekrar sabit bekler (sürekli kaymaz). Sığıyorsa hiç kaymaz.
-   Kullanım: Marquee.set(element, 'metin')   — element tek satır, overflow: hidden olmalı. */
+// ---------------------------------------------------------------- uzun yazıyı kaydırma (kayan yazı)
+// Satıra sığmayan adlar "…" ile kesilmek yerine yavaşça sola kayar, sonunda bekler, geri döner.
+// Kullanım: listeyi çizdikten sonra Marquee.scan(kapsayıcı, 'seçici'). Yalnız sığmayan öğeler kayar; sığanlara dokunulmaz.
+// Öğenin kendi stilinde white-space: nowrap ve overflow: hidden olmalı.
 (function () {
-  var HOLD_START = 3000;     // başta sabit bekleme (ms)
-  var HOLD_END = 1500;       // sonda bekleme (ms)
-  var BACK = 700;            // başa dönüş (ms)
-  var SPEED = 70;            // kayma hızı (piksel/sn)
-
-  function inner(el) {
-    var span = el.querySelector(':scope > .mq-text');
-    if (!span) {
-      span = document.createElement('span');
-      span.className = 'mq-text';
-      span.style.display = 'inline-block';
-      span.style.whiteSpace = 'nowrap';
-      span.style.willChange = 'transform';
-      el.textContent = '';
-      el.appendChild(span);
+  var css = document.createElement('style');
+  css.textContent =
+    '.mq { text-overflow: clip !important; }' +
+    '.mq > .mq-in { display: inline-block; padding-right: 2px; animation: mq-slide var(--mq-t, 8s) ease-in-out infinite alternate; will-change: transform; }' +
+    '@keyframes mq-slide { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--mq-d, 0px)); } }';
+  document.head.appendChild(css);
+  function one(el) {
+    if (el.classList.contains('mq')) {                     // önceki kaydırmayı söküp yeniden ölç (yazı değişmiş olabilir)
+      el.classList.remove('mq'); el.textContent = el.textContent;
     }
-    return span;
+    var over = el.scrollWidth - el.clientWidth;
+    if (over <= 4 || !el.clientWidth) return;
+    var txt = el.textContent, span = document.createElement('span');
+    span.className = 'mq-in'; span.textContent = txt;
+    el.textContent = ''; el.appendChild(span);
+    el.classList.add('mq');
+    el.style.setProperty('--mq-d', -(over + 10) + 'px');
+    el.style.setProperty('--mq-t', Math.max(5, (over + 10) / 34 + 3).toFixed(1) + 's');     // ~34 px/sn + uçlarda bekleme
   }
-
-  function start(el) {
-    var span = inner(el);
-    if (span.__anim) { span.__anim.cancel(); span.__anim = null; }
-    var overflow = span.scrollWidth - el.clientWidth;
-    el.classList.toggle('mq-overflow', overflow > 2);
-    if (overflow <= 2 || !el.clientWidth) return;       // sığıyor ya da ekran görünmüyor
-    var scroll = overflow / SPEED * 1000;
-    var total = HOLD_START + scroll + HOLD_END + BACK;
-    var at = function (ms) { return ms / total; };
-    span.__anim = span.animate([
-      { transform: 'translateX(0)', offset: 0 },
-      { transform: 'translateX(0)', offset: at(HOLD_START), easing: 'ease-in-out' },
-      { transform: 'translateX(' + (-overflow) + 'px)', offset: at(HOLD_START + scroll) },
-      { transform: 'translateX(' + (-overflow) + 'px)', offset: at(HOLD_START + scroll + HOLD_END), easing: 'ease-in-out' },
-      { transform: 'translateX(0)', offset: 1 },
-    ], { duration: total, iterations: Infinity });
-  }
-
   window.Marquee = {
-    set: function (el, text) {
-      var span = inner(el);
-      if (span.textContent === text && span.__anim) return;    // aynı metin: animasyonu bozma
-      span.textContent = text;
-      start(el);
+    scan: function (root, sel) {
+      if (!root) return;
+      requestAnimationFrame(function () { Array.prototype.forEach.call(root.querySelectorAll(sel), one); });
     },
-    refresh: start,   // ekran görünür olunca (ölçüler değişince) yeniden hesapla
   };
 })();

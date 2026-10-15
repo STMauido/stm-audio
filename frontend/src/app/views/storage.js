@@ -79,8 +79,10 @@
     '#fb .fb-crumbs span { white-space: nowrap; cursor: pointer; } #fb .fb-crumbs span.sep { cursor: default; opacity: .5; }' +
     '#fb .fb-crumbs span:last-child { color: var(--text-2, #C9C8C4); }' +
     '#fb .fb-sum { flex: none; font: 15px "IBM Plex Mono", monospace; color: var(--text-3, #8C8C93); margin: 16px 2px 10px; }' +
-    '#fb .fb-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px; }' +
-    '#fb .fb-list::-webkit-scrollbar { width: 18px; } #fb .fb-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3); border-radius: 9px; border: 5px solid transparent; background-clip: padding-box; }' +
+    '#fb .fb-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 12px; }' +
+    '#fb .fb-list::-webkit-scrollbar { width: 24px; } #fb .fb-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }' +
+    '#fb .fb-list::-webkit-scrollbar-track, #fb .fb-list::-webkit-scrollbar-track-piece, #fb .fb-list::-webkit-scrollbar-corner { background: transparent; }' +
+    '#fb .fb-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; min-height: 40px; }' +
     '#fb .fb-row { display: flex; align-items: center; gap: 18px; padding: 12px 18px; min-height: 72px; border-radius: 14px; flex: none;' +
     '  background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); }' +
     '#fb .fb-row.dir { cursor: pointer; } #fb .fb-row.dir:active { background: rgba(255,255,255,.1); }' +
@@ -240,6 +242,7 @@
           (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
           '</div>';
       }).join('') : '<div class="fb-empty">' + esc(T('Bu klasör boş')) + '</div>';
+      if (window.Marquee) Marquee.scan(list, '.fb-n');      // sığmayan uzun adlar kayar
       renderBar();
     }
     function load(p) {
@@ -307,6 +310,7 @@
           (dir ? '<span class="fb-chev">' + svg('<path d="M9 18l6-6-6-6"/>') + '</span>' : '<span class="fb-r">' + size(e.size) + '</span>') +
           '</div>';
       }).join('') : (text.replace(/\s/g, '').length < 2 ? '' : '<div class="fb-empty">' + esc(T('Eşleşen dosya ya da klasör yok')) + '</div>');
+      if (window.Marquee) Marquee.scan(q('.fb-list'), '.fb-n');
     }
     q('.fb-find').addEventListener('click', () => { if (mode !== 'pick') setSearch(!searching); });
     q('.fb-q-clear').addEventListener('click', () => setSearch(false));

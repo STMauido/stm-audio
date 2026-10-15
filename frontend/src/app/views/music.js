@@ -102,7 +102,7 @@
     '#view-music .folder-source-label { font-size: 14px; padding: 12px 4px 6px; }' +
     '#view-music .folder-row { padding: 0 18px; min-height: 64px; gap: 16px; border-radius: 14px; }' +
     '#view-music .folder-row .fr-icon { width: 22px; height: 22px; }' +
-    '#view-music .folder-row .fr-name { font-size: 19px; }' +
+    '#view-music .folder-row .fr-name { font-size: 19px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-music .folder-row .fr-count { font-size: 15px; }' +
     '#view-music .queue-item .q-title, #view-music .queue-item .q-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }';
   document.head.appendChild(style);
@@ -591,6 +591,7 @@
         'takılıysa birkaç saniye içinde burada görünür.</span></div>');
     }
     folderListEl.innerHTML = html.join('');
+    if (window.Marquee) Marquee.scan(folderListEl, '.fr-name');     // sığmayan uzun klasör / liste adları kayar
   }
   folderListEl.addEventListener('click', e => {
     const cdRow = e.target.closest('.folder-row[data-cd]');
