@@ -53,18 +53,18 @@
     // ayrıntı kartı: sayfanın üstünde büyük kart
     '#view-apps .app-det { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(5,5,8,.7); }' +
     '#view-apps .app-det.open { display: flex; }' +
-    '#view-apps .ad-card { width: 1192px; padding: 32px 36px 34px; border-radius: 26px; background: #16161b; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);' +
-    '  display: flex; flex-direction: column; gap: 20px; }' +
+    '#view-apps .ad-card { width: 1192px; height: 640px; padding: 36px 40px 38px; border-radius: 26px; background: #16161b; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);' +
+    '  display: flex; flex-direction: column; gap: 26px; }' +
     '#view-apps .ad-head { display: flex; align-items: center; gap: 20px; }' +
-    '#view-apps .ad-icon { width: 84px; height: 84px; border-radius: 22px; }' +
-    '#view-apps .ad-ht { flex: 1; min-width: 0; } #view-apps .ad-name { font: 600 30px "Space Grotesk", sans-serif; }' +
-    '#view-apps .ad-desc { font-size: 17px; color: #8C8C93; margin-top: 4px; line-height: 1.4; }' +
+    '#view-apps .ad-icon { width: 100px; height: 100px; border-radius: 26px; }' +
+    '#view-apps .ad-ht { flex: 1; min-width: 0; } #view-apps .ad-name { font: 600 36px "Space Grotesk", sans-serif; }' +
+    '#view-apps .ad-desc { font-size: 20px; color: #8C8C93; margin-top: 6px; line-height: 1.4; }' +
     '#view-apps .ad-close { width: 58px; height: 58px; flex: none; border-radius: 16px; border: none; background: #24242b; color: #fff; display: flex; align-items: center; justify-content: center; }' +
-    '#view-apps .ad-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }' +
-    '#view-apps .ad-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 14px; background: #1f1f26; font-size: 19px; }' +
+    '#view-apps .ad-rows { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 14px 24px; align-content: stretch; }' +
+    '#view-apps .ad-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 24px; border-radius: 16px; background: #1f1f26; font-size: 22px; }' +
     '#view-apps .ad-row span { color: #8C8C93; } #view-apps .ad-row b { font-weight: 600; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-apps .ad-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }' +
-    '#view-apps .ad-acts .app-btn { font-size: 19px; padding: 18px 10px; border-radius: 14px; }' +
+    '#view-apps .ad-acts .app-btn { font-size: 22px; padding: 24px 10px; border-radius: 16px; }' +
     '#view-apps .ad-acts .app-btn.primary { background: #F2A65A; border-color: #F2A65A; color: #17130d; font-weight: 600; }';
   document.head.appendChild(style);
 
