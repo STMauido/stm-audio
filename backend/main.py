@@ -6,6 +6,7 @@ Canlı durum (çalan şarkı, ses seviyesi) /ws WebSocket'inden anında gönderi
 import asyncio
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -48,6 +49,7 @@ import backup
 from airplay import AirPlay
 from spconnect import SpotifyConnect
 import station_dir
+import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
 from health import Health
@@ -74,6 +76,7 @@ async def lifespan(_app):
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
              asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
              asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run())]
+    wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
     yield
@@ -400,13 +403,40 @@ def dlna_state():
     return dlna.snapshot()
 
 
+@app.exception_handler(wallpapers_mod.WallpaperError)
+def wallpaper_error(_request, exc: wallpapers_mod.WallpaperError):
+    return JSONResponse({"error": exc.message}, status_code=exc.status)
+
+
 @app.get("/api/wallpapers")
 def wallpapers():
-    """Ana ekran arka plan resimleri: frontend/wallpapers/*.jpg (küçükleri thumbs/ altında)."""
-    d = FRONTEND_DIR / "wallpapers"
-    return {"items": [{"id": f.stem, "url": "wallpapers/" + f.name,
-                       "thumb": "wallpapers/thumbs/" + f.name if (d / "thumbs" / f.name).exists() else "wallpapers/" + f.name}
-                      for f in sorted(d.glob("*.jpg"))] if d.is_dir() else []}
+    """Ana ekran arka plan resimleri: yazılımla gelenler + ~/Pictures/Arka Planlar (backend/wallpapers.py)."""
+    return {"items": wallpapers_mod.items(), "folder": "Resimler / Arka Planlar"}
+
+
+@app.get("/api/wallpapers/u/{name}")
+async def wallpaper_user(name: str, size: str = "full"):
+    path = await asyncio.to_thread(wallpapers_mod.rendered, name, size)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000"})
+
+
+@app.post("/api/wallpapers/upload")
+async def wallpaper_upload(request: Request, name: str = "resim.jpg"):
+    """Telefondan / bilgisayardan resim yükle (gövde: dosyanın kendisi)."""
+    data = await request.body()
+    item = await asyncio.to_thread(wallpapers_mod.save_upload, name, data)
+    hub.publish("wallpapers", {"t": time.time()})
+    return item
+
+
+@app.delete("/api/wallpapers/u/{name}")
+async def wallpaper_delete(name: str):
+    res = await asyncio.to_thread(wallpapers_mod.delete, name)
+    if settings_store.get("home").get("wallpaper") == res["id"]:     # ekrandaki resim silindi: varsayılan renklere dön
+        saved = settings_store.put("home", {"wallpaper": ""})
+        hub.publish("settings", {"section": "home", "values": saved})
+    hub.publish("wallpapers", {"t": time.time()})
+    return res
 
 
 @app.get("/api/settings/{section}")

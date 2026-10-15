@@ -28,6 +28,10 @@
     '#view-home .screen.has-wall .bg-scrim { background: linear-gradient(180deg, rgba(8,9,12,.62) 0%, rgba(8,9,12,.22) 26%, rgba(8,9,12,.22) 72%, rgba(8,9,12,.55) 100%); }' +
     '#homeWallPick { position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(5,6,10,.78); }' +
     '#homeWallPick.open { display: flex; }' +
+    '#homeWallPick .hw-grid { max-height: 470px; overflow-y: auto; scrollbar-width: none; padding-right: 2px; }' +
+    '#homeWallPick .hw-grid::-webkit-scrollbar { display: none; }' +
+    '#homeWallPick .hw-add { font-size: 15px; line-height: 1.45; color: #8C8C93; }' +
+    '#homeWallPick .hw-opt.mine::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F2A65A; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }' +
     '#homeWallPick .hw-card { width: 1200px; color: #fff; padding: 22px 28px 26px; border-radius: 24px; background: #101014; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 90px rgba(0,0,0,.7); }' +
     '#homeWallPick .hw-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }' +
     '#homeWallPick .hw-title { font: 600 28px "Space Grotesk", sans-serif; }' +
@@ -129,16 +133,22 @@
       '<div class="hw-body"><div class="hw-grid">' +
       '<button class="hw-opt def' + (!a && !cfg.wallpaper ? ' on' : '') + '" data-id=""><span>' + esc(tr('Varsayılan')) + '</span></button>' +
       items.map(function (x, i) {
-        return '<button class="hw-opt' + (x.id === cur ? ' on' : '') + '" data-id="' + esc(x.id) + '" style="background-image:url(\'' + esc(x.thumb) + '\')">' +
-          '<span>' + esc(tr('Resim {n}', { n: i + 1 })) + '</span></button>';
+        return '<button class="hw-opt' + (x.id === cur ? ' on' : '') + (x.user ? ' mine' : '') + '" data-id="' + esc(x.id) + '" style="background-image:url(\'' + esc(x.thumb) + '\')">' +
+          '<span' + (x.user ? ' class="no-i18n"' : '') + '>' + esc(x.user ? x.name : tr('Resim {n}', { n: i + 1 })) + '</span></button>';
       }).join('') + '</div><div class="hw-side">' +
       '<div class="hw-sec"><div class="hw-lab">' + esc(tr('Mod')) + '</div>' + chips('mode', MODES, cfg.wall_mode) +
       '<div class="hw-note">' + esc(tr(cfg.wall_mode === 'fixed' ? 'Seçtiğin resim kalır.' : cfg.wall_mode === 'order' ? 'Resimler sırayla değişir.' : 'Resimler rastgele değişir.')) + '</div></div>' +
       '<div class="hw-sec' + (cfg.wall_mode === 'fixed' ? ' off' : '') + '"><div class="hw-lab">' + esc(tr('Değişim süresi')) + '</div>' + chips('time', TIMES, cfg.wall_interval_s) + '</div>' +
       '<div class="hw-sec"><div class="hw-lab">' + esc(tr('Bulanıklık')) + '</div>' + chips('blur', BLURS, cfg.wall_blur) + '</div>' +
+      '<div class="hw-sec"><div class="hw-lab">' + esc(tr('Kendi resimlerin')) + '</div><div class="hw-add">' +
+      esc(tr('Kendi resimlerini eklemek için: USB\'deki resimleri Depolama › Göz at ile Dahili Hafıza › Resimler › Arka Planlar klasörüne kopyala ya da web kumandadan yükle.')) + '</div></div>' +
       '</div></div></div>';
   }
-  function open() { draw(); pick.classList.add('open'); }
+  function load() {                 // kullanıcı klasöre yeni resim kopyalamış / yüklemiş olabilir: her açılışta tazele
+    return fetch('/api/wallpapers').then(function (r) { return r.json(); }).then(function (d) { items = d.items || []; }).catch(function () {});
+  }
+  function open() { draw(); pick.classList.add('open'); load().then(function () { if (pick.classList.contains('open')) draw(); }); }
+  Live.on('wallpapers', function () { load().then(function () { if (pick.classList.contains('open')) draw(); }); });
   pick.addEventListener('click', function (e) {
     var b = e.target.closest('.hw-opt'), c = e.target.closest('.hw-chip');
     if (b) {

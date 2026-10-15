@@ -161,6 +161,14 @@
   .ntf .ic.g { background: rgba(78,203,113,.14); color: #4ECB71; } .ntf .ic.b { background: rgba(232,93,117,.14); color: var(--bad); }
   .ntf b { display: block; font-size: 14.5px; } .ntf small { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
   .pbar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 4px; } .pbar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .wopt { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: var(--panel-2) center / cover no-repeat; padding: 0; cursor: pointer; }
+  .wopt.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(138,123,255,.35); }
+  .wopt.def { background: radial-gradient(circle at 24% 20%, rgba(90,170,255,.32), transparent 46%), radial-gradient(circle at 70% 75%, rgba(160,90,230,.32), transparent 50%), #101116; color: var(--text); }
+  .wopt span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; font-size: 12px; font-weight: 600; text-align: left; color: #fff; background: linear-gradient(180deg, transparent, rgba(0,0,0,.72));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wdel { position: absolute; top: 5px; right: 5px; min-width: 26px; height: 26px; padding: 0 7px; border: 0; border-radius: 13px; background: rgba(0,0,0,.6); color: #fff; font-size: 16px; line-height: 1; }
+  .wdel.sure { background: var(--bad); font-size: 12px; font-weight: 700; }
   .dir-btn { flex: none; height: 38px; padding: 0 16px; font-size: 14px; border-radius: 10px; }
   #dirList { grid-template-columns: 1fr !important; }
   .sheet .page { max-width: 680px; margin: 0 auto; padding: 0 16px; }
@@ -1034,6 +1042,7 @@
       else if (m.type === 'spconnect') { S.sp = s; renderNow(); netLive(); }
       else if (m.type === 'airplay') { S.ap = s; renderNow(); netLive(); }
       else if (m.type === 'dlna') { SETX.dlna = s; netLive(); }
+      else if (m.type === 'wallpapers') { if (curTab === 'settings' && sseg === 'screen') wallReload(); }
       else if (m.type === 'radio_history') { if (s && s.cleared) HIST = []; else if (s && s.item) { HIST.unshift(s.item); HIST.length = Math.min(HIST.length, 200); } if (histOpen()) histRender(); }
       else if (m.type === 'playback') { SETX.playback = s; if (curTab === 'settings' && sseg === 'system' && !setBusy) renderSystem(); }
       else if (m.type === 'notifications') { ntfLive(s); }
@@ -1911,8 +1920,58 @@
     h += card('Saat ve dil', chipsT('clock', 'hour_format', k.hour_format, [['24', '24 saat'], ['12', '12 saat']], 'Saat biçimi') +
       chipsT('clock', 'date_format', k.date_format, [['dmy', 'Gün.Ay.Yıl'], ['mdy', 'Ay/Gün/Yıl'], ['ymd', 'Yıl-Ay-Gün']], 'Tarih biçimi') +
       chipsT('general', 'language', g.language, [['tr', 'Türkçe'], ['en', 'İngilizce']], 'Dil'));
+    // arka plan resimleri (backend/wallpapers.py): seç, telefondan / bilgisayardan yükle, kendi yüklediğini sil
+    var W = SETX.walls, hm = SET.home;
+    if (W && hm) {
+      var cur = hm.wallpaper || '', n = 0;
+      h += card('Arka plan resimleri', '<div class="l" style="padding-bottom:8px"><small class="muted">' + esc(T('Cihazın ana ekranındaki arka plan. Kendi resimlerini buradan yükleyebilirsin; büyük fotoğraflar ekrana uygun küçültülür.')) + '</small></div>' +
+        '<div class="wgrid"><button class="wopt def' + (cur ? '' : ' on') + '" data-wall=""><span>' + esc(T('Varsayılan')) + '</span></button>' +
+        W.items.map(function (x) {
+          n += x.user ? 0 : 1;
+          return '<div class="wopt' + (x.id === cur ? ' on' : '') + '" data-wall="' + esc(x.id) + '" style="background-image:url(\'' + esc(x.thumb.charAt(0) === '/' ? x.thumb : '/' + x.thumb) + '\')">' +
+            '<span' + (x.user ? ' class="no-i18n"' : '') + '>' + esc(x.user ? x.name : T('Resim {n}', { n: n })) + '</span>' +
+            (x.user ? '<button class="wdel" data-wdel="' + esc(x.id.slice(2)) + '" aria-label="Sil">×</button>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="btns" style="margin-top:12px"><button class="btn primary" id="wUp">' + esc(T('Resim yükle')) + '</button></div>' +
+        '<input type="file" id="wFile" accept="image/*" multiple style="display:none">' +
+        '<div class="l" style="padding-top:8px"><small class="muted">' + esc(T('Cihaz ekranından eklemek için: USB\'deki resimleri Depolama › Göz at ile Dahili Hafıza › Resimler › Arka Planlar klasörüne kopyala.')) + '</small></div>');
+    }
     $('setScreen').innerHTML = h;
   }
+
+  // ---- arka plan resmi seç / yükle / sil
+  function wallReload() { return api('wallpapers').then(function (v) { SETX.walls = v; if (curTab === 'settings' && sseg === 'screen') renderScreen(); }).catch(function () {}); }
+  $('setScreen').addEventListener('click', function (e) {
+    var d = e.target.closest('[data-wdel]');
+    if (d) {                                                    // sil: iki dokunuşla
+      e.stopPropagation();
+      if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = T('Sil?'); setTimeout(function () { if (d.isConnected) { d.classList.remove('sure'); d.textContent = '×'; } }, 3500); return; }
+      api('wallpapers/u/' + encodeURIComponent(d.dataset.wdel), { method: 'DELETE' }).then(function () { toast(T('Resim silindi')); wallReload(); }).catch(fail);
+      return;
+    }
+    var o = e.target.closest('[data-wall]');
+    if (o) { putSet('home', { wallpaper: o.dataset.wall }).then(renderScreen); renderScreen(); return; }
+    if (e.target.id === 'wUp') $('wFile').click();
+  });
+  $('setScreen').addEventListener('change', function (e) {
+    if (e.target.id !== 'wFile') return;
+    var files = [].slice.call(e.target.files || []); e.target.value = '';
+    if (!files.length) return;
+    var btn = $('wUp'), done = 0, last = null;
+    if (btn) btn.disabled = true;
+    (function next() {
+      if (!files.length) {
+        if (btn) btn.disabled = false;
+        if (done) { toast(T('{n} resim yüklendi', { n: done })); if (last && done === 1) putSet('home', { wallpaper: last.id }); }
+        wallReload(); return;
+      }
+      var f = files.shift();
+      if (btn) btn.textContent = T('Yükleniyor… {n}', { n: done + 1 });
+      fetch('/api/wallpapers/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || ('Hata ' + r.status)); return d; }); })
+        .then(function (it) { done++; last = it; }).catch(function (err) { toast(f.name + ': ' + T(err.message), true); }).then(next);
+    })();
+  });
 
   // ---------------------------------------------------------------- LED halka (backend/leds.py)
   var LED_SW = ['#F2A65A', '#FF5A36', '#FF2D55', '#FF4FD8', '#A77BF3', '#4F8BFF', '#23B4FF', '#14FFDD', '#3FC58A', '#B6F23A', '#FFD23A', '#FFFFFF'];
@@ -2355,7 +2414,8 @@
     audio: { secs: [], render: renderAudio, load: function () { api('audio').then(function (st) { SETX.audio = st; renderAudio(); }).catch(fail); } },
     spectrum: { secs: ['spectrum'], render: renderSpectrum, load: function () { loadSets(['spectrum'], renderSpectrum); } },
     leds: { secs: ['leds'], render: renderLeds, load: function () { loadSets(['leds'], renderLeds); } },
-    screen: { secs: ['screen', 'clock', 'general'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general'], renderScreen); } },
+    screen: { secs: ['screen', 'clock', 'general', 'home'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general', 'home'], renderScreen);
+      api('wallpapers').then(function (v) { SETX.walls = v; renderScreen(); }).catch(function () {}); } },
     system: { secs: ['aux', 'radio', 'playback', 'dlna', 'airplay', 'spconnect'], render: renderSystem, load: function () {
       loadSets(['aux', 'radio', 'playback', 'dlna', 'airplay', 'spconnect'], renderSystem);
       api('dlna').then(function (v) { SETX.dlna = v; renderSystem(); }).catch(function () {});
@@ -2442,6 +2502,7 @@
     'Dokunma Hareketleri': ['#3F86D9', 'Kaydırma · basılı tutma', '<path d="M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v3M9 11a2 2 0 0 0-4 0v2a8 8 0 0 0 8 8h1a6 6 0 0 0 6-6v-2"/>'],
     'Parlaklık': ['#E8B33A', 'Kullanırken · boştayken · beklemede', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
     'Karartma ve bekleme': ['#5A6BD9', 'Ne zaman kararsın, beklemeye geçsin', '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'],
+    'Arka plan resimleri': ['#B05AD9', 'Ana ekran resmi · yükle', '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'],
     'Ekran koruyucu': ['#2FA59B', 'Boşta kalınca ana ekranda', '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/>'],
     'Saat ve dil': ['#E8873A', 'Saat biçimi · arayüz dili', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
     'LED Halka': ['#B05AD9', 'Aç / kapat · renk · parlaklık', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
