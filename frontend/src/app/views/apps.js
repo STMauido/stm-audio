@@ -24,20 +24,22 @@
 
   const style = document.createElement('style');
   style.textContent =
+    // diğer ayar sayfaları gibi tam genişlik (önceden ortada 860 px'lik dar sütundu)
+    '#view-apps .layout { max-width: none; margin-left: 0; margin-right: 0; }' +
     '#view-apps .usb-row { border-style: solid; }' +
     '#view-apps .usb-title { font-size: 18px; }' +
     '#view-apps .usb-desc { font-size: 15px; }' +
     '#view-apps .card-title { font-size: 20px; }' +
     '#view-apps .app-count { font-size: 15px; }' +
     '#view-apps .app-list { gap: 12px; }' +
-    '#view-apps .app-row { padding: 16px 18px; gap: 16px; }' +
+    '#view-apps .app-row { padding: 18px 22px; gap: 18px; }' +
     '#view-apps .app-row.coming { opacity: .55; }' +
     '#view-apps .app-icon { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; }' +
     '#view-apps .app-icon svg { width: 74%; height: 74%; }' +
-    '#view-apps .app-name { font-size: 20px; }' +
+    '#view-apps .app-name { font-size: 21px; }' +
     '#view-apps .app-meta { font-size: 15px; }' +
     '#view-apps .app-actions { gap: 10px; }' +
-    '#view-apps .app-btn { font-size: 16px; padding: 11px 16px; border-radius: 10px; }' +
+    '#view-apps .app-btn { font-size: 17px; padding: 12px 20px; border-radius: 11px; }' +
     '#view-apps .app-btn.on { border-color: var(--accent); color: var(--accent); }' +
     '#view-apps .app-btn.danger { color: #E85D75; border-color: rgba(232,93,117,.45); }' +
     '#view-apps .app-btn.confirm { background: #E85D75; border-color: #E85D75; color: #fff; }' +
