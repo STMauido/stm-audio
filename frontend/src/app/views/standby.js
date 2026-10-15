@@ -1,4 +1,4 @@
-  // Bekleme ekranı: saat/tarih, dokununca uyan, "Kapat" ile geri sayımlı sistem kapatma.
+  // Bekleme ekranı: saat/tarih, dokununca uyan; aşağıdan yukarı kaydırınca geri sayımlı kapatma paneli (İptal / Şimdi Kapat).
   const dayNames = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const OFF_COUNTDOWN_S = 5;
@@ -47,10 +47,12 @@
   const noteEl = $('offNote');
   let offTimer = null, remaining = 0;
 
+  const cardEl = confirmEl.querySelector('.off-card');
   function cancelOff() {
     clearInterval(offTimer);
     offTimer = null;
-    confirmEl.classList.remove('open');
+    confirmEl.classList.remove('open', 'drag');
+    confirmEl.style.opacity = ''; cardEl.style.transform = '';
   }
   async function powerOff() {
     clearInterval(offTimer);
@@ -67,8 +69,9 @@
       }
     } catch (e) { /* kapanırken bağlantı kopabilir */ }
   }
-  $('offBtn').addEventListener('click', e => {
-    e.stopPropagation();
+  function openOff() {
+    confirmEl.classList.remove('drag');
+    confirmEl.style.opacity = ''; cardEl.style.transform = '';
     remaining = OFF_COUNTDOWN_S;
     countEl.textContent = remaining;
     noteEl.textContent = 'Tekrar açmak için cihazın güç düğmesine basın.';
@@ -79,10 +82,43 @@
       countEl.textContent = remaining;
       if (remaining <= 0) powerOff();
     }, 1000);
+  }
+  // aşağıdan yukarı kaydır: kart parmağı izleyerek alttan yükselir; yarısını geçince (ya da hızlı fiskede) açılır, geçmezse iner
+  const screenEl = __VIEW.querySelector('.screen');
+  let sw = null, ate = false;
+  function cardTravel() { return cardEl.offsetHeight + 36; }
+  screenEl.addEventListener('pointerdown', e => {
+    if (confirmEl.classList.contains('open') || e.target.closest('.off-confirm')) return;
+    sw = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, p: 0, track: [[performance.now(), e.clientY]] };
   });
+  screenEl.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const up = sw.y0 - e.clientY, side = Math.abs(e.clientX - sw.x0);
+    if (!sw.on) {
+      if (up > 14 && up > side) { sw.on = true; confirmEl.classList.add('drag'); try { screenEl.setPointerCapture(e.pointerId); } catch (err) { /* yok */ } }
+      else return;
+    }
+    sw.track.push([performance.now(), e.clientY]); if (sw.track.length > 6) sw.track.shift();
+    const T = cardTravel();
+    sw.p = Math.max(0, Math.min(1, up / T));
+    confirmEl.style.opacity = sw.p;
+    cardEl.style.transform = 'translateY(' + Math.round((1 - sw.p) * T) + 'px)';
+  });
+  function swEnd(e, cancelled) {
+    if (!sw || (e && e.pointerId !== sw.id)) return;
+    const s = sw; sw = null;
+    if (!s.on) return;
+    ate = true; setTimeout(() => { ate = false; }, 400);      // kaydırmanın sonundaki "click" ekranı uyandırmasın
+    const now = performance.now(), pts = s.track.concat([[now, e ? e.clientY : s.track[s.track.length - 1][1]]]).filter(p => now - p[0] <= 100);
+    const v = pts.length > 1 ? (pts[pts.length - 1][1] - pts[0][1]) / Math.max(16, pts[pts.length - 1][0] - pts[0][0]) : 0;   // px/ms, eksi: yukarı
+    if (!cancelled && (s.p > 0.5 || v < -0.6)) openOff();
+    else cancelOff();
+  }
+  screenEl.addEventListener('pointerup', e => swEnd(e, false));
+  screenEl.addEventListener('pointercancel', e => swEnd(e, true));
   $('offCancel').addEventListener('click', e => { e.stopPropagation(); cancelOff(); });
   $('offNow').addEventListener('click', e => { e.stopPropagation(); powerOff(); });
   confirmEl.addEventListener('click', e => e.stopPropagation());   // onay açıkken dokunmak uyandırmasın
 
   // Ekranın boş bir yerine dokununca uyan
-  __VIEW.querySelector('.screen').addEventListener('click', wake);
+  screenEl.addEventListener('click', () => { if (!ate && !confirmEl.classList.contains('open')) wake(); });

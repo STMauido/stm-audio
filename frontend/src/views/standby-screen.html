@@ -79,33 +79,31 @@
   }
   .footer svg { opacity: .8; }
 
-  /* ---- kapat düğmesi + onay ---- */
-  .off-btn {
-    position: absolute; right: 34px; bottom: 26px; z-index: 5;
-    display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px;
-    border: 1px solid #2A2A30; background: rgba(255,255,255,.03); color: var(--text-3);
-    font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 17px; cursor: pointer;
-  }
-  .off-btn svg { width: 22px; height: 22px; }
-  .off-btn:active { transform: scale(.96); }
-
+  /* ---- kapatma paneli: aşağıdan yukarı kaydırınca parmağı izleyerek yükselen büyük kart ---- */
+  .screen { touch-action: none; }               /* yukarı hareketi tarayıcı kaydırma sanıp dokunuşu iptal etmesin */
+  .off-grab { position: absolute; left: 50%; bottom: 12px; width: 132px; height: 5px; margin-left: -66px; border-radius: 3px; background: rgba(255,255,255,.32); z-index: 4; }
   .off-confirm {
-    position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
-    background: rgba(0,0,0,.72); opacity: 0; pointer-events: none; transition: opacity .2s ease;
+    position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 36px;
+    background: rgba(0,0,0,.72); opacity: 0; pointer-events: none; transition: opacity .25s ease;
   }
   .off-confirm.open { opacity: 1; pointer-events: auto; }
+  .off-confirm.drag { transition: none; }
   .off-card {
-    display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
-    padding: 32px 36px; border-radius: 24px; background: #111114; border: 1px solid #2A2A30; width: 440px;
+    display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center;
+    padding: 44px 48px 40px; border-radius: 32px; background: #121216; border: 1px solid #2A2A30; width: 720px;
+    box-shadow: 0 -20px 60px rgba(0,0,0,.6); transform: translateY(115%); transition: transform .32s cubic-bezier(.2,.9,.3,1.05);
   }
-  .off-count { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #E85D75; }
-  .off-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px; color: var(--text); }
-  .off-note { font-size: 15px; color: #8C8C93; line-height: 1.45; }
-  .off-actions { display: flex; gap: 12px; width: 100%; margin-top: 8px; }
+  .off-confirm.open .off-card { transform: translateY(0); }
+  .off-confirm.drag .off-card { transition: none; }
+  .off-count { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 110px; line-height: 1; color: #E85D75; }
+  .off-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 36px; color: var(--text); }
+  .off-note { font-size: 19px; color: #8C8C93; line-height: 1.45; }
+  .off-actions { display: flex; gap: 16px; width: 100%; margin-top: 12px; }
   .off-actions button {
-    flex: 1; padding: 16px 0; border-radius: 14px; border: 1px solid #3A3A42; background: transparent;
-    color: var(--text); font-size: 18px; font-family: inherit; cursor: pointer;
+    flex: 1; padding: 24px 0; border-radius: 18px; border: 1px solid #3A3A42; background: transparent;
+    color: var(--text); font-size: 24px; font-family: inherit; cursor: pointer;
   }
+  .off-actions button:active { transform: scale(.97); }
   .off-actions button.danger { background: #E85D75; border-color: #E85D75; color: #fff; font-weight: 600; }
 </style>
 </head>
@@ -121,13 +119,10 @@
 
   <div class="footer">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
-    <span>Uyandırmak için dokunun ya da butona basın</span>
+    <span>Uyandırmak için dokun · kapatmak için yukarı kaydır</span>
   </div>
 
-  <button class="off-btn" id="offBtn" aria-label="Sistemi kapat">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
-    Kapat
-  </button>
+  <div class="off-grab"></div>
 
   <div class="off-confirm" id="offConfirm">
     <div class="off-card">
