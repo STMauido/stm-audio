@@ -929,9 +929,16 @@ class WebApps:
         for key, cfg in APPS.items():
             profile = DATA / key
             size = await asyncio.to_thread(self._du, profile) if profile.exists() else 0
+            used = None                       # son kullanım: tarayıcı profilinin ayar dosyası her oturumda yazılır
+            for f in (profile / "Default" / "Preferences", profile):
+                try:
+                    used = f.stat().st_mtime
+                    break
+                except OSError:
+                    pass
             apps.append({"id": key, "name": cfg["name"], "available": not cfg.get("coming"),
                          "open": self.current == key, "size": size, "has_data": size > 0,
-                         "hidden": key in hidden})
+                         "hidden": key in hidden, "url": cfg.get("url", ""), "used": used if size > 0 else None})
         return {"apps": apps, "total": sum(a["size"] for a in apps)}
 
     async def clear(self, app, mode):
