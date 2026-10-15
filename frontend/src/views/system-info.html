@@ -105,6 +105,11 @@
   .ra-steps .n { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border);
     display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text); }
   .ra-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-right: 6px; }
+  /* kaydırma çubuğu: müzik çalar / web radyo listeleriyle aynı (geniş dokunma alanı, ince yuvarlak tutamak, zemin yok) */
+  .ra-list::-webkit-scrollbar { width: 24px; }
+  .ra-list::-webkit-scrollbar-track, .ra-list::-webkit-scrollbar-track-piece, .ra-list::-webkit-scrollbar-corner { background: transparent; }
+  .ra-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; min-height: 40px; }
+  .ra-list::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.4); background-clip: padding-box; }
   .ra-dev { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); }
   .ra-dev .ic { width: 46px; height: 46px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center;
     color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
