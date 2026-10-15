@@ -29,6 +29,8 @@
     '#saver-overlay.minimal .sv-clock { opacity: .45; }' +
     '#saver-overlay:not(.photo) .sv-clock { text-align: center; }' +
     // kaydırarak aç: katman parmağı izler; dokununca "beni aç" der gibi yukarı zıplar; altta ince tutamak çizgisi
+    // dokunmatik: tarayıcı yukarı hareketi sayfa kaydırması sanıp dokunuşu iptal etmesin (yoksa yalnız zıplar, kaymaz)
+    '#saver-overlay, #saver-overlay * { touch-action: none; }' +
     '#saver-overlay.drag { transition: opacity .8s ease, transform 0s; }' +
     '#saver-overlay.spring { transition: opacity .8s ease, transform .32s cubic-bezier(.2,.9,.3,1.2); }' +
     '#saver-overlay.away { transition: opacity .35s ease, transform .35s cubic-bezier(.4,0,.6,1); }' +
