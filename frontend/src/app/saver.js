@@ -5,7 +5,7 @@
    Ekran yanmasın diye saat birkaç dakikada bir hafifçe yer değiştirir. */
 (function () {
   var cfg = { saver_enabled: false, saver: 'clock', saver_delay_s: 60, saver_clock_size: 150, saver_photo_interval_s: 60,
-    saver_show_time: true, saver_show_date: true };
+    saver_show_time: true, saver_show_date: true, saver_unlock: 'swipe' };
   var open = false, idleSince = Date.now(), tickTimer = null, photoTimer = null, awakeTimer = null, driftTimer = null;
   var photoSeq = 0;
   var preview = false;         // ayar sayfasından "Önizle": ana ekran dışında da açık kalır
@@ -27,13 +27,22 @@
     '#saver-overlay .sv-time .ap { font-size: .35em; margin-left: .2em; opacity: .75; }' +
     '#saver-overlay .sv-date { font-family: "IBM Plex Sans", system-ui, sans-serif; font-weight: 400; opacity: .78; margin-top: .35em; }' +
     '#saver-overlay.minimal .sv-clock { opacity: .45; }' +
-    '#saver-overlay:not(.photo) .sv-clock { text-align: center; }';
+    '#saver-overlay:not(.photo) .sv-clock { text-align: center; }' +
+    // kaydırarak aç: katman parmağı izler; dokununca "beni aç" der gibi yukarı zıplar; altta ince tutamak çizgisi
+    '#saver-overlay.drag { transition: opacity .8s ease, transform 0s; }' +
+    '#saver-overlay.spring { transition: opacity .8s ease, transform .32s cubic-bezier(.2,.9,.3,1.2); }' +
+    '#saver-overlay.away { transition: opacity .35s ease, transform .35s cubic-bezier(.4,0,.6,1); }' +
+    '#saver-overlay.hop { animation: sv-hop .9s cubic-bezier(.25,.8,.35,1); }' +
+    '@keyframes sv-hop { 0% { transform: translateY(0); } 28% { transform: translateY(-70px); } 52% { transform: translateY(0); } 70% { transform: translateY(-22px); } 86%, 100% { transform: translateY(0); } }' +
+    '#saver-overlay .sv-grab { position: absolute; left: 50%; bottom: 14px; width: 132px; height: 5px; margin-left: -66px; border-radius: 3px; background: rgba(255,255,255,.55);' +
+    '  box-shadow: 0 1px 6px rgba(0,0,0,.5); display: none; }' +
+    '#saver-overlay.swipe .sv-grab { display: block; }';
   document.head.appendChild(style);
 
   var overlay = document.createElement('div');
   overlay.id = 'saver-overlay';
   overlay.innerHTML = '<div class="sv-photo"></div><div class="sv-photo"></div><div class="sv-shade"></div>' +
-    '<div class="sv-clock"><div class="sv-time"></div><div class="sv-date"></div></div>';
+    '<div class="sv-clock"><div class="sv-time"></div><div class="sv-date"></div></div><div class="sv-grab"></div>';
   document.body.appendChild(overlay);
   var photos = overlay.querySelectorAll('.sv-photo');
   var clockEl = overlay.querySelector('.sv-clock');
@@ -168,6 +177,8 @@
     if (st === 'logo') logoStart();
     photos.forEach(function (p) { p.classList.remove('show'); p.style.backgroundImage = ''; });
     drawClock();
+    overlay.classList.toggle('swipe', swipeMode());
+    overlay.style.transform = '';
     overlay.classList.add('open');
     requestAnimationFrame(function () { place(false); });
     tickTimer = setInterval(drawClock, 1000);
@@ -179,6 +190,7 @@
   function hide() {
     if (!open) return;
     open = false;
+    drag = null; overlay.classList.remove('hop', 'drag');
     overlay.classList.remove('open');
     [tickTimer, photoTimer, driftTimer, awakeTimer, retryTimer].forEach(clearInterval);
     cancelAnimationFrame(logo.raf);
@@ -190,16 +202,67 @@
     fetch('/api/screen/awake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: on }) })
       .catch(function () {});
   }
-  // dokununca kapan: parmak kalkana kadar ve biraz sonrasına kadar dokunuşu katman tutar,
-  // yoksa kapanır kapanmaz alttaki düğmeye "tıklanmış" olur
-  overlay.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); });
-  overlay.addEventListener('pointerup', function (e) {
-    e.stopPropagation(); e.preventDefault();
-    if (!open) return;
+  // Kapatma (settings screen.saver_unlock):
+  //   "swipe": yukarı kaydırınca açılır — katman parmağı izler, ekranın dörtte birini geçince (ya da hızlı fiskede) yukarı
+  //            çekilip kapanır, geçmezse geri iner; kısa dokunuşta yukarı zıplar ("beni aç"). Kumanda / düğme / ses düğmesi
+  //            her iki kipte de doğrudan kapatır (aşağıda Live 'input').
+  //   "tap":   dokununca kapanır.
+  // Her iki kipte de parmak kalkana kadar ve biraz sonrasına kadar dokunuşu katman tutar, yoksa kapanır kapanmaz alttaki
+  // düğmeye "tıklanmış" olur.
+  function swipeMode() { return cfg.saver_unlock !== 'tap'; }
+  var drag = null;
+  function closeNow() {
     overlay.classList.add('closing');
     hide();
     setTimeout(function () { overlay.classList.remove('closing'); }, 450);
+  }
+  function release(ok) {
+    overlay.classList.remove('drag');
+    if (ok) {                                         // yukarı çekilip gider
+      overlay.classList.add('away');
+      overlay.style.transform = 'translateY(-100%)';
+      closeNow();
+      setTimeout(function () { overlay.classList.remove('away'); overlay.style.transform = ''; }, 900);
+    } else {                                          // geri iner
+      overlay.classList.add('spring');
+      overlay.style.transform = '';
+      setTimeout(function () { overlay.classList.remove('spring'); }, 400);
+    }
+  }
+  overlay.addEventListener('pointerdown', function (e) {
+    e.stopPropagation(); e.preventDefault();
+    if (!open || !swipeMode()) return;
+    overlay.classList.remove('hop');
+    drag = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0, on: false, track: [[performance.now(), e.clientY]] };
+    try { overlay.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
   });
+  overlay.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    var dy = Math.min(0, e.clientY - drag.y0);
+    if (!drag.on && dy < -8) { drag.on = true; overlay.classList.add('drag'); }
+    if (!drag.on) return;
+    drag.dy = dy;
+    drag.track.push([performance.now(), e.clientY]); if (drag.track.length > 6) drag.track.shift();
+    overlay.style.transform = 'translateY(' + dy + 'px)';
+  });
+  overlay.addEventListener('pointerup', function (e) {
+    e.stopPropagation(); e.preventDefault();
+    if (!open) return;
+    if (!swipeMode()) { closeNow(); return; }
+    var d = drag; drag = null;
+    if (!d) return;
+    if (!d.on) {                                      // kısa dokunuş: kapanmaz, yukarı zıplar
+      overlay.classList.remove('hop'); void overlay.offsetWidth; overlay.classList.add('hop');
+      return;
+    }
+    // fiske hızı: yalnız bırakmadan önceki son 100 ms (parmak durup bıraktıysa hız ~0: yalnız mesafe sayılır)
+    var now = performance.now(), pts = d.track.concat([[now, e.clientY]]).filter(function (p) { return now - p[0] <= 100; });
+    var v = pts.length > 1 ? (pts[pts.length - 1][1] - pts[0][1]) / Math.max(16, pts[pts.length - 1][0] - pts[0][0]) : 0;   // px / ms (eksi: yukarı)
+    release(d.dy < -overlay.clientHeight * 0.25 || v < -0.6);
+  });
+  overlay.addEventListener('pointercancel', function () { if (drag && drag.on) release(false); drag = null; });
+  overlay.addEventListener('animationend', function () { overlay.classList.remove('hop'); });
   ['click', 'touchend', 'mouseup'].forEach(function (ev) {
     overlay.addEventListener(ev, function (e) { e.stopPropagation(); e.preventDefault(); });
   });

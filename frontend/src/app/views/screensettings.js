@@ -107,9 +107,14 @@
     '<div class="section-block sv-dep sv-clockrow"><span class="section-name">Saat</span>' +
       '<div class="chip-row"><button class="t-chip" id="svShowTime">Saat</button><button class="t-chip" id="svShowDate">Tarih</button>' +
       '<input type="range" id="svSize" min="60" max="280" step="5"><span class="bright-val" id="svSizeVal"></span></div></div>' +
-    '<div class="section-block sv-dep" id="svPhotoBlock" style="margin-bottom:0"><span class="section-name">Resim Değişimi</span><div class="chip-row" id="svInterval">' +
+    // "Resim Değişimi" (yalnız resim stilinde) ve "Kapatma" aynı satırda: kart taşmasın
+    '<div class="section-block sv-dep sv-two" style="margin-bottom:0">' +
+      '<div id="svPhotoBlock"><span class="section-name">Resim Değişimi</span><div class="chip-row" id="svInterval">' +
       [[30, '30 sn'], [60, '1 dk'], [300, '5 dk'], [600, '10 dk']].map(([v, t]) => '<button class="t-chip" data-val="' + v + '">' + t + '</button>').join('') +
-    '</div></div>';
+      '</div></div>' +
+      '<div><span class="section-name">Kapatma</span><div class="chip-row" id="svUnlock">' +
+      '<button class="t-chip" data-val="swipe">Kaydırınca</button><button class="t-chip" data-val="tap">Dokununca</button></div></div>' +
+    '</div>';
   __VIEW.querySelector('.saver-card').appendChild(sv);
   // bekleme ekranı saat boyutu: sağ kartta, "Saati / Tarihi Göster" ile birlikte
   const sizeBlock = document.createElement('div');
@@ -120,6 +125,9 @@
   const svStyle = document.createElement('style');
   svStyle.textContent =
     '#view-screensettings .sv-extra .section-block { margin-top: 12px; margin-bottom: 0; }' +
+    '#view-screensettings .sv-extra .sv-two { display: flex; gap: 20px; align-items: flex-start; }' +
+    '#view-screensettings .sv-extra .sv-two .chip-row { flex-wrap: nowrap; gap: 6px; }' +
+    '#view-screensettings .sv-extra .sv-two .t-chip { padding-left: 12px; padding-right: 12px; white-space: nowrap; }' +
     '#view-screensettings .sv-extra .section-name { margin-bottom: 8px; }' +
     '#view-screensettings .sv-extra .t-chip { padding-top: 9px; padding-bottom: 9px; }' +
     '#view-screensettings .sv-size { margin-top: 14px; }' +
@@ -140,6 +148,7 @@
     sv.classList.toggle('off', !cfg.saver_enabled);
     $('svEnable').checked = !!cfg.saver_enabled;
     $('svDelay').querySelectorAll('.t-chip').forEach(c => c.classList.toggle('active', +c.dataset.val === +cfg.saver_delay_s));
+    $('svUnlock').querySelectorAll('.t-chip').forEach(c => c.classList.toggle('active', c.dataset.val === (cfg.saver_unlock === 'tap' ? 'tap' : 'swipe')));
     $('svInterval').querySelectorAll('.t-chip').forEach(c => c.classList.toggle('active', +c.dataset.val === +cfg.saver_photo_interval_s));
     if (cfg.saver_clock_size) { $('svSize').value = cfg.saver_clock_size; $('svSizeVal').textContent = cfg.saver_clock_size + ' px'; }
     $('svShowTime').classList.toggle('active', cfg.saver_show_time !== false);
@@ -150,6 +159,7 @@
   }
   $('svEnable').addEventListener('change', e => save({ saver_enabled: e.target.checked }));
   $('svDelay').addEventListener('click', e => { const c = e.target.closest('.t-chip'); if (c) save({ saver_delay_s: +c.dataset.val }); });
+  $('svUnlock').addEventListener('click', e => { const c = e.target.closest('.t-chip'); if (c) save({ saver_unlock: c.dataset.val }); });
   $('svInterval').addEventListener('click', e => { const c = e.target.closest('.t-chip'); if (c) save({ saver_photo_interval_s: +c.dataset.val }); });
   $('svSize').addEventListener('input', e => { $('svSizeVal').textContent = e.target.value + ' px'; });
   $('svSize').addEventListener('change', e => save({ saver_clock_size: +e.target.value }));

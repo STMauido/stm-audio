@@ -42,6 +42,8 @@ DEFAULTS = {
                # ekran koruyucu: ana ekranda boşta kalınca (çalan bir şey varken spektrum öncelikli)
                "saver_enabled": False, "saver_delay_s": 60, "saver_clock_size": 150, "saver_photo_interval_s": 60,
                "saver_show_time": True, "saver_show_date": True,
+               # ekran koruyucuyu kapatma: "swipe" = yukarı kaydırarak (dokununca zıplar), "tap" = dokununca
+               "saver_unlock": "swipe",
                # bekleme ekranı (show_time / show_date yukarıda): saatin boyutu (px)
                "standby_clock_size": 208},
     # VU metre / spektrum: tema (mode), ne zaman açılsın (idle | always | standby), boşta bekleme süresi,
