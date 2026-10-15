@@ -1,18 +1,19 @@
 // ---------------------------------------------------------------- Spektrum: ses seviyesine hafif tepki (deneme özelliği)
 // Spektrum sesin DAC'tan önceki kopyasını okur: ses düğmesi onu etkilemez. Bu dosya, ayar açıkken (settings spectrum.volume_follow)
-// her "levels" olayını ses seviyesine bağlı küçük bir çarpanla ölçekler: en kısıkta %80, en açıkta %115; sessize alınınca
+// her "levels" olayını ses seviyesine bağlı bir çarpanla ölçekler: en kısıkta %45, en açıkta %125 (karekök eğrisi: günlük
+// dinleme aralığında, %5–%40 seste, fark belirgin olsun); sessize alınınca
 // yumuşakça %0'a iner, ses açılınca geri gelir. Ritim ve şekil yine tamamen müzikten gelir. Bütün temalar etkilenir
 // (çubuklar, ibreler, alev, yunus...) çünkü hepsi aynı olayı dinler.
 // Kaldırmak için: bu dosyayı sil (Live.filter kancası kullanılmazsa etkisizdir); isteğe bağlı olarak settings_store'daki
 // "volume_follow", spectrum-settings sayfasındaki satır (bu dosya ekler) ve web kumandadaki anahtar satırı da silinir.
 (function () {
   if (!window.Live || !Live.filter) return;
-  var MIN = 0.8, MAX = 1.15;
+  var MIN = 0.45, MAX = 1.25;
   var on = true, vol = null, muted = false, k = 1, lastT = 0;
   function target() {
     if (muted) return 0;
     if (vol == null) return 1;
-    return MIN + (MAX - MIN) * Math.max(0, Math.min(1, vol / 100));
+    return MIN + (MAX - MIN) * Math.sqrt(Math.max(0, Math.min(1, vol / 100)));
   }
   Live.on('volume', function (s) { if (s) { if (typeof s.volume === 'number') vol = s.volume; muted = !!s.muted; } });
   Live.on('radio', function (s) { if (s && typeof s.volume === 'number' && s.volume >= 0) { vol = s.muted ? vol : s.volume; muted = !!s.muted; } });
