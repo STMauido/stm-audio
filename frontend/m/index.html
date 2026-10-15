@@ -1895,7 +1895,8 @@
       '<div class="themes' + off + '" data-sec="spectrum" data-key="mode">' + MODES.map(function (m) {
         return '<button class="theme' + (m[0] === c.mode ? ' on' : '') + '" data-val="' + m[0] + '"><i style="background-image:url(/meters/thumbs/' + m[0] + '.jpg?v=2)"></i><span>' + esc(T(m[1])) + '</span></button>'; }).join('') + '</div>', '', 'wide');
     h += card('Zamanlama', chipsT('spectrum', 'when', c.when, [['idle', 'Boşta kaldığında'], ['always', 'Çalma başlar başlamaz'], ['standby', 'Bekleme ekranı yerine']], 'Ne Zaman Devreye Girsin') +
-      chipsT('spectrum', 'delay_s', c.delay_s, [[15, '15 sn'], [30, '30 sn'], [60, '1 dk'], [300, '5 dk'], [600, '10 dk']], 'Etkinleşme Süresi'));
+      chipsT('spectrum', 'delay_s', c.delay_s, [[15, '15 sn'], [30, '30 sn'], [60, '1 dk'], [300, '5 dk'], [600, '10 dk']], 'Etkinleşme Süresi') +
+      rowT('Ses seviyesine tepki', 'Ses açıldıkça çubuklar hafifçe uzar; sessizde söner', sw('spectrum', 'volume_follow', c.volume_follow !== false)));
     if (c.mode === 'bar') h += card('Çubuk Ayarları', slider('spectrum', 'bars', c.bars, 16, 80, 1, 'Çubuk Sayısı') + slider('spectrum', 'segments', c.segments, 10, 36, 1, 'Segment Sayısı') +
       slider('spectrum', 'fall_speed', c.fall_speed, 1, 10, 1, 'Düşme Hızı') + rowT('Yan Göstergeler (L/R)', 'Sağ ve solda seviye çubukları', sw('spectrum', 'side_meters', c.side_meters !== false)));
     if (c.mode === 'fire') h += card('Alev Ayarları', slider('spectrum', 'fire_sens', c.fire_sens, 0.5, 2.5, 0.1, 'Hassasiyet', '', 1) + slider('spectrum', 'fire_speed', c.fire_speed, 0.3, 2.5, 0.1, 'Hız', '', 1) +
