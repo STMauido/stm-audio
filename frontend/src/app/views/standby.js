@@ -86,7 +86,7 @@
   // aşağıdan yukarı kaydır: kart parmağı izleyerek alttan yükselir; yarısını geçince (ya da hızlı fiskede) açılır, geçmezse iner
   const screenEl = __VIEW.querySelector('.screen');
   let sw = null, ate = false;
-  function cardTravel() { return cardEl.offsetHeight + 36; }
+  function cardTravel() { return cardEl.offsetHeight || 720; }
   screenEl.addEventListener('pointerdown', e => {
     if (confirmEl.classList.contains('open') || e.target.closest('.off-confirm')) return;
     sw = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, p: 0, track: [[performance.now(), e.clientY]] };
@@ -111,7 +111,7 @@
     ate = true; setTimeout(() => { ate = false; }, 400);      // kaydırmanın sonundaki "click" ekranı uyandırmasın
     const now = performance.now(), pts = s.track.concat([[now, e ? e.clientY : s.track[s.track.length - 1][1]]]).filter(p => now - p[0] <= 100);
     const v = pts.length > 1 ? (pts[pts.length - 1][1] - pts[0][1]) / Math.max(16, pts[pts.length - 1][0] - pts[0][0]) : 0;   // px/ms, eksi: yukarı
-    if (!cancelled && (s.p > 0.5 || v < -0.6)) openOff();
+    if (!cancelled && (s.p > 0.32 || v < -0.6)) openOff();          // tam ekran kart: ekranın üçte biri yeter
     else cancelOff();
   }
   screenEl.addEventListener('pointerup', e => swEnd(e, false));

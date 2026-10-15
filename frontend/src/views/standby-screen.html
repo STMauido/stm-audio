@@ -82,17 +82,20 @@
   /* ---- kapatma paneli: aşağıdan yukarı kaydırınca parmağı izleyerek yükselen büyük kart ---- */
   .screen { touch-action: none; }               /* yukarı hareketi tarayıcı kaydırma sanıp dokunuşu iptal etmesin */
   .off-grab { position: absolute; left: 50%; bottom: 12px; width: 132px; height: 5px; margin-left: -66px; border-radius: 3px; background: rgba(255,255,255,.32); z-index: 4; }
+  .off-grab-ic { position: absolute; left: 50%; bottom: 3px; width: 24px; height: 24px; margin-left: -102px; color: rgba(255,255,255,.42); z-index: 4; pointer-events: none; }
   .off-confirm {
-    position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 36px;
-    background: rgba(0,0,0,.72); opacity: 0; pointer-events: none; transition: opacity .25s ease;
+    position: absolute; inset: 0; z-index: 10; display: flex; align-items: stretch; justify-content: stretch;
+    background: transparent; opacity: 0; pointer-events: none; transition: opacity .25s ease;
   }
   .off-confirm.open { opacity: 1; pointer-events: auto; }
   .off-confirm.drag { transition: none; }
+  /* tam ekran, yarı saydam kart (arkada saat seçilir), çerçevesiz */
   .off-card {
-    display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center;
-    padding: 44px 48px 40px; border-radius: 32px; background: #121216; border: 1px solid #2A2A30; width: 720px;
-    box-shadow: 0 -20px 60px rgba(0,0,0,.6); transform: translateY(115%); transition: transform .32s cubic-bezier(.2,.9,.3,1.05);
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center;
+    padding: 40px 0; border-radius: 0; border: none; background: rgba(14,14,18,.9); box-shadow: none;
+    transform: translateY(100%); transition: transform .32s cubic-bezier(.2,.9,.3,1.02);
   }
+  .off-card > *, .off-card > .off-actions { width: 640px; max-width: 90%; }
   .off-confirm.open .off-card { transform: translateY(0); }
   .off-confirm.drag .off-card { transition: none; }
   .off-count { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 110px; line-height: 1; color: #E85D75; }
@@ -122,6 +125,7 @@
     <span>Uyandırmak için dokun · kapatmak için yukarı kaydır</span>
   </div>
 
+  <svg class="off-grab-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
   <div class="off-grab"></div>
 
   <div class="off-confirm" id="offConfirm">
