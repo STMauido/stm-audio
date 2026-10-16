@@ -66,13 +66,22 @@
   var page = view && view.querySelector('.page[data-page="homescreen"]');
   function renderPage() {
     if (!page) return;
-    page.querySelectorAll('#menuAccessChips .t-chip').forEach(function (c) { c.classList.toggle('active', c.dataset.v === mode); });
-    page.querySelector('#menuAccessNote').textContent = tr(mode === 'swipe'
-      ? 'Ana ekranın altındaki çizgiden yukarı kaydırın. Sağ üstteki dişli gizlenir.'
-      : 'Ana ekranın sağ üstündeki dişliye dokunun.');
+    page.querySelectorAll('#menuAccessChips .ma-opt').forEach(function (c) { c.classList.toggle('active', c.dataset.v === mode); });
+    var pv = page.querySelector('#maPrev');
+    pv.classList.toggle('swipe', mode === 'swipe');
+    pv.classList.toggle('button', mode !== 'swipe');
+    var steps = mode === 'swipe' ? ['Alttaki çizgiye dokun', 'Yukarı kaydır', 'Menü açılır'] : ['Dişliye dokun', 'Menü açılır'];
+    page.querySelector('#maSteps').innerHTML = steps.map(function (t, i) { return '<b>' + (i + 1) + '</b><span>' + tr(t) + '</span>'; }).join('<i>›</i>');
+    pv.classList.remove('play'); void pv.offsetWidth;            // seçim değişince önizleme baştan oynasın
+    pv.classList.toggle('play', shown);
   }
+  var shown = false;
+  document.addEventListener('settings-page', function (e) {    // önizleme yalnız bu sayfa görünürken oynar
+    shown = e.detail === 'homescreen';
+    if (page) page.querySelector('#maPrev').classList.toggle('play', shown);
+  });
   if (page) page.querySelector('#menuAccessChips').addEventListener('click', function (e) {
-    var c = e.target.closest('.t-chip');
+    var c = e.target.closest('.ma-opt');
     if (!c) return;
     apply(c.dataset.v);
     fetch('/api/settings/home', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ menu_access: c.dataset.v }) })
