@@ -53,7 +53,7 @@
     horizon: 0.6,          // ufuk çizgisi (üstten oran)
     frontBlades: 220,      // spektrumla uzayan ön çimen sayısı
     backBlades: 260,       // puslu arka çimenler
-    minH: 0.10, maxH: 0.55,  // ön çimen boyu: sessizken / en uzun
+    minH: 0.10, maxH: 0.66,  // ön çimen boyu: sessizken / en uzun (önceden 0.55)
     wind: 0.35,            // sürekli rüzgâr salınımı
     seedHeads: 0.12,       // tohum başaklı çimen oranı
     kickThreshold: 0.04,   // bu kadar sert bas → rüzgâr hamlesi
@@ -91,7 +91,7 @@
     bars: 56,
     barWidth: 0.68,        // çubuk genişliği (aralığın oranı)
     attack: 0.55, decay: 0.16,
-    maxLen: 0.72,          // çubuğun inebileceği en uzun mesafe (ekran yüksekliği oranı)
+    maxLen: 0.9,           // çubuğun inebileceği en uzun mesafe (ekran yüksekliği oranı; kaynakta 0.72)
     hueFrom: 200, hueTo: 320,   // soldan sağa renk: mavi → mor → pembe
     glow: 8,               // 0 = parlama kapalı; Pi'de shadowBlur yerine arkada geniş şerit çizilir
     capHeight: 3,          // peak kalınlığı
@@ -158,7 +158,7 @@ class ParticleSpectrum {
     const W = this.W = this.c.width, H = this.H = this.c.height;
     this.S = H / 300;
     this.x0 = W * 0.04; this.x1 = W * 0.96;
-    this.base = H * 0.975; this.topY = H * 0.10;      // çubuklar ekranın en altından başlar (kaynakta 0.88: altta boşluk kalıyordu)
+    this.base = H * 0.975; this.topY = H * 0.08;      // çubuklar ekranın en altından başlar (kaynakta 0.88: altta boşluk kalıyordu); tavan başlığın hemen altı
     this.slot = (this.x1 - this.x0) / this.n; this.bw = this.slot * 0.55;
     this.parts.length = 0;
     // çubuk başına sabit renkler (gövde: tabandan tepe çizgisine tek geçiş; damla: düz renk)
@@ -309,7 +309,7 @@ class NeonGridSpectrum {
     fitCanvas(this.c);
     const W = this.W = this.c.width, H = this.H = this.c.height;
     this.S = H / 300;
-    this.hz = H * 0.80; this.topY = H * 0.12;
+    this.hz = H * 0.80; this.topY = H * 0.08;       // tavan: başlığın hemen altı (önceden 0.12)
     this.x0 = W * 0.09; this.x1 = W * 0.86;
     this.slot = (this.x1 - this.x0) / this.n;
     const g = this.g;
@@ -482,7 +482,7 @@ class DolphinSpectrum {
     const W = this.W = this.c.width, H = this.H = this.c.height;
     this.S = H / 300;
     this.x0 = W * 0.02; this.x1 = W * 0.98;
-    this.base = H * 0.97; this.topY = H * 0.14;
+    this.base = H * 0.97; this.topY = H * 0.08;     // tavan: başlığın hemen altı (önceden 0.14)
     this.slot = (this.x1 - this.x0) / this.n; this.bw = Math.max(1, this.slot * this.o.barWidth);
     const g = this.g;
     this.barGrad = g.createLinearGradient(0, this.topY, 0, this.base);
@@ -1117,7 +1117,7 @@ class RainGlassSpectrum {
     // spektrum: neon ışık sütunları
     const slot = w / n, bw = slot * 0.55;
     for (let i = 0; i < n; i++) {
-      const x = i / (n - 1), hue = this.hueAt(x), bh = (0.04 + v[i] * 0.8) * h;
+      const x = i / (n - 1), hue = this.hueAt(x), bh = (0.04 + v[i] * 0.88) * h;     // tavan %92 (önceden %84)
       const gr = g.createLinearGradient(0, h - bh, 0, h);
       gr.addColorStop(0, `hsla(${hue},100%,72%,.95)`); gr.addColorStop(1, `hsla(${hue + 15},100%,45%,.5)`);
       g.fillStyle = gr; g.fillRect(i * slot + (slot - bw) / 2, h - bh, bw, bh);
@@ -1350,13 +1350,16 @@ class DropPeakSpectrum {
     const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum, 'drop-peak': DropPeakSpectrum };
     const viz = new (KINDS[kind] || ParticleSpectrum)(c, opts.viz);
     const bands = new Float32Array(SRC_BANDS);
-    let sens = opts.sens || 0.85, alive = true, raf = null, last = 0, lastFeed = 0;
+    // sens: gelen seviye çarpanı (önceden 0.85: çubuklar tavana nadiren yaklaşıyordu)
+    const KNEE = 1.7;
+    let sens = opts.sens || 0.95, alive = true, raf = null, last = 0, lastFeed = 0;
     function feed(s) {
       const b = s && s.bands;
       if (!b || !b.length || !s.src) return;
       lastFeed = performance.now();
       const r = resample(b, SRC_BANDS);
-      for (let i = 0; i < SRC_BANDS; i++) bands[i] = clamp01(r[i] * sens);
+      // yumuşak diz: orta seviyeleri yükseltir (0.6 -> ~0.72), 1'i 1'de bırakır; çubuklar tavanı görür ama tepeler düz kesilmez
+      for (let i = 0; i < SRC_BANDS; i++) { const x = clamp01(r[i] * sens); bands[i] = KNEE * x / (1 + (KNEE - 1) * x); }
     }
     function frame(now) {
       raf = alive ? requestAnimationFrame(frame) : null;
