@@ -1,16 +1,17 @@
-// ---------------------------------------------------------------- Ana sayfa kartından açılma efekti
+// ---------------------------------------------------------------- Ana sayfadan açılan sayfaların geçişi
 // Ana sayfada bir karta dokununca: açılacak sayfa arkada görünmez hazırlanır (~0,1 sn, ana sayfa olduğu gibi kalır), sonra
 // ekranın sol alt köşesinden küçük başlayıp büyüyerek tam ekrana yayılır; ana sayfa hafifçe geriye çekilerek kararır.
 // Ana sayfaya dönerken sayfa sol alt köşeye doğru küçülerek kapanır, ana sayfa geri gelir.
+// Ayarlar menüsü (ana sayfadaki dişli) ise ekranın altından yukarı kayarak açılır, ana sayfaya dönerken aşağı kayarak kapanır.
 // Yalnız transform + opacity (ekran kartı yapar, sayfa yeniden çizilmez). Diğer geçişler shell/router.js'teki gibi kalır.
-// Kaldırmak için: bu dosyayı sil (showView'i sarmalar; başka hiçbir yere dokunmaz).
 (function () {
   if (window.REMOTE || !window.showView) return;
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var OPEN_MS = 560, CLOSE_MS = 360;
+  var OPEN_MS = 560, CLOSE_MS = 330;                     // kapanış router'ın 340 ms gizleme süresinden kısa olmalı
   var EASE_OPEN = 'cubic-bezier(.22,1,.36,1)', EASE_CLOSE = 'cubic-bezier(.55,0,.75,.4)';
   var CORNER = '0% 100%', START = 0.1, HOME_BACK = 0.93;  // açılış köşesi, sayfanın başlangıç boyutu, ana sayfanın geri çekilmesi
-  var lastTile = null, lastAt = 0, origin = {};          // origin: karttan açılan sayfalar (dönüşte köşeye kapanır)
+  var lastTile = null, lastAt = 0, origin = {};          // origin: bu geçişle açılan sayfalar -> 'corner' | 'up' (dönüşte tersi)
+  var SLIDE_UP = { settingsmenu: true };                  // ana sayfadan alttan yukarı kayarak açılan sayfalar
 
   document.addEventListener('pointerdown', function (e) {
     var t = e.target.closest && e.target.closest('#view-home .app-tile');
@@ -36,11 +37,17 @@
     });
   }
 
-  function open(view, home) {
+  function open(view, home, kind) {
     hold(view, 5, CORNER);
-    // büyüme eğrili; belirme zamana eşit ve kısa (sayfa küçükken görünür olsun ki köşeden çıktığı anlaşılsın)
-    var a = view.animate([{ transform: 'scale(' + START + ')' }, { transform: 'none' }], { duration: OPEN_MS, easing: EASE_OPEN });
-    view.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: OPEN_MS, easing: 'linear' });
+    var a;
+    if (kind === 'up') {                                    // alttan yukarı kayar; başta hafif saydam
+      a = view.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: OPEN_MS, easing: EASE_OPEN });
+      view.animate([{ opacity: 0.35 }, { opacity: 1, offset: 0.4 }, { opacity: 1 }], { duration: OPEN_MS, easing: 'linear' });
+    } else {
+      // büyüme eğrili; belirme zamana eşit ve kısa (sayfa küçükken görünür olsun ki köşeden çıktığı anlaşılsın)
+      a = view.animate([{ transform: 'scale(' + START + ')' }, { transform: 'none' }], { duration: OPEN_MS, easing: EASE_OPEN });
+      view.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: OPEN_MS, easing: 'linear' });
+    }
     hold(home, 0, '50% 50%');                               // ana sayfa geriye çekilip kararır (router 340 ms sonra gizler)
     home.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(' + HOME_BACK + ')', opacity: 0 }],
       { duration: 320, easing: 'cubic-bezier(.3,0,.4,1)', fill: 'forwards' });
@@ -51,11 +58,14 @@
     a.onfinish = done; a.oncancel = done;
   }
 
-  function close(view, home) {
+  function close(view, home, kind) {
     home.getAnimations().forEach(function (x) { x.cancel(); });
     hold(view, 5, CORNER);
-    var a = view.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: 'scale(' + START + ')', opacity: 0 }],
-      { duration: CLOSE_MS, easing: EASE_CLOSE, fill: 'forwards' });
+    var a = kind === 'up'                                   // aşağı kayarak kapanır
+      ? view.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: 'translateY(100%)', opacity: 0.35 }],
+        { duration: CLOSE_MS, easing: EASE_CLOSE, fill: 'forwards' })
+      : view.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: 'scale(' + START + ')', opacity: 0 }],
+        { duration: CLOSE_MS, easing: EASE_CLOSE, fill: 'forwards' });
     // ana sayfa geri gelir: geriden öne, kararmışken aydınlanarak (saydamlık CSS geçişinden, büyüklük burada)
     home.style.transition = 'opacity .3s cubic-bezier(.22,.61,.36,1)';
     home.style.transformOrigin = '50% 50%';
@@ -75,9 +85,10 @@
       pending.cancel();
     }
     var tile = from === 'home' && id !== 'home' && lastTile && performance.now() - lastAt < 1500 && home.contains(lastTile) ? lastTile : null;
+    var kind = from === 'home' && SLIDE_UP[id] ? 'up' : tile ? 'corner' : null;
     var view = document.getElementById('view-' + id);
     lastTile = null;
-    if (tile && view && !window.EMBED) {
+    if (kind && view && !window.EMBED) {
       // Önce sayfa ana sayfanın arkasında görünmez hazırlanır (ilk çizimi ağır: büyüme sırasında kare kaçırıyordu);
       // bu sırada ana sayfa ve kart olduğu gibi kalır. Kareler düzene girince geçiş başlar.
       var self = this, args = arguments;
@@ -94,7 +105,7 @@
         view.style.opacity = ''; view.style.zIndex = '';
         orig.apply(self, args);
         if (current() !== id) { view.style.transition = ''; return; }
-        try { origin[id] = true; open(view, home); } catch (e) { console.warn('tile-zoom:', e); release(view); release(home); }
+        try { origin[id] = kind; open(view, home, kind); } catch (e) { console.warn('tile-zoom:', e); release(view); release(home); }
       });
       return;
     }
@@ -103,7 +114,7 @@
     var res = orig.apply(this, arguments);
     if (current() !== id) return res;                       // geçiş olmadı (aynı sayfa, gömülü sayfa vb.)
     try {
-      if (back && fromView) close(fromView, home);
+      if (back && fromView) close(fromView, home, back);
       if (id !== 'home') delete origin[id];
     } catch (e) { console.warn('tile-zoom:', e); }
     return res;
