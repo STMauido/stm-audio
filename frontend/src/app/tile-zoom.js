@@ -61,6 +61,11 @@
     var dx = ir.left + ir.width / 2 - W / 2, dy = ir.top + ir.height / 2 - H / 2;
     return { el: el, from: 'translate(' + dx + 'px,' + dy + 'px) scale(' + (1 / ICON_ZOOM) + ')' };
   }
+  function once(fn, ms) {                                  // bitiş işi bir kez çalışsın; animasyon bir sebeple bitmezse süre dolunca yine çalışsın
+    var did = false, f = function () { if (!did) { did = true; fn(); } };
+    setTimeout(f, ms + 400);
+    return f;
+  }
   function whenSmooth(cb) {                                // yeni sayfa ilk kez çizilip kareler düzene girince başla (en çok ~260 ms)
     var t0 = performance.now(), last = t0;
     requestAnimationFrame(function f(t) {
@@ -87,10 +92,10 @@
     hold(home, 0, '50% 50%');
     home.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(' + HOME_ZOOM + ')', opacity: 0 }],
       { duration: 300, easing: 'cubic-bezier(.3,0,.5,1)', fill: 'forwards' });
-    var done = function () {
+    var done = once(function () {
       g.remove(); if (ic) ic.el.remove(); release(view);
       home.getAnimations().forEach(function (x) { x.cancel(); }); release(home);
-    };
+    }, OPEN_MS);
     a.onfinish = done; a.oncancel = done;
   }
 
@@ -113,11 +118,11 @@
     // ana sayfa: biraz yakından geri gelerek yerine oturur
     home.style.transformOrigin = '50% 50%';
     home.animate([{ transform: 'scale(' + HOME_ZOOM + ')' }, { transform: 'none' }], { duration: CLOSE_MS, easing: 'cubic-bezier(.2,.7,.3,1)' });
-    var done = function () {
+    var done = once(function () {
       g.remove(); if (ic) ic.el.remove();
       view.getAnimations().forEach(function (x) { x.cancel(); });
       release(view); home.style.transition = ''; home.style.transform = ''; home.style.transformOrigin = '';
-    };
+    }, CLOSE_MS);
     a.onfinish = done; a.oncancel = done;
   }
 
