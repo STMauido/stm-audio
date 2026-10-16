@@ -17,7 +17,9 @@ DEFAULTS = {
     "home": {"order": [], "wallpaper": "",
              # wall_mode: fixed (seçili resim) | order (sırayla değişir) | shuffle (rastgele değişir);
              # wall_interval_s: değişim süresi; wall_blur: bulanıklık (px, 0 = net)
-             "wall_mode": "fixed", "wall_interval_s": 300, "wall_blur": 4},     # wallpaper: ana ekran arka plan resmi (frontend/wallpapers/<ad>.jpg), boşsa varsayılan renkler
+             "wall_mode": "fixed", "wall_interval_s": 300, "wall_blur": 4,
+             # menu_access: ayarlar menüsüne giriş — "button" (dişliye dokunarak) | "swipe" (alttan yukarı kaydırarak; dişli gizlenir)
+             "menu_access": "button"},     # wallpaper: ana ekran arka plan resmi (frontend/wallpapers/<ad>.jpg), boşsa varsayılan renkler
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"
     # icons: aux | tv | pc | mobile (frontend/icons/home/aux_*.svg); gain: giriş kazancı dB (−12…+24), agc: otomatik kazanç,
     # balance: −10 (sol) … +10 (sağ). Ses kartı (TLV320AIC3104) takılınca uygulanır.

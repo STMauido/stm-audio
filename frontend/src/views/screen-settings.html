@@ -145,6 +145,8 @@
   .chip-row { display: flex; gap: 10px; flex-wrap: wrap; transition: opacity .2s ease; }
   .chip-row.disabled { opacity: .35; pointer-events: none; }
   [data-page="record"] .card-note { margin-bottom: 14px; }
+  [data-page="homescreen"] .card-note { margin-bottom: 14px; }
+  [data-page="homescreen"] .ma-note { margin: 16px 0 0; }
   .rec-none { display: none; margin: 0 !important; color: var(--accent); }
   .rec-none.on { display: block; }
   .t-chip {
@@ -452,7 +454,20 @@
       </div>
     </div>
 
-    <!-- sayfa 8: dil (settings "general") -->
+    <!-- sayfa 8: ana ekran (settings "home", app/menu-swipe.js) -->
+    <div class="page" data-page="homescreen" data-title="Ana Ekran">
+      <div class="card">
+        <div class="card-title">Menüye Giriş</div>
+        <div class="card-note">Ayarlar menüsünün ana ekrandan nasıl açılacağı.</div>
+        <div class="chip-row" id="menuAccessChips">
+          <button class="t-chip" data-v="swipe">Kaydırarak</button>
+          <button class="t-chip" data-v="button">Dokunarak</button>
+        </div>
+        <div class="card-note ma-note" id="menuAccessNote"></div>
+      </div>
+    </div>
+
+    <!-- sayfa 9: dil (settings "general") -->
     <div class="page" data-page="language" data-title="Dil">
       <div class="card">
         <div class="card-title">Dil</div>
@@ -474,6 +489,7 @@
     <span class="page-dot" data-page="5"></span>
     <span class="page-dot" data-page="6"></span>
     <span class="page-dot" data-page="7"></span>
+    <span class="page-dot" data-page="8"></span>
   </div>
 </div>
 
