@@ -21,7 +21,7 @@
     el.getAnimations().forEach(function (a) { a.cancel(); });
     el.style.transition = 'none'; el.style.transformOrigin = '0 0'; if (z) el.style.zIndex = z;
   }
-  function release(el) { el.style.transition = ''; el.style.transformOrigin = ''; el.style.zIndex = ''; }
+  function release(el) { el.style.transition = ''; el.style.transformOrigin = ''; el.style.zIndex = ''; el.style.willChange = ''; }
   function look(tile) {                                   // kartın görünüşü: sayfa açılmadan önce okunur (sonra okumak yeni sayfanın
     var cs = getComputedStyle(tile);                       // tamamını hemen hesaplatıyor, açılışın ilk karelerini kaçırıyordu)
     return { img: cs.backgroundImage, col: cs.backgroundColor, rad: parseFloat(cs.borderTopLeftRadius) || 24 };
@@ -43,19 +43,17 @@
     });
   }
 
-  function open(view, lk, r) {
+  function open(view, lk, r) {                            // sayfa hazır: kart yerinden büyüyerek açılır
     hold(view, 5);
     var g = ghost(lk, r);
-    var park = view.animate([{ transform: tf(r), opacity: 0 }], { duration: 1000, fill: 'forwards' });   // beklerken kartın yerinde, görünmez
-    whenSmooth(function () {
-      park.cancel();
-      view.animate([{ transform: tf(r), opacity: 0 }, { opacity: 0, offset: 0.18 }, { opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }],
-        { duration: OPEN_MS, easing: EASE_OPEN });
-      var a = g.animate([{ transform: tf(r), opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0, offset: 0.62 }, { transform: 'none', opacity: 0 }],
-        { duration: OPEN_MS, easing: EASE_OPEN });
-      var done = function () { g.remove(); release(view); };
-      a.onfinish = done; a.oncancel = done;
-    });
+    g.style.opacity = '0';
+    view.animate([{ transform: tf(r), opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.62 }, { transform: 'none', opacity: 1 }],
+      { duration: OPEN_MS, easing: EASE_OPEN });
+    // renkli yüzey kartın üstünde yavaşça belirir (kart bir anda boş renge dönüşüp "patlamasın"), sonra sayfaya dönüşür
+    var a = g.animate([{ transform: tf(r), opacity: 0 }, { opacity: 1, offset: 0.16 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.64 }, { transform: 'none', opacity: 0 }],
+      { duration: OPEN_MS, easing: EASE_OPEN });
+    var done = function () { g.remove(); release(view); };
+    a.onfinish = done; a.oncancel = done;
   }
 
   function close(view, tile, home) {
@@ -79,20 +77,44 @@
     a.onfinish = done; a.oncancel = done;
   }
 
-  var orig = window.showView;
+  var orig = window.showView, pending = null;
   window.showView = function (id) {
     var from = current(), home = document.getElementById('view-home');
-    var tile = from === 'home' && lastTile && performance.now() - lastAt < 1500 && home.contains(lastTile) ? lastTile : null;
-    var r = tile && tile.getBoundingClientRect(), lk = tile && look(tile);
+    if (pending) {                                          // hazırlanan açılış varken başka bir istek: hazırlığı bırak
+      if (pending.id === id) return;
+      pending.cancel();
+    }
+    var tile = from === 'home' && id !== 'home' && lastTile && performance.now() - lastAt < 1500 && home.contains(lastTile) ? lastTile : null;
+    var view = document.getElementById('view-' + id);
+    lastTile = null;
+    if (tile && view && !window.EMBED) {
+      // Önce sayfa ana sayfanın arkasında görünmez hazırlanır (ilk çizimi ağır: büyüme sırasında kare kaçırıyordu);
+      // bu sırada ana sayfa ve kart olduğu gibi kalır. Kareler düzene girince geçiş başlar.
+      var r = tile.getBoundingClientRect(), lk = look(tile), self = this, args = arguments;
+      view.classList.add('entering');
+      view.style.transition = 'none'; view.style.opacity = '0.002'; view.style.zIndex = '1';
+      view.style.willChange = 'transform, opacity';          // baştan kendi katmanında çizilsin (geçişte yeniden çizilmesin)
+      var p = pending = { id: id, cancel: function () {
+        pending = null; p.dead = true;
+        view.classList.remove('entering'); view.style.transition = view.style.opacity = view.style.zIndex = view.style.willChange = '';
+      } };
+      whenSmooth(function () {
+        if (p.dead) return;
+        pending = null;
+        view.style.opacity = ''; view.style.zIndex = '';
+        orig.apply(self, args);
+        if (current() !== id) { view.style.transition = ''; return; }
+        try { origin[id] = tile.id; open(view, lk, r); } catch (e) { console.warn('tile-zoom:', e); release(view); }
+      });
+      return;
+    }
     var back = id === 'home' && from && origin[from] ? document.getElementById(origin[from]) : null;
     var fromView = from && document.getElementById('view-' + from);
     var res = orig.apply(this, arguments);
     if (current() !== id) return res;                       // geçiş olmadı (aynı sayfa, gömülü sayfa vb.)
-    lastTile = null;
     try {
-      if (tile && r && r.width && id !== 'home') { origin[id] = tile.id; open(document.getElementById('view-' + id), lk, r); }
-      else if (back && fromView) close(fromView, back, home);
-      if (id !== 'home' && !tile) delete origin[id];
+      if (back && fromView) close(fromView, back, home);
+      if (id !== 'home') delete origin[id];
     } catch (e) { console.warn('tile-zoom:', e); }
     return res;
   };
