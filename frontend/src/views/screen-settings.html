@@ -144,6 +144,9 @@
 
   .chip-row { display: flex; gap: 10px; flex-wrap: wrap; transition: opacity .2s ease; }
   .chip-row.disabled { opacity: .35; pointer-events: none; }
+  [data-page="record"] .card-note { margin-bottom: 14px; }
+  .rec-none { display: none; margin: 0 !important; color: var(--accent); }
+  .rec-none.on { display: block; }
   .t-chip {
     padding: 12px 20px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
     color: var(--text-3); font-size: 16px; cursor: pointer; transition: all .15s ease;
@@ -434,7 +437,22 @@
       </div>
     </div>
 
-    <!-- sayfa 7: dil (settings "general") -->
+    <!-- sayfa 7: radyo kaydı (settings "recorder", app/record-ui.js) -->
+    <div class="page" data-page="record" data-title="Radyo Kaydı">
+      <div class="card">
+        <div class="card-title">Kayıt Yeri</div>
+        <div class="card-note">Kayıtlar seçilen diskte "Radyo Kayıtları" klasörüne yazılır ve Müzik Çalar'da görünür. Dahili hafızaya kayıt yapılmaz.</div>
+        <div class="chip-row" id="recTargets"></div>
+        <div class="card-note rec-none" id="recNone">Takılı USB bellek ya da SSD yok. Kayıt için bir disk takın.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">En Uzun Kayıt</div>
+        <div class="card-note">Süre dolunca kayıt kendiliğinden durur. İstasyon değişince ya da radyo durunca da kayıt biter.</div>
+        <div class="chip-row" id="recHours"></div>
+      </div>
+    </div>
+
+    <!-- sayfa 8: dil (settings "general") -->
     <div class="page" data-page="language" data-title="Dil">
       <div class="card">
         <div class="card-title">Dil</div>
@@ -455,6 +473,7 @@
     <span class="page-dot" data-page="4"></span>
     <span class="page-dot" data-page="5"></span>
     <span class="page-dot" data-page="6"></span>
+    <span class="page-dot" data-page="7"></span>
   </div>
 </div>
 

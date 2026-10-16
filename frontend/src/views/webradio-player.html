@@ -152,6 +152,17 @@
     white-space: nowrap; pointer-events: none;
   }
   .sleep-badge:empty { display: none; }
+  /* radyo kaydı (backend/recorder.py): kayıtta düğme kırmızı, CANLI'nın yanında KAYIT + süre */
+  #recBtn.active { color: #FF4D4D; }
+  #recBtn.active .rec-core { animation: livePulse 1.6s ease-in-out infinite; }
+  #recBtn.busy { opacity: .45; pointer-events: none; }
+  .rec-badge {
+    display: none; align-items: center; gap: 7px; flex: none;
+    padding: 7px 14px; border-radius: 999px; background: rgba(255,77,77,.16);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; letter-spacing: .08em; color: #FF6B6B;
+  }
+  .rec-badge.on { display: inline-flex; }
+  .rec-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #FF4D4D; animation: livePulse 1.6s ease-in-out infinite; }
   .transport-center { display: flex; align-items: center; gap: 40px; }
   .transport-center .icon-btn { width: 88px; height: 88px; }
   .side-controls .icon-btn svg { width: 28px; height: 28px; }
@@ -354,6 +365,7 @@
 
           <div class="live-row">
             <span class="live-badge"><span class="dot"></span><span data-i18n="live">CANLI</span></span>
+            <span class="rec-badge" id="recBadge"><span class="dot"></span><span>KAYIT</span><span class="no-i18n" id="recTime">00:00</span></span>
             <div class="live-visualizer" id="liveVisualizer"></div>
             <span class="live-elapsed mono" id="liveElapsed">00:00</span>
           </div>
@@ -368,6 +380,9 @@
           </button>
           <button class="icon-btn" id="waveBtn" aria-label="Görselleştiriciyi göster/gizle" data-i18n-aria="toggleWaveform" aria-pressed="true">
             <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3l2-7 4 14 3-10 2 6h6"/></svg>
+          </button>
+          <button class="icon-btn" id="recBtn" aria-label="Kaydet" aria-pressed="false">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle class="rec-core" cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/></svg>
           </button>
         </div>
 

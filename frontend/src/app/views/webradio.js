@@ -746,6 +746,38 @@
   Live.on('sleep', s => { sleepState = s; renderSleep(); });
   setInterval(() => { if (sleepState.ends_at && __VIEW.classList.contains('active')) renderSleep(); }, 1000);
 
+  // Radyo kaydı (backend/recorder.py): yayın takılı diske (USB / SSD) olduğu gibi yazılır; istasyon değişince durur
+  const recBtn = $('recBtn'), recBadge = $('recBadge'), recTime = $('recTime');
+  let rec = null;
+  function renderRec() {
+    const on = !!(rec && rec.active);
+    recBtn.classList.toggle('active', on);
+    recBtn.setAttribute('aria-pressed', String(on));
+    recBadge.classList.toggle('on', on);
+    if (on) recTime.textContent = fmt(Math.max(0, Date.now() / 1000 - rec.current.started_at));
+  }
+  recBtn.addEventListener('click', () => {
+    recBtn.classList.add('busy');
+    fetch('/api/recorder/' + (rec && rec.active ? 'stop' : 'start'), { method: 'POST' })
+      .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Kayıt yapılamadı'); return d; }))
+      .then(s => {
+        if (s.active && !(rec && rec.active)) showToast(T('Kayıt başladı') + ' · ' + s.current.disk, 2600);
+        rec = s; renderRec();
+      })
+      .catch(e => showToast(T(e.message), 3600))
+      .finally(() => recBtn.classList.remove('busy'));
+  });
+  Live.on('recorder', s => {
+    const was = rec && rec.active;
+    rec = s; renderRec();
+    if (was && !s.active) {                       // kayıt bitti: nereye kaydedildiğini ya da neden durduğunu söyle
+      if (s.error) showToast(T(s.error), 4200);
+      else if (s.last) showToast(T('Kayıt kaydedildi') + ': ' + s.last.disk + ' › ' + s.last.name, 4200);
+    }
+  });
+  fetch('/api/recorder').then(r => r.json()).then(s => { rec = s; renderRec(); }).catch(() => {});
+  setInterval(() => { if (rec && rec.active && __VIEW.classList.contains('active')) renderRec(); }, 1000);
+
   // İstasyon paneli, arama, sekmeler (tasarımdaki gibi)
   $('queueBtn').addEventListener('click', () => queuePanel.classList.add('open'));
   $('hideQueueBtn').addEventListener('click', () => { queuePanel.classList.remove('open'); setSorting(false); if (window.OSK) window.OSK.close(); });

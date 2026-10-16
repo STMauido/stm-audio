@@ -72,6 +72,9 @@ DEFAULTS = {
     "clock": {"hour_format": "24", "date_format": "dmy"},
     # bluetooth: adaptör açık/kapalı, keşfedilebilir, görünen ad
     "bt": {"powered": True, "discoverable": False, "alias": "CM5 Media Hub"},
+    # radyo kaydı (backend/recorder.py): target: kayıt yapılacak diskin adı (/media/mediahub/<ad>; boşsa SSD, yoksa USB),
+    # max_hours: en uzun kayıt süresi (saat); kayıt dahili hafızaya hiç yazılmaz
+    "recorder": {"target": "", "max_hours": 4},
     # radyo: açılışta kendiliğinden devam etme (kapalı: radyo sayfası açılınca çalar)
     "radio": {"resume_on_boot": False, "autoplay_page": True},   # autoplay_page: Web Radyo sayfası açılınca son istasyonu çal
     # ses ayarları: ekolayzır + DAC Pro (PCM5242) donanım özellikleri

@@ -52,6 +52,7 @@ import station_dir
 import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
+from recorder import Recorder, RecorderError
 from health import Health
 from room import Room
 from dac_keeper import DacKeeper
@@ -75,7 +76,8 @@ async def lifespan(_app):
              asyncio.create_task(disc.run()), asyncio.create_task(dac_keeper.run()),
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
              asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
-             asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run())]
+             asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run()),
+             asyncio.create_task(recorder.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -129,6 +131,7 @@ music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
 playback = Playback(music)
 radio_history = RadioHistory(radio)
+recorder = Recorder(radio, storage)
 hw_health = Health()
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
@@ -1238,6 +1241,26 @@ def radio_history_list(limit: int = 200):
 @app.delete("/api/radio/history")
 def radio_history_clear():
     return radio_history.clear()
+
+
+@app.exception_handler(RecorderError)
+def recorder_error(_request, exc: RecorderError):
+    return JSONResponse({"error": str(exc)}, status_code=exc.status)
+
+
+@app.get("/api/recorder")
+def recorder_state():
+    """Radyo kaydı: sürüyor mu, kayıt yapılabilecek diskler."""
+    return recorder.snapshot()
+
+
+@app.post("/api/recorder/{action}")
+async def recorder_action(action: str):
+    if action == "start":
+        return await recorder.start()
+    if action == "stop":
+        return await recorder.stop()
+    raise HTTPException(404, "Bilinmeyen işlem")
 
 
 @app.get("/api/radio/directory")
