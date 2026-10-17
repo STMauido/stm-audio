@@ -25,6 +25,7 @@
         if (e.button > 0 || (opt.enabled && !opt.enabled())) return;
         if (e.target.closest(SKIP) || (opt.ignore && e.target.closest(opt.ignore))) return;
         if (e.clientX > window.innerWidth - (window.MEDIA_EDGE_W || 70)) return;   // sağ kenar: medya paneli
+        if (e.clientX < (window.EDGE_BACK_W || 0)) return;                          // sol kenar: kenardan geri (app/edge-back.js)
         sx = e.clientX; sy = e.clientY; pid = e.pointerId;
       }, true);
       area.addEventListener('pointermove', function (e) {
