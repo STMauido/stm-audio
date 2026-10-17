@@ -1,0 +1,352 @@
+  // Radyo Kayıtları: liste + düzenleyici (backend/rec_editor.py). Web Radyo'daki kayıtlar düğmesinden açılır.
+  // Ses dalgası arka uçta bir kez özetlenir (saniyede 20 bayt); burada yalnız o özet çizilir, ses tarayıcıda çözülmez.
+  // Çizim yalnız bir şey değişince yapılır (sürekli dönen animasyon yok). Dinleme radyo / müzikle aynı oynatıcıdan.
+  const screenEl = $('screen');
+  const listEl = $('list'), emptyEl = $('empty');
+  const ov = $('ov'), wv = $('wv'), wvWrap = $('wvWrap');
+  const PPS = 20;                                   // tepe değeri / saniye (rec_editor.PEAKS_PER_S)
+  const HANDLE_HIT = 36;                            // tutamaca dokunma payı (px)
+  const ICON_WAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg>';
+  const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+  const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/></svg>';
+
+  let items = [], cur = null, peaks = null;
+  let t0 = 0, t1 = 1;                               // görünen pencere (sn)
+  let sel = { s: 0, e: 1 }, removed = [], undo = [];
+  let playing = false, pos = null, drawQ = false, sureDel = null, sureLeave = null;
+
+  function toast(m, ms) { if (window.showToast) showToast(m, ms || 2800); }
+  function fmt(t, dec) {
+    t = Math.max(0, t || 0);
+    const m = Math.floor(t / 60), s = t - m * 60;
+    return m + ':' + (dec ? s.toFixed(1).padStart(4, '0') : String(Math.floor(s)).padStart(2, '0'));
+  }
+  function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : (b / 1e6).toFixed(1).replace('.', ',') + ' MB'; }
+  function when(ts) {
+    const d = new Date(ts * 1000);
+    return d.toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'short' }) + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function api(path, body) {
+    return fetch('/api/receditor' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
+      .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }));
+  }
+
+  // ---------------------------------------------------------------- liste
+  function loadList() {
+    api('').then(d => { items = d.items || []; renderList(); }).catch(() => {});
+  }
+  function renderList() {
+    $('title').textContent = T('Radyo Kayıtları');
+    $('sub').textContent = items.length ? T('{n} kayıt', { n: items.length }) : '';
+    emptyEl.style.display = items.length ? 'none' : '';
+    listEl.style.display = items.length ? '' : 'none';
+    listEl.innerHTML = items.map((x, i) =>
+      '<div class="rec-row" data-i="' + i + '"><div class="rec-ic">' + ICON_WAVE + '</div>' +
+      '<div class="rec-txt"><div class="rec-name no-i18n"></div><div class="rec-meta no-i18n">' +
+      x.disk + ' · ' + fmt(x.duration) + ' · ' + size(x.size) + ' · ' + when(x.mtime) + '</div></div>' +
+      '<button class="btn icon danger" data-a="del" aria-label="Sil">' + ICON_TRASH + '</button>' +
+      '<button class="btn primary" data-a="edit">' + ICON_EDIT + '<span>' + T('Düzenle') + '</span></button></div>').join('');
+    listEl.querySelectorAll('.rec-name').forEach((el, i) => { el.textContent = items[i].name.replace(/\.[^.]+$/, ''); });
+  }
+  listEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'), row = e.target.closest('.rec-row');
+    if (!b || !row) return;
+    const x = items[+row.dataset.i];
+    if (b.dataset.a === 'edit') { openEditor(x); return; }
+    if (sureDel !== b) {                                   // iki dokunuşla sil
+      listEl.querySelectorAll('.sure').forEach(n => n.classList.remove('sure'));
+      sureDel = b; b.classList.add('sure');
+      toast(T('Silmek için tekrar dokunun'));
+      setTimeout(() => { if (sureDel === b) { b.classList.remove('sure'); sureDel = null; } }, 4000);
+      return;
+    }
+    sureDel = null;
+    api('/delete', { disk: x.disk, name: x.name }).then(d => { items = d.items || []; renderList(); toast(T('Kayıt silindi')); })
+      .catch(err => toast(T(err.message)));
+  });
+
+  // ---------------------------------------------------------------- düzenleyici
+  function openEditor(x) {
+    cur = x; peaks = null; removed = []; undo = []; playing = false; pos = null;
+    const d = x.duration || 1;
+    t0 = 0; t1 = d;
+    sel = { s: d * 0.25, e: d * 0.75 };
+    screenEl.classList.add('editing');
+    wvWrap.classList.remove('ready');
+    $('loadBar').style.width = '0%';
+    $('loadText').textContent = T('Ses dalgası hazırlanıyor…');
+    $('title').textContent = x.name.replace(/\.[^.]+$/, '');
+    sizeCanvases();
+    renderInfo(); request();
+    fetchPeaks();
+  }
+  function closeEditor() {
+    if (playing) api('/stop', {}).catch(() => {});
+    cur = null; peaks = null; playing = false;
+    screenEl.classList.remove('editing');
+    loadList();
+  }
+  function fetchPeaks() {
+    const x = cur;
+    fetch('/api/receditor/peaks?disk=' + encodeURIComponent(x.disk) + '&name=' + encodeURIComponent(x.name))
+      .then(r => {
+        if (cur !== x) return;
+        if (r.status === 202) return;                        // hesaplanıyor: 'rec_peaks' gelince tekrar
+        if (!r.ok) throw new Error();
+        return r.arrayBuffer().then(b => { if (cur !== x) return; peaks = new Uint8Array(b); wvWrap.classList.add('ready'); request(); });
+      })
+      .catch(() => { $('loadText').textContent = T('Kayıt okunamadı'); });
+  }
+  Live.on('rec_peaks', m => {
+    if (!cur || m.disk !== cur.disk || m.name !== cur.name) return;
+    if (m.error) { $('loadText').textContent = T('Kayıt okunamadı'); return; }
+    $('loadBar').style.width = Math.round((m.progress || 0) * 100) + '%';
+    if (m.progress >= 1) fetchPeaks();
+  });
+
+  function sizeCanvases() {
+    [ov, wv].forEach(c => { const w = c.parentNode.clientWidth, h = c.parentNode.clientHeight; if (w && c.width !== w) c.width = w; if (h && c.height !== h) c.height = h; });
+  }
+
+  // kaldırılan bölümler (birleştirilmiş, sıralı) ve tutulacaklar
+  function merge(list) {
+    const a = list.map(r => [Math.max(0, r[0]), Math.min(cur.duration, r[1])]).filter(r => r[1] - r[0] > 0.05).sort((x, y) => x[0] - y[0]);
+    const out = [];
+    a.forEach(r => { const l = out[out.length - 1]; if (l && r[0] <= l[1] + 0.01) l[1] = Math.max(l[1], r[1]); else out.push(r.slice()); });
+    return out;
+  }
+  function keepList() {
+    const out = []; let t = 0;
+    removed.forEach(r => { if (r[0] > t) out.push([t, r[0]]); t = Math.max(t, r[1]); });
+    if (t < cur.duration) out.push([t, cur.duration]);
+    return out.filter(r => r[1] - r[0] >= 0.2);
+  }
+  function resultLen() { return keepList().reduce((a, r) => a + r[1] - r[0], 0); }
+  function isRemoved(t) { return removed.some(r => t >= r[0] && t < r[1]); }
+
+  function renderInfo() {
+    if (!cur) return;
+    $('tS').textContent = fmt(sel.s, 1);
+    $('tE').textContent = fmt(sel.e, 1);
+    $('tSel').textContent = fmt(sel.e - sel.s, 1);
+    $('sub').textContent = cur.disk + ' · ' + T('Süre') + ' ' + fmt(cur.duration) + (removed.length ? '  →  ' + T('Sonuç') + ' ' + fmt(resultLen()) : '');
+    $('undoBtn').disabled = !undo.length;
+    $('saveBtn').disabled = !removed.length;
+    $('playBtn').querySelector('span').textContent = T(playing ? 'Durdur' : 'Seçimi dinle');
+    $('playBtn').querySelector('svg').innerHTML = playing ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M7 5l13 7-13 7z"/>';
+  }
+
+  // ---------------------------------------------------------------- çizim (istek üzerine, kare başına en çok bir kez)
+  function request() { if (!drawQ) { drawQ = true; requestAnimationFrame(() => { drawQ = false; draw(); }); } }
+  function peakAt(a, b) {
+    if (!peaks) return 0;
+    let i0 = Math.floor(a * PPS), i1 = Math.max(i0 + 1, Math.ceil(b * PPS));
+    i0 = Math.max(0, i0); i1 = Math.min(peaks.length, i1);
+    let m = 0; for (let i = i0; i < i1; i++) if (peaks[i] > m) m = peaks[i];
+    return m / 255;
+  }
+  function x2t(x, w, a, b) { return a + x / w * (b - a); }
+  function t2x(t, w, a, b) { return (t - a) / (b - a) * w; }
+  function niceStep(span) { const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800]; return steps.find(s => span / s <= 9) || 3600; }
+  function draw() {
+    if (!cur) return;
+    const d = cur.duration;
+    // genel bakış
+    let g = ov.getContext('2d'), W = ov.width, H = ov.height;
+    g.clearRect(0, 0, W, H);
+    for (let x = 0; x < W; x++) {
+      const a = x2t(x, W, 0, d), b = x2t(x + 1, W, 0, d), v = peakAt(a, b), h = Math.max(1, v * (H - 8));
+      g.fillStyle = isRemoved((a + b) / 2) ? 'rgba(229,72,77,.45)' : (a >= sel.s && b <= sel.e ? 'rgba(242,166,90,.8)' : 'rgba(200,200,210,.45)');
+      g.fillRect(x, (H - h) / 2, 1, h);
+    }
+    const wx0 = t2x(t0, W, 0, d), wx1 = t2x(t1, W, 0, d);
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2;
+    g.strokeRect(Math.max(1, wx0), 1, Math.max(4, wx1 - wx0 - 1), H - 2);
+    if (pos != null) { g.fillStyle = '#fff'; g.fillRect(t2x(pos, W, 0, d), 0, 2, H); }
+
+    // ana ses dalgası
+    g = wv.getContext('2d'); W = wv.width; H = wv.height;
+    const top = 26, mid = top + (H - top) / 2, amp = (H - top) / 2 - 6;
+    g.clearRect(0, 0, W, H);
+    // zaman cetveli
+    const step = niceStep(t1 - t0);
+    g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, 0, W, top);
+    g.font = '12px "IBM Plex Mono", monospace'; g.fillStyle = 'rgba(255,255,255,.5)';
+    for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) {
+      const x = Math.round(t2x(t, W, t0, t1));
+      g.fillRect(x, top - 7, 1, 7);
+      g.fillText(fmt(t, step < 1), x + 4, 16);
+    }
+    // seçim alanı
+    const sx = t2x(sel.s, W, t0, t1), ex = t2x(sel.e, W, t0, t1);
+    g.fillStyle = 'rgba(242,166,90,.13)'; g.fillRect(sx, top, ex - sx, H - top);
+    // dalga
+    for (let x = 0; x < W; x += 2) {
+      const a = x2t(x, W, t0, t1), b = x2t(x + 2, W, t0, t1), c = (a + b) / 2, v = peakAt(a, b), h = Math.max(1, v * amp);
+      g.fillStyle = isRemoved(c) ? 'rgba(229,72,77,.35)' : (c >= sel.s && c <= sel.e ? '#F2A65A' : 'rgba(215,215,222,.7)');
+      g.fillRect(x, mid - h, 1.4, h * 2);
+    }
+    // kaldırılan bölümler: kırmızı örtü + üstte kırmızı şerit
+    removed.forEach(r => {
+      const a = t2x(r[0], W, t0, t1), b = t2x(r[1], W, t0, t1);
+      if (b < 0 || a > W) return;
+      g.fillStyle = 'rgba(229,72,77,.14)'; g.fillRect(a, top, b - a, H - top);
+      g.fillStyle = 'rgba(229,72,77,.85)'; g.fillRect(a, top, b - a, 4);
+    });
+    // tutamaçlar
+    [sx, ex].forEach(x => {
+      if (x < -20 || x > W + 20) return;
+      g.fillStyle = '#F2A65A'; g.fillRect(x - 1.5, top, 3, H - top);
+      g.beginPath(); g.arc(x, H - 22, 15, 0, 6.2832); g.fill();
+      g.fillStyle = '#1a1208'; g.fillRect(x - 4, H - 29, 2, 14); g.fillRect(x + 2, H - 29, 2, 14);
+    });
+    // çalma konumu
+    if (pos != null && pos >= t0 && pos <= t1) { g.fillStyle = '#fff'; g.fillRect(t2x(pos, W, t0, t1) - 1, top, 2, H - top); }
+  }
+
+  // ---------------------------------------------------------------- dokunma: tutamaç sürükle / pencereyi kaydır / dokununca yakın tutamaç oraya
+  let drag = null;
+  wv.addEventListener('pointerdown', e => {
+    if (!cur || !peaks) return;
+    const r = wv.getBoundingClientRect(), x = (e.clientX - r.left) * wv.width / r.width;
+    const sx = t2x(sel.s, wv.width, t0, t1), ex = t2x(sel.e, wv.width, t0, t1);
+    const ds = Math.abs(x - sx), de = Math.abs(x - ex);
+    let mode = 'pan';
+    if (Math.min(ds, de) < HANDLE_HIT) mode = ds <= de ? 's' : 'e';
+    drag = { mode, x0: x, t0, t1, moved: false, id: e.pointerId };
+    try { wv.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  wv.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const r = wv.getBoundingClientRect(), x = (e.clientX - r.left) * wv.width / r.width;
+    if (Math.abs(x - drag.x0) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    const t = x2t(x, wv.width, t0, t1);
+    if (drag.mode === 's') sel.s = Math.max(0, Math.min(sel.e - 0.2, t));
+    else if (drag.mode === 'e') sel.e = Math.min(cur.duration, Math.max(sel.s + 0.2, t));
+    else {
+      const dt = (x - drag.x0) / wv.width * (drag.t1 - drag.t0), span = drag.t1 - drag.t0;
+      t0 = Math.max(0, Math.min(cur.duration - span, drag.t0 - dt)); t1 = t0 + span;
+    }
+    renderInfo(); request();
+  });
+  wv.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) {                                         // dokunuş: yakın tutamaç oraya gelir
+      const t = x2t(drag.x0, wv.width, t0, t1);
+      if (Math.abs(t - sel.s) <= Math.abs(t - sel.e)) sel.s = Math.max(0, Math.min(sel.e - 0.2, t));
+      else sel.e = Math.min(cur.duration, Math.max(sel.s + 0.2, t));
+      renderInfo(); request();
+    }
+    drag = null;
+  });
+  wv.addEventListener('pointercancel', () => { drag = null; });
+  // genel bakış: dokunulan yer pencerenin ortasına gelir
+  function ovSeek(e) {
+    if (!cur) return;
+    const r = ov.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * cur.duration, span = t1 - t0;
+    t0 = Math.max(0, Math.min(cur.duration - span, t - span / 2)); t1 = t0 + span; request();
+  }
+  let ovDown = false;
+  ov.style.touchAction = 'none';
+  ov.addEventListener('pointerdown', e => { ovDown = true; try { ov.setPointerCapture(e.pointerId); } catch (err) {} ovSeek(e); });
+  ov.addEventListener('pointermove', e => { if (ovDown) ovSeek(e); });
+  ov.addEventListener('pointerup', () => { ovDown = false; });
+
+  function zoom(f) {
+    if (!cur) return;
+    const span = Math.max(4, Math.min(cur.duration, (t1 - t0) * f));
+    const c = (sel.s >= t0 && sel.s <= t1) ? (f < 1 ? (sel.s + sel.e) / 2 : (t0 + t1) / 2) : (t0 + t1) / 2;
+    t0 = Math.max(0, Math.min(cur.duration - span, c - span / 2)); t1 = t0 + span; request();
+  }
+  $('zoomIn').addEventListener('click', () => zoom(0.5));
+  $('zoomOut').addEventListener('click', () => zoom(2));
+
+  // ince ayar: dokun = bir adım, basılı tut = tekrar
+  let rep = null;
+  function nudge(btn) {
+    const [h, v] = btn.dataset.n.split(':'), dv = +v;
+    if (h === 's') sel.s = Math.max(0, Math.min(sel.e - 0.2, sel.s + dv));
+    else sel.e = Math.min(cur.duration, Math.max(sel.s + 0.2, sel.e + dv));
+    const t = h === 's' ? sel.s : sel.e, span = t1 - t0;      // tutamaç görünür kalsın
+    if (t < t0 || t > t1) { t0 = Math.max(0, Math.min(cur.duration - span, t - span / 2)); t1 = t0 + span; }
+    renderInfo(); request();
+  }
+  __VIEW.querySelectorAll('[data-n]').forEach(b => {
+    b.addEventListener('pointerdown', () => {
+      if (!cur) return;
+      nudge(b); clearInterval(rep);
+      const start = Date.now();
+      rep = setInterval(() => { if (Date.now() - start > 400) nudge(b); }, 90);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => clearInterval(rep)));
+  });
+
+  // ---------------------------------------------------------------- işlemler
+  function pushUndo() { undo.push(removed.map(r => r.slice())); if (undo.length > 50) undo.shift(); }
+  $('cutBtn').addEventListener('click', () => {
+    if (!cur) return;
+    pushUndo(); removed = merge(removed.concat([[sel.s, sel.e]]));
+    renderInfo(); request();
+  });
+  $('keepBtn').addEventListener('click', () => {
+    if (!cur) return;
+    pushUndo(); removed = merge(removed.concat([[0, sel.s], [sel.e, cur.duration]]));
+    t0 = Math.max(0, sel.s - (sel.e - sel.s) * 0.1); t1 = Math.min(cur.duration, sel.e + (sel.e - sel.s) * 0.1);
+    renderInfo(); request();
+  });
+  $('undoBtn').addEventListener('click', () => { if (undo.length) { removed = undo.pop(); renderInfo(); request(); } });
+  $('playBtn').addEventListener('click', () => {
+    if (!cur) return;
+    if (playing) { api('/stop', {}).catch(() => {}); playing = false; pos = null; renderInfo(); request(); return; }
+    playing = true; pos = sel.s; renderInfo(); request();
+    api('/play', { disk: cur.disk, name: cur.name, start: sel.s, end: sel.e })
+      .catch(err => { playing = false; pos = null; renderInfo(); request(); toast(T(err.message)); });
+  });
+  Live.on('rec_preview', m => {
+    if (!cur) return;
+    if (!m.playing) { if (playing) { playing = false; pos = null; renderInfo(); request(); } return; }
+    if (m.disk !== cur.disk || m.name !== cur.name) return;
+    playing = true; pos = m.pos; request();
+  });
+  $('saveBtn').addEventListener('click', () => {
+    if (!cur || !removed.length) return;
+    const keep = keepList();
+    if (!keep.length) { toast(T('Kaydedilecek bölüm kalmadı')); return; }
+    if (playing) { playing = false; pos = null; }
+    $('busy').classList.add('on'); $('busyText').textContent = T('Kaydediliyor…'); $('busyBar').style.width = '5%';
+    api('/save', { disk: cur.disk, name: cur.name, keep: keep })
+      .catch(err => { $('busy').classList.remove('on'); toast(T(err.message)); });
+  });
+  Live.on('rec_edit', j => {
+    if (!$('busy').classList.contains('on')) return;
+    $('busyBar').style.width = Math.round(100 * (j.done || 0) / Math.max(1, j.total + 1)) + '%';
+    if (!j.finished) return;
+    $('busy').classList.remove('on');
+    if (j.error) { toast(T(j.error)); return; }
+    toast(T('Kaydedildi') + ': ' + j.name.replace(/\.[^.]+$/, ''), 3600);
+    removed = []; undo = [];
+    closeEditor();
+  });
+
+  // ---------------------------------------------------------------- gezinme
+  function leaveGuard(go) {                                   // kaydedilmemiş değişiklik: ikinci dokunuşta çık
+    if (cur && removed.length && sureLeave !== go) {
+      sureLeave = go; toast(T('Değişiklikler kaydedilmedi; çıkmak için tekrar dokunun'), 3200);
+      setTimeout(() => { if (sureLeave === go) sureLeave = null; }, 4000);
+      return false;
+    }
+    sureLeave = null; return true;
+  }
+  $('backBtn').addEventListener('click', () => {
+    if (cur) { if (leaveGuard('back')) closeEditor(); return; }
+    showView('webradio');
+  });
+  $('homeBtn').addEventListener('click', () => { if (leaveGuard('home')) showView('home'); });
+  new MutationObserver(() => {
+    if (__VIEW.classList.contains('active')) { if (!cur) loadList(); else { sizeCanvases(); request(); } }
+    else if (playing) { api('/stop', {}).catch(() => {}); playing = false; pos = null; }
+  }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('langchange', () => { if (cur) renderInfo(); else renderList(); });
+  Live.on('recorder', s => { if (!s.active && __VIEW.classList.contains('active') && !cur) loadList(); });

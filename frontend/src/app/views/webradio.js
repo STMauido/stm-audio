@@ -748,6 +748,7 @@
 
   // Radyo kaydı (backend/recorder.py): yayın takılı diske (USB / SSD) olduğu gibi yazılır; istasyon değişince durur
   const recBtn = $('recBtn'), recBadge = $('recBadge'), recTime = $('recTime');
+  $('recListBtn').addEventListener('click', () => showView('receditor'));     // kayıtlar ve düzenleyici (views/receditor.js)
   let rec = null;
   function renderRec() {
     const on = !!(rec && rec.active);

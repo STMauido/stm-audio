@@ -53,6 +53,7 @@ import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
 from recorder import Recorder, RecorderError
+from rec_editor import EditorError, RecEditor
 from health import Health
 from room import Room
 from dac_keeper import DacKeeper
@@ -132,6 +133,7 @@ dlna = Dlna(radio, music)
 playback = Playback(music)
 radio_history = RadioHistory(radio)
 recorder = Recorder(radio, storage)
+rec_editor = RecEditor(radio, music, storage)
 hw_health = Health()
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
@@ -1261,6 +1263,61 @@ async def recorder_action(action: str):
     if action == "stop":
         return await recorder.stop()
     raise HTTPException(404, "Bilinmeyen işlem")
+
+
+# ---------------------------------------------------------------- radyo kaydı düzenleyici (cihaz ekranı)
+class RecFileBody(BaseModel):
+    disk: str
+    name: str
+
+
+class RecPlayBody(RecFileBody):
+    start: float = 0
+    end: Optional[float] = None
+
+
+class RecSaveBody(RecFileBody):
+    keep: list
+    new_name: Optional[str] = None
+
+
+@app.exception_handler(EditorError)
+def rec_editor_error(_request, exc: EditorError):
+    return JSONResponse({"error": str(exc)}, status_code=exc.status)
+
+
+@app.get("/api/receditor")
+async def rec_editor_list():
+    return await rec_editor.list()
+
+
+@app.get("/api/receditor/peaks")
+async def rec_editor_peaks(disk: str, name: str):
+    """Ses dalgası özeti (saniyede 20 bayt); hazır değilse 202 (hesaplanıyor, bitince 'rec_peaks' yayınlanır)."""
+    data = await rec_editor.peaks(disk, name)
+    if data is None:
+        return JSONResponse({"pending": True}, status_code=202)
+    return Response(data, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/receditor/play")
+async def rec_editor_play(body: RecPlayBody):
+    return await rec_editor.play(body.disk, body.name, body.start, body.end)
+
+
+@app.post("/api/receditor/stop")
+async def rec_editor_stop():
+    return await rec_editor.stop_preview()
+
+
+@app.post("/api/receditor/save")
+async def rec_editor_save(body: RecSaveBody):
+    return await rec_editor.save(body.disk, body.name, body.keep, body.new_name)
+
+
+@app.post("/api/receditor/delete")
+async def rec_editor_delete(body: RecFileBody):
+    return await rec_editor.delete(body.disk, body.name)
 
 
 @app.get("/api/radio/directory")

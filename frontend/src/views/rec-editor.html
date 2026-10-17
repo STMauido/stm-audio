@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Radyo Kayıtları</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #F2A65A;
+    --red: #E5484D;
+    --bg: #0B0B0D;
+    --panel: #131316;
+    --panel-2: #17171B;
+    --border: #3A3A42;
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #55555C;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+  .screen {
+    width: 1280px; height: 720px; flex: none; overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    display: flex; flex-direction: column; padding: 26px 44px 24px;
+  }
+  .bg-ambient {
+    position: absolute; inset: -80px; z-index: 0;
+    background:
+      radial-gradient(circle at 24% 20%, rgba(242,166,90,.12), transparent 42%),
+      radial-gradient(circle at 78% 78%, rgba(120,124,140,.14), transparent 48%),
+      linear-gradient(160deg, #17171a 0%, #131214 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2); transform: scale(1.1);
+  }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
+  .home-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
+  }
+  .home-btn:active { transform: scale(0.9); }
+  .header { position: absolute; top: 24px; left: 24px; right: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
+  .header-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; margin: 0; }
+  .h-sub { font-size: 15px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 900px; }
+  .layout { position: relative; z-index: 1; flex: 1; display: flex; min-height: 0; margin-top: 70px; }
+  .card {
+    flex: 1; background: rgba(19,19,22,.82); border: 1px solid var(--border); border-radius: 18px;
+    padding: 20px 24px; display: flex; flex-direction: column; min-height: 0; box-shadow: 0 18px 40px rgba(0,0,0,.25);
+  }
+
+  /* ---------------- liste ---------------- */
+  .rec-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
+  .rec-list::-webkit-scrollbar { width: 6px; }
+  .rec-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }
+  .rec-row { display: flex; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); flex: none; }
+  .rec-ic { width: 52px; height: 52px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--accent) 18%, #222228); color: var(--accent); }
+  .rec-ic svg { width: 28px; height: 28px; }
+  .rec-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .rec-name { font-size: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rec-meta { font-size: 15px; color: var(--text-3); }
+  .btn {
+    height: 56px; padding: 0 22px; border-radius: 14px; border: 1px solid var(--border); background: #24242a; color: var(--text);
+    font-size: 17px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; flex: none;
+    transition: background .15s ease, transform .1s ease, opacity .15s ease;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn svg { width: 22px; height: 22px; }
+  .btn.primary { background: var(--accent); color: #1a1208; border-color: var(--accent); font-weight: 600; }
+  .btn.danger { color: #ff8a8d; }
+  .btn.sure { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn:disabled { opacity: .35; pointer-events: none; }
+  .btn.icon { width: 56px; padding: 0; }
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--text-3); font-size: 18px; text-align: center; }
+  .empty svg { width: 56px; height: 56px; opacity: .5; }
+
+  /* ---------------- düzenleyici ---------------- */
+  .editor { display: none; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+  .screen.editing .editor { display: flex; }
+  .screen.editing .rec-list, .screen.editing .empty { display: none !important; }
+  .ov-wrap, .wv-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #0f0f12; border: 1px solid rgba(255,255,255,.07); flex: none; }
+  .ov-wrap { height: 56px; }
+  .wv-wrap { height: 330px; touch-action: none; }
+  .ov-wrap canvas, .wv-wrap canvas { display: block; width: 100%; height: 100%; }
+  .wv-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    font-size: 17px; color: var(--text-2); background: #0f0f12; }
+  .wv-load .bar { width: 320px; height: 6px; border-radius: 3px; background: #2a2a31; overflow: hidden; }
+  .wv-load .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+  .wv-wrap.ready .wv-load { display: none; }
+  .readout { display: flex; align-items: center; gap: 14px; flex: none; }
+  .ro-side { display: flex; align-items: center; gap: 10px; }
+  .ro-side.end { margin-left: auto; }
+  .ro-time { display: flex; flex-direction: column; align-items: center; min-width: 118px; }
+  .ro-time small { font-size: 13px; color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
+  .ro-time span { font: 500 24px 'IBM Plex Mono', monospace; color: var(--accent); }
+  .ro-mid { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .ro-sel { font-size: 16px; color: var(--text-2); min-width: 170px; text-align: center; }
+  .ro-sel b { font: 500 18px 'IBM Plex Mono', monospace; color: var(--text); }
+  .nudge { width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--border); background: #1f1f25; color: var(--text); font: 500 15px 'IBM Plex Mono', monospace; cursor: pointer; }
+  .nudge:active { transform: scale(.93); background: #2c2c33; }
+  .actions { display: flex; gap: 12px; flex: none; margin-top: auto; }
+  .actions .btn { flex: 1; padding: 0 12px; }
+  .actions .btn.save { flex: 1.2; }
+  .result { font-size: 15px; color: var(--text-3); flex: none; text-align: right; }
+  .busy { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(8,8,10,.7); }
+  .busy.on { display: flex; }
+  .busy-card { padding: 28px 36px; border-radius: 18px; background: #1a1a1f; border: 1px solid var(--border); font-size: 19px; display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 420px; }
+  .busy-card .bar { width: 100%; height: 6px; border-radius: 3px; background: #2a2a31; overflow: hidden; }
+  .busy-card .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="bg-ambient"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="backBtn" aria-label="Geri">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="header-text">
+      <h1 class="h-title" id="title">Radyo Kayıtları</h1>
+      <div class="h-sub no-i18n" id="sub"></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <div class="rec-list" id="list"></div>
+      <div class="empty" id="empty" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>
+        <span>Henüz kayıt yok. Web Radyo'da ● düğmesiyle kayıt yapabilirsiniz.</span>
+      </div>
+
+      <div class="editor">
+        <div class="ov-wrap"><canvas id="ov" width="1130" height="56"></canvas></div>
+        <div class="wv-wrap" id="wvWrap">
+          <canvas id="wv" width="1130" height="236"></canvas>
+          <div class="wv-load"><span id="loadText">Ses dalgası hazırlanıyor…</span><div class="bar"><i id="loadBar"></i></div></div>
+        </div>
+        <div class="readout">
+          <div class="ro-side">
+            <button class="nudge" data-n="s:-1">−1</button><button class="nudge" data-n="s:-0.1">−.1</button>
+            <div class="ro-time"><small>Başlangıç</small><span class="no-i18n" id="tS">0:00.0</span></div>
+            <button class="nudge" data-n="s:0.1">+.1</button><button class="nudge" data-n="s:1">+1</button>
+          </div>
+          <div class="ro-mid">
+            <button class="nudge" id="zoomOut" aria-label="Uzaklaştır">−</button>
+            <div class="ro-sel"><span>Seçim</span> <b class="no-i18n" id="tSel">0:00.0</b></div>
+            <button class="nudge" id="zoomIn" aria-label="Yakınlaştır">+</button>
+          </div>
+          <div class="ro-side end">
+            <button class="nudge" data-n="e:-1">−1</button><button class="nudge" data-n="e:-0.1">−.1</button>
+            <div class="ro-time"><small>Bitiş</small><span class="no-i18n" id="tE">0:00.0</span></div>
+            <button class="nudge" data-n="e:0.1">+.1</button><button class="nudge" data-n="e:1">+1</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="playBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l13 7-13 7z"/></svg><span>Seçimi dinle</span></button>
+          <button class="btn danger" id="cutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/></svg><span>Seçimi sil</span></button>
+          <button class="btn" id="keepBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16M20 4v16M8 12h8"/></svg><span>Yalnız seçimi tut</span></button>
+          <button class="btn" id="undoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span>Geri al</span></button>
+          <button class="btn primary save" id="saveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Kaydet</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="busy" id="busy"><div class="busy-card"><span id="busyText">Kaydediliyor…</span><div class="bar"><i id="busyBar"></i></div></div></div>
+</div>
+</body>
+</html>

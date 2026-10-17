@@ -1,0 +1,301 @@
+"""Radyo kaydı düzenleyici (cihaz ekranı: views/rec-editor.html).
+
+Kayıtlar takılı disklerdeki "Radyo Kayıtları" klasöründedir (backend/recorder.py). Burada:
+  - liste: dosyalar, süreleri (ffprobe, bellekte önbellekli)
+  - ses dalgası: dosya bir kez en düşük öncelikte çözülür, saniyede 20 tepe değeri (0-255) çıkarılır ve
+    data/rec_peaks/ altında saklanır (1 saatlik kayıt ~70 KB). Ekran yalnız bu özeti çizer; ses tarayıcıda çözülmez.
+  - dinleme: radyo / müzik ile aynı oynatıcıdan (MPD): ses seviyesi ve çıkış (DAC / Bluetooth) kendiliğinden doğru.
+    Müzik çaların kayıtlı klasörüne dokunulmaz; dinleme bitince sıra temizlenir.
+  - kaydet: tutulacak bölümler yeniden kodlanmadan (-c copy) kesilip birleştirilir, yeni dosya olarak yazılır.
+Ağır işler (çözme, kesme) nice 19 + ionice idle ile ayrı süreçte çalışır: çalmayı ve ekranı etkilemez.
+"""
+import asyncio
+import hashlib
+import logging
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+
+import numpy as np
+
+import hub
+from recorder import FOLDER, targets
+
+log = logging.getLogger("rec_editor")
+
+PEAKS_DIR = Path(__file__).resolve().parent.parent / "data" / "rec_peaks"
+PEAKS_PER_S = 20
+DECODE_RATE = 4000                     # tepe değerleri için yeterli; çözme hızlı olsun
+AUDIO_EXT = {".mp3", ".aac", ".m4a", ".ogg", ".opus", ".flac", ".mka"}
+FMT = {".mp3": "mp3", ".aac": "adts", ".flac": "flac", ".ogg": "ogg", ".opus": "ogg", ".mka": "matroska", ".m4a": "ipod"}
+LOW = ["nice", "-n", "19", "ionice", "-c", "3"]
+
+
+class EditorError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+def _safe_name(name):
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name or "")
+    return re.sub(r"\s+", " ", name).strip(" .")[:80]
+
+
+class RecEditor:
+    def __init__(self, radio, music, storage):
+        self.radio, self.music, self.storage = radio, music, storage
+        self._dur = {}                 # (yol, mtime) -> süre
+        self._peak_jobs = {}           # yol -> asyncio.Task
+        self.job = None                # kaydetme işi: {name, done, error}
+        self.preview = None            # {file, start, end, task}
+
+    # ---------------------------------------------------------------- dosyalar
+    def _resolve(self, disk, name):
+        """Yalnız kayıt klasöründeki bir dosya (yol dışına çıkılamaz)."""
+        for d in targets():
+            if d["id"] == disk:
+                folder = Path(d["path"]) / FOLDER
+                p = folder / name
+                if "/" in name or name.startswith(".") or p.parent != folder or not p.is_file():
+                    break
+                return p
+        raise EditorError("Kayıt bulunamadı", 404)
+
+    async def _duration(self, p):
+        st = p.stat()
+        key = (str(p), st.st_mtime)
+        if key not in self._dur:
+            proc = await asyncio.create_subprocess_exec(
+                *LOW, "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p),
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            out, _ = await proc.communicate()
+            try:
+                self._dur[key] = float(out.decode().strip())
+            except ValueError:
+                self._dur[key] = 0.0
+        return self._dur[key]
+
+    async def list(self):
+        out = []
+        for d in targets():
+            folder = Path(d["path"]) / FOLDER
+            try:
+                files = [p for p in folder.iterdir() if p.suffix.lower() in AUDIO_EXT and p.is_file()]
+            except OSError:
+                continue
+            for p in files:
+                try:
+                    st = p.stat()
+                    out.append({"disk": d["id"], "name": p.name, "size": st.st_size, "mtime": st.st_mtime,
+                                "duration": await self._duration(p)})
+                except OSError:
+                    pass
+        out.sort(key=lambda x: x["mtime"], reverse=True)
+        return {"items": out, "job": self.job}
+
+    async def delete(self, disk, name):
+        p = self._resolve(disk, name)
+        await self.stop_preview()
+        p.unlink()
+        await self.storage._update_db(f"{disk}/{FOLDER}")
+        return await self.list()
+
+    # ---------------------------------------------------------------- ses dalgası
+    def _peaks_file(self, p):
+        st = p.stat()
+        h = hashlib.sha1(f"{p}|{st.st_size}|{st.st_mtime}".encode()).hexdigest()[:20]
+        return PEAKS_DIR / f"{h}.bin"
+
+    async def peaks(self, disk, name):
+        """Hazırsa tepe değerleri (bytes), değilse None (hesaplama başlar; bitince 'rec_peaks' yayınlanır)."""
+        p = self._resolve(disk, name)
+        f = self._peaks_file(p)
+        if f.exists():
+            return f.read_bytes()
+        key = str(p)
+        if key not in self._peak_jobs or self._peak_jobs[key].done():
+            self._peak_jobs[key] = asyncio.get_running_loop().create_task(self._make_peaks(p, f, disk, name))
+        return None
+
+    async def _make_peaks(self, p, f, disk, name):
+        dur = await self._duration(p)
+        step = DECODE_RATE // PEAKS_PER_S
+        out = bytearray()
+        rest = np.zeros(0, dtype=np.int16)
+        proc = await asyncio.create_subprocess_exec(
+            *LOW, "ffmpeg", "-v", "error", "-i", str(p), "-vn", "-ac", "1", "-ar", str(DECODE_RATE), "-f", "s16le", "-",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        last_pub = 0.0
+        try:
+            while True:
+                chunk = await proc.stdout.read(DECODE_RATE * 2 * 10)          # ~10 sn ses
+                if not chunk:
+                    break
+                a = np.concatenate([rest, np.frombuffer(chunk[:len(chunk) // 2 * 2], dtype=np.int16)])
+                n = len(a) // step
+                if n:
+                    blk = np.abs(a[:n * step].astype(np.int32)).reshape(n, step).max(axis=1)
+                    out += np.minimum(255, blk * 255 // 32768).astype(np.uint8).tobytes()
+                rest = a[n * step:]
+                now = time.monotonic()
+                if dur and now - last_pub > 0.5:
+                    last_pub = now
+                    hub.publish("rec_peaks", {"disk": disk, "name": name, "progress": min(0.99, len(out) / (dur * PEAKS_PER_S))})
+            await proc.wait()
+        except asyncio.CancelledError:
+            proc.kill()
+            raise
+        if proc.returncode != 0 or not out:
+            hub.publish("rec_peaks", {"disk": disk, "name": name, "error": "Kayıt okunamadı"})
+            return
+        PEAKS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_bytes(bytes(out))
+        tmp.replace(f)
+        self._prune()
+        hub.publish("rec_peaks", {"disk": disk, "name": name, "progress": 1})
+
+    def _prune(self, keep=60):
+        """Eski ses dalgası özetlerini sil (en yeni 60 kalır)."""
+        try:
+            files = sorted(PEAKS_DIR.glob("*.bin"), key=lambda x: x.stat().st_mtime, reverse=True)
+            for x in files[keep:]:
+                x.unlink()
+        except OSError:
+            pass
+
+    # ---------------------------------------------------------------- dinleme (MPD)
+    async def play(self, disk, name, start, end=None):
+        p = self._resolve(disk, name)
+        if not self.preview:                               # müzik çaların kaldığı yer: dinleme bitince geri yazılır
+            self._resume = (self.music.saved_file, self.music.saved_elapsed)
+        await self.stop_preview(clear=False)
+        rel = f"{disk}/{FOLDER}/{p.name}"
+        await self.music._take_over()                     # radyo / telefon susar (müzik çaların klasörü değişmez)
+
+        async def run(c):
+            await c.clear()
+            await c.add(rel)
+        try:
+            await self.radio._locked(run)
+        except Exception:  # noqa: BLE001 — MPD henüz taramadıysa
+            await self.storage._update_db(f"{disk}/{FOLDER}")
+            await asyncio.sleep(1.5)
+            await self.radio._locked(run)
+        await self.radio.duck(0)
+        await self.radio._mpd("play", 0)
+        try:
+            await self.radio._mpd("seekcur", str(max(0.0, float(start))))
+        except Exception:  # noqa: BLE001
+            pass
+        self.radio.unduck_when_playing()
+        self.preview = {"disk": disk, "name": name, "start": float(start), "end": float(end) if end is not None else None}
+        self.preview["task"] = asyncio.get_running_loop().create_task(self._watch_preview(self.preview))
+        return self.preview_state()
+
+    async def _watch_preview(self, pv):
+        """Seçimin sonuna gelince dur; konum ekrana 4 kez / sn gider."""
+        try:
+            while self.preview is pv:
+                st = await self.radio._mpd("status")
+                pos = float(st.get("elapsed") or 0)
+                if st.get("state") != "play" or (pv["end"] is not None and pos >= pv["end"]):
+                    break
+                pv["pos"] = pos
+                hub.publish("rec_preview", {"playing": True, "pos": pos, "disk": pv["disk"], "name": pv["name"]})
+                await asyncio.sleep(0.25)
+        except asyncio.CancelledError:
+            return
+        if self.preview is pv:
+            await self.stop_preview()
+
+    def preview_state(self):
+        pv = self.preview
+        return {"playing": bool(pv), "pos": pv.get("pos", pv["start"]) if pv else None,
+                "disk": pv and pv["disk"], "name": pv and pv["name"]}
+
+    async def stop_preview(self, clear=True):
+        pv, self.preview = self.preview, None
+        if not pv:
+            return self.preview_state()
+        if pv.get("task") and pv["task"] is not asyncio.current_task():
+            pv["task"].cancel()
+        try:
+            await self.radio.duck(120)
+            await self.radio._mpd("stop")
+            if clear:
+                await self.radio._locked(lambda c: c.clear())    # müzik çalar sonra kendi klasörüne döner
+            await self.radio.unduck_now()
+        except Exception as e:  # noqa: BLE001
+            log.warning("önizleme durdurulamadı: %s", e)
+        if clear and getattr(self, "_resume", None):
+            self.music.saved_file, self.music.saved_elapsed = self._resume
+            self._resume = None
+            self.music._save()
+        hub.publish("rec_preview", {"playing": False})
+        return self.preview_state()
+
+    # ---------------------------------------------------------------- kaydet
+    async def save(self, disk, name, keep, new_name=None):
+        """keep: [[başlangıç, bitiş], ...] (sn) — yeni dosya olarak yazılır, orijinal kalır."""
+        if self.job and not self.job.get("finished"):
+            raise EditorError("Bir kayıt zaten kaydediliyor")
+        p = self._resolve(disk, name)
+        dur = await self._duration(p)
+        segs = []
+        for s, e in sorted((max(0.0, float(a)), min(dur, float(b))) for a, b in keep):
+            if e - s >= 0.2:
+                segs.append((s, e))
+        if not segs:
+            raise EditorError("Kaydedilecek bölüm kalmadı")
+        base = _safe_name(new_name) or (p.stem + " (düzenlendi)")
+        out = p.with_name(base + p.suffix)
+        n = 2
+        while out.exists():
+            out = p.with_name(f"{base} ({n}){p.suffix}")
+            n += 1
+        await self.stop_preview()
+        self.job = {"name": out.name, "disk": disk, "done": 0, "total": len(segs), "finished": False, "error": None}
+        hub.publish("rec_edit", self.job)
+        asyncio.get_running_loop().create_task(self._save(p, out, segs, disk))
+        return self.job
+
+    async def _save(self, p, out, segs, disk):
+        fmt = FMT.get(p.suffix.lower(), "matroska")
+        work = p.parent / f".duzenle-{os.getpid()}-{int(time.time())}"
+        try:
+            work.mkdir()
+            parts = []
+            for i, (s, e) in enumerate(segs):
+                part = work / f"p{i}{p.suffix}"
+                await self._ff(["-ss", f"{s:.3f}", "-to", f"{e:.3f}", "-i", str(p), "-vn", "-c", "copy", "-f", fmt, str(part)])
+                parts.append(part)
+                self.job["done"] = i + 1
+                hub.publish("rec_edit", self.job)
+            tmp = out.with_name(out.name + ".part")
+            if len(parts) == 1:
+                shutil.move(str(parts[0]), str(tmp))
+            else:
+                lst = work / "liste.txt"
+                lst.write_text("".join(f"file '{x.name}'\n" for x in parts), encoding="utf-8")
+                await self._ff(["-f", "concat", "-safe", "0", "-i", str(lst), "-vn", "-c", "copy", "-f", fmt, str(tmp)])
+            tmp.rename(out)
+            log.info("düzenlenmiş kayıt yazıldı: %s (%d bölüm)", out, len(segs))
+            await self.storage._update_db(f"{disk}/{FOLDER}")
+        except Exception as e:  # noqa: BLE001
+            log.warning("düzenleme kaydedilemedi: %s", e)
+            self.job["error"] = "Kaydedilemedi" if not isinstance(e, EditorError) else str(e)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+            self.job["finished"] = True
+            hub.publish("rec_edit", self.job)
+
+    async def _ff(self, args):
+        proc = await asyncio.create_subprocess_exec(*LOW, "ffmpeg", "-nostdin", "-v", "error", "-y", *args,
+                                                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        _, err = await proc.communicate()
+        if proc.returncode != 0:
+            raise RuntimeError(err.decode(errors="replace").strip()[-200:] or "ffmpeg hatası")
