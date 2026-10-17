@@ -1299,6 +1299,14 @@ def nightly_state():
     return nightly_check.state()
 
 
+@app.delete("/api/nightly/history")
+def nightly_clear():
+    """Gece kontrolü geçmişini temizle (kontrol sürerken 409)."""
+    if not nightly_check.clear_history():
+        raise HTTPException(409, "Kontrol sürüyor")
+    return nightly_check.state()
+
+
 @app.post("/api/nightly/run")
 async def nightly_run():
     """Şimdi kontrol et (arka planda; bitince Live 'nightly')."""

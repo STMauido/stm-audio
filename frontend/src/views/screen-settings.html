@@ -305,6 +305,7 @@
   .nc-item i { width: 20px; flex: none; font-style: normal; text-align: center; } .nc-item.ok i { color: #6FDB9B; } .nc-item.bad i { color: #FF8A8D; } .nc-item.skip i { color: var(--text-3); }
   .nc-item b { font-weight: 500; } .nc-item span { color: var(--text-3); }
   .nc-empty { font-size: 16px; color: var(--text-3); }
+  #nightlyClear.ask { background: #E5484D; color: #fff; }
   .nc-time-row { margin-top: 10px; } .nc-time-row.off { opacity: .4; pointer-events: none; }
   .nc-time { display: flex; align-items: center; gap: 10px; flex: none; }
   .nc-time span { min-width: 92px; text-align: center; font: 500 26px "IBM Plex Mono", monospace; color: var(--accent); }
@@ -666,6 +667,7 @@
         <div class="card-title">Geçmiş</div>
         <div class="card-note">Son 30 kontrol. Ayrıntı için bir satıra dokun.</div>
         <div class="nc-list" id="nightlyList"></div>
+        <div class="pb-btns"><button class="t-chip" id="nightlyClear">Geçmişi temizle</button></div>
       </div>
     </div>
   </div>

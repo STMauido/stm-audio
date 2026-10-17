@@ -33,6 +33,7 @@
     run.disabled = st.running;
     run.textContent = tr(st.running ? 'Kontrol ediliyor…' : 'Şimdi kontrol et');
     var h = st.history || [];
+    q('nightlyClear').style.display = h.length && !st.running ? '' : 'none';
     if (!h.length) { q('nightlyList').innerHTML = '<div class="nc-empty">' + esc(tr('Henüz kontrol yapılmadı.')) + '</div>'; return; }
     q('nightlyList').innerHTML = h.map(function (r, i) {
       var bad = !r.ok;
@@ -150,6 +151,18 @@
     openModal();
     if (st) { st.running = true; render(); }
     fetch('/api/nightly/run', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (v) { st = v; render(); }).catch(load);
+  });
+  // geçmişi temizle: ilk dokunuş sorar (kırmızı), 4 sn içinde ikinci dokunuş temizler
+  var clr = q('nightlyClear'), askT = 0;
+  function unask() { clearTimeout(askT); clr.classList.remove('ask'); clr.textContent = tr('Geçmişi temizle'); }
+  clr.addEventListener('click', function () {
+    if (!clr.classList.contains('ask')) {
+      clr.classList.add('ask'); clr.textContent = tr('Emin misiniz? Silmek için tekrar dokunun');
+      askT = setTimeout(unask, 4000); return;
+    }
+    unask();
+    fetch('/api/nightly/history', { method: 'DELETE' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) { if (v) { st = v; render(); } });
   });
   q('nightlyList').addEventListener('click', function (e) {
     var row = e.target.closest('.nc-row');

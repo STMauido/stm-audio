@@ -72,6 +72,19 @@ def _parse_line(line, group):
     return group, None
 
 
+def clear_history():
+    """Geçmişi temizle (çalışırken olmaz); sorun bildirimi de kalkar."""
+    if _running:
+        return False
+    try:
+        HISTORY.unlink()
+    except FileNotFoundError:
+        pass
+    notifications.remove_key(KEY)
+    hub.publish("nightly", state())
+    return True
+
+
 async def run_once(manual=False):
     global _running
     if _running:
