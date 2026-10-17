@@ -1,10 +1,18 @@
-// ---------------------------------------------------------------- Genel Ayarlar: kaydırıcılar sayfa kaydırmayı bozmasın
-// Bölümler yukarı / aşağı kaydırılıyor; parmak bir kaydırıcının üstünden başlayınca tarayıcı kaydırıcının değerini hemen
-// parmağın yerine atlatıyordu (sayfa kayarken parlaklık / saat boyutu değişiyordu). Burada dokunuşun niyeti okunur:
+// ---------------------------------------------------------------- Kaydırıcılar (input range) yanlışlıkla değişmesin — tüm sayfalar
+// Parmak bir kaydırıcının üstünden başlayınca tarayıcı değeri hemen parmağın yerine atlatıyordu: sayfa / liste kayarken
+// parlaklık, saat boyutu, LED parlaklığı vb. değişiyordu. Burada dokunuşun niyeti okunur:
 //   yatay hareket -> kaydırıcı ayarlanır, dikey hareket -> bölüm kayar (değer değişmez), yalnız dokunup bırakma -> o noktaya gelir.
 // Kaydırıcının kendi 'input' / 'change' olayları gönderilir: önizleme ve kaydetme eskisi gibi çalışır.
 (function () {
-  var SCOPE = '#view-screensettings input[type=range]';
+  var SCOPE = 'input[type=range]';
+  // kaydırıcının içinde bulunduğu, dikey kayabilen en yakın alan (yoksa dikey hareket yalnız yok sayılır: ör. kontrol paneli)
+  function scroller(el) {
+    for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      var oy = getComputedStyle(n).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) return n;
+    }
+    return null;
+  }
   var SLOP = 8;                       // niyet belli olana kadar yok sayılan hareket (px)
   var g = null, glide = null;
 
@@ -23,7 +31,7 @@
     if (!el || e.touches.length !== 1 || el.disabled) return;
     e.preventDefault();                                        // tarayıcının kendi atlatması ve kaydırması durur; ikisini burada yaparız
     stopGlide();
-    var t = e.touches[0], sc = el.closest('.page');
+    var t = e.touches[0], sc = scroller(el);
     g = { el: el, sc: sc, x0: t.clientX, y0: t.clientY, st0: sc ? sc.scrollTop : 0, mode: null, moved: false, ly: t.clientY, lt: performance.now(), v: 0 };
   }, { capture: true, passive: false });
 
