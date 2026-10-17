@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import signal
+import time
 import urllib.request
 from pathlib import Path
 
@@ -891,6 +892,28 @@ HUD_JS = r"""
 """
 
 
+class _Adopted:
+    """Önceki backend'in açtığı uygulama penceresi (asyncio süreci değil): close() / _watch_process() için aynı arayüz."""
+    def __init__(self, pid):
+        self.pid = pid
+
+    @property
+    def returncode(self):
+        try:
+            os.kill(self.pid, 0)
+            with open(f"/proc/{self.pid}/stat") as f:
+                if f.read().split(") ", 1)[1].startswith("Z"):     # zombi: kapanmış
+                    return 0
+            return None
+        except (ProcessLookupError, OSError):
+            return 0
+
+    async def wait(self):
+        while self.returncode is None:
+            await asyncio.sleep(0.5)
+        return 0
+
+
 class WebApps:
     def __init__(self, radio, bt):
         self.radio = radio
@@ -903,9 +926,36 @@ class WebApps:
         self.typing = False              # uygulama penceresinde klavye açık (kumanda rakamları yazar)
 
     async def cleanup_orphans(self):
-        """Backend yeniden başladıysa önceki uygulama pencereleri sahipsiz kalır (düğmeleri çalışmaz): kapat."""
-        proc = await asyncio.create_subprocess_exec("pkill", "-f", "--", f"--user-data-dir={DATA}/")
-        await proc.wait()
+        """Backend yeniden başladıysa (güncelleme, çökme) önceki uygulama penceresi hâlâ açıktır: kapatmak yerine sahiplen —
+        sayfaya yeniden bağlanılır, kumanda / geri / ses göstergesi yine çalışır, çalan YouTube kesilmez.
+        Birden fazla pencere ya da tanınmayan bir uygulama varsa eskisi gibi hepsi kapatılır."""
+        found = []
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as f:
+                    cmd = f.read().decode(errors="replace").replace("\0", " ")
+            except OSError:
+                continue
+            # Chromium ana süreci komut satırını tek metin olarak gösterir (argümanlar \0 ile ayrılmaz): metin olarak taranır
+            if "chromium" not in os.path.basename(cmd.split(" ", 1)[0]) or " --type=" in cmd:
+                continue                                     # yalnız tarayıcının ana süreci (yardımcı süreçler değil)
+            m = re.search(r"--user-data-dir=" + re.escape(str(DATA)) + r"/([^\s/]+)", cmd)
+            if m:
+                found.append((int(pid), m.group(1)))
+        if len(found) == 1 and found[0][1] in APPS and not APPS[found[0][1]].get("coming"):
+            pid, app = found[0]
+            self.proc, self.current = _Adopted(pid), app
+            log.info("%s penceresi açık kalmış: yeniden bağlanılıyor", APPS[app]["name"])
+            loop = asyncio.get_running_loop()
+            loop.create_task(self._watch_process(self.proc))
+            self._ws_task = loop.create_task(self._attach())
+            hub.publish("app", self.state())
+            return
+        if found:
+            proc = await asyncio.create_subprocess_exec("pkill", "-f", "--", f"--user-data-dir={DATA}/")
+            await proc.wait()
 
     def state(self):
         return {"active": self.current, "name": APPS[self.current]["name"] if self.current else None,
@@ -1009,6 +1059,13 @@ class WebApps:
         if cfg.get("ua"):
             args.append(f"--user-agent={cfg['ua']}")
         args.append(cfg["url"])
+        # Pencere kullanıcı oturumunda kendi kapsamında (scope) açılır: backend servisi yeniden başlarken (güncelleme, çökme)
+        # systemd servisin bütün süreçlerini öldürür (KillMode=control-group) — pencere onlardan biri olunca YouTube kapanıyordu.
+        # Yeni backend açılışta pencereyi sahiplenir (cleanup_orphans). Kullanıcı oturumu yoksa eskisi gibi doğrudan açılır.
+        bus = f"/run/user/{os.getuid()}/bus"
+        if shutil.which("systemd-run") and os.path.exists(bus):
+            env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
+            args = ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit=mh-webapp-{app}-{os.getpid()}-{int(time.time())}", "--"] + args
         self.proc = await asyncio.create_subprocess_exec(
             *args, env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True)
