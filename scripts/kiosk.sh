@@ -24,7 +24,10 @@ done
 
 # Chromium kapanırsa/çökerse 2 sn sonra yeniden aç (labwc kapanınca döngü de biter)
 LABWC_PID=$(pgrep -o -x labwc)
+PREFS="$HOME/.config/chromium/Default/Preferences"
 while kill -0 "$LABWC_PID" 2>/dev/null; do
+# önceki kapanış "çöktü" sayılmasın (cihaz kapanırken / yeniden açılırken): "sayfaları geri yükle" balonu çıkmasın
+[ -f "$PREFS" ] && sed -i 's/"exit_type":"[A-Za-z]*"/"exit_type":"Normal"/; s/"exited_cleanly":false/"exited_cleanly":true/' "$PREFS"
 chromium \
   --kiosk "$KIOSK_URL" \
   --ozone-platform=wayland \

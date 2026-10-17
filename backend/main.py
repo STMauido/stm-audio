@@ -54,6 +54,7 @@ from playback import Playback
 from radio_history import RadioHistory
 from recorder import Recorder, RecorderError
 from rec_editor import EditorError, RecEditor
+from kiosk_guard import KioskGuard
 from health import Health
 from room import Room
 from dac_keeper import DacKeeper
@@ -78,7 +79,7 @@ async def lifespan(_app):
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
              asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
              asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run()),
-             asyncio.create_task(recorder.run())]
+             asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -136,6 +137,7 @@ playback = Playback(music)
 radio_history = RadioHistory(radio)
 recorder = Recorder(radio, storage)
 rec_editor = RecEditor(radio, music, storage)
+kiosk_guard = KioskGuard()                 # ekrandaki arayüz çökerse / donarsa / yüklenemezse toparlar
 hw_health = Health()
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
