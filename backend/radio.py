@@ -826,9 +826,11 @@ class RadioController:
         if self.resume_on_boot and self.current_id and settings_store.get("radio")["resume_on_boot"]:
             asyncio.create_task(self._resume_on_boot())
         idle = MPDClient()
+        retry = 0.3
         while True:
             try:
                 await idle.connect(MPD_HOST, MPD_PORT)
+                retry = 0.3
                 for fn in self.on_connect:
                     try:
                         await fn()
@@ -854,7 +856,10 @@ class RadioController:
                     idle.disconnect()
                 except Exception:  # noqa: BLE001
                     pass
-                await asyncio.sleep(2)
+                # MPD çöküp yeniden başladıysa (mpd.socket ilk bağlantıda başlatır) hemen bağlan: ses çıkışları ancak
+                # bağlanınca düzeltilir (on_connect), o ana kadar çalan ses duyulmaz. Gelmezse bekleme 2 sn'ye kadar uzar.
+                await asyncio.sleep(retry)
+                retry = min(2.0, retry * 2)
 
 
 radio = RadioController()
