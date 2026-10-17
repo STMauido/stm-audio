@@ -68,6 +68,7 @@ class SpotifyConnect:
         self._want = False
         self._pcm = None
         self._restarting = False
+        self._lock = asyncio.Lock()         # apply / yeniden başlatma üst üste binmesin (aynı kapı: biri düşüyordu)
         self._began = 0.0
         self._retried = False
         dac_keeper.spconnect = self
@@ -148,16 +149,20 @@ class SpotifyConnect:
             if not self._want or self._restarting:
                 continue
             if not self.proc or self.proc.returncode is not None:
-                await self._start()
+                async with self._lock:                     # apply ile aynı anda ikinci süreç açılmasın
+                    if self._want and (not self.proc or self.proc.returncode is not None):
+                        await self._start()
+                        self.publish()
             elif not self.playing and self._pcm and self._pcm != self._device() and not self._holds_pcm():
                 await self._restart()
 
     async def apply(self):
-        self._want = bool(settings_store.get("spconnect")["enabled"]) and self.installed()
-        await self._stop()
-        if self._want:
-            await self._start()
-        self.publish()
+        async with self._lock:
+            self._want = bool(settings_store.get("spconnect")["enabled"]) and self.installed()
+            await self._stop()
+            if self._want:
+                await self._start()
+            self.publish()
 
     async def _start(self):
         name = (settings_store.get("spconnect")["name"] or "").strip() or "STM.audio"
@@ -202,13 +207,14 @@ class SpotifyConnect:
             self.publish()
 
     async def _restart(self):
-        self._restarting = True
-        try:
-            await self._stop()
-            if self._want:
-                await self._start()
-        finally:
-            self._restarting = False
+        async with self._lock:
+            self._restarting = True
+            try:
+                await self._stop()
+                if self._want:
+                    await self._start()
+            finally:
+                self._restarting = False
 
     def _holds_pcm(self):
         """go-librespot bir ALSA ses aygıtını açık tutuyor mu (duraklatılmışken de tutabilir)."""

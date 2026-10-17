@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import signal
+import time
 from pathlib import Path
 
 import hub
@@ -46,6 +47,7 @@ class AirPlay:
         self._want = False
         self._pcm = None
         self._restarting = False
+        self._lock = asyncio.Lock()         # apply / yeniden başlatma üst üste binmesin (aynı kapı: biri düşüyordu)
         dac_keeper.airplay = self
 
     @staticmethod
@@ -95,17 +97,21 @@ metadata = {
         while True:                       # süreç düşerse (ör. ayar değişti) yeniden başlat
             await asyncio.sleep(3)
             if self._want and not self._restarting and (not self.proc or self.proc.returncode is not None):
-                await self._start()
+                async with self._lock:                     # apply ile aynı anda ikinci süreç açılmasın (kapı 5000 çakışıyordu)
+                    if self._want and (not self.proc or self.proc.returncode is not None):
+                        await self._start()
+                        self.publish()
             elif self._want and not self.playing and self._pcm and self._pcm != self._device() and not self._restarting:
                 await self._restart()     # EQ / çıkış değişti: boştayken yeni aygıtla yeniden başlat
 
     async def apply(self):
-        cfg = settings_store.get("airplay")
-        self._want = bool(cfg["enabled"]) and self.installed()
-        await self._stop()
-        if self._want:
-            await self._start()
-        self.publish()
+        async with self._lock:
+            cfg = settings_store.get("airplay")
+            self._want = bool(cfg["enabled"]) and self.installed()
+            await self._stop()
+            if self._want:
+                await self._start()
+            self.publish()
 
     async def _start(self):
         name = (settings_store.get("airplay")["name"] or "").strip() or "STM.audio"
@@ -147,13 +153,14 @@ metadata = {
             self.publish()
 
     async def _restart(self):
-        self._restarting = True
-        try:
-            await self._stop()
-            if self._want:
-                await self._start()
-        finally:
-            self._restarting = False
+        async with self._lock:
+            self._restarting = True
+            try:
+                await self._stop()
+                if self._want:
+                    await self._start()
+            finally:
+                self._restarting = False
 
     # ---------------------------------------------------------------- DAC paylaşımı
     async def begin(self):
