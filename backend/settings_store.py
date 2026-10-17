@@ -23,7 +23,9 @@ DEFAULTS = {
              # swipe_spectrum: bir şey çalarken ana ekranda sağdan sola uzun kaydırınca spektrum açılır (app/viz.js)
              "swipe_spectrum": True,
              # tile_style: ana ekran kutucukları — "cards" (büyük renkli kartlar) | "icons" (Android gibi simge + altında ad)
-             "tile_style": "cards"},     # wallpaper: ana ekran arka plan resmi (frontend/wallpapers/<ad>.jpg), boşsa varsayılan renkler
+             "tile_style": "cards",
+             # tile_reflect: kartların / simgelerin altında ayna gibi solan yansıma (app/home-style.js)
+             "tile_reflect": True},     # wallpaper: ana ekran arka plan resmi (frontend/wallpapers/<ad>.jpg), boşsa varsayılan renkler
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"
     # icons: aux | tv | pc | mobile (frontend/icons/home/aux_*.svg); gain: giriş kazancı dB (−12…+24), agc: otomatik kazanç,
     # balance: −10 (sol) … +10 (sağ). Ses kartı (TLV320AIC3104) takılınca uygulanır.

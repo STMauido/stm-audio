@@ -23,10 +23,24 @@
     S + '.app-tile:active { transform: scale(.93); }' +
     S + '.aux-num { top: -6px; right: 8px; left: auto; }' +
     S + '.tile-edit { top: -8px; left: calc(50% - 74px); }' +
-    S + '#home-drag { height: auto; background: none; box-shadow: none; }';
+    S + '#home-drag { height: auto; background: none; box-shadow: none; }' +
+    // yansıma (tile_reflect): öğe aynadaki gibi altına bir kez çizilir, aşağı doğru solar. Kart sırası dikeyde kırptığı için
+    // altına yer açılır (ve aynı kadar geri çekilir: kartların yeri değişmez).
+    '#view-home .screen.tiles-reflect:not(.tiles-icons) .app-tile { -webkit-box-reflect: below 10px linear-gradient(transparent 58%, rgba(255,255,255,.26)); }' +
+    '#view-home .screen.tiles-reflect:not(.tiles-icons) .app-grid { padding-bottom: 170px; margin-bottom: -148px; }' +
+    '#view-home .screen.tiles-reflect.tiles-icons .app-tile .icon-badge { -webkit-box-reflect: below 6px linear-gradient(transparent 66%, rgba(255,255,255,.30)); }' +
+    '#view-home .screen.tiles-reflect.tiles-icons .app-tile .label { margin-top: 34px; }' +
+    '#view-home .screen.tiles-reflect.tiles-icons .app-grid { row-gap: 18px; }' +
+    '#view-home .screen.tiles-reflect #home-drag, #view-home .screen.tiles-reflect .app-tile.drag-ghost { -webkit-box-reflect: none; }';
   document.head.appendChild(style);
 
-  var mode = 'cards';
+  var mode = 'cards', reflect = true;
+  function applyReflect(v) {
+    reflect = v !== false;
+    screen.classList.toggle('tiles-reflect', reflect);
+    var sw = document.querySelector('#view-screensettings #tileReflect');
+    if (sw) sw.checked = reflect;
+  }
   function apply(v) {
     mode = v === 'icons' ? 'icons' : 'cards';
     screen.classList.toggle('tiles-icons', mode === 'icons');
@@ -49,6 +63,16 @@
     fetch('/api/settings/home', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile_style: b.dataset.v }) })
       .catch(function () {});
   });
-  if (window.Live) Live.on('settings', function (s) { if (s.section === 'home' && s.values && s.values.tile_style) apply(s.values.tile_style); });
-  fetch('/api/settings/home').then(function (r) { return r.json(); }).then(function (s) { apply(s.tile_style); }).catch(function () {});
+  var sw = view && view.querySelector('#tileReflect');
+  if (sw) sw.addEventListener('change', function () {
+    applyReflect(sw.checked);
+    fetch('/api/settings/home', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile_reflect: sw.checked }) })
+      .catch(function () {});
+  });
+  if (window.Live) Live.on('settings', function (s) {
+    if (s.section !== 'home' || !s.values) return;
+    if (s.values.tile_style) apply(s.values.tile_style);
+    applyReflect(s.values.tile_reflect);
+  });
+  fetch('/api/settings/home').then(function (r) { return r.json(); }).then(function (s) { apply(s.tile_style); applyReflect(s.tile_reflect); }).catch(function () {});
 })();
