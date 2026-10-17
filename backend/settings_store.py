@@ -8,7 +8,8 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 
 DEFAULTS = {
     # genel: arayüz dili (tr | en) — frontend/src/i18n/<dil>.js
-    "general": {"language": "tr"},
+    # setup_done: ilk açılış sihirbazı tamamlandı mı (app/setup-wizard.js); ayar dosyası olan cihazlar kurulmuş sayılır (_migrate)
+    "general": {"language": "tr", "setup_done": False},
     # LED halka (WS2812B, backend/leds.py): mode cover (kapak / logo rengi) | fixed (sabit renk); color: sabit renk ve
     # kapakta canlı renk yokken kullanılan renk; offset: 1. LED'in halkadaki yeri; standby: off | dim | breath
     "leds": {"enabled": False, "count": 24, "gpio": 10, "order": "GRB", "brightness": 50, "mode": "cover",
@@ -142,3 +143,13 @@ def put(section, values):
             pass
         tmp.replace(SETTINGS_FILE)  # yarım yazılmış dosya kalmasın
         return data[section]
+
+
+def _migrate():
+    """Sihirbazdan önce kurulmuş cihazlar (ayar dosyası var ama setup_done yok): sihirbaz kendiliğinden açılmasın."""
+    data = _load_all()
+    if data and "setup_done" not in data.get("general", {}):
+        put("general", {"setup_done": True})
+
+
+_migrate()
