@@ -74,7 +74,80 @@
       b.addEventListener(ev, function () { if (rep) { clearInterval(rep); rep = null; saveTime(); } });
     });
   });
+  // ---- "Şimdi kontrol et" penceresi: kontroller önceden listelenir, biten her biri canlı işaretlenir (backend 'nightly_progress')
+  var ORDER = ['tools/build.py', 'backend/*.py', 'frontend/index.html', 'frontend/m/index.html', 'okuma uç noktaları',
+    'aynı değeri geri yazma', 'saf fonksiyonlar', 'bozuk dosyadan kurtarma', 'internet kontrolü', 'ses yolu', 'ses düğmesi',
+    'radyo çalıyor', 'eski haline döndü'];
+  var DEEP = ['ses yolu', 'ses düğmesi', 'radyo çalıyor', 'eski haline döndü'];
+  var ICO = {
+    ok: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2FB36B"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    bad: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E5484D"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
+    skip: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3a3a44"/><path d="M8 12h8" stroke="#a0a0aa" stroke-width="2.6" stroke-linecap="round"/></svg>',
+    wait: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a3a44" stroke-width="2.4"/></svg>',
+    run: '<svg viewBox="0 0 24 24" class="spin"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a3a44" stroke-width="2.4"/><path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="#F2A65A" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  };
+  var mcss = document.createElement('style');
+  mcss.textContent =
+    '#nc-modal { position: absolute; inset: 0; z-index: 965; display: none; align-items: center; justify-content: center; background: rgba(6,6,9,.78); font-family: "IBM Plex Sans", system-ui, sans-serif; color: #F5F4F1; }' +
+    '#nc-modal.on { display: flex; }' +
+    '#nc-modal .ncm { width: 760px; max-height: 660px; display: flex; flex-direction: column; border-radius: 26px; background: #17171c; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 80px rgba(0,0,0,.6); overflow: hidden; }' +
+    '#nc-modal .ncm-top { display: flex; align-items: center; gap: 16px; padding: 22px 26px 14px; }' +
+    '#nc-modal .ncm-top .big { width: 52px; height: 52px; flex: none; } #nc-modal .ncm-top .big svg { width: 100%; height: 100%; }' +
+    '#nc-modal .ncm-top h3 { margin: 0; font: 600 26px "Space Grotesk", sans-serif; } #nc-modal .ncm-top small { display: block; font-size: 16px; color: #9a9aa4; margin-top: 3px; }' +
+    '#nc-modal .ncm-list { overflow-y: auto; padding: 4px 26px 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }' +
+    '#nc-modal .ncm-row { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.05); }' +
+    '#nc-modal .ncm-row .ic { width: 28px; height: 28px; flex: none; } #nc-modal .ncm-row .ic svg { width: 100%; height: 100%; }' +
+    '#nc-modal .ncm-row .tx { flex: 1; min-width: 0; } #nc-modal .ncm-row b { font-size: 18px; font-weight: 500; }' +
+    '#nc-modal .ncm-row span { display: block; font-size: 14px; color: #8f8f99; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#nc-modal .ncm-row.wait b { color: #8f8f99; } #nc-modal .ncm-row.bad span { color: #FF8A8D; white-space: normal; }' +
+    '#nc-modal .ncm-foot { padding: 14px 26px 22px; } #nc-modal .ncm-foot button { width: 100%; height: 60px; border: 0; border-radius: 16px; background: #F2A65A; color: #1a1208; font: 600 19px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
+    '#nc-modal .ncm-foot button:disabled { background: #2a2a31; color: #8f8f99; }' +
+    '#nc-modal .spin { animation: ncSpin .9s linear infinite; transform-origin: 50% 50%; } @keyframes ncSpin { to { transform: rotate(360deg); } }';
+  document.head.appendChild(mcss);
+  var modal = document.createElement('div');
+  modal.id = 'nc-modal';
+  document.body.appendChild(modal);
+  var res = null, active = false;
+  function drawModal(final) {
+    var done = res.filter(function (x) { return x.state !== 'wait' && x.state !== 'run'; }).length;
+    var bad = res.filter(function (x) { return x.state === 'bad'; }).length, okN = res.filter(function (x) { return x.state === 'ok'; }).length;
+    var counted = res.filter(function (x) { return x.state === 'ok' || x.state === 'bad'; }).length;
+    var head = final ? (bad ? ICO.bad : ICO.ok) : ICO.run;
+    var title = final ? tr(bad ? 'Sorun bulundu' : 'Sorun yok') : tr('Kontrol ediliyor…');
+    var sub = final ? tr('{a}/{b} kontrol geçti', { a: okN, b: counted }) + (res.some(function (x) { return x.state === 'skip'; }) ? ' · ' + tr('ses testleri atlandı') : '')
+      : tr('{a} / {b}', { a: done, b: res.length });
+    modal.innerHTML = '<div class="ncm"><div class="ncm-top"><div class="big">' + head + '</div><div><h3>' + esc(title) + '</h3><small>' + esc(sub) + '</small></div></div>' +
+      '<div class="ncm-list">' + res.map(function (x) {
+        return '<div class="ncm-row ' + x.state + '"><div class="ic">' + ICO[x.state] + '</div><div class="tx"><b>' + esc(tr(NAMES[x.name] || x.name)) + '</b>' +
+          (x.detail ? '<span class="no-i18n">' + esc(x.detail) + '</span>' : '') + '</div></div>';
+      }).join('') + '</div><div class="ncm-foot"><button' + (final ? '' : ' disabled') + '>' + esc(tr(final ? 'Kapat' : 'Kontrol ediliyor…')) + '</button></div></div>';
+    var cur = modal.querySelector('.ncm-row.run');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+  function nextRun() {
+    var n = res.find(function (x) { return x.state === 'wait'; });
+    if (n) n.state = 'run';
+  }
+  function openModal() {
+    res = ORDER.map(function (n) { return { name: n, state: 'wait', detail: '' }; });
+    active = true; nextRun(); modal.classList.add('on'); drawModal(false);
+  }
+  modal.addEventListener('click', function (e) { if (e.target.closest('.ncm-foot button:not([disabled])')) { modal.classList.remove('on'); active = false; } });
+  if (window.Live) Live.on('nightly_progress', function (m) {
+    if (!active || !res) return;
+    var it = m.item;
+    if (it.ok === null) {                                    // ses testleri atlandı (o sırada bir şey çalıyordu)
+      res.forEach(function (x) { if (DEEP.indexOf(x.name) >= 0) { x.state = 'skip'; x.detail = it.detail; } });
+    } else {
+      var x = res.find(function (r) { return r.name === it.name; });
+      if (!x) { x = { name: it.name }; res.push(x); }
+      x.state = it.ok ? 'ok' : 'bad'; x.detail = it.detail.replace(/^OK -> .*\((.+)\)$/, '$1');
+    }
+    res.forEach(function (r) { if (r.state === 'run') r.state = 'wait'; });
+    nextRun(); drawModal(false);
+  });
   q('nightlyRun').addEventListener('click', function () {
+    openModal();
     if (st) { st.running = true; render(); }
     fetch('/api/nightly/run', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (v) { st = v; render(); }).catch(load);
   });
@@ -84,7 +157,14 @@
     openIdx[row.dataset.t] = !openIdx[row.dataset.t];
     row.classList.toggle('open');
   });
-  if (window.Live) Live.on('nightly', function (v) { st = v; render(); });
+  if (window.Live) Live.on('nightly', function (v) {
+    var was = st && st.running;
+    st = v; render();
+    if (active && was && !v.running && res) {                 // kontrol bitti: kalan bekleyenler atlandı sayılır, özet
+      res.forEach(function (r) { if (r.state === 'wait' || r.state === 'run') r.state = 'skip'; });
+      drawModal(true);
+    }
+  });
   document.addEventListener('settings-page', function (e) { if (e.detail === 'maintenance') load(); });
   document.addEventListener('langchange', render);
   load();

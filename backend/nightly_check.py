@@ -57,22 +57,19 @@ def state():
             "next": _next_run(datetime.now()).timestamp(), "history": h}
 
 
-def _parse(text):
-    """selftest çıktısı -> kontrol listesi [{ok: True/False/None (atlandı), name, detail, group}]."""
-    items, group = [], ""
-    for line in text.splitlines():
-        s = line.strip()
-        if not s:
-            continue
-        if s[0].isdigit() and " " in s:
-            group = s.split(" ", 1)[1]
-            continue
-        if s.startswith(("✓", "✗")):
-            name, _, detail = s[2:].partition(" — ")
-            items.append({"ok": s.startswith("✓"), "name": name.strip(), "detail": detail.strip(), "group": group})
-        elif s.startswith("atlandı:"):
-            items.append({"ok": None, "name": group or "derin kontroller", "detail": s.split(":", 1)[1].strip(), "group": group})
-    return items
+def _parse_line(line, group):
+    """selftest çıktısının bir satırı -> (grup, kontrol ya da None). Kontrol: {ok: True/False/None (atlandı), name, detail, group}."""
+    s = line.strip()
+    if not s:
+        return group, None
+    if s[0].isdigit() and " " in s:
+        return s.split(" ", 1)[1], None
+    if s.startswith(("✓", "✗")):
+        name, _, detail = s[2:].partition(" — ")
+        return group, {"ok": s.startswith("✓"), "name": name.strip(), "detail": detail.strip(), "group": group}
+    if s.startswith("atlandı:"):
+        return group, {"ok": None, "name": group or "derin kontroller", "detail": s.split(":", 1)[1].strip(), "group": group}
+    return group, None
 
 
 async def run_once(manual=False):
@@ -84,15 +81,28 @@ async def run_once(manual=False):
     t0 = time.time()
     try:
         proc = await asyncio.create_subprocess_exec(
-            "nice", "-n", "19", str(ROOT / ".venv" / "bin" / "python"), str(ROOT / "tools" / "selftest.py"), "--no-ui", "--deep",
+            "nice", "-n", "19", str(ROOT / ".venv" / "bin" / "python"), "-u", str(ROOT / "tools" / "selftest.py"), "--no-ui", "--deep",
             cwd=str(ROOT), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+        items, group = [], ""
+
+        async def read():
+            # her kontrol biter bitmez ekrana iletilir ("Şimdi kontrol et" penceresi canlı işaretler)
+            nonlocal group
+            while True:
+                raw = await proc.stdout.readline()
+                if not raw:
+                    break
+                group, it = _parse_line(raw.decode(errors="replace"), group)
+                if it:
+                    items.append(it)
+                    hub.publish("nightly_progress", {"item": it, "index": len(items) - 1})
+            return await proc.wait()
         try:
-            out, _ = await asyncio.wait_for(proc.communicate(), 300)
-            code = proc.returncode
+            code = await asyncio.wait_for(read(), 300)
         except asyncio.TimeoutError:
             proc.kill()
-            out, code = "✗ zaman aşımı — 300 sn içinde bitmedi".encode(), 1
-        items = _parse(out.decode(errors="replace"))
+            items.append({"ok": False, "name": "zaman aşımı", "detail": "300 sn içinde bitmedi", "group": ""})
+            code = 1
         ok = code == 0
         entry = {"time": t0, "seconds": round(time.time() - t0), "ok": ok, "manual": manual,
                  "passed": sum(1 for i in items if i["ok"] is True), "total": sum(1 for i in items if i["ok"] is not None),
