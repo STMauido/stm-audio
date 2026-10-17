@@ -19,7 +19,9 @@ DEFAULTS = {
              # wall_interval_s: değişim süresi; wall_blur: bulanıklık (px, 0 = net)
              "wall_mode": "fixed", "wall_interval_s": 300, "wall_blur": 4,
              # menu_access: ayarlar menüsüne giriş — "button" (dişliye dokunarak) | "swipe" (alttan yukarı kaydırarak; dişli gizlenir)
-             "menu_access": "button"},     # wallpaper: ana ekran arka plan resmi (frontend/wallpapers/<ad>.jpg), boşsa varsayılan renkler
+             "menu_access": "button",
+             # swipe_spectrum: bir şey çalarken ana ekranda sağdan sola uzun kaydırınca spektrum açılır (app/viz.js)
+             "swipe_spectrum": True},     # wallpaper: ana ekran arka plan resmi (frontend/wallpapers/<ad>.jpg), boşsa varsayılan renkler
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"
     # icons: aux | tv | pc | mobile (frontend/icons/home/aux_*.svg); gain: giriş kazancı dB (−12…+24), agc: otomatik kazanç,
     # balance: −10 (sol) … +10 (sağ). Ses kartı (TLV320AIC3104) takılınca uygulanır.

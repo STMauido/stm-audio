@@ -45,19 +45,17 @@
   // Genel Ayarlar başka ekran barındırdığı için kendi kuralları @scope içinde (düşük öncelik): seçili seçenek dolgusu
   // yukarıdaki düğme kuralının altında kalıyordu; burada açıkça geri verilir.
   css += '#view-screensettings .t-chip.active, #view-screensettings .pb-btns .t-chip.pb-main { background: #F5F4F1; color: #0B0B0D; }';
-  // Genel Ayarlar > Dil: dil seçenekleri sayfanın ortasında büyük kartlar (büyük bayrak üstte, ad altta); seçili kart vurgu çerçeveli
-  css += '#view-screensettings .lang-row { flex: 1; justify-content: center; align-items: center; gap: 28px; margin: 0; padding-bottom: 30px; }' +
-    '#view-screensettings .t-chip.lang-chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 280px; height: 280px; min-width: 0;' +
-    '  padding: 0; border-radius: 28px; border: 2px solid transparent; background: linear-gradient(180deg, #26262e 0%, #1d1d24 100%); color: #C9C9CE;' +
-    '  font: 600 28px "Space Grotesk", sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 10px 24px rgba(0,0,0,.35); }' +
-    '#view-screensettings .lang-chip .lang-flag { width: 150px; height: 150px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.5)); }' +
+  // Genel Ayarlar > Arayüz > Dil: bayraklı yan yana iki kutu; seçili kutu vurgu çerçeveli, sağında onay işareti
+  css += '#view-screensettings .lang-row { gap: 14px; margin: 0; flex-wrap: nowrap; }' +
+    '#view-screensettings .t-chip.lang-chip { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; height: 76px; min-width: 0;' +
+    '  padding: 0 18px; border-radius: 18px; border: 2px solid transparent; background: linear-gradient(180deg, #26262e 0%, #1d1d24 100%); color: #C9C9CE;' +
+    '  font: 600 20px "Space Grotesk", sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px rgba(0,0,0,.3); }' +
+    '#view-screensettings .lang-chip .lang-flag { width: 42px; height: 42px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); }' +
     '#view-screensettings .t-chip.lang-chip:active { transform: scale(.97); }' +
     '#view-screensettings .t-chip.lang-chip.active { border-color: var(--accent, #F2A65A); color: #F5F4F1;' +
     '  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #F2A65A) 16%, #26262e) 0%, color-mix(in srgb, var(--accent, #F2A65A) 6%, #1d1d24) 100%); }' +
-    // seçili kartın köşesinde onay işareti
-    '#view-screensettings .lang-chip.active::after { content: ""; position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; border-radius: 50%; background: var(--accent, #F2A65A)' +
-    '  url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2317130d\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M5 12.5l4.5 4.500L19 7.500\'/%3E%3C/svg%3E") center / 20px no-repeat; }' +
-    '#view-screensettings .page[data-page="language"] > .card { display: flex; flex-direction: column; }';
+    '#view-screensettings .lang-chip.active::after { content: ""; position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent, #F2A65A)' +
+    '  url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2317130d\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M5 12.5l4.5 4.500L19 7.500\'/%3E%3C/svg%3E") center / 16px no-repeat; }';
   css += '#view-keyboard .toggle-row { border-radius: 14px; padding-left: 14px; padding-right: 14px; margin-bottom: 8px; }';
   var st = document.createElement('style');
   st.textContent = css;

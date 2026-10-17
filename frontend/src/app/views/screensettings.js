@@ -207,13 +207,26 @@
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));
 
-  // ---------- sayfalar: sağa-sola kaydır ya da alttaki noktalara dokun ----------
+  // ---------- bölümler: soldaki listeden seçilir; seçilen bölüm hafifçe belirerek gelir ----------
   const pager = $('pager');
   const pages = Array.from(pager.querySelectorAll('.page'));
-  const pageDots = Array.from(__VIEW.querySelectorAll('#pageDots .page-dot'));
   const pageSub = $('pageSub');
+  const sideNav = $('sideNav');
   const hostView = screenEl.closest('.view');
   let currentPage = 0;
+  const NAV_ICON = {
+    screen: '<path d="M12 3v1M12 20v1M4.2 4.2l.7.7M19.1 19.1l.7.7M3 12h1M20 12h1M4.2 19.8l.7-.7M19.1 4.9l.7-.7"/><circle cx="12" cy="12" r="4.5"/>',
+    standby: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    homescreen: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 21h10"/><rect x="6.5" y="8" width="4" height="6" rx="1"/><rect x="13.5" y="8" width="4" height="6" rx="1"/>',
+    music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    playback: '<path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="2"/>',
+    volume: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 15h6"/>',
+  };
+  sideNav.innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
+  const navBtns = Array.from(sideNav.children);
+  sideNav.addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
 
   function announcePage() {
     const visible = !hostView || hostView.classList.contains('active');
@@ -221,14 +234,11 @@
   }
   function goToPage(n) {
     currentPage = Math.max(0, Math.min(pages.length - 1, n));
-    pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - currentPage) * 100) + '%)'; });
-    pageDots.forEach((d, i) => d.classList.toggle('active', i === currentPage));
+    pages.forEach((p, i) => p.classList.toggle('on', i === currentPage));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === currentPage));
     pageSub.textContent = pages[currentPage].dataset.title;
     announcePage();
   }
-  pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-
-  PageSwipe(screenEl, { next: () => goToPage(currentPage + 1), prev: () => goToPage(currentPage - 1) });
 
   if (hostView) {
     new MutationObserver(() => {

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- Ayarlar menüsüne giriş: dişliye dokunarak ya da alttan kaydırarak
 // settings home.menu_access: "button" (sağ üstteki dişli) | "swipe" (ana ekranın altında bir çizgi; yukarı kaydırınca menü
 // alttan yukarı açılır, dişli gizlenir). Açılış / kapanış geçişi app/tile-zoom.js'te.
-// Ayar: Genel Ayarlar > Ana Ekran (views/screen-settings.html, data-page="homescreen").
+// Ayar: Genel Ayarlar > Arayüz (views/screen-settings.html, data-page="homescreen"); aynı yerde "Kaydırınca Spektrum".
 (function () {
   function tr(s, p) { return window.T ? T(s, p) : s; }
   var screen = document.querySelector('#view-home .screen');
@@ -70,7 +70,7 @@
     var pv = page.querySelector('#maPrev');
     pv.classList.toggle('swipe', mode === 'swipe');
     pv.classList.toggle('button', mode !== 'swipe');
-    var steps = mode === 'swipe' ? ['Alttaki çizgiye dokun', 'Yukarı kaydır', 'Menü açılır'] : ['Dişliye dokun', 'Menü açılır'];
+    var steps = mode === 'swipe' ? ['Çizgiye dokun', 'Yukarı kaydır', 'Menü açılır'] : ['Dişliye dokun', 'Menü açılır'];
     page.querySelector('#maSteps').innerHTML = steps.map(function (t, i) { return '<b>' + (i + 1) + '</b><span>' + tr(t) + '</span>'; }).join('<i>›</i>');
     pv.classList.remove('play'); void pv.offsetWidth;            // seçim değişince önizleme baştan oynasın
     pv.classList.toggle('play', shown);
@@ -87,7 +87,14 @@
     fetch('/api/settings/home', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ menu_access: c.dataset.v }) })
       .catch(function () {});
   });
+  // Kaydırınca Spektrum (settings home.swipe_spectrum; kullanan: app/viz.js)
+  var swSpec = page && page.querySelector('#swipeSpectrum');
+  if (swSpec) swSpec.addEventListener('change', function () {
+    fetch('/api/settings/home', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ swipe_spectrum: swSpec.checked }) })
+      .catch(function () {});
+  });
+  function applySwipeSpec(v) { if (swSpec) swSpec.checked = v !== false; }
   document.addEventListener('langchange', renderPage);
-  if (window.Live) Live.on('settings', function (s) { if (s.section === 'home' && s.values) apply(s.values.menu_access); });
-  fetch('/api/settings/home').then(function (r) { return r.json(); }).then(function (s) { apply(s.menu_access); }).catch(function () {});
+  if (window.Live) Live.on('settings', function (s) { if (s.section === 'home' && s.values) { apply(s.values.menu_access); applySwipeSpec(s.values.swipe_spectrum); } });
+  fetch('/api/settings/home').then(function (r) { return r.json(); }).then(function (s) { apply(s.menu_access); applySwipeSpec(s.swipe_spectrum); }).catch(function () {});
 })();

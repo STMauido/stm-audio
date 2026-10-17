@@ -94,7 +94,7 @@
     RF + ' .live-row { grid-column: 2; grid-row: 2; }' +
     RF + ' .controls-row { grid-column: 3; grid-row: 1 / span 2; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(RF) +
     // ---- ayar kartı
-    '#layoutCard .lo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }' +
+    '#layoutCard .lo-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 6px; }' +
     '#layoutCard .lo-opt { padding: 10px 12px 10px; border-radius: 16px; border: 2px solid rgba(255,255,255,.10); background: #18181d; color: #fff;' +
     '  display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 18px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
     '#layoutCard .lo-opt.on { border-color: #6FB1EC; background: #1d2530; }' +
@@ -145,17 +145,17 @@
       '<circle cx="62" cy="74" r="4" fill="' + b + '"/><circle cx="80" cy="74" r="7" fill="none" stroke="' + a + '" stroke-width="1.6"/><circle cx="98" cy="74" r="4" fill="' + b + '"/>';
     return s + '</svg>';
   }
-  var page = document.querySelector('#view-screensettings .page[data-page="playback"]');
+  var page = document.querySelector('#view-screensettings .page[data-page="music"]');      // Genel Ayarlar > Çalar (en üstte, tam genişlik)
   if (page && !document.getElementById('layoutCard')) {
     var card = document.createElement('div');
-    card.className = 'card';
+    card.className = 'card wide';
     card.id = 'layoutCard';
     card.innerHTML = '<div class="card-title">Çalar Görünümü</div><div class="card-note">Web Radyo ve Müzik Çalar sayfalarının düzeni.</div>' +
       '<div class="lo-row"><button class="lo-opt" data-layout="classic">' + pv('classic') + '<span>Klasik</span></button>' +
       '<button class="lo-opt" data-layout="side">' + pv('side') + '<span>Büyük Kapak</span></button>' +
       '<button class="lo-opt" data-layout="text">' + pv('text') + '<span>Büyük Yazı</span></button>' +
       '<button class="lo-opt" data-layout="full">' + pv('full') + '<span>Tam Ekran Kapak</span></button></div>';
-    page.appendChild(card);
+    page.insertBefore(card, page.firstChild);
     card.addEventListener('click', function (e) {
       var b = e.target.closest('.lo-opt');
       if (!b) return;

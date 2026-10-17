@@ -607,8 +607,12 @@
     if (hx === null) return;
     var dx = x - hx, dy = y - hy;
     hx = null;
-    if (dx < -120 && Math.abs(dy) < 90) show('swipe');
+    // yanlışlıkla açılmasın: ekranın üçte biri kadar uzun, yatay bir kaydırma gerekir; Genel Ayarlar > Arayüz'den kapatılabilir
+    if (swipeOn && dx < -SWIPE_MIN && Math.abs(dy) < 110) show('swipe');
   }
+  var SWIPE_MIN = 400, swipeOn = true;
+  fetch('/api/settings/home').then(function (r) { return r.json(); }).then(function (v) { swipeOn = v.swipe_spectrum !== false; }).catch(function () {});
+  if (window.Live) Live.on('settings', function (s) { if (s.section === 'home' && s.values) swipeOn = s.values.swipe_spectrum !== false; });
   document.addEventListener('touchstart', function (e) { var t = e.touches[0]; swipeStart(t.clientX, t.clientY, e.target); }, { capture: true, passive: true });
   document.addEventListener('touchend', function (e) { var t = e.changedTouches[0]; swipeEnd(t.clientX, t.clientY); }, { capture: true, passive: true });
   document.addEventListener('mousedown', function (e) { swipeStart(e.clientX, e.clientY, e.target); }, true);

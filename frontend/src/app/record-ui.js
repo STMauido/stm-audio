@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------- Genel Ayarlar > Radyo Kaydı sayfası
 // Kayıt yeri (takılı USB / SSD; dahili hafıza seçilemez) ve en uzun kayıt süresi (backend/recorder.py, settings "recorder").
-// Sayfanın iskeleti views/screen-settings.html içinde (data-page="record"); kayıt düğmesi Web Radyo sayfasında.
+// Kartın iskeleti views/screen-settings.html içinde, Radyo bölümünde (data-page="playback"); kayıt düğmesi Web Radyo sayfasında.
 (function () {
   var view = document.getElementById('view-screensettings');
-  var page = view && view.querySelector('.page[data-page="record"]');
+  var page = view && view.querySelector('.page[data-page="playback"]');
   if (!page) return;
   function q(id) { return page.querySelector('#' + id); }
   function tr(s, p) { return window.T ? T(s, p) : s; }
@@ -34,7 +34,7 @@
   Live.on('recorder', function (s) { disks = s.targets || []; render(); });
   Live.on('storage', function () { if (page.offsetParent) load(); });               // disk takıldı / çıkarıldı
   Live.on('settings', function (s) { if (s.section === 'recorder') { cfg = s.values; render(); } });
-  document.addEventListener('settings-page', function (e) { if (e.detail === 'record') load(); });
+  document.addEventListener('settings-page', function (e) { if (e.detail === 'playback') load(); });
   document.addEventListener('langchange', render);
   load();
 })();
