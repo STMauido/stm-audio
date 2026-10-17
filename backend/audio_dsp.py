@@ -82,6 +82,22 @@ ASOUNDRC_BT_VOL = """pcm.mh_bt_vol {
 }
 """
 BT_VOL_CTL = "MH BT Ses"
+# EQ açıkken uygulama sesi: ekolayzır -> (plug) -> ses denetimi -> Bluetooth. Ekolayzır eklentisinin ÖNÜNE eklenti konamıyor
+# ama ARKASINA plug üzerinden ses denetimi bağlanabiliyor; Bluetooth'ta plug'a biçim / hız açıkça verilmeli (vermeyince
+# ALSA arabellek ayarını çözemiyor: "snd_interval_empty"). Yol kurulunca sessizlikle sınanır; açılmazsa
+# EQ'suz yola dönülür (_after_route) — ses hiçbir zaman denetimsiz gitmez.
+ASOUNDRC_BT_APPEQ = """pcm.mh_bt_volp {
+    type plug
+    slave { pcm "mh_bt_vol" format S16_LE rate 48000 channels 2 }
+}
+pcm.mh_bt_appeq {
+    type equal
+    slave.pcm "mh_bt_volp"
+    controls "%(controls)s"
+    library "%(library)s"
+    module "%(module)s"
+}
+"""
 ASOUNDRC_DEFAULT = """pcm.!default {
     type plug
     slave.pcm "%s"
@@ -258,10 +274,10 @@ class AudioDSP:
             eng = ENGINES[self.engine]
             bt = self._bt_route()
             if bt:
-                # ekolayzır eklentisinin (equal) önüne de arkasına da başka eklenti bağlanamıyor (ses akmıyor, denendi):
-                # Bluetooth'ta uygulama sesi ses denetiminden doğrudan hoparlöre gider, EQ'suz. Radyo / müzik / AirPlay /
-                # Spotify Connect kendi aygıtlarıyla EQ'dan geçmeye devam eder.
-                text = ASOUNDRC_BASE % eng + ASOUNDRC_BT_VOL % "mh_bt_out" + ASOUNDRC_DEFAULT % "mh_bt_vol"
+                # EQ açıksa uygulama sesi de ekolayzırdan geçer (ASOUNDRC_BT_APPEQ); yol sınanamazsa EQ'suz (_bt_app_eq_ok)
+                use_eq = eq_on and self.engine == "mh" and getattr(self, "_bt_app_eq_ok", True)
+                text = (ASOUNDRC_BASE % eng + ASOUNDRC_BT_VOL % "mh_bt_out" + (ASOUNDRC_BT_APPEQ % eng if use_eq else "")
+                        + ASOUNDRC_DEFAULT % ("mh_bt_appeq" if use_eq else "mh_bt_vol"))
             else:
                 text = ASOUNDRC_BASE % eng + ASOUNDRC_DEFAULT % ("mh_eq" if eq_on else "mh_dmix")
             if not ASOUNDRC.exists() or ASOUNDRC.read_text() != text:
@@ -279,6 +295,16 @@ class AudioDSP:
         süreci yeniden başlatılır (çalan YouTube yeni yola sayfa yenilenmeden geçer)."""
         if bt:
             await self.set_bt_volume(prime=True)
+            # yolun tamamını sına (kısa sessizlik): EQ'lu yol açılmazsa EQ'suz yola dön
+            if "mh_bt_appeq" in ASOUNDRC.read_text():
+                try:
+                    await _run("aplay", "-q", "-D", "default", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-d", "1", "/dev/zero")
+                    log.info("uygulama sesi: Bluetooth (ekolayzırlı)")
+                except (RuntimeError, OSError, asyncio.TimeoutError) as e:
+                    log.warning("uygulama sesi ekolayzırlı yoldan açılamadı (%s): ekolayzırsız", str(e)[:120])
+                    self._bt_app_eq_ok = False
+                    self._route_default(self.active)           # EQ'suz yolu yazar ve kendini yeniden çağırır
+                    return
         await asyncio.sleep(0.2)
         try:
             await _run("pkill", "-f", "utility-sub-type=audio.mojom.AudioService")
