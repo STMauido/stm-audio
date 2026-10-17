@@ -42,10 +42,18 @@ _file_lock = threading.Lock()
 
 
 def _read_json(path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+    """Dosya bozuksa (ani elektrik kesintisi, SD kart hatası) önceki sağlam sürümden (.bak) açılır: istasyon listesi boş kalmasın."""
+    for p in (path, path.with_name(path.name + ".bak")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if p != path:
+                log.warning("%s okunamadı: yedekten açıldı", path.name)
+            return data
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError):
+            log.warning("%s bozuk", p.name)
+    return default
 
 
 def _write_json(path, data):
@@ -53,7 +61,20 @@ def _write_json(path, data):
         DATA.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _keep_backup(path)
         tmp.replace(path)
+
+
+def _keep_backup(path):
+    """Yazmadan önce mevcut dosya sağlamsa yedeğine (.bak) kopyalanır."""
+    try:
+        text = path.read_text(encoding="utf-8")
+        json.loads(text)
+        bak = path.with_name(path.name + ".bak.tmp")
+        bak.write_text(text, encoding="utf-8")
+        bak.replace(path.with_name(path.name + ".bak"))
+    except (OSError, ValueError):
+        pass
 
 
 LOGOS = DATA / "logos"

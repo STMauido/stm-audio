@@ -209,7 +209,9 @@ class Room:
     def _save(self):
         try:
             DATA.mkdir(parents=True, exist_ok=True)
-            STATE_FILE.write_text(json.dumps(self.saved, ensure_ascii=False), encoding="utf-8")
+            tmp = STATE_FILE.with_suffix(".tmp")      # yarım yazılmış dosya kalmasın (ani elektrik kesintisi)
+            tmp.write_text(json.dumps(self.saved, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(STATE_FILE)
         except OSError as e:
             log.warning("oda düzeltme durumu kaydedilemedi: %s", e)
 

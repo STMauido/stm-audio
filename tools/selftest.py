@@ -7,7 +7,7 @@
   4 arka uç              okuma uç noktaları 200 + geçerli JSON (cihazda çalışan arka uç)
   5 ayar kaydı           yan etkisiz bölümlere mevcut değer aynen geri yazılır, aynı döner
   6 arayüz taraması      gizli sekmede her sayfa açılır; JS hatası / konsol hatası / eksik dosya sayılır
-  7 hesap testleri       saf fonksiyonlar (Bluetooth ses eğrisi, dosya adı temizleme)
+  7 hesap testleri       saf fonksiyonlar (Bluetooth ses eğrisi, dosya adı temizleme), bozuk dosyadan kurtarma
 
 Kullanım:  .venv/bin/python tools/selftest.py [--no-ui]        çıkış kodu 0 = hepsi geçti
 tools/release.sh yayından önce çalıştırır; biri başarısızsa yayın yapılmaz.
@@ -251,6 +251,33 @@ def check_units():
     except Exception as e:  # noqa: BLE001
         bad.append(f"rec_editor: {e}")
     (fail if bad else ok)("saf fonksiyonlar", "; ".join(bad) if bad else "Bluetooth ses eğrisi, dosya adı temizleme")
+    # bozuk dosya -> önceki sağlam sürümden açılır (geçici klasörde; gerçek dosyalara dokunulmaz)
+    bad = []
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        try:
+            import settings_store as ss
+            real = (ss.SETTINGS_FILE, ss.BACKUP_FILE)
+            try:
+                ss.SETTINGS_FILE, ss.BACKUP_FILE = td / "settings.json", td / "settings.json.bak"
+                ss.SETTINGS_FILE.write_text('{"general": {"language": "en"}', encoding="utf-8")      # yarım yazılmış
+                ss.BACKUP_FILE.write_text('{"general": {"language": "en"}}', encoding="utf-8")
+                if ss.get("general").get("language") != "en":
+                    bad.append("ayarlar yedekten açılmadı")
+            finally:
+                ss.SETTINGS_FILE, ss.BACKUP_FILE = real
+        except Exception as e:  # noqa: BLE001
+            bad.append(f"settings_store: {e}")
+        try:
+            import radio as rd
+            f = td / "stations.json"
+            f.write_text("[{", encoding="utf-8")
+            (td / "stations.json.bak").write_text('[{"id": "a"}]', encoding="utf-8")
+            if rd._read_json(f, []) != [{"id": "a"}]:
+                bad.append("istasyonlar yedekten açılmadı")
+        except Exception as e:  # noqa: BLE001
+            bad.append(f"radio: {e}")
+    (fail if bad else ok)("bozuk dosyadan kurtarma", "; ".join(bad) if bad else "ayarlar, istasyon listesi")
 
 
 def main():

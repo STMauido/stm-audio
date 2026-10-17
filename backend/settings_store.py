@@ -97,11 +97,18 @@ DEFAULTS = {
 _lock = threading.Lock()
 
 
+BACKUP_FILE = SETTINGS_FILE.with_name("settings.json.bak")
+
+
 def _load_all():
-    try:
-        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    """Ayar dosyası bozuksa (ani elektrik kesintisi, SD kart hatası) önceki sağlam sürümden açılır — yoksa bütün ayarlar
+    sessizce varsayılana dönerdi."""
+    for p in (SETTINGS_FILE, BACKUP_FILE):
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+    return {}
 
 
 def get(section):
@@ -123,5 +130,13 @@ def put(section, values):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         tmp = SETTINGS_FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:                        # mevcut dosya sağlamsa önceki sürüm olarak sakla
+            prev = SETTINGS_FILE.read_text(encoding="utf-8")
+            json.loads(prev)
+            btmp = BACKUP_FILE.with_suffix(".baktmp")
+            btmp.write_text(prev, encoding="utf-8")
+            btmp.replace(BACKUP_FILE)
+        except (OSError, ValueError):
+            pass
         tmp.replace(SETTINGS_FILE)  # yarım yazılmış dosya kalmasın
         return data[section]
