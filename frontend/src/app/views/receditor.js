@@ -1,4 +1,4 @@
-  // Radyo Kayıtları: liste + düzenleyici (backend/rec_editor.py). Web Radyo'daki kayıtlar düğmesinden açılır.
+  // Radyo Kayıtları: liste + düzenleyici (backend/rec_editor.py). Ana sayfadaki "Kayıtlar" kartından açılır.
   // Ses dalgası arka uçta bir kez özetlenir (saniyede 20 bayt); burada yalnız o özet çizilir, ses tarayıcıda çözülmez.
   // Çizim yalnız bir şey değişince yapılır (sürekli dönen animasyon yok). Dinleme radyo / müzikle aynı oynatıcıdan.
   const screenEl = $('screen');
@@ -341,7 +341,7 @@
   }
   $('backBtn').addEventListener('click', () => {
     if (cur) { if (leaveGuard('back')) closeEditor(); return; }
-    showView('webradio');
+    showView('home');
   });
   $('homeBtn').addEventListener('click', () => { if (leaveGuard('home')) showView('home'); });
   new MutationObserver(() => {

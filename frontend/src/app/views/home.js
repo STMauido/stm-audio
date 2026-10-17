@@ -20,6 +20,7 @@
   // ------------------------------------------------------------ gezinme
   const tileViews = {
     tileWebRadio: 'webradio', tileMp3: 'music', tileVideo: 'video', tileFmRadio: 'fmradio', tileBluetooth: 'btmedia',
+    tileRecs: 'receditor',                    // radyo kayıtları ve düzenleyici
   };
   Object.keys(tileViews).forEach(id => {
     const el = $(id);
@@ -58,7 +59,7 @@
   const TILE_ICONS = {
     tileWebRadio: 'STM.audio_Web_Radio.svg', tileMp3: 'icons8_Music.svg', tileVideo: 'icons8_video_file.svg',
     tileFmRadio: 'icons8_radio.svg', tileYoutube: 'icons8_youtube.svg', tileYtMusic: 'icons8_YouTube_Music.svg',
-    tileSpotify: 'icons8_spotify.svg', tileBluetooth: 'icons8_bluetooth_2.svg',
+    tileSpotify: 'icons8_spotify.svg', tileBluetooth: 'icons8_bluetooth_2.svg', tileRecs: 'icons8_recordings.svg',
   };
   Object.keys(TILE_ICONS).forEach(id => {
     const badge = $(id) && $(id).querySelector('.icon-badge');
@@ -558,7 +559,7 @@
     const CARD_BG = {
       tileWebRadio: ['#3b7fe6', '#1d3f9f'], tileMp3: ['#ec9440', '#a8461a'], tileVideo: ['#9166ea', '#4a2ea6'],
       tileFmRadio: ['#35ad70', '#19653f'], tileYoutube: ['#ea4444', '#8c1616'], tileYtMusic: ['#e04a6c', '#74102e'],
-      tileSpotify: ['#22be6b', '#0c5a30'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileAux2: ['#6a7890', '#2f3646'],
+      tileRecs: ['#1fb5c9', '#0b5566'], tileSpotify: ['#22be6b', '#0c5a30'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileAux2: ['#6a7890', '#2f3646'],
     };
     const st = document.createElement('style');
     st.textContent =

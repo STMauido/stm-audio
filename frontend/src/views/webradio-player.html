@@ -152,13 +152,6 @@
     white-space: nowrap; pointer-events: none;
   }
   .sleep-badge:empty { display: none; }
-  .rec-list-btn {
-    position: absolute; top: 24px; right: 24px; z-index: 5; height: 54px; padding: 0 18px; border-radius: 14px;
-    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: var(--text);
-    display: flex; align-items: center; gap: 10px; font: 500 17px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer;
-    transition: background .15s ease, transform .1s ease;
-  }
-  .rec-list-btn:active { transform: scale(.94); background: rgba(255,255,255,.14); }
   /* radyo kaydı (backend/recorder.py): kayıtta düğme kırmızı, CANLI'nın yanında KAYIT + süre */
   #recBtn.active { color: #FF4D4D; }
   #recBtn.active .rec-core { animation: livePulse 1.6s ease-in-out infinite; }
@@ -346,12 +339,6 @@
   </button>
 
   <!-- center -->
-  <!-- radyo kayıtları ve düzenleyici (views/rec-editor.html) -->
-  <button class="rec-list-btn" id="recListBtn" aria-label="Radyo Kayıtları">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10"/></svg>
-    <span>Kayıtlar</span>
-  </button>
-
   <div class="center">
     <div class="panel">
       <div class="top-row">
