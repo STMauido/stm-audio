@@ -1,4 +1,4 @@
-  // Radyo Kayıtları: liste + düzenleyici (backend/rec_editor.py). Ana sayfadaki "Kayıtlar" kartından açılır.
+  // Ses Düzenleyici (radyo kayıtları): liste + düzenleyici (backend/rec_editor.py). Ana sayfadaki "Ses Düzenleyici" kartından açılır.
   // Ses dalgası arka uçta bir kez özetlenir (saniyede 20 bayt); burada yalnız o özet çizilir, ses tarayıcıda çözülmez.
   // Çizim yalnız bir şey değişince yapılır (sürekli dönen animasyon yok). Dinleme radyo / müzikle aynı oynatıcıdan.
   const screenEl = $('screen');
@@ -37,7 +37,7 @@
     api('').then(d => { items = d.items || []; renderList(); }).catch(() => {});
   }
   function renderList() {
-    $('title').textContent = T('Radyo Kayıtları');
+    $('title').textContent = T('Ses Düzenleyici');
     $('sub').textContent = items.length ? T('{n} kayıt', { n: items.length }) : '';
     emptyEl.style.display = items.length ? 'none' : '';
     listEl.style.display = items.length ? '' : 'none';
