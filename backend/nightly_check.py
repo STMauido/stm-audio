@@ -1,4 +1,4 @@
-"""Gece kendini sınama: her gece 04:30'da, hiçbir şey çalmıyorsa tools/selftest.py --no-ui --deep çalışır.
+"""Gece kendini sınama: her gece ayarlanan saatte (varsayılan 04:30), hiçbir şey çalmıyorsa tools/selftest.py --no-ui --deep çalışır.
 
 Sınanan: arka uç uç noktaları, ayar kaydı, bozuk dosyadan kurtarma, ses yolu (seçili çıkışla uyumlu mu), ses düğmesi
 donanıma ulaşıyor mu, radyo gerçekten çalıyor mu (sessizde: hoparlörden ses çıkmaz). Bir şey çalıyorsa derin bölüm atlanır.
@@ -27,8 +27,20 @@ KEY = "nightly_check"
 _running = False
 
 
+def _at():
+    """Ayarlanan saat (settings nightly.time "SS:DD"); geçersizse 04:30."""
+    try:
+        h, m = (int(x) for x in str(settings_store.get("nightly").get("time", "04:30")).split(":"))
+        if 0 <= h < 24 and 0 <= m < 60:
+            return h, m
+    except ValueError:
+        pass
+    return AT
+
+
 def _next_run(now):
-    t = now.replace(hour=AT[0], minute=AT[1], second=0, microsecond=0)
+    h, m = _at()
+    t = now.replace(hour=h, minute=m, second=0, microsecond=0)
     return t if t > now else t + timedelta(days=1)
 
 
@@ -41,7 +53,7 @@ def history():
 
 def state():
     h = history()
-    return {"enabled": settings_store.get("nightly").get("enabled", True), "running": _running,
+    return {"enabled": settings_store.get("nightly").get("enabled", True), "running": _running, "time": "%02d:%02d" % _at(),
             "next": _next_run(datetime.now()).timestamp(), "history": h}
 
 
@@ -104,12 +116,18 @@ async def run_once(manual=False):
 
 
 async def loop():
+    """20 sn'de bir saate bakılır: ayarlanan dakikaya gelince (o gün daha çalışmadıysa) çalışır. Saat değiştirilince
+    hemen geçerli olur; geçmiş bir saate alınırsa o gün çalışmaz (yarın o saatte)."""
+    last_day = None
     while True:
-        wait = (_next_run(datetime.now()) - datetime.now()).total_seconds()
-        await asyncio.sleep(max(60, wait))
+        await asyncio.sleep(20)
+        now = datetime.now()
+        h, m = _at()
+        if (now.hour, now.minute) != (h, m) or last_day == now.date():
+            continue
+        last_day = now.date()
         if settings_store.get("nightly").get("enabled", True):
             try:
                 await run_once()
             except Exception as e:  # noqa: BLE001
                 log.warning("gece kontrolü çalıştırılamadı: %s", e)
-        await asyncio.sleep(120)

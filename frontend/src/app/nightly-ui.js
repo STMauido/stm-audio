@@ -19,12 +19,16 @@
     var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     if (d.toDateString() === now.toDateString()) return tr('Bugün {a}', { a: hm });
     if (d.toDateString() === y.toDateString()) return tr('Dün {a}', { a: hm });
+    var tm = new Date(now); tm.setDate(now.getDate() + 1);
+    if (d.toDateString() === tm.toDateString()) return tr('Yarın {a}', { a: hm });
     return d.toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'long' }) + ' ' + hm;
   }
   function render() {
     if (!st) return;
     q('nightlyOn').checked = st.enabled;
     q('nightlyNext').textContent = st.enabled ? tr('Sonraki: {a}', { a: when(st.next) }) : tr('Kapalı');
+    if (!timeHeld) q('nightlyTime').textContent = st.time || '04:30';
+    q('nightlyTimeRow').classList.toggle('off', !st.enabled);
     var run = q('nightlyRun');
     run.disabled = st.running;
     run.textContent = tr(st.running ? 'Kontrol ediliyor…' : 'Şimdi kontrol et');
@@ -49,6 +53,26 @@
   q('nightlyOn').addEventListener('change', function (e) {
     fetch('/api/settings/nightly', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: e.target.checked }) })
       .then(load).catch(function () {});
+  });
+  // kontrol saati: 15 dk adım; basılı tutunca hızlı ilerler, bırakınca kaydedilir
+  var timeHeld = false, rep = null, start = 0;
+  function shift(d) {
+    var p = q('nightlyTime').textContent.split(':'), t = ((+p[0] * 60 + +p[1] + d) % 1440 + 1440) % 1440;
+    q('nightlyTime').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }
+  function saveTime() {
+    timeHeld = false;
+    fetch('/api/settings/nightly', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ time: q('nightlyTime').textContent }) })
+      .then(load).catch(function () {});
+  }
+  page.querySelectorAll('.nc-step').forEach(function (b) {
+    b.addEventListener('pointerdown', function () {
+      timeHeld = true; shift(+b.dataset.d); clearInterval(rep); start = Date.now();
+      rep = setInterval(function () { if (Date.now() - start > 450) shift(+b.dataset.d); }, 110);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      b.addEventListener(ev, function () { if (rep) { clearInterval(rep); rep = null; saveTime(); } });
+    });
   });
   q('nightlyRun').addEventListener('click', function () {
     if (st) { st.running = true; render(); }

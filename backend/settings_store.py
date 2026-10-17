@@ -84,7 +84,7 @@ DEFAULTS = {
     # yedekleme (backend/backup.py): auto = haftada bir takılı diske (SSD öncelikli) otomatik yedek
     "backup": {"auto": True},
     # gece kontrolü (backend/nightly_check.py): her gece 04:30'da kendini sınama
-    "nightly": {"enabled": True},
+    "nightly": {"enabled": True, "time": "04:30"},     # time: "SS:DD" (Genel Ayarlar > Bakım)
     # radyo kaydı (backend/recorder.py): target: kayıt yapılacak diskin adı (/media/mediahub/<ad>; boşsa SSD, yoksa USB),
     # max_hours: en uzun kayıt süresi (saat); kayıt dahili hafızaya hiç yazılmaz
     "recorder": {"target": "", "max_hours": 4},

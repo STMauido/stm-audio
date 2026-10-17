@@ -305,6 +305,11 @@
   .nc-item i { width: 20px; flex: none; font-style: normal; text-align: center; } .nc-item.ok i { color: #6FDB9B; } .nc-item.bad i { color: #FF8A8D; } .nc-item.skip i { color: var(--text-3); }
   .nc-item b { font-weight: 500; } .nc-item span { color: var(--text-3); }
   .nc-empty { font-size: 16px; color: var(--text-3); }
+  .nc-time-row { margin-top: 10px; } .nc-time-row.off { opacity: .4; pointer-events: none; }
+  .nc-time { display: flex; align-items: center; gap: 10px; flex: none; }
+  .nc-time span { min-width: 92px; text-align: center; font: 500 26px "IBM Plex Mono", monospace; color: var(--accent); }
+  .nc-step { width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 26px; line-height: 1; cursor: pointer; }
+  .nc-step:active { transform: scale(.92); }
   /* dar alanda sıkışmasın */
   .ma-swipe { margin-top: 14px; }
   .ma-steps { gap: 8px; font-size: 15px; white-space: nowrap; }
@@ -640,13 +645,20 @@
     <div class="page" data-page="maintenance" data-title="Bakım">
       <div class="card">
         <div class="card-title">Gece Kontrolü</div>
-        <div class="card-note">Cihaz her gece 04:30'da kendini sınar: arayüz ve arka uç, ayar kaydı, ses yolu, ses düğmesi ve radyonun gerçekten çalması (sessizde; hoparlörden ses çıkmaz). O saatte bir şey çalıyorsa sese dokunulmaz. Sorun bulursa bildirim panelinde haber verir.</div>
+        <div class="card-note">Cihaz her gece seçtiğiniz saatte kendini sınar: arayüz ve arka uç, ayar kaydı, ses yolu, ses düğmesi ve radyonun gerçekten çalması (sessizde; hoparlörden ses çıkmaz). O saatte bir şey çalıyorsa sese dokunulmaz. Sorun bulursa bildirim panelinde haber verir.</div>
         <div class="always-on-row">
           <div class="always-on-text">
             <span class="always-on-name">Gece Kontrolü</span>
             <span class="always-on-desc no-i18n" id="nightlyNext">—</span>
           </div>
           <label class="switch"><input type="checkbox" id="nightlyOn"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="always-on-row nc-time-row" id="nightlyTimeRow">
+          <div class="always-on-text">
+            <span class="always-on-name">Kontrol Saati</span>
+            <span class="always-on-desc">Cihazın genelde kullanılmadığı bir saat seçin</span>
+          </div>
+          <div class="nc-time"><button class="nc-step" data-d="-15" aria-label="Erken">−</button><span class="no-i18n" id="nightlyTime">04:30</span><button class="nc-step" data-d="15" aria-label="Geç">+</button></div>
         </div>
         <div class="pb-btns"><button class="t-chip pb-main" id="nightlyRun">Şimdi kontrol et</button></div>
       </div>
