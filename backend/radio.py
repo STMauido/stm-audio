@@ -150,6 +150,7 @@ class RadioController:
         self.message = None             # kullanıcıya gösterilecek hata (ör. yayın çalışmıyor)
         self.silent_count = 0           # aynı istasyonda art arda sessiz deneme sayısı
         self.listeners = []             # MPD her değiştiğinde çağrılır: fn(status, song) (ör. müzik çalar)
+        self.volume_listeners = []      # kullanıcının ses seviyesi değişince: fn() (ör. Bluetooth'taki uygulama sesi, audio_dsp)
         self.on_connect = []            # MPD'ye (yeniden) bağlanınca çağrılır (ör. doğru ses çıkışını aç)
         self.last_status, self.last_song = {}, {}
         self.slow_until = 0.0           # bu ana kadar (monotonic) MPD yavaş yanıt verebilir (CD yükleniyor)
@@ -466,6 +467,11 @@ class RadioController:
         else:
             self._fade = None
         hub.publish("volume", state)
+        for fn in self.volume_listeners:
+            try:
+                fn()
+            except Exception as e:  # noqa: BLE001
+                log.warning("ses dinleyicisi hatası: %s", e)
         if not self._applying_volume():
             self._vol_task = asyncio.create_task(self._volume_worker())
         return state

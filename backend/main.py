@@ -97,6 +97,7 @@ standby.bt = bluetooth
 audio.on_route_change.append(bluetooth.restart_audio)
 audio.bt = bluetooth
 bluetooth.on_change.append(audio.on_bt_change)
+radio.volume_listeners.append(audio.on_volume)          # Bluetooth çıkışında uygulama sesi radyo sesini izler
 webapps = WebApps(radio, bluetooth)
 standby.webapps = webapps
 sleep_timer = SleepTimer(radio, standby)
@@ -117,6 +118,7 @@ bluetooth.dac_keeper = dac_keeper
 airplay = AirPlay(radio, audio, bluetooth, dac_keeper)
 bluetooth.airplay = airplay
 spconnect = SpotifyConnect(radio, audio, bluetooth, dac_keeper)
+audio.on_output_change += [airplay.apply, spconnect.apply]   # hoparlör sonradan bağlanınca onlar da Bluetooth'a geçsin
 spconnect.airplay = airplay
 airplay.spconnect = spconnect
 webapps.receivers = (airplay, spconnect)

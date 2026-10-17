@@ -70,6 +70,18 @@ pcm.mh_eq {
     module "%(module)s"
 }
 """
+# Bluetooth çıkışı seçiliyken varsayılan ses (YouTube / YouTube Music / Spotify penceresi) de Bluetooth'a gider. Radyo
+# Bluetooth'ta MPD'nin yazılım ses ayarıyla kısılır; uygulama sesi ise tam güçte giderdi (amfiden bir anda yüksek ses).
+# Bu yüzden araya bir yazılım ses kontrolü (softvol) konur ve radyonun ses seviyesine bağlanır (BT_VOL_CTL, set_bt_volume).
+ASOUNDRC_BT_VOL = """pcm.mh_bt_vol {
+    type softvol
+    slave.pcm "%s"
+    control { name "MH BT Ses" card Pro }
+    min_dB -60.0
+    max_dB 0.0
+}
+"""
+BT_VOL_CTL = "MH BT Ses"
 ASOUNDRC_DEFAULT = """pcm.!default {
     type plug
     slave.pcm "%s"
@@ -138,6 +150,7 @@ class AudioDSP:
         self._sys_sig, self._sys_mh = None, False
         self.bt = None                  # Bluetooth yöneticisi (main.py bağlar): hoparlöre çıkış için
         self.on_route_change = []       # EQ açılıp kapanınca çağrılır (ör. Bluetooth ses yolunu yeniden kurar)
+        self.on_output_change = []      # geçerli çıkış DAC <-> Bluetooth değişince (AirPlay / Spotify Connect aygıtı)
         radio.on_connect.append(self.ensure_outputs)
 
     @property
@@ -234,16 +247,86 @@ class AudioDSP:
         """Ses ekolayzır yolundan geçmeli mi (grafik ya da parametrik açık)."""
         return bool(self.cfg["eq_enabled"] or (self.cfg.get("peq_enabled") and self.engine == "mh"))
 
-    # ---- varsayılan ses çıkışı: EQ açıkken ekolayzır yolu ----
+    # ---- varsayılan ses çıkışı (uygulamalar): EQ açıkken ekolayzır yolu; Bluetooth seçiliyse Bluetooth ----
+    def _bt_route(self):
+        return self.output == "bt" and bool(self.bt and self.bt.speaker())
+
     def _route_default(self, eq_on):
-        """Varsayılan ses: EQ açıkken ekolayzır -> dmix -> DAC, kapalıyken dmix -> DAC (bkz. ASOUNDRC_BASE)."""
+        """Varsayılan ses: DAC'ta EQ açıkken ekolayzır -> dmix -> DAC, kapalıyken dmix -> DAC (bkz. ASOUNDRC_BASE).
+        Bluetooth çıkışı seçiliyken: ses denetimi (radyo sesine bağlı) -> Bluetooth hoparlör (EQ'suz, aşağıya bakın)."""
         try:
             eng = ENGINES[self.engine]
-            text = ASOUNDRC_BASE % eng + ASOUNDRC_DEFAULT % ("mh_eq" if eq_on else "mh_dmix")
+            bt = self._bt_route()
+            if bt:
+                # ekolayzır eklentisinin (equal) önüne de arkasına da başka eklenti bağlanamıyor (ses akmıyor, denendi):
+                # Bluetooth'ta uygulama sesi ses denetiminden doğrudan hoparlöre gider, EQ'suz. Radyo / müzik / AirPlay /
+                # Spotify Connect kendi aygıtlarıyla EQ'dan geçmeye devam eder.
+                text = ASOUNDRC_BASE % eng + ASOUNDRC_BT_VOL % "mh_bt_out" + ASOUNDRC_DEFAULT % "mh_bt_vol"
+            else:
+                text = ASOUNDRC_BASE % eng + ASOUNDRC_DEFAULT % ("mh_eq" if eq_on else "mh_dmix")
             if not ASOUNDRC.exists() or ASOUNDRC.read_text() != text:
                 ASOUNDRC.write_text(text)
+                log.info("uygulama sesi: %s", "Bluetooth" if bt else "DAC")
+                try:
+                    asyncio.get_running_loop().create_task(self._after_route(bt))
+                except RuntimeError:
+                    pass
         except OSError as e:
             log.warning("varsayılan ses yolu ayarlanamadı: %s", e)
+
+    async def _after_route(self, bt):
+        """Yol değişti: Bluetooth'ta önce ses kontrolü radyo seviyesine çekilir, sonra açık uygulama pencerelerinin ses
+        süreci yeniden başlatılır (çalan YouTube yeni yola sayfa yenilenmeden geçer)."""
+        if bt:
+            await self.set_bt_volume(prime=True)
+        await asyncio.sleep(0.2)
+        try:
+            await _run("pkill", "-f", "utility-sub-type=audio.mojom.AudioService")
+        except (RuntimeError, OSError, asyncio.TimeoutError):
+            pass                                            # açık uygulama yok
+
+    @staticmethod
+    def _bt_db(p):
+        """MPD yazılım ses eğrisi (SoftwareMixerPlugin): kazanç = (e^(p/25) - 1) / (e^4 - 1). Radyo ile aynı seviye."""
+        if p is None or p <= 0:
+            return None
+        g = (math.exp(p / 25.0) - 1) / (math.exp(4) - 1)
+        return max(-60.0, 20 * math.log10(g))
+
+    def on_volume(self):
+        """radio.volume_listeners: ses seviyesi değişti (Bluetooth'taysa uygulama sesi de izlesin)."""
+        if not self._bt_route():
+            return
+        self._bt_vol_want = True
+        if not getattr(self, "_bt_vol_task", None) or self._bt_vol_task.done():
+            self._bt_vol_task = asyncio.get_running_loop().create_task(self._bt_vol_worker())
+
+    async def _bt_vol_worker(self):
+        while getattr(self, "_bt_vol_want", False):
+            self._bt_vol_want = False
+            await self.set_bt_volume()
+            await asyncio.sleep(0.05)                      # hızlı çevirmede amixer yağmuru olmasın: son değer uygulanır
+
+    async def set_bt_volume(self, prime=False):
+        r = self.radio
+        p = 0 if r.muted else r.volume_target
+        db = self._bt_db(p)
+        arg = "0%" if db is None else f"{db:.1f}dB"
+        try:
+            await _run("amixer", "-c", CARD, "-q", "sset", BT_VOL_CTL, "--", arg)
+            return
+        except (RuntimeError, OSError, asyncio.TimeoutError):
+            if not prime:
+                return
+        # denetim ilk açılışta oluşur: kısa bir sessizlik çalarak oluştur, sonra seviyeyi yaz (uygulama tam sesle başlamasın)
+        try:
+            await _run("aplay", "-q", "-D", "mh_bt_vol", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-d", "1", "/dev/zero")
+        except (RuntimeError, OSError, asyncio.TimeoutError) as e:
+            log.warning("Bluetooth ses denetimi oluşturulamadı: %s", e)
+        try:
+            await _run("amixer", "-c", CARD, "-q", "sset", BT_VOL_CTL, "--", arg)
+        except (RuntimeError, OSError, asyncio.TimeoutError) as e:
+            log.warning("Bluetooth uygulama sesi ayarlanamadı: %s", e)
 
     async def _mpd_outputs_safe(self):
         try:
@@ -291,6 +374,13 @@ class AudioDSP:
     # ---- çıkış seçimi: DAC ya da Bluetooth hoparlör ----
     @property
     def output(self):
+        """Geçerli çıkış: Bluetooth seçili VE hoparlör bağlıysa "bt", değilse "dac". Seçim (settings audio.output) hiç
+        kendiliğinden silinmez: açılışta hoparlör birkaç saniye sonra bağlanır ya da kopar; bağlanınca ses Bluetooth'a döner.
+        (Önceden hoparlör o an yoksa seçim "dac"a yazılıyordu: her açılışta / yeniden başlatmada Bluetooth seçimi kayboluyordu.)"""
+        return "bt" if self.preferred == "bt" and self.bt and self.bt.speaker() else "dac"
+
+    @property
+    def preferred(self):
         return "bt" if self.cfg.get("output") == "bt" else "dac"
 
     def _want_output(self):
@@ -309,24 +399,43 @@ class AudioDSP:
                 raise RuntimeError("Bağlı bir Bluetooth hoparlör yok")
         settings_store.put("audio", {"output": output})
         await self._use_eq_output()
+        self._route_default(self.active)                   # uygulama sesi (YouTube vb.) de seçilen çıkışa
+        await self._output_changed()
         return await self.publish()
 
     async def on_bt_change(self):
-        """Hoparlörün bağlantısı koptuysa ses kendiliğinden DAC'a döner."""
-        if self.output == "bt" and not (self.bt and self.bt.speaker()):
-            log.info("Bluetooth hoparlör ayrıldı: ses DAC'a dönüyor")
-            settings_store.put("audio", {"output": "dac"})
+        """Hoparlör bağlandı / koptu: Bluetooth seçiliyse ses (radyo, müzik, uygulamalar, AirPlay, Spotify Connect)
+        hoparlör varken Bluetooth'a, yokken DAC'a gider; seçim korunur."""
+        try:
+            await self.ensure_outputs()
+        except Exception as e:  # noqa: BLE001
+            log.warning("ses çıkışı uygulanamadı: %s", e)
+        await self._output_changed()
+
+    async def _output_changed(self):
+        """Geçerli çıkış değiştiyse dinleyicilere haber ver (AirPlay / Spotify Connect aygıtlarını yeniden seçer)."""
+        cur = self.output
+        if getattr(self, "_last_output", None) == cur:
+            return
+        first = getattr(self, "_last_output", None) is None
+        self._last_output = cur
+        if cur == "dac" and not first:
+            log.info("Bluetooth hoparlör yok: ses DAC'tan")
+        elif cur == "bt":
+            log.info("ses Bluetooth hoparlöre: %s", (self.bt.speaker() or {}).get("name"))
+        await self.publish()
+        if first:
+            return
+        for fn in self.on_output_change:
             try:
-                await self._use_eq_output()
+                await fn()
             except Exception as e:  # noqa: BLE001
-                log.warning("DAC'a dönülemedi: %s", e)
-            await self.publish()
+                log.warning("çıkış dinleyicisi: %s", e)
 
     async def ensure_outputs(self):
         """MPD yeniden başladıysa çıkışlar kayıtlı ayara uymayabilir (ikisi de kapalı kalabiliyor): düzelt."""
         outs = await self._mpd_outputs()
-        if self.output == "bt" and (OUT_BT not in outs or not (self.bt and self.bt.speaker())):
-            settings_store.put("audio", {"output": "dac"})                 # hoparlör yok: DAC
+        self._route_default(self.active)
         want = self._want_output()
         if want in outs and (outs[want]["outputenabled"] != "1" or any(
                 o["outputenabled"] == "1" for n, o in outs.items() if n in ALL_OUTS and n != want)):
@@ -467,7 +576,7 @@ class AudioDSP:
         cfg = self.cfg
         return {
             "engine": self.engine,
-            "output": {"current": self.output, "speaker": self.bt.speaker() if self.bt else None,
+            "output": {"current": self.output, "preferred": self.preferred, "speaker": self.bt.speaker() if self.bt else None,
                        "bt_installed": OUT_BT in await self._mpd_outputs_safe()},
             "peq": {"available": self.engine == "mh", "enabled": bool(cfg.get("peq_enabled")), "bands": self.peq_bands(),
                     "limit": EQ_LIMIT},
