@@ -1293,6 +1293,21 @@ def rec_editor_error(_request, exc: EditorError):
     return JSONResponse({"error": str(exc)}, status_code=exc.status)
 
 
+@app.get("/api/nightly")
+def nightly_state():
+    """Gece kontrolü: açık mı, çalışıyor mu, sonraki çalışma, geçmiş (son 30)."""
+    return nightly_check.state()
+
+
+@app.post("/api/nightly/run")
+async def nightly_run():
+    """Şimdi kontrol et (arka planda; bitince Live 'nightly')."""
+    if not nightly_check.state()["running"]:
+        asyncio.get_running_loop().create_task(nightly_check.run_once(manual=True))
+    await asyncio.sleep(0.1)
+    return nightly_check.state()
+
+
 @app.get("/api/receditor")
 async def rec_editor_list():
     return await rec_editor.list()
