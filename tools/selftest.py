@@ -278,6 +278,17 @@ def check_units():
         except Exception as e:  # noqa: BLE001
             bad.append(f"radio: {e}")
     (fail if bad else ok)("bozuk dosyadan kurtarma", "; ".join(bad) if bad else "ayarlar, istasyon listesi")
+    # internet kontrolü: erişilebilen / erişilemeyen sunucu ayrılabiliyor mu (radyo kesintide vazgeçmesin diye)
+    bad = []
+    try:
+        import radio as rd
+        if not asyncio.run(rd.RadioController._net_ok("http://127.0.0.1:8000/")):
+            bad.append("erişilebilen sunucu 'yok' sayıldı")
+        if asyncio.run(rd.RadioController._net_ok("http://127.0.0.1:1/", timeout=2)):
+            bad.append("erişilemeyen sunucu 'var' sayıldı")
+    except Exception as e:  # noqa: BLE001
+        bad.append(f"radio: {e}")
+    (fail if bad else ok)("internet kontrolü", "; ".join(bad) if bad else "erişilebilen / erişilemeyen sunucu ayrımı")
 
 
 def main():

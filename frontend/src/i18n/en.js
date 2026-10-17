@@ -1020,6 +1020,7 @@
   'Çizgiye dokun': 'Touch the line',
   'Ana Ekran Görünümü': 'Home Screen Style', 'Ana ekrandaki uygulamaların nasıl gösterileceği.': 'How apps are shown on the home screen.', 'Kartlar': 'Cards', 'Simgeler': 'Icons',
   'Yansıma': 'Reflection', 'Kartların ya da simgelerin altında, zemine yansıyormuş gibi solan bir ayna görüntüsü': 'A fading mirror image under the cards or icons, as if reflected on the floor',
+  'İnternet bağlantısı bekleniyor…': 'Waiting for internet connection…',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

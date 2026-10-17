@@ -27,6 +27,7 @@ MPD_TIMEOUT = 8          # MPD bu sürede yanıt vermezse donmuş sayılır ve y
 MPD_TIMEOUT_CD = 45      # ses CD'si çalarken: sürücü dönmeye başlarken / parça ararken MPD uzun süre yanıt vermez
 SILENT_AFTER = 15        # "çalıyor" görünüp bu kadar sn ses gelmezse yayın bozuk sayılır
 SILENT_GIVE_UP = 3
+NET_WAIT = "İnternet bağlantısı bekleniyor…"
 MAX_FAVORITES = 20       # web radyo favori istasyon sınırı (alttaki şerit)       # aynı istasyonda bu kadar sessiz denemeden sonra vazgeç
 
 
@@ -703,6 +704,13 @@ class RadioController:
                 st = self._station(self.current_id)
                 if not st:
                     return
+                if not await self._net_ok(st["url"]):                 # internet yok: ekranda söyle, beklemeye devam
+                    if self.message != NET_WAIT:
+                        log.warning("%s: internet bağlantısı yok, bekleniyor", st["name"])
+                        self.message = NET_WAIT
+                        await self._notify()
+                    self.retry_index = min(self.retry_index + 1, len(RETRY_DELAYS) - 1)
+                    continue
                 await self._load_url(st["url"])
             except Exception as e:  # noqa: BLE001
                 log.warning("yeniden bağlanma hatası: %s", e)
@@ -736,6 +744,10 @@ class RadioController:
                 continue
             if status.get("state") == "play" and "audio" in status:
                 silent_since = None
+                if self.message == NET_WAIT:
+                    self.message = None
+                    self._net_waiting = False
+                    await self._notify()
                 if time.time() - (self.started_at or 0) > 60:
                     self.silent_count = 0          # bir dakika sorunsuz çaldı
                 continue
@@ -749,9 +761,28 @@ class RadioController:
             if time.time() - silent_since < SILENT_AFTER:
                 continue
             silent_since = None
-            self.silent_count += 1
             st = self._station(self.current_id)
             name = st["name"] if st else "İstasyon"
+            # İnternet kesikken HLS yayınları "çalıyor" görünüp sessiz kalır: bu bozuk yayın değil, vazgeçme (yoksa ~1 dk
+            # sonra radyo durur, internet gelince de kapalı kalırdı). Bağlantı gelince yeniden yüklenir.
+            if st and not await self._net_ok(st["url"]):
+                if self.message != NET_WAIT:
+                    log.warning("%s: internet bağlantısı yok, bekleniyor", name)
+                    self.message = NET_WAIT
+                    await self._notify()
+                self._net_waiting = True
+                continue
+            if getattr(self, "_net_waiting", False):          # bağlantı geldi: sayaç sıfırdan, yayın yeniden açılır
+                self._net_waiting = False
+                self.message = None
+                self.silent_count = 0
+                log.info("%s: internet geldi, yeniden bağlanılıyor", name)
+                try:
+                    await self._load_url(st["url"])
+                except Exception as e:  # noqa: BLE001
+                    log.warning("yeniden bağlanılamadı: %s", e)
+                continue
+            self.silent_count += 1
             if self.silent_count >= SILENT_GIVE_UP:
                 log.warning("%s: ses gelmiyor, vazgeçildi", name)
                 self._cancel_retry()
@@ -785,6 +816,20 @@ class RadioController:
             await self.play(st["id"])
         except Exception as e:  # noqa: BLE001
             log.warning("açılışta devam edilemedi: %s", e)
+
+    @staticmethod
+    async def _net_ok(url, timeout=4.0):
+        """İstasyonun sunucusuna kısa bir bağlantı kurulabiliyor mu (ad çözümleme + TCP)? İnternet kesintisini bozuk yayından ayırır."""
+        u = urlparse(url)
+        if not u.hostname:
+            return True
+        port = u.port or (443 if u.scheme == "https" else 80)
+        try:
+            _r, w = await asyncio.wait_for(asyncio.open_connection(u.hostname, port), timeout)
+            w.close()
+            return True
+        except (OSError, asyncio.TimeoutError):
+            return False
 
     async def _wait_for_network(self, url, timeout=30):
         """Açılışta WiFi/DNS hazır olana kadar bekle (en fazla timeout sn)."""

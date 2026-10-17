@@ -412,7 +412,8 @@
 
     let line;
     if (!state) line = t('offline');
-    else if (!on) line = state.message ? '⚠ ' + state.message : (st ? t('stopped') : t('chooseStation'));
+    else if (!on) line = state.message ? '⚠ ' + T(state.message) : (st ? t('stopped') : t('chooseStation'));
+    else if (state.message) line = '⚠ ' + T(state.message);                 // ör. "İnternet bağlantısı bekleniyor…"
     else if (state.retrying) line = t('reconnecting');
     else if (!playing) line = t('connecting');
     else line = songLine(st) || t('noInfo');
