@@ -1457,6 +1457,12 @@ def pair_cancel(request: Request):
     return {"ok": True}
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Tarayıcı sekme simgesi (yoksa her sayfa açılışında 404 kaydı düşüyordu)."""
+    return FileResponse(FRONTEND_DIR / "icons" / "brand" / "stm-audio-logo.svg", media_type="image/svg+xml")
+
+
 # ------------------------------------------------------------------ yazılım güncellemesi (GitHub) + bildirimler
 @app.get("/api/version")
 def app_version():

@@ -195,7 +195,9 @@ class MusicPlayer:
         song = song if song is not None else self.radio.last_song
         active = _local(song)
         cur = self._s(song) if active else None
-        if not cur and self.saved_file:            # müzik çalmıyor: kaldığı şarkıyı göster
+        # müzik çalmıyor: kaldığı şarkıyı göster (dosya silinmiş / disk çıkarılmışsa gösterme: kapağı boşuna istenmesin;
+        # kayıt korunur, disk takılınca yine görünür)
+        if not cur and self.saved_file and os.path.exists(os.path.join(os.path.expanduser("~/Music"), self.saved_file)):
             cur = {"file": self.saved_file, "pos": None, "title": _title_from_file(self.saved_file), "artist": "",
                    "album": "", "duration": None, "format": os.path.splitext(self.saved_file)[1].lstrip(".").upper()}
         rate, bits, channels = (status.get("audio", "") + "::").split(":")[:3] if active else ("", "", "")

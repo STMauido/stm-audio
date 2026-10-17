@@ -16,6 +16,9 @@ if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then echo "v$VERS
 # derleme hatasız olmalı (cihazlar güncellemede aynı derlemeyi yapar)
 python3 tools/build.py >/dev/null
 
+# otomatik kontroller (tools/selftest.py; yalnız okur, çalan sese / ayarlara dokunmaz): biri başarısızsa yayın yapılmaz
+if ! .venv/bin/python tools/selftest.py; then echo "Kontroller başarısız: v$VERSION yayınlanmadı"; exit 1; fi
+
 echo "$VERSION" > VERSION
 git add -A
 git commit -q -m "v$VERSION" -m "$(cat "$NOTES")" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
