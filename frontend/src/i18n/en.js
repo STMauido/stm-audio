@@ -1018,6 +1018,7 @@
   'Ses Düzenleyici': 'Audio Editor',
   'Arayüz': 'Interface', 'Çalar': 'Player', 'Kaydırınca Spektrum': 'Swipe for Spectrum', 'Bir şey çalarken ana ekranda sağdan sola uzun kaydırınca spektrum açılır': 'While something plays, a long right-to-left swipe on the home screen opens the spectrum', 'Kayıtlar seçilen diskte "Radyo Kayıtları" klasörüne yazılır ve Ses Düzenleyici\'de görünür. Dahili hafızaya kayıt yapılmaz.': 'Recordings are saved to the "Radyo Kayıtları" folder on the selected disk and appear in the Audio Editor. Nothing is recorded to internal storage.',
   'Çizgiye dokun': 'Touch the line',
+  'Ana Ekran Görünümü': 'Home Screen Style', 'Ana ekrandaki uygulamaların nasıl gösterileceği.': 'How apps are shown on the home screen.', 'Kartlar': 'Cards', 'Simgeler': 'Icons',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',
