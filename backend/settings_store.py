@@ -80,6 +80,8 @@ DEFAULTS = {
     "clock": {"hour_format": "24", "date_format": "dmy"},
     # bluetooth: adaptör açık/kapalı, keşfedilebilir, görünen ad
     "bt": {"powered": True, "discoverable": False, "alias": "CM5 Media Hub"},
+    # yedekleme (backend/backup.py): auto = haftada bir takılı diske (SSD öncelikli) otomatik yedek
+    "backup": {"auto": True},
     # radyo kaydı (backend/recorder.py): target: kayıt yapılacak diskin adı (/media/mediahub/<ad>; boşsa SSD, yoksa USB),
     # max_hours: en uzun kayıt süresi (saat); kayıt dahili hafızaya hiç yazılmaz
     "recorder": {"target": "", "max_hours": 4},

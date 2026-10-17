@@ -79,7 +79,8 @@ async def lifespan(_app):
              asyncio.create_task(leds.run()), asyncio.create_task(dlna.run()),
              asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
              asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run()),
-             asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run())]
+             asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run()),
+             asyncio.create_task(backup.auto_loop())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -290,7 +291,8 @@ async def room_action(action: str, request: Request):
 @app.get("/api/backup")
 async def backup_state():
     return {"summary": await asyncio.to_thread(backup.summary), "targets": await asyncio.to_thread(backup.targets),
-            "backups": await asyncio.to_thread(backup.found)}
+            "backups": await asyncio.to_thread(backup.found),
+            "auto": dict(backup.auto_state(), enabled=settings_store.get("backup").get("auto", True))}
 
 
 @app.get("/api/backup/download")

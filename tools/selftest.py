@@ -41,7 +41,7 @@ GET_ENDPOINTS = [
 ]
 # aynı değeri geri yazmanın hiçbir şeyi yeniden başlatmadığı ayar bölümleri (dlna / airplay / spconnect / screen / playback
 # yazılınca alıcılar ya da ekran yeniden uygulanır: onlara dokunulmaz)
-ROUNDTRIP_SECTIONS = ["general", "clock", "radio", "recorder", "music", "home"]
+ROUNDTRIP_SECTIONS = ["general", "clock", "radio", "recorder", "music", "home", "backup"]
 # arayüz taramasında açılmayan sayfalar: bekleme ekranı bekleme durumunu değiştirir, video uzaktan modda açılmaz
 UI_SKIP = {"standby", "video"}
 # zararsız bilinen kayıtlar (hata sayılmaz, uyarı olarak yazılır)

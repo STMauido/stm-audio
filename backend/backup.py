@@ -171,16 +171,18 @@ def found():
                 continue
             if info:
                 out.append({"path": str(f), "name": f.name, "disk": t["name"], "size": st.st_size,
-                            "created": info["created"] or st.st_mtime, "version": info["version"]})
+                            "created": info["created"] or st.st_mtime, "version": info["version"],
+                            "auto": f.name.startswith(AUTO_PREFIX)})
     out.sort(key=lambda b: b["created"], reverse=True)
     return out
 
 
-def save_to(target):
+def save_to(target, prefix=""):
     ok = {t["id"]: t for t in targets()}
     if target not in ok:
         raise ValueError("Disk bulunamadı")
     data, name = make()
+    name = prefix + name
     base = Path(target) / FOLDER
     try:
         base.mkdir(exist_ok=True)
@@ -204,3 +206,54 @@ def read_from(path):
         return p.read_bytes()
     except OSError as e:
         raise ValueError("Yedek okunamadı: %s" % (e.strerror or e))
+
+
+# ---------------------------------------------------------------- otomatik yedek (haftada bir)
+# Ayar: settings "backup".auto. Takılı diske (SSD öncelikli, yoksa USB) <disk>/STM.audio-yedek/otomatik-...zip; son
+# AUTO_KEEP otomatik yedek kalır, elle alınanlara dokunulmaz. Disk takılı değilse sonraki denemede (6 saatte bir) alınır.
+AUTO_PREFIX = "otomatik-"
+AUTO_KEEP = 4
+AUTO_EVERY = 7 * 24 * 3600
+AUTO_STATE = DATA / "backup_auto.json"
+
+
+def auto_state():
+    try:
+        return json.loads(AUTO_STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def auto_save():
+    """Otomatik yedeği al ve eskileri temizle. Döndürür: kayıt bilgisi ya da None (uygun disk yok)."""
+    disks = sorted(targets(), key=lambda t: ({"ssd": 0, "usb": 1}.get(t["kind"], 2), t["name"]))
+    disks = [t for t in disks if t["free"] > 50 * 1024 * 1024]
+    if not disks:
+        return None
+    res = save_to(disks[0]["id"], AUTO_PREFIX)
+    base = Path(disks[0]["id"]) / FOLDER
+    autos = sorted(base.glob(AUTO_PREFIX + "*.zip"), key=lambda f: f.stat().st_mtime, reverse=True)
+    for old in autos[AUTO_KEEP:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    st = {"last": time.time(), "disk": res["disk"], "name": res["name"]}
+    tmp = AUTO_STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(AUTO_STATE)
+    log.info("otomatik yedek alındı: %s / %s", res["disk"], res["name"])
+    return st
+
+
+async def auto_loop():
+    import asyncio
+    import settings_store
+    await asyncio.sleep(300)                          # açılıştan 5 dk sonra (diskler bağlanmış olsun)
+    while True:
+        try:
+            if settings_store.get("backup").get("auto", True) and time.time() - auto_state().get("last", 0) > AUTO_EVERY:
+                await asyncio.to_thread(auto_save)
+        except Exception as e:  # noqa: BLE001
+            log.warning("otomatik yedek alınamadı: %s", e)
+        await asyncio.sleep(6 * 3600)
