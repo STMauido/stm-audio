@@ -9,7 +9,10 @@
   6 arayüz taraması      gizli sekmede her sayfa açılır; JS hatası / konsol hatası / eksik dosya sayılır
   7 hesap testleri       saf fonksiyonlar (Bluetooth ses eğrisi, dosya adı temizleme), bozuk dosyadan kurtarma
 
-Kullanım:  .venv/bin/python tools/selftest.py [--no-ui]        çıkış kodu 0 = hepsi geçti
+  8 derin (--deep)       hiçbir şey çalmıyorken: ses yolu, ses düğmesi donanıma ulaşıyor mu, radyo gerçekten çalıyor mu
+                         (radyo sessizde çalınır, sonunda her şey eski haline döner; bir şey çalıyorsa atlanır)
+
+Kullanım:  .venv/bin/python tools/selftest.py [--no-ui] [--deep]   çıkış kodu 0 = hepsi geçti
 tools/release.sh yayından önce çalıştırır; biri başarısızsa yayın yapılmaz.
 """
 import asyncio
@@ -291,6 +294,117 @@ def check_units():
     (fail if bad else ok)("internet kontrolü", "; ".join(bad) if bad else "erişilebilen / erişilemeyen sunucu ayrımı")
 
 
+# ---------------------------------------------------------------- 8 derin (yalnız --deep): gerçek çalma ve ses yolu
+def _j(path):
+    return json.loads(http("GET", path)[1])
+
+
+def _amixer_db(ctl):
+    out = subprocess.run(["amixer", "-c", "Pro", "sget", ctl], capture_output=True, text=True).stdout
+    m = re.search(r"\[(-?[\d.]+)dB\]", out)
+    return float(m.group(1)) if m else None
+
+
+def check_deep():
+    """Hiçbir şey çalmıyorken: ses yolu seçili çıkışla uyumlu mu, ses düğmesi donanımı gerçekten değiştiriyor mu,
+    radyo gerçekten çalıyor mu (sessizde: hoparlörden ses çıkmaz). Sonunda her şey eski haline döner."""
+    print("8 derin kontroller (gerçek çalma, sessizde)")
+    try:
+        radio = _j("/api/radio")["state"]
+        busy = []
+        if radio.get("desired") or radio.get("state") == "play":
+            busy.append("radyo çalıyor")
+        if _j("/api/music").get("active"):
+            busy.append("müzik çalıyor")
+        if _j("/api/apps").get("active"):
+            busy.append("uygulama açık")
+        if _j("/api/recorder").get("active"):
+            busy.append("kayıt yapılıyor")
+        if _j("/api/airplay").get("playing"):
+            busy.append("AirPlay çalıyor")
+    except Exception as e:  # noqa: BLE001
+        fail("derin kontroller", f"durum okunamadı: {e}")
+        return
+    if busy:
+        print("    atlandı: " + ", ".join(busy) + " (çalan sese dokunulmaz)")
+        return
+    out = _j("/api/audio")["output"]["current"]
+    # 1) ses yolu
+    bad = []
+    rc = Path.home().joinpath(".asoundrc").read_text()
+    m = re.search(r'pcm\.!default \{[^}]*slave\.pcm "([^"]+)"', rc)
+    dflt = m.group(1) if m else "?"
+    want_default = ("mh_bt_appeq", "mh_bt_vol") if out == "bt" else ("mh_eq", "mh_dmix")
+    if dflt not in want_default:
+        bad.append(f"uygulama sesi yolu {dflt} (çıkış {out})")
+    outs = subprocess.run(["mpc", "outputs"], capture_output=True, text=True).stdout
+    enabled = re.findall(r"\(([^)]+)\) is enabled", outs)
+    if not any((n.startswith("Bluetooth") if out == "bt" else n.startswith("DAC")) for n in enabled):
+        bad.append(f"MPD çıkışı {enabled} (çıkış {out})")
+    (fail if bad else ok)("ses yolu", "; ".join(bad) if bad else f"{'Bluetooth' if out == 'bt' else 'DAC'}: uygulama {dflt}, MPD {', '.join(n for n in enabled if n != 'Görselleştirici')}")
+    # 2) ses düğmesi donanıma ulaşıyor mu (çalan bir şey yok: duyulmaz)
+    ctl = "MH BT Ses" if out == "bt" else "Digital"
+    v0 = radio.get("volume") or 0
+    v1 = v0 + 3 if v0 <= 95 else v0 - 3
+    try:
+        db0 = _amixer_db(ctl)
+        http("POST", "/api/volume", {"volume": v1})
+        time.sleep(1.5)
+        db1 = _amixer_db(ctl)
+        http("POST", "/api/volume", {"volume": v0})
+        time.sleep(1.5)
+        db2 = _amixer_db(ctl)
+        good = db0 is not None and db1 is not None and db1 != db0 and abs((db2 or 0) - db0) < 0.6
+        (ok if good else fail)("ses düğmesi", f"{ctl}: {db0} dB -> {db1} dB -> {db2} dB (ses {v0} -> {v1} -> {v0})")
+    except Exception as e:  # noqa: BLE001
+        fail("ses düğmesi", str(e)[:150])
+        try:
+            http("POST", "/api/volume", {"volume": v0})
+        except Exception:  # noqa: BLE001
+            pass
+    # 3) radyo gerçekten çalıyor mu (sessize alınarak)
+    muted_by_us = False
+    try:
+        if not _j("/api/radio")["state"].get("muted"):
+            http("POST", "/api/mute?source=selftest")
+            muted_by_us = True
+        http("POST", "/api/radio/play", {})
+        t0, played, br = time.time(), False, None
+        while time.time() - t0 < 25:
+            time.sleep(1)
+            st = _j("/api/radio")["state"]
+            br = st.get("bitrate")
+            if st.get("state") == "play" and br:
+                e1 = subprocess.run(["mpc", "status", "%currenttime%"], capture_output=True, text=True).stdout.strip()
+                time.sleep(2)
+                e2 = subprocess.run(["mpc", "status", "%currenttime%"], capture_output=True, text=True).stdout.strip()
+                played = e1 != e2
+                break
+        (ok if played else fail)("radyo çalıyor", f"{st.get('station', {}).get('name')}: {br} kbps, {time.time() - t0:.0f} sn'de başladı, süre ilerliyor" if played
+                                 else f"25 sn içinde çalmadı (durum {st.get('state')}, {br} kbps)")
+    except Exception as e:  # noqa: BLE001
+        fail("radyo çalıyor", str(e)[:150])
+    finally:
+        try:
+            http("POST", "/api/radio/stop")
+        except Exception:  # noqa: BLE001
+            pass
+        if muted_by_us:
+            time.sleep(0.5)
+            try:
+                http("POST", "/api/mute?source=selftest")
+            except Exception:  # noqa: BLE001
+                pass
+    t0 = time.time()                                       # ses açılırken seviye yumuşakça yükselir (~1,5 sn): hedefe ulaşmasını bekle
+    while True:
+        time.sleep(0.5)
+        end = _j("/api/radio")["state"]
+        if end.get("volume") == v0 or time.time() - t0 > 5:
+            break
+    (ok if not end.get("desired") and bool(end.get("muted")) == bool(radio.get("muted")) and end.get("volume") == v0 else fail)(
+        "eski haline döndü", f"radyo {end.get('state')}, sessiz {end.get('muted')}, ses {end.get('volume')}")
+
+
 def main():
     t0 = time.monotonic()
     check_build()
@@ -301,6 +415,8 @@ def main():
     if "--no-ui" not in sys.argv:
         check_ui()
     check_units()
+    if "--deep" in sys.argv:
+        check_deep()
     failed = [r for r in results if not r[0]]
     print(f"\n{'GEÇTİ' if not failed else 'BAŞARISIZ'}: {len(results) - len(failed)}/{len(results)} kontrol, {time.monotonic() - t0:.0f} sn")
     sys.exit(1 if failed else 0)
