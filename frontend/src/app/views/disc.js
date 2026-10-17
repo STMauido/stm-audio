@@ -42,14 +42,14 @@
     ringFg.style.strokeDashoffset = RING_C * (1 - pct / 100);
     $('demoAudio').classList.toggle('on', !!(info && info.demo && d && d.kind === 'audio'));
     $('demoData').classList.toggle('on', !!(info && info.demo && d && d.kind === 'data'));
-    // gerçek sürücü varsa demo düğmeleri gizlenir (demo açıksa kapatabilmek için görünür kalır)
-    const showDemo = !info || !info.drive || info.demo;
+    // demo düğmeleri son kullanıcıya gösterilmez (geliştirme: ?dev=1; demo açıksa kapatabilmek için görünür kalır)
+    const showDemo = (info && info.demo) || /[?&]dev=1\b/.test(location.search);       // demo yalnız geliştirmede (?dev=1)
     $('demoAudio').style.display = $('demoData').style.display = showDemo ? '' : 'none';
     if (running) return renderJob();
     if (finished) return renderResult();
     if (!info) { panel.innerHTML = ''; return; }
-    if (!info.drive) return renderEmpty(T('DVD sürücüsü bağlı değil'),
-      T('M.2 → SATA dönüştürücüyle DVD-RW sürücüsü takılınca burada görünecek. O zamana kadar sayfayı Demo düğmeleriyle deneyebilirsin.'));
+    if (!info.drive) return renderEmpty(T('CD / DVD sürücüsü bağlı değil'),
+      T('Bir CD ya da DVD sürücüsü takınca burada görünecek; müzik CD\'lerini ve MP3 disklerini kopyalayabilirsin.'));
     if (!d) return renderEmpty(T('Sürücüde disk yok'), T('Bir müzik CD\'si ya da MP3 dosyaları olan bir CD / DVD tak.'));
     if (d.kind === 'blank') return renderEmpty(T('Boş disk'), T('Bu diskte kopyalanacak bir şey yok.'));
     renderReady(d);

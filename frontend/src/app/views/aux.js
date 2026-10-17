@@ -99,6 +99,7 @@
     if (!on) setLevels(METER_MIN, METER_MIN, performance.now());
   }
   $('demoBtn').addEventListener('click', () => setDemo(!demo));
+  if (!/[?&]dev=1\b/.test(location.search)) $('demoBtn').style.display = 'none';     // demo yalnız geliştirmede (?dev=1)
 
   // ---------------------------------------------------------------- ayarlar
   let saveTimer = null;

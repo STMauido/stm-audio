@@ -187,7 +187,8 @@ class MusicPlayer:
         kind = self.storage.kind_of(top)
         src = {"usb": "USB", "sd": "SD Kart", "ssd": "SSD", "disk": "Disk"}.get(kind)
         if src:
-            return " / ".join([src + " · " + top] + parts[1:]) if len(parts) > 1 else src + " · " + top
+            head = src if top.upper() == src.upper() else src + " · " + top      # disk adı türüyle aynıysa "SSD · SSD" yazmasın
+            return " / ".join([head] + parts[1:])
         return " / ".join(parts)
 
     def snapshot(self, status=None, song=None):

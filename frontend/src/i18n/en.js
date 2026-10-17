@@ -1021,6 +1021,7 @@
   'Ana Ekran Görünümü': 'Home Screen Style', 'Ana ekrandaki uygulamaların nasıl gösterileceği.': 'How apps are shown on the home screen.', 'Kartlar': 'Cards', 'Simgeler': 'Icons',
   'Yansıma': 'Reflection', 'Kartların ya da simgelerin altında, zemine yansıyormuş gibi solan bir ayna görüntüsü': 'A fading mirror image under the cards or icons, as if reflected on the floor',
   'İnternet bağlantısı bekleniyor…': 'Waiting for internet connection…',
+  'CD / DVD sürücüsü bağlı değil': 'CD / DVD drive not connected', 'Bir CD ya da DVD sürücüsü takınca burada görünecek; müzik CD\'lerini ve MP3 disklerini kopyalayabilirsin.': 'Connect a CD or DVD drive and it will appear here; you can copy music CDs and MP3 discs.', 'FM alıcı bağlı değil': 'FM tuner not connected', 'Bu cihazda FM radyo alıcısı yok. İnternet radyolarını Web Radyo\'dan dinleyebilirsin.': 'This device has no FM radio tuner. You can listen to internet radio in Web Radio.', 'Web Radyo\'ya git': 'Go to Web Radio',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

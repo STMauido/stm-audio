@@ -634,7 +634,8 @@
     const isSsd = x.kind === 'ssd';
     const type = !isSsd ? 'USB Depolama' : x.bus === 'sata' ? (x.hdd ? 'SATA Disk' : 'SATA SSD') : 'M.2 NVMe SSD';
     const name = (x.label ? x.label + ' · ' : '') + (x.model || gb(x.disk_size));
-    const pageName = (isSsd ? 'SSD' : 'USB') + (x.label ? ' · ' + x.label : '');
+    const kindName = isSsd ? 'SSD' : 'USB';
+    const pageName = kindName + (x.label && x.label.toUpperCase() !== kindName ? ' · ' + x.label : '');     // "SSD · SSD" olmasın
     if (!x.mounted) {
       const canMount = !!x.fstype;
       return card({ icon: isSsd ? 'ssd' : 'usb', type, page: pageName, name, status: canMount ? 'Çıkarıldı' : 'Bağlanamaz', off: true,
