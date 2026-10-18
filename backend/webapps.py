@@ -15,6 +15,7 @@ import re
 import shutil
 import signal
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -92,7 +93,7 @@ KEYS = {
 # Sayfaya enjekte edilen eklenti: köşe düğmeleri + kaydırma -> yön tuşu
 OVERLAY_JS = r"""
 (() => {
-  if (window.__mediahub) return;
+  if (window.__mediahub || window.top !== window) return;     // yalnız ana sayfada (giriş çerçevelerinde değil)
   window.__mediahub = true;
   const send = (m) => { try { window.mediahub(m); } catch (e) {} };
   const doAction = (action) => {
@@ -328,6 +329,18 @@ OVERLAY_JS = r"""
   }, { passive: true, capture: true });
 })();
 """
+
+
+async def _send_key(cdp, name):
+    """Klavyemizin Sil / Enter / Tab tuşu -> gerçek tuş olayı (odaktaki alana)."""
+    code = {"Backspace": 8, "Enter": 13, "Tab": 9}.get(name)
+    if not code:
+        return
+    for t in ("rawKeyDown", "keyUp"):
+        await cdp("Input.dispatchKeyEvent", {"type": t, "key": name, "code": name,
+                                             "windowsVirtualKeyCode": code, "nativeVirtualKeyCode": code})
+    if name == "Enter":     # bazı formlar Enter'ı "char" olayıyla bekler
+        await cdp("Input.dispatchKeyEvent", {"type": "char", "text": "\r", "key": "Enter"})
 
 
 def _css_js(css):
@@ -1309,8 +1322,12 @@ class WebApps:
             try:
                 tabs = json.loads(await asyncio.to_thread(
                     lambda: urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json", timeout=1).read()))
-                ws_url = next((t["webSocketDebuggerUrl"] for t in tabs if t.get("type") == "page"
-                               and not t["url"].startswith("chrome")), None)
+                pages = [t for t in tabs if t.get("type") == "page" and not t["url"].startswith(("chrome", "devtools"))]
+                host = urllib.parse.urlparse((APPS.get(self.current) or {}).get("url", "")).hostname or ""
+                site = ".".join(host.split(".")[-2:])
+                own = [t for t in pages if (urllib.parse.urlparse(t["url"]).hostname or "").endswith(site)] if site else []
+                main = (own or pages or [None])[0]
+                ws_url = main and main["webSocketDebuggerUrl"]
                 if ws_url:
                     break
             except Exception:  # noqa: BLE001 - henüz hazır değil
@@ -1337,6 +1354,7 @@ class WebApps:
                 await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": page_js})
                 await self._cdp("Runtime.evaluate", {"expression": page_js})
                 volume_task = asyncio.get_running_loop().create_task(self._forward_volume())
+                popup_task = asyncio.get_running_loop().create_task(self._watch_popups(ws_url.rsplit("/", 1)[-1]))
                 async for raw in ws:
                     msg = json.loads(raw)
                     if msg.get("method") == "Runtime.bindingCalled":
@@ -1351,6 +1369,8 @@ class WebApps:
             self._ws = None
             if "volume_task" in locals():
                 volume_task.cancel()
+            if "popup_task" in locals():
+                popup_task.cancel()
 
     async def apply_float(self):
         """Yüzen düğme ayarı değişti: açık uygulamada hemen uygula (sonraki sayfa yüklemeleri için de)."""
@@ -1362,6 +1382,79 @@ class WebApps:
             await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubSetFloat && window.__mediahubSetFloat({on})"})
         except Exception as e:  # noqa: BLE001
             log.info("yüzen düğme uygulanamadı: %s", e)
+
+    async def _watch_popups(self, main_id):
+        """Uygulamanın açtığı yeni pencereler (ör. "Google ile devam et" giriş penceresi): ekranı kaplar ve yazı alanlarında
+        büyük klavyemiz açılır. Pencere kapanınca (giriş bitince) bağlantı kendiliğinden biter."""
+        seen, tasks = {main_id}, []
+        try:
+            while True:
+                await asyncio.sleep(1)
+                try:
+                    tabs = json.loads(await asyncio.to_thread(
+                        lambda: urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json", timeout=1).read()))
+                except Exception:  # noqa: BLE001
+                    continue
+                for t in tabs:
+                    if t.get("type") == "page" and t["id"] not in seen and not t["url"].startswith(("chrome", "devtools")):
+                        seen.add(t["id"])
+                        tasks.append(asyncio.get_running_loop().create_task(self._popup(t)))
+        finally:
+            for x in tasks:
+                x.cancel()
+
+    async def _popup(self, t):
+        js = _i18n_js() + NO_SELECT_JS + _field_keyboard_js()
+        try:
+            await self._fullscreen(t["id"])
+            async with websockets.connect(t["webSocketDebuggerUrl"], max_size=None) as ws:
+                n = 0
+
+                async def cdp(method, params=None):
+                    nonlocal n
+                    n += 1
+                    await ws.send(json.dumps({"id": n, "method": method, "params": params or {}}))
+                for m, prm in (("Runtime.enable", None), ("Runtime.addBinding", {"name": "mediahub"}), ("Page.enable", None),
+                               ("Page.setBypassCSP", {"enabled": True}), ("Page.addScriptToEvaluateOnNewDocument", {"source": js}),
+                               ("Runtime.evaluate", {"expression": js})):
+                    await cdp(m, prm)
+                log.info("açılır pencere: klavye eklendi (%s)", urllib.parse.urlparse(t["url"]).hostname)
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if msg.get("method") == "Runtime.bindingCalled":
+                        p = msg["params"].get("payload", "")
+                        if p == "tick":
+                            await ui_sound.click()
+                        elif p.startswith("type:"):
+                            await cdp("Input.insertText", {"text": p[5:]})
+                        elif p.startswith("kb:"):
+                            await _send_key(cdp, p[3:])
+                    elif msg.get("method") == "Page.loadEventFired":
+                        await cdp("Runtime.evaluate", {"expression": js})
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - pencere kapandı
+            log.debug("açılır pencere kapandı: %s", e)
+
+    @staticmethod
+    async def _fullscreen(target_id):
+        """Açılır pencere 450x634'lük köşe penceresi olarak açılıyor: ekranı kaplasın (klavye tam genişlikte sığsın)."""
+        try:
+            v = json.loads(await asyncio.to_thread(
+                lambda: urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=1).read()))
+            async with websockets.connect(v["webSocketDebuggerUrl"], max_size=None) as ws:
+                await ws.send(json.dumps({"id": 1, "method": "Browser.getWindowForTarget", "params": {"targetId": target_id}}))
+                while True:
+                    r = json.loads(await asyncio.wait_for(ws.recv(), 3))
+                    if r.get("id") == 1:
+                        break
+                wid = (r.get("result") or {}).get("windowId")
+                if wid is not None:
+                    await ws.send(json.dumps({"id": 2, "method": "Browser.setWindowBounds",
+                                              "params": {"windowId": wid, "bounds": {"windowState": "fullscreen"}}}))
+                    await asyncio.wait_for(ws.recv(), 3)
+        except Exception as e:  # noqa: BLE001
+            log.info("açılır pencere büyütülemedi: %s", e)
 
     async def _forward_volume(self):
         """Encoder/buton ile ses değişince göstergeyi uygulama penceresinde de göster."""
@@ -1394,14 +1487,7 @@ class WebApps:
         elif payload.startswith("type:"):
             await self._cdp("Input.insertText", {"text": payload[5:]})
         elif payload.startswith("kb:"):
-            name = payload[3:]
-            code = {"Backspace": 8, "Enter": 13, "Tab": 9}.get(name)
-            if code:
-                for t in ("rawKeyDown", "keyUp"):
-                    await self._cdp("Input.dispatchKeyEvent", {"type": t, "key": name, "code": name,
-                                                               "windowsVirtualKeyCode": code, "nativeVirtualKeyCode": code})
-                if name == "Enter":     # bazı formlar Enter'ı "char" olayıyla bekler
-                    await self._cdp("Input.dispatchKeyEvent", {"type": "char", "text": "\r", "key": "Enter"})
+            await _send_key(self._cdp, payload[3:])
         elif payload.startswith("key:"):
             parts = payload.split(":")
             steps = int(parts[2]) if len(parts) > 2 else 1
