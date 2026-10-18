@@ -195,10 +195,12 @@ OVERLAY_JS = r"""
       '.shade{position:fixed;inset:0;pointer-events:none;background:rgba(0,0,0,0);transition:background .2s}' +
       '.shade.on{pointer-events:auto;background:rgba(0,0,0,.28)}' +
       '.ball{position:fixed;width:' + SIZE + 'px;height:' + SIZE + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
-      ' background:rgba(24,24,30,.78);border:1px solid rgba(255,255,255,.25);box-shadow:0 8px 22px rgba(0,0,0,.45);' +
+      ' background:rgba(62,62,68,.82);border:1px solid rgba(255,255,255,.1);box-shadow:0 8px 22px rgba(0,0,0,.45);' +
       ' display:flex;align-items:center;justify-content:center;transition:opacity .4s,transform .15s,left .25s cubic-bezier(.22,.61,.36,1),top .25s cubic-bezier(.22,.61,.36,1)}' +
       '.ball.drag{transition:opacity .2s,transform .15s}.ball.idle{opacity:.42}.ball.press{transform:scale(.92)}' +
-      '.ball i{display:block;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 5px rgba(255,255,255,.55)}' +
+      // iPhone AssistiveTouch gibi: koyu zemin üstünde iç içe açılan halkalar, ortası beyaz
+      '.ball i{display:block;width:56px;height:56px;border-radius:50%;' +
+      ' background:radial-gradient(circle,rgba(255,255,255,.95) 0 30%,rgba(255,255,255,.55) 40% 50%,rgba(255,255,255,.3) 60% 70%,rgba(255,255,255,.14) 80%,rgba(255,255,255,.07) 100%)}' +
       '.it{position:fixed;width:' + ITEM + 'px;height:' + ITEM + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
       ' background:rgba(30,30,36,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 20px rgba(0,0,0,.45);' +
       ' display:flex;align-items:center;justify-content:center;transform:scale(.3);opacity:0;transition:transform .22s cubic-bezier(.34,1.4,.64,1),opacity .18s}' +
