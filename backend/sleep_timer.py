@@ -1,5 +1,7 @@
 """Uyku zamanlayıcısı: süre dolunca ses yavaşça kısılır, radyo durur, sistem beklemeye geçer.
 
+Kontrol panelinden sabit süreler (15/30/60/90 dk) ya da elle süre (5 dk – 4 sa). Son 10 saniyede ekranda geri sayım
+çıkar (app/sleep-warn.js; uygulama penceresinde webapps.SLEEP_JS): İptal / 15 dk daha.
 Web radyo ekranındaki ay düğmesi her basışta süreyi değiştirir:
 Kapalı -> 15 -> 30 -> 60 -> 90 dk -> Kapalı. Sayım backend'de tutulur (ekran yenilense de kaybolmaz).
 """
@@ -34,7 +36,7 @@ class SleepTimer:
         if self._task and not self._task.done():
             self._task.cancel()
         self._task = None
-        self.minutes = int(minutes) if minutes and minutes > 0 else 0
+        self.minutes = max(0, min(600, int(minutes))) if minutes and minutes > 0 else 0
         self.ends_at = time.time() + self.minutes * 60 if self.minutes else None
         if self.minutes:
             self._task = asyncio.create_task(self._run())

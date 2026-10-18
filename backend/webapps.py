@@ -93,6 +93,47 @@ KEYS = {
     "playpause": ("MediaPlayPause", 179), "nexttrack": ("MediaTrackNext", 176), "prevtrack": ("MediaTrackPrevious", 177),
 }
 
+# Uyku zamanlayıcısının son 10 saniyesi uygulama penceresinde de görünsün (ana arayüzdeki app/sleep-warn.js'in kısa hali).
+# window.__mediahubSleep(durum) backend'den çağrılır; İptal / 15 dk daha düğmeleri binding ile "sleep:..." gönderir.
+SLEEP_JS = r"""
+(() => {
+  if (window.__mediahubSleep || window.top !== window) return;
+  let endsAt = null, tick = null, box = null;
+  const send = (m) => { try { window.mediahub(m); } catch (e) {} };
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };
+  const hide = () => { if (box) { box.remove(); box = null; } };
+  const build = () => {
+    box = document.createElement('mediahub-ui');
+    box.style.cssText = 'display:block !important;position:fixed;inset:0;z-index:2147483647;';
+    const root = box.attachShadow({ mode: 'open' });
+    const bg = el('div', 'position:fixed;inset:0;background:rgba(6,6,9,.6);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;color:#F5F4F1;');
+    const card = el('div', 'width:520px;padding:28px 32px 26px;border-radius:28px;background:rgba(24,24,30,.95);border:1px solid rgba(255,255,255,.1);box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center;');
+    card.append(el('div', 'font:600 72px/1 system-ui,sans-serif;margin-bottom:12px;color:#c9c0ff', ''), el('div', 'font:600 26px system-ui,sans-serif;', __T('Uyku moduna geçiliyor')),
+      el('div', 'font-size:17px;color:#a6a6b0;margin-top:6px;', __T('Ses kısılacak ve cihaz beklemeye geçecek')));
+    const row = el('div', 'display:flex;gap:12px;margin-top:22px;');
+    const bcss = 'flex:1;padding:18px 0;border-radius:16px;font:600 19px system-ui,sans-serif;user-select:none;';
+    const no = el('div', bcss + 'background:#2c2c34;', __T('İptal')), more = el('div', bcss + 'background:#9b8cff;color:#120e2a;', __T('15 dk daha'));
+    row.append(no, more); card.append(row); bg.append(card); root.append(bg);
+    const act = (e) => { e.preventDefault(); e.stopPropagation(); const p = e.composedPath();
+      if (p.includes(no)) { hide(); send('sleep:cancel'); } else if (p.includes(more)) { hide(); send('sleep:more'); } };
+    ['touchstart', 'mousedown', 'pointerdown', 'click'].forEach(ev => bg.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+    bg.addEventListener('touchend', act, { passive: false }); bg.addEventListener('mouseup', act);
+    document.documentElement.appendChild(box);
+    return { num: card.firstChild, row };
+  };
+  let ui = null;
+  const render = () => {
+    if (!endsAt) { hide(); ui = null; return; }
+    const left = endsAt - Date.now() / 1000;
+    if (left > 10.3) { hide(); ui = null; return; }
+    if (!box) ui = build();
+    ui.num.textContent = left > 0 ? Math.ceil(left) : '☾';
+    ui.row.style.visibility = left > 0 ? '' : 'hidden';
+  };
+  window.__mediahubSleep = (s) => { endsAt = s && s.ends_at || null; clearInterval(tick); tick = endsAt ? setInterval(render, 250) : null; render(); };
+})();
+"""
+
 # Sayfaya enjekte edilen eklenti: köşe düğmeleri + kaydırma -> yön tuşu
 OVERLAY_JS = r"""
 (() => {
@@ -886,6 +927,8 @@ WEBAPP_EN = {
     "Uygulamadan çıkılsın mı?": "Exit the app?", "Ana ekrana dönülecek ve çalan müzik duracak.": "You will return to the home screen and the music will stop.",
     "Vazgeç": "Cancel", "Çık": "Exit", "Ana arayüz": "Home", "boşluk": "space", "Ara": "Search", "Tamam": "Done", "Yazın…": "Type…",
     "Sessiz": "Muted", "Ses": "Volume", "Uygulama": "App", "Çalıyor:": "Playing:", "SESSİZ": "MUTED",
+    "Uyku moduna geçiliyor": "Going to sleep", "Ses kısılacak ve cihaz beklemeye geçecek": "The sound will fade out and the device will go to standby",
+    "İptal": "Cancel", "15 dk daha": "15 more min",
 }
 
 
@@ -1354,11 +1397,14 @@ class WebApps:
                            + (webapp_tr.tr_js(app["tr"]) if app.get("tr") and settings_store.get("general").get("language", "tr") != "en" else "")
                            + f"window.__mediahubApp = {json.dumps(self.current)};\n"
                            + f"window.__mediahubFloatOn = {'true' if settings_store.get('apps').get('float_btn') else 'false'};\n" + NAV_JS
-                           + OVERLAY_JS + _hud_js())
+                           + OVERLAY_JS + SLEEP_JS + _hud_js())
                 await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": page_js})
                 await self._cdp("Runtime.evaluate", {"expression": page_js})
                 volume_task = asyncio.get_running_loop().create_task(self._forward_volume())
                 popup_task = asyncio.get_running_loop().create_task(self._watch_popups(ws_url.rsplit("/", 1)[-1]))
+                st = getattr(self, "sleep_timer", None)
+                if st and st.ends_at:
+                    await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubSleep && window.__mediahubSleep({json.dumps(st.state())})"})
                 async for raw in ws:
                     msg = json.loads(raw)
                     if msg.get("method") == "Runtime.bindingCalled":
@@ -1466,6 +1512,12 @@ class WebApps:
         try:
             while True:
                 msg = await queue.get()
+                if msg["type"] == "sleep" and self._ws:              # uyku zamanlayıcısı: son 10 sn uyarısı
+                    try:
+                        await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubSleep && window.__mediahubSleep({json.dumps(msg['state'])})"})
+                    except Exception:  # noqa: BLE001
+                        return
+                    continue
                 if msg["type"] != "volume" or msg["state"].get("source") not in ("encoder", "button", "remote"):
                     continue
                 cfg = settings_store.get("volume")
@@ -1480,6 +1532,11 @@ class WebApps:
             hub.unsubscribe(queue)
 
     async def _on_page_message(self, payload):
+        if payload.startswith("sleep:"):
+            st = getattr(self, "sleep_timer", None)
+            if st:
+                st.set(15 if payload == "sleep:more" else 0)
+            return
         if payload == "home":
             # ayrı görevde kapat: bu mesaj uygulama bağlantısının (_ws_task) içinden geliyor, close() o görevi iptal
             # ediyor — aynı görevde çağrılırsa kendini iptal edip "kapandı" bilgisini ekrana hiç göndermiyordu

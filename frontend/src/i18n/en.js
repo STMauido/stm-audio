@@ -1053,6 +1053,7 @@
   'Kapak indirilemedi': 'Could not download the cover',
   'Kapak adresi kabul edilmedi': 'Cover address not accepted',
   'Kapak çok büyük': 'Cover is too large',
+  'sa': 'h', 'Uyku moduna geçiliyor': 'Going to sleep', 'Uyku moduna geçiliyor…': 'Going to sleep…', 'Ses kısılıyor': 'Fading out', 'Ses kısılacak ve cihaz beklemeye geçecek': 'The sound will fade out and the device will go to standby', '15 dk daha': '15 more min',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

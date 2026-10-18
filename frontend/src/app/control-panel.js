@@ -50,6 +50,13 @@
     '#cp-panel .cp-chip { flex: 1; height: 58px; border-radius: 16px; border: 0; background: #33333d; color: #D8D8DC; box-shadow: inset 0 1px 0 rgba(255,255,255,.07);' +
     '  font: 500 18px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; white-space: nowrap; }' +
     '#cp-panel .cp-chip.active { background: #F5F4F1; color: #111; }' +
+    // Özel süre: −/+ ile 5 dk adım (basılı tutunca hızlanır), Başlat
+    '#cp-panel .cp-custom { display: none; align-items: center; gap: 10px; margin-top: 12px; }' +
+    '#cp-panel .cp-custom.on { display: flex; }' +
+    '#cp-panel .cp-step { width: 58px; height: 52px; border-radius: 14px; border: 0; background: #33333d; color: #F5F4F1; font: 500 26px/1 "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; touch-action: none; }' +
+    '#cp-panel .cp-step:active { background: #44444f; }' +
+    '#cp-panel .cp-cval { flex: 1; text-align: center; font: 600 22px "IBM Plex Mono", monospace; color: #F5F4F1; }' +
+    '#cp-panel .cp-go { height: 52px; padding: 0 22px; border-radius: 14px; border: 0; background: #F2A65A; color: #1a1208; font: 600 17px "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; }' +
     '#cp-panel .cp-bright { display: flex; align-items: center; gap: 14px; height: 58px; }' +
     '#cp-panel .cp-bright svg { width: 28px; height: 28px; color: #9a9aa4; flex: none; }' +
     '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: #F2A65A; }' +
@@ -76,7 +83,10 @@
     '<div class="cp-blocks">' +
     '<div class="cp-block"><div class="cp-head">' + ICON.moon + 'Uyku Zamanlayıcısı<span class="cp-val" id="cpSleepVal"></span></div>' +
       '<div class="cp-chips" id="cpSleep">' + SLEEP_STEPS.map(function (m) {
-        return '<button class="cp-chip" data-min="' + m + '">' + (m ? m + ' dk' : 'Kapalı') + '</button>'; }).join('') + '</div></div>' +
+        return '<button class="cp-chip" data-min="' + m + '">' + (m ? m + ' dk' : 'Kapalı') + '</button>'; }).join('') +
+        '<button class="cp-chip" data-min="custom">Özel</button></div>' +
+      '<div class="cp-custom" id="cpCustom"><button class="cp-step" data-d="-5" aria-label="Azalt">−</button><span class="cp-cval no-i18n" id="cpCustomVal"></span>' +
+        '<button class="cp-step" data-d="5" aria-label="Artır">+</button><button class="cp-go" id="cpCustomGo">Başlat</button></div></div>' +
     '<div class="cp-block"><div class="cp-head">' + ICON.sunL + 'Ekran Parlaklığı<span class="cp-val" id="cpBrightVal"></span></div>' +
       '<div class="cp-bright">' + ICON.sunS + '<input type="range" id="cpBright" min="10" max="100">' + ICON.sunL + '</div></div>' +
     '</div>' +
@@ -105,9 +115,17 @@
     t.querySelector('.cp-sub').textContent = !bt ? '…' : !bt.available ? 'Adaptör yok' : !bt.powered ? 'Kapalı'
       : dev ? dev.name : 'Açık';
   }
+  var customMin = 45, customOpen = false;
+  function fmtMin(m) { return m < 60 ? m + ' dk' : Math.floor(m / 60) + ' sa' + (m % 60 ? ' ' + (m % 60) + ' dk' : ''); }
+  function renderCustom() {
+    $p('cpCustom').classList.toggle('on', customOpen);
+    $p('cpCustomVal').textContent = (window.T ? fmtMin(customMin).replace(' sa', ' ' + T('sa')).replace(' dk', ' ' + T('dk')) : fmtMin(customMin));
+  }
   function renderSleep() {
-    var m = sleep && sleep.minutes || 0;
-    $p('cpSleep').querySelectorAll('.cp-chip').forEach(function (c) { c.classList.toggle('active', +c.dataset.min === m); });
+    var m = sleep && sleep.minutes || 0, custom = m > 0 && SLEEP_STEPS.indexOf(m) < 0;
+    $p('cpSleep').querySelectorAll('.cp-chip').forEach(function (c) {
+      c.classList.toggle('active', c.dataset.min === 'custom' ? (custom || (customOpen && !m)) : +c.dataset.min === m && !(customOpen && !m));
+    });
     var left = sleep && sleep.ends_at ? Math.max(0, Math.round(sleep.ends_at - Date.now() / 1000)) : 0;
     $p('cpSleepVal').textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' kaldı' : '';
   }
@@ -156,7 +174,29 @@
   $p('cpStandby').addEventListener('click', function () { close(); post('/api/standby', { active: true }).catch(function () {}); });
   $p('cpSleep').addEventListener('click', function (e) {
     var c = e.target.closest('.cp-chip');
-    if (c) post('/api/sleep', { minutes: +c.dataset.min }).then(function (s) { sleep = s; renderSleep(); }).catch(function () {});
+    if (!c) return;
+    if (c.dataset.min === 'custom') {                       // elle süre: alttaki ayarı aç / kapa
+      customOpen = !customOpen;
+      if (sleep && sleep.minutes && SLEEP_STEPS.indexOf(sleep.minutes) < 0) customMin = sleep.minutes;
+      renderCustom(); renderSleep(); return;
+    }
+    customOpen = false; renderCustom();
+    post('/api/sleep', { minutes: +c.dataset.min }).then(function (s) { sleep = s; renderSleep(); }).catch(function () {});
+  });
+  // −/+ : 5 dk adım (5 dk – 4 saat); basılı tutunca tekrar eder
+  var stepRep = null;
+  function stepBy(d) { customMin = Math.max(5, Math.min(240, customMin + d)); renderCustom(); }
+  $p('cpCustom').querySelectorAll('.cp-step').forEach(function (b) {
+    b.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); stepBy(+b.dataset.d); clearTimeout(stepRep);
+      var t0 = Date.now();
+      (function rep() { stepRep = setTimeout(function () { stepBy(+b.dataset.d); rep(); }, Date.now() - t0 < 1500 ? 160 : 70); })();
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { clearTimeout(stepRep); }); });
+  });
+  $p('cpCustomGo').addEventListener('click', function () {
+    customOpen = false; renderCustom();
+    post('/api/sleep', { minutes: customMin }).then(function (s) { sleep = s; renderSleep(); }).catch(function () {});
   });
   var bright = $p('cpBright'), prevAt = 0;
   bright.addEventListener('input', function () {
@@ -176,7 +216,7 @@
     if (window.Saver && window.Saver.isOpen()) return;
     isOpen = true;
     if (window.OSK) window.OSK.close();
-    refresh(); renderBt(); renderSleep(); renderBright(); renderMute(); renderClock();
+    refresh(); renderBt(); renderCustom(); renderSleep(); renderBright(); renderMute(); renderClock();
     backdrop.classList.add('open'); panel.classList.add('open'); document.documentElement.classList.add('cp-open');
     refreshTimer = setInterval(refresh, 5000);
     sleepTick = setInterval(function () { renderSleep(); renderClock(); }, 1000);

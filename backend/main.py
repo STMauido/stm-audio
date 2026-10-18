@@ -104,6 +104,7 @@ radio.volume_listeners.append(audio.on_volume)          # Bluetooth çıkışın
 webapps = WebApps(radio, bluetooth)
 standby.webapps = webapps
 sleep_timer = SleepTimer(radio, standby)
+webapps.sleep_timer = sleep_timer
 standby.sleep_timer = sleep_timer
 inputs = InputController(radio, standby)
 inputs.webapps = webapps
