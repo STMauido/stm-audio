@@ -94,6 +94,16 @@
       .catch(function () {});
   });
   function applySwipeSpec(v) { if (swSpec) swSpec.checked = v !== false; }
+  // Yüzen Düğme (settings apps.float_btn; uygulama penceresinde backend/webapps.py çizer)
+  var flBtn = page && page.querySelector('#floatBtn');
+  if (flBtn) {
+    flBtn.addEventListener('change', function () {
+      fetch('/api/settings/apps', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ float_btn: flBtn.checked }) })
+        .catch(function () {});
+    });
+    fetch('/api/settings/apps').then(function (r) { return r.json(); }).then(function (s) { flBtn.checked = !!s.float_btn; }).catch(function () {});
+    if (window.Live) Live.on('settings', function (s) { if (s.section === 'apps' && s.values) flBtn.checked = !!s.values.float_btn; });
+  }
   document.addEventListener('langchange', renderPage);
   if (window.Live) Live.on('settings', function (s) { if (s.section === 'home' && s.values) { apply(s.values.menu_access); applySwipeSpec(s.values.swipe_spectrum); } });
   fetch('/api/settings/home').then(function (r) { return r.json(); }).then(function (s) { apply(s.menu_access); applySwipeSpec(s.swipe_spectrum); }).catch(function () {});

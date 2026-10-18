@@ -474,6 +474,8 @@ async def put_settings(section: str, values: dict):
         await spconnect.apply()
     if section == "playback":
         await playback.apply()
+    if section == "apps":
+        await webapps.apply_float()
     return saved
 
 

@@ -35,7 +35,7 @@ DEFAULTS = {
     # yüksek seviye tetiklemeli; düşük seviyeli modülde False)
     "relay": {"enabled": True, "gpio": 6, "active_high": True},
     # web uygulamaları: ana ekranda gizlenenler
-    "apps": {"hidden": []},
+    "apps": {"hidden": [], "float_btn": False},
     "update": {"repo": "STMauido/stm-audio", "auto_check": True},     # GitHub Releases (updater.py)
     "keyboard": {"scale": 1.0, "sound": False, "soundLevel": "mid", "autoCap": True},
     # counts_per_detent: encoder bir tıkta kaç geçiş üretiyor (çoğu encoder 4, bazıları 2)

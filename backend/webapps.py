@@ -86,6 +86,12 @@ OVERLAY_JS = r"""
   if (window.__mediahub) return;
   window.__mediahub = true;
   const send = (m) => { try { window.mediahub(m); } catch (e) {} };
+  const doAction = (action) => {
+    if (action === 'search') window.__mediahubSearch();
+    else if (action === 'home') confirmExit();                // yanlışlıkla dokunmaya karşı sor
+    else if (action === 'key:back' && !window.__mediahubSwipe) history.back();   // normal web sayfası
+    else send(action);
+  };
   // sağ üst köşe (profil resmi ve arama çubuğu sol üstte; logo tıklanmaz, üstüne gelmesi sorun değil)
   const mk = (label, title, right, action) => {
     const b = document.createElement('mediahub-btn');
@@ -100,10 +106,7 @@ OVERLAY_JS = r"""
       'box-shadow:0 6px 18px rgba(0,0,0,.4);opacity:.85;';
     const fire = (e) => { e.preventDefault(); e.stopPropagation(); b.style.transform = 'scale(.9)';
                           setTimeout(() => b.style.transform = '', 120);
-                          if (action === 'search') window.__mediahubSearch();
-                          else if (action === 'home') confirmExit();                // yanlışlıkla dokunmaya karşı sor
-                          else if (action === 'key:back' && !window.__mediahubSwipe) history.back();   // normal web sayfası
-                          else send(action); };
+                          doAction(action); };
     b.addEventListener('touchstart', fire, { passive: false, capture: true });
     b.addEventListener('mousedown', fire, true);
     return b;
@@ -146,10 +149,12 @@ OVERLAY_JS = r"""
   };
   window.__mediahubConfirmExit = confirmExit;
 
+  const fixed = [];
   const add = () => {
     if (!document.body) return setTimeout(add, 200);
-    document.body.appendChild(mk('⌂', __T('Ana arayüz'), 14, 'home'));
-    document.body.appendChild(mk('‹', 'Geri', 82, 'key:back'));
+    const put = (b) => { fixed.push(b); document.body.appendChild(b); };
+    put(mk('⌂', __T('Ana arayüz'), 14, 'home'));
+    put(mk('‹', 'Geri', 82, 'key:back'));
     if (window.__mediahubSearch) {                          // arama: büyük klavyemizi aç/kapat (sayfa içinde)
       const b = mk('', 'Ara', 150, 'search');
       const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
@@ -158,8 +163,141 @@ OVERLAY_JS = r"""
       const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 11); c.setAttribute('cy', 11); c.setAttribute('r', 7);
       const l = document.createElementNS(NS, 'path'); l.setAttribute('d', 'M20 20l-4-4');
       svg.append(c, l); b.appendChild(svg);
-      document.body.appendChild(b);
+      put(b);
     }
+    setFloat(!!window.__mediahubFloatOn);
+  };
+
+  // ---- yüzen düğme (ayar apps.float_btn): sabit düğmeler gizlenir, yerine tek yuvarlak düğme çıkar (ilk yeri: sabit düğmelerin
+  // yeri). Dokununca çevresinde Ana arayüz / Geri / Ara açılır; sürüklenip bırakılınca en yakın yan kenara yapışır, yeri
+  // uygulama başına hatırlanır (localStorage). Uzun basış = çıkış sorusu. Bir süre dokunulmazsa soluklaşır.
+  const NS = 'http://www.w3.org/2000/svg';
+  const ico = (d) => { const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', '0 0 24 24');
+    v.style.cssText = 'width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block;';
+    d.forEach(x => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', x); v.appendChild(p); }); return v; };
+  const ICONS = { home: ['M3 11l9-7 9 7', 'M5 10v10h14V10', 'M10 20v-6h4v6'], 'key:back': ['M15 5l-7 7 7 7'],
+                  search: ['M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13', 'M20 20l-4.6-4.6'] };
+  const SIZE = 64, ITEM = 62, R = 112, MARGIN = 10;
+  const posKey = '__mhFloat_' + (window.__mediahubApp || '');
+  let fl = null;
+  const setFloat = (on) => {
+    fixed.forEach(b => b.style.setProperty('display', on ? 'none' : 'block', 'important'));
+    if (on && !fl) fl = makeFloat();
+    else if (!on && fl) { fl.destroy(); fl = null; }
+  };
+  window.__mediahubSetFloat = (on) => { window.__mediahubFloatOn = on; if (document.body && fixed.length) setFloat(on); };
+  const makeFloat = () => {
+    const host = document.createElement('mediahub-float');
+    host.style.cssText = 'display:block !important;position:fixed;inset:0;z-index:2147483646;pointer-events:none;';
+    const root = host.attachShadow({ mode: 'open' });
+    const st = document.createElement('style');
+    st.textContent =
+      '.shade{position:fixed;inset:0;pointer-events:none;background:rgba(0,0,0,0);transition:background .2s}' +
+      '.shade.on{pointer-events:auto;background:rgba(0,0,0,.28)}' +
+      '.ball{position:fixed;width:' + SIZE + 'px;height:' + SIZE + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
+      ' background:rgba(24,24,30,.78);border:1px solid rgba(255,255,255,.25);box-shadow:0 8px 22px rgba(0,0,0,.45);' +
+      ' display:flex;align-items:center;justify-content:center;transition:opacity .4s,transform .15s,left .25s cubic-bezier(.22,.61,.36,1),top .25s cubic-bezier(.22,.61,.36,1)}' +
+      '.ball.drag{transition:opacity .2s,transform .15s}.ball.idle{opacity:.42}.ball.press{transform:scale(.92)}' +
+      '.ball i{display:block;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 5px rgba(255,255,255,.55)}' +
+      '.it{position:fixed;width:' + ITEM + 'px;height:' + ITEM + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
+      ' background:rgba(30,30,36,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 20px rgba(0,0,0,.45);' +
+      ' display:flex;align-items:center;justify-content:center;transform:scale(.3);opacity:0;transition:transform .22s cubic-bezier(.34,1.4,.64,1),opacity .18s}' +
+      '.it.on{transform:scale(1);opacity:1}.it.home{background:rgba(232,93,117,.92);border-color:#E85D75}';
+    const shade = document.createElement('div'); shade.className = 'shade';
+    const ball = document.createElement('div'); ball.className = 'ball'; ball.appendChild(document.createElement('i'));
+    root.append(st, shade, ball);
+    document.body.appendChild(host);
+    const W = () => innerWidth, H = () => innerHeight;
+    const clampY = (y) => Math.max(MARGIN, Math.min(H() - SIZE - MARGIN, y));
+    // ilk yer: sabit "Ana arayüz" düğmesinin yeri (sağ üst)
+    const top0 = window.__mediahubBtnTop != null ? window.__mediahubBtnTop : 14;
+    let pos = { side: 'r', y: top0 - (SIZE - 58) / 2, x: null };
+    try { const s = JSON.parse(localStorage.getItem(posKey) || 'null'); if (s && typeof s.y === 'number') pos = s; } catch (e) {}
+    const xOf = () => pos.side === 'l' ? MARGIN : W() - SIZE - MARGIN - (pos.side === 'r' && pos.x == null ? (window.__mediahubBtnOffset || 0) : 0);
+    const place = () => { ball.style.left = xOf() + 'px'; ball.style.top = clampY(pos.y) + 'px'; };
+    place();
+    let idleT = 0;
+    const wake = () => { ball.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (!items.length) ball.classList.add('idle'); }, 3000); };
+    wake();
+    // ---- menü
+    let items = [], menuT = 0;
+    const closeMenu = () => {
+      clearTimeout(menuT); shade.classList.remove('on');
+      const old = items; items = [];
+      old.forEach(n => n.classList.remove('on')); setTimeout(() => old.forEach(n => n.remove()), 220);
+      wake();
+    };
+    const openMenu = () => {
+      const acts = ['home', 'key:back'].concat(window.__mediahubSearch ? ['search'] : []);
+      const bx = xOf() + SIZE / 2, by = clampY(pos.y) + SIZE / 2;
+      // içeri bakan yarım çember; ekrana sığmayan açılar atılır (köşede çeyrek çembere döner), düğmeler eşit aralıkla dizilir
+      const face = pos.side === 'l' ? 0 : Math.PI, fits = (t) => {
+        const x = bx + Math.cos(t) * R, y = by + Math.sin(t) * R;
+        return x - ITEM / 2 >= MARGIN && x + ITEM / 2 <= W() - MARGIN && y - ITEM / 2 >= MARGIN && y + ITEM / 2 <= H() - MARGIN; };
+      const ok = [];
+      for (let d = -90; d <= 90; d += 5) { const t = face + d * Math.PI / 180; if (fits(t)) ok.push(t); }
+      const a0 = ok.length ? ok[0] : face - 0.8, a1 = ok.length ? ok[ok.length - 1] : face + 0.8;
+      const span = Math.min(a1 - a0, 0.9 * (acts.length - 1)), mid = (a0 + a1) / 2;
+      shade.classList.add('on');
+      acts.forEach((a, i) => {
+        const ang = acts.length === 1 ? mid : mid - span / 2 + span * i / (acts.length - 1);
+        let x = bx + Math.cos(ang) * R - ITEM / 2, y = by + Math.sin(ang) * R - ITEM / 2;
+        x = Math.max(MARGIN, Math.min(W() - ITEM - MARGIN, x)); y = Math.max(MARGIN, Math.min(H() - ITEM - MARGIN, y));
+        const n = document.createElement('div'); n.className = 'it' + (a === 'home' ? ' home' : '');
+        n.style.left = x + 'px'; n.style.top = y + 'px'; n.appendChild(ico(ICONS[a]));
+        const go = (e) => { e.preventDefault(); e.stopPropagation(); closeMenu(); doAction(a); };
+        n.addEventListener('touchend', go, { passive: false }); n.addEventListener('mouseup', go);
+        ['touchstart', 'mousedown'].forEach(ev => n.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+        root.appendChild(n); items.push(n);
+        requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('on')));
+      });
+      clearTimeout(idleT); ball.classList.remove('idle');
+      menuT = setTimeout(closeMenu, 6000);
+    };
+    const shadeOff = (e) => { e.preventDefault(); e.stopPropagation(); if (e.type === 'touchend' || e.type === 'mouseup') closeMenu(); };
+    ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(ev => shade.addEventListener(ev, shadeOff, { passive: false }));
+    // ---- dokunma / sürükleme / uzun basış
+    let g = null;
+    const pt = (e) => e.changedTouches ? e.changedTouches[0] : e;
+    const down = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const p = pt(e);
+      g = { x0: p.clientX, y0: p.clientY, bx: xOf(), by: clampY(pos.y), moved: false, long: false };
+      ball.classList.add('press'); wake();
+      g.lt = setTimeout(() => { if (g && !g.moved) { g.long = true; ball.classList.remove('press'); if (items.length) closeMenu(); confirmExit(); } }, 650);
+    };
+    const move = (e) => {
+      if (!g) return;
+      e.preventDefault(); e.stopPropagation();
+      const p = pt(e), dx = p.clientX - g.x0, dy = p.clientY - g.y0;
+      if (!g.moved && Math.hypot(dx, dy) < 10) return;
+      if (!g.moved) { g.moved = true; clearTimeout(g.lt); ball.classList.add('drag'); ball.classList.remove('press'); if (items.length) closeMenu(); }
+      ball.style.left = Math.max(0, Math.min(W() - SIZE, g.bx + dx)) + 'px';
+      ball.style.top = clampY(g.by + dy) + 'px';
+    };
+    const up = (e) => {
+      if (!g) return;
+      e.preventDefault(); e.stopPropagation();
+      clearTimeout(g.lt); ball.classList.remove('press');
+      if (g.moved) {
+        const p = pt(e), cx = g.bx + (p.clientX - g.x0) + SIZE / 2;
+        pos = { side: cx < W() / 2 ? 'l' : 'r', y: clampY(g.by + (p.clientY - g.y0)), x: 0 };
+        ball.classList.remove('drag'); place();
+        try { localStorage.setItem(posKey, JSON.stringify(pos)); } catch (err) {}
+      } else if (!g.long) { if (items.length) closeMenu(); else openMenu(); }
+      g = null; wake();
+    };
+    ball.addEventListener('touchstart', down, { passive: false });
+    addEventListener('touchmove', move, { passive: false, capture: true });
+    addEventListener('touchend', up, { passive: false, capture: true });
+    addEventListener('touchcancel', () => { if (g) { clearTimeout(g.lt); g = null; ball.classList.remove('press', 'drag'); place(); } }, true);
+    ball.addEventListener('mousedown', down);
+    addEventListener('mousemove', move, true);
+    addEventListener('mouseup', up, true);
+    addEventListener('resize', place);
+    return { destroy: () => { closeMenu(); clearTimeout(idleT); host.remove();
+      removeEventListener('touchmove', move, true); removeEventListener('touchend', up, true);
+      removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); removeEventListener('resize', place); } };
   };
   add();
   // kaydırma -> yön tuşu (parmak yukarı = aşağı in, sola = sağdakine geç); uzun kaydırma = birkaç adım
@@ -1174,7 +1312,8 @@ class WebApps:
                            + (f"window.__mediahubBtnOffset = {app['btn_offset']};\n" if app.get("btn_offset") else "")
                            + (f"window.__mediahubBtnTop = {app['btn_top']};\n" if app.get("btn_top") is not None else "")
                            + (_keyboard_js() if app.get("search") else "") + (_field_keyboard_js() if app.get("keyboard") else "")
-                           + f"window.__mediahubApp = {json.dumps(self.current)};\n" + NAV_JS
+                           + f"window.__mediahubApp = {json.dumps(self.current)};\n"
+                           + f"window.__mediahubFloatOn = {'true' if settings_store.get('apps').get('float_btn') else 'false'};\n" + NAV_JS
                            + OVERLAY_JS + _hud_js())
                 await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": page_js})
                 await self._cdp("Runtime.evaluate", {"expression": page_js})
@@ -1193,6 +1332,17 @@ class WebApps:
             self._ws = None
             if "volume_task" in locals():
                 volume_task.cancel()
+
+    async def apply_float(self):
+        """Yüzen düğme ayarı değişti: açık uygulamada hemen uygula (sonraki sayfa yüklemeleri için de)."""
+        if not self._ws:
+            return
+        on = "true" if settings_store.get("apps").get("float_btn") else "false"
+        try:
+            await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": f"window.__mediahubFloatOn = {on};"})
+            await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubSetFloat && window.__mediahubSetFloat({on})"})
+        except Exception as e:  # noqa: BLE001
+            log.info("yüzen düğme uygulanamadı: %s", e)
 
     async def _forward_volume(self):
         """Encoder/buton ile ses değişince göstergeyi uygulama penceresinde de göster."""
