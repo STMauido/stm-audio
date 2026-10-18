@@ -46,30 +46,65 @@
     emptyEl.style.display = items.length ? 'none' : '';
     listEl.style.display = items.length ? '' : 'none';
     listEl.innerHTML = items.map((x, i) =>
-      '<div class="rec-row" data-i="' + i + '"><div class="rec-ic">' + ICON_WAVE + '</div>' +
+      '<div class="rec-row" data-i="' + i + '"><button class="rec-delete" data-a="del">' + ICON_TRASH + '<span>' + T('Sil') + '</span></button>' +
+      '<div class="rec-slide"><div class="rec-ic">' + ICON_WAVE + '</div>' +
       '<div class="rec-txt"><div class="rec-name no-i18n"></div><div class="rec-meta no-i18n">' +
       x.disk + ' · ' + fmt(x.duration) + ' · ' + size(x.size) + ' · ' + when(x.mtime) + '</div></div>' +
-      '<button class="btn icon danger" data-a="del" aria-label="Sil">' + ICON_TRASH + '</button>' +
       '<button class="btn" data-a="ren">' + ICON_RENAME + '<span>' + T('Yeniden adlandır') + '</span></button>' +
-      '<button class="btn primary" data-a="edit">' + ICON_EDIT + '<span>' + T('Düzenle') + '</span></button></div>').join('');
+      '<button class="btn primary" data-a="edit">' + ICON_EDIT + '<span>' + T('Düzenle') + '</span></button></div></div>').join('');
+    openRow = null;
     listEl.querySelectorAll('.rec-name').forEach((el, i) => { el.textContent = items[i].name.replace(/\.[^.]+$/, ''); });
   }
+  // ---- satırı sola kaydır: arkadaki Sil düğmesi açılır (aynı anda tek satır açık); dikey hareket listeyi kaydırır
+  const OPEN_X = -150;
+  let openRow = null, sw = null, swallowClick = false;
+  function setX(slide, x, anim) { slide.classList.toggle('drag', !anim); slide.style.transform = x ? 'translateX(' + x + 'px)' : ''; }
+  function closeRow() { if (openRow) { setX(openRow.querySelector('.rec-slide'), 0, true); openRow = null; } }
+  listEl.addEventListener('pointerdown', e => {
+    const slide = e.target.closest('.rec-slide');
+    if (!slide) return;
+    const row = slide.parentNode;
+    sw = { row, slide, x0: e.clientX, y0: e.clientY, base: openRow === row ? OPEN_X : 0, mode: null, id: e.pointerId, x: 0 };
+  });
+  listEl.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+    if (!sw.mode) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+      sw.mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+      if (sw.mode === 'v') { sw = null; return; }
+      if (openRow && openRow !== sw.row) closeRow();
+      try { sw.slide.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    let x = sw.base + dx;
+    if (x > 0) x = 0;
+    if (x < OPEN_X) x = OPEN_X + (x - OPEN_X) * 0.3;          // sınırdan sonra direnç
+    sw.x = x; setX(sw.slide, x, false);
+  });
+  function swEnd(e) {
+    if (!sw || e.pointerId !== sw.id) return;
+    const s0 = sw; sw = null;
+    if (s0.mode !== 'h') return;
+    swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
+    if (s0.x < OPEN_X / 2) { setX(s0.slide, OPEN_X, true); openRow = s0.row; }
+    else { setX(s0.slide, 0, true); if (openRow === s0.row) openRow = null; }
+  }
+  listEl.addEventListener('pointerup', swEnd);
+  listEl.addEventListener('pointercancel', e => { if (sw && e.pointerId === sw.id) { setX(sw.slide, sw.base, true); sw = null; } });
   listEl.addEventListener('click', e => {
+    if (swallowClick) { e.stopPropagation(); return; }
     const b = e.target.closest('[data-a]'), row = e.target.closest('.rec-row');
-    if (!b || !row) return;
+    if (!row) return;
+    if (openRow && (openRow !== row || !b || b.dataset.a !== 'del')) { closeRow(); return; }   // açık satır varken dokunuş: önce kapat
+    if (!b) return;
     const x = items[+row.dataset.i];
     if (b.dataset.a === 'edit') { openEditor(x); return; }
     if (b.dataset.a === 'ren') { openRename(x); return; }
-    if (sureDel !== b) {                                   // iki dokunuşla sil
-      listEl.querySelectorAll('.sure').forEach(n => n.classList.remove('sure'));
-      sureDel = b; b.classList.add('sure');
-      toast(T('Silmek için tekrar dokunun'));
-      setTimeout(() => { if (sureDel === b) { b.classList.remove('sure'); sureDel = null; } }, 4000);
-      return;
+    if (b.dataset.a === 'del') {
+      openRow = null;
+      api('/delete', { disk: x.disk, name: x.name }).then(d => { items = d.items || []; renderList(); toast(T('Kayıt silindi')); })
+        .catch(err => toast(T(err.message)));
     }
-    sureDel = null;
-    api('/delete', { disk: x.disk, name: x.name }).then(d => { items = d.items || []; renderList(); toast(T('Kayıt silindi')); })
-      .catch(err => toast(T(err.message)));
   });
 
   // ---------------------------------------------------------------- yeniden adlandır (ekran klavyesi kutuya dokununca / açılınca gelir)

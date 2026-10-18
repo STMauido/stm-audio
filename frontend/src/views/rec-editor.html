@@ -56,7 +56,14 @@
   .rec-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
   .rec-list::-webkit-scrollbar { width: 6px; }
   .rec-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }
-  .rec-row { display: flex; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); flex: none; }
+  /* satır sola kaydırılınca arkadaki kırmızı Sil düğmesi açılır */
+  .rec-row { position: relative; overflow: hidden; border-radius: 16px; flex: none; background: var(--red); }
+  .rec-slide { position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 16px;
+    background: #1c1c21; border: 1px solid rgba(255,255,255,.06); touch-action: pan-y; transition: transform .22s cubic-bezier(.22,.61,.36,1); }
+  .rec-slide.drag { transition: none; }
+  .rec-delete { position: absolute; top: 0; right: 0; bottom: 0; width: 150px; border: 0; background: var(--red); color: #fff; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 600 16px 'IBM Plex Sans', sans-serif; }
+  .rec-delete svg { width: 26px; height: 26px; }
   .rec-ic { width: 52px; height: 52px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center;
     background: color-mix(in srgb, var(--accent) 18%, #222228); color: var(--accent); }
   .rec-ic svg { width: 28px; height: 28px; }
