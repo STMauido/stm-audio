@@ -1035,6 +1035,7 @@
   'Yüzen Düğme': 'Floating Button',
   'Kapalıyken düğmeler eskisi gibi sağ üstte durur': 'When off, the buttons stay at the top right as before',
   'Düğmeye dokun': 'Tap the button', 'Düğmeler açılır': 'Buttons open', 'Sürükle, kenara bırak': 'Drag, drop at an edge', 'Düğmeler sağ üstte durur': 'Buttons stay at the top right',
+  'Başlangıç buraya': 'Start here', 'Bitiş buraya': 'End here', 'Başlangıç: {t}': 'Start: {t}', 'Bitiş: {t}': 'End: {t}',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

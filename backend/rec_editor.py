@@ -170,6 +170,15 @@ class RecEditor:
     # ---------------------------------------------------------------- dinleme (MPD)
     async def play(self, disk, name, start, end=None):
         p = self._resolve(disk, name)
+        pv = self.preview
+        if pv and pv["disk"] == disk and pv["name"] == name and pv.get("task") and not pv["task"].done():
+            # aynı kayıt zaten çalıyor: yalnız sar (kesintisiz; durdurup yeniden yüklemez)
+            try:
+                await self.radio._mpd("seekcur", str(max(0.0, float(start))))
+                pv["start"], pv["end"], pv["pos"] = float(start), (float(end) if end is not None else None), float(start)
+                return self.preview_state()
+            except Exception:  # noqa: BLE001 — olmadıysa baştan yükle
+                pass
         if not self.preview:                               # müzik çaların kaldığı yer: dinleme bitince geri yazılır
             self._resume = (self.music.saved_file, self.music.saved_elapsed)
         await self.stop_preview(clear=False)

@@ -14,6 +14,9 @@
   let t0 = 0, t1 = 1;                               // görünen pencere (sn)
   let sel = { s: 0, e: 1 }, removed = [], undo = [];
   let playing = false, pos = null, drawQ = false, sureDel = null, sureLeave = null;
+  // imleç: dinlemenin başlayacağı yer (çalarken çalan yer). pmode: 'cursor' (imleçten sona) | 'sel' (yalnız seçim)
+  let cursor = 0, pmode = null, holdUntil = 0, seekT = 0;
+  const RULER = 30;                                 // üstteki zaman cetveli: dokun / sürükle = imleci oraya al (sar)
 
   function toast(m, ms) { if (window.showToast) showToast(m, ms || 2800); }
   function fmt(t, dec) {
@@ -68,10 +71,11 @@
 
   // ---------------------------------------------------------------- düzenleyici
   function openEditor(x) {
-    cur = x; peaks = null; removed = []; undo = []; playing = false; pos = null;
+    cur = x; peaks = null; removed = []; undo = []; playing = false; pos = null; pmode = null;
     const d = x.duration || 1;
     t0 = 0; t1 = d;
     sel = { s: d * 0.25, e: d * 0.75 };
+    cursor = sel.s;
     screenEl.classList.add('editing');
     wvWrap.classList.remove('ready');
     $('loadBar').style.width = '0%';
@@ -133,8 +137,16 @@
     $('sub').textContent = cur.disk + ' · ' + T('Süre') + ' ' + fmt(cur.duration) + (removed.length ? '  →  ' + T('Sonuç') + ' ' + fmt(resultLen()) : '');
     $('undoBtn').disabled = !undo.length;
     $('saveBtn').disabled = !removed.length;
-    $('playBtn').querySelector('span').textContent = T(playing ? 'Durdur' : 'Seçimi dinle');
-    $('playBtn').querySelector('svg').innerHTML = playing ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M7 5l13 7-13 7z"/>';
+    const selPlay = playing && pmode === 'sel', curPlay = playing && pmode !== 'sel';
+    $('playBtn').querySelector('span').textContent = T(selPlay ? 'Durdur' : 'Seçimi dinle');
+    $('playBtn').querySelector('svg').innerHTML = selPlay ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M7 5l13 7-13 7z"/>';
+    $('cPlay').querySelector('svg').innerHTML = curPlay ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>' : '<path d="M7 5l13 7-13 7z"/>';
+    renderPos();
+  }
+  function renderPos() {
+    if (!cur) return;
+    $('tPos').textContent = fmt(cursor, 1);
+    $('tDur').textContent = '/ ' + fmt(cur.duration);
   }
 
   // ---------------------------------------------------------------- çizim (istek üzerine, kare başına en çok bir kez)
@@ -163,11 +175,11 @@
     const wx0 = t2x(t0, W, 0, d), wx1 = t2x(t1, W, 0, d);
     g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2;
     g.strokeRect(Math.max(1, wx0), 1, Math.max(4, wx1 - wx0 - 1), H - 2);
-    if (pos != null) { g.fillStyle = '#fff'; g.fillRect(t2x(pos, W, 0, d), 0, 2, H); }
+    g.fillStyle = '#fff'; g.fillRect(t2x(cursor, W, 0, d), 0, 2, H);
 
     // ana ses dalgası
     g = wv.getContext('2d'); W = wv.width; H = wv.height;
-    const top = 26, mid = top + (H - top) / 2, amp = (H - top) / 2 - 6;
+    const top = RULER, mid = top + (H - top) / 2, amp = (H - top) / 2 - 6;
     g.clearRect(0, 0, W, H);
     // zaman cetveli
     const step = niceStep(t1 - t0);
@@ -176,7 +188,7 @@
     for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) {
       const x = Math.round(t2x(t, W, t0, t1));
       g.fillRect(x, top - 7, 1, 7);
-      g.fillText(fmt(t, step < 1), x + 4, 16);
+      g.fillText(fmt(t, step < 1), x + 4, 18);
     }
     // seçim alanı
     const sx = t2x(sel.s, W, t0, t1), ex = t2x(sel.e, W, t0, t1);
@@ -201,8 +213,17 @@
       g.beginPath(); g.arc(x, H - 22, 15, 0, 6.2832); g.fill();
       g.fillStyle = '#1a1208'; g.fillRect(x - 4, H - 29, 2, 14); g.fillRect(x + 2, H - 29, 2, 14);
     });
-    // çalma konumu
-    if (pos != null && pos >= t0 && pos <= t1) { g.fillStyle = '#fff'; g.fillRect(t2x(pos, W, t0, t1) - 1, top, 2, H - top); }
+    // imleç / çalma konumu: beyaz çizgi + cetvelde üçgen ve süre
+    if (cursor >= t0 && cursor <= t1) {
+      const cx = t2x(cursor, W, t0, t1);
+      g.fillStyle = playing ? '#fff' : 'rgba(255,255,255,.75)';
+      g.fillRect(cx - 1, top, 2, H - top);
+      g.beginPath(); g.moveTo(cx - 9, 0); g.lineTo(cx + 9, 0); g.lineTo(cx, 12); g.closePath(); g.fill();
+      const lbl = fmt(cursor, 1); g.font = '600 13px "IBM Plex Mono", monospace';
+      const lw = g.measureText(lbl).width + 12, lx = Math.min(W - lw - 2, Math.max(2, cx + 8));
+      g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(lx, 13, lw, 17);
+      g.fillStyle = '#111'; g.fillText(lbl, lx + 6, 26);
+    }
   }
 
   // ---------------------------------------------------------------- dokunma: tutamaç sürükle / pencereyi kaydır / dokununca yakın tutamaç oraya
@@ -212,8 +233,11 @@
     const r = wv.getBoundingClientRect(), x = (e.clientX - r.left) * wv.width / r.width;
     const sx = t2x(sel.s, wv.width, t0, t1), ex = t2x(sel.e, wv.width, t0, t1);
     const ds = Math.abs(x - sx), de = Math.abs(x - ex);
+    const y = (e.clientY - r.top) * wv.height / r.height;
     let mode = 'pan';
-    if (Math.min(ds, de) < HANDLE_HIT) mode = ds <= de ? 's' : 'e';
+    if (y < RULER + 6) mode = 'cur';                           // cetvel: imleç (sar)
+    else if (Math.min(ds, de) < HANDLE_HIT) mode = ds <= de ? 's' : 'e';
+    if (mode === 'cur') { cursor = Math.max(0, Math.min(cur.duration, x2t(x, wv.width, t0, t1))); holdUntil = Date.now() + 1e9; renderPos(); request(); }
     drag = { mode, x0: x, t0, t1, moved: false, id: e.pointerId };
     try { wv.setPointerCapture(e.pointerId); } catch (err) {}
   });
@@ -223,6 +247,7 @@
     if (Math.abs(x - drag.x0) > 6) drag.moved = true;
     if (!drag.moved) return;
     const t = x2t(x, wv.width, t0, t1);
+    if (drag.mode === 'cur') { cursor = Math.max(0, Math.min(cur.duration, t)); renderPos(); request(); return; }
     if (drag.mode === 's') sel.s = Math.max(0, Math.min(sel.e - 0.2, t));
     else if (drag.mode === 'e') sel.e = Math.min(cur.duration, Math.max(sel.s + 0.2, t));
     else {
@@ -233,6 +258,7 @@
   });
   wv.addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
+    if (drag.mode === 'cur') { drag = null; seekTo(cursor, true); return; }
     if (!drag.moved) {                                         // dokunuş: yakın tutamaç oraya gelir
       const t = x2t(drag.x0, wv.width, t0, t1);
       if (Math.abs(t - sel.s) <= Math.abs(t - sel.e)) sel.s = Math.max(0, Math.min(sel.e - 0.2, t));
@@ -241,7 +267,7 @@
     }
     drag = null;
   });
-  wv.addEventListener('pointercancel', () => { drag = null; });
+  wv.addEventListener('pointercancel', () => { if (drag && drag.mode === 'cur') holdUntil = 0; drag = null; });
   // genel bakış: dokunulan yer pencerenin ortasına gelir
   function ovSeek(e) {
     if (!cur) return;
@@ -297,18 +323,59 @@
     renderInfo(); request();
   });
   $('undoBtn').addEventListener('click', () => { if (undo.length) { removed = undo.pop(); renderInfo(); request(); } });
+  function stopPlay() { api('/stop', {}).catch(() => {}); playing = false; pos = null; pmode = null; renderInfo(); request(); }
+  function startPlay(mode, start, end) {
+    playing = true; pmode = mode; pos = cursor = start; holdUntil = Date.now() + 900; renderInfo(); request();
+    api('/play', { disk: cur.disk, name: cur.name, start: start, end: end })
+      .catch(err => { playing = false; pos = null; pmode = null; renderInfo(); request(); toast(T(err.message)); });
+  }
   $('playBtn').addEventListener('click', () => {
     if (!cur) return;
-    if (playing) { api('/stop', {}).catch(() => {}); playing = false; pos = null; renderInfo(); request(); return; }
-    playing = true; pos = sel.s; renderInfo(); request();
-    api('/play', { disk: cur.disk, name: cur.name, start: sel.s, end: sel.e })
-      .catch(err => { playing = false; pos = null; renderInfo(); request(); toast(T(err.message)); });
+    if (playing) { stopPlay(); return; }
+    startPlay('sel', sel.s, sel.e);
+  });
+  $('cPlay').addEventListener('click', () => {
+    if (!cur) return;
+    if (playing) { stopPlay(); return; }
+    startPlay('cursor', cursor >= cur.duration - 0.5 ? 0 : cursor, null);
+  });
+  // sar: çalarken o noktadan devam eder (arka uç kesmeden atlar); dururken yalnız imleç gider. Arka arkaya dokunuşlar birikir.
+  function seekTo(t, now) {
+    cursor = Math.max(0, Math.min(cur.duration - 0.2, t));
+    const span = t1 - t0;                                     // imleç görünür kalsın
+    if (cursor < t0 || cursor > t1) { t0 = Math.max(0, Math.min(cur.duration - span, cursor - span * 0.3)); t1 = t0 + span; }
+    renderPos(); request();
+    if (!playing) { holdUntil = 0; return; }
+    holdUntil = Date.now() + 1e9; clearTimeout(seekT);
+    seekT = setTimeout(() => {
+      holdUntil = Date.now() + 900;
+      api('/play', { disk: cur.disk, name: cur.name, start: cursor, end: pmode === 'sel' ? Math.max(sel.e, cursor + 0.5) : null }).catch(() => {});
+    }, now ? 0 : 280);
+  }
+  __VIEW.querySelectorAll('[data-sk]').forEach(b => b.addEventListener('click', () => { if (cur) seekTo(cursor + +b.dataset.sk); }));
+  // imleci seçimin başı / sonu yap ("şarkı burada bitiyor")
+  $('markS').addEventListener('click', () => {
+    if (!cur) return;
+    sel.s = Math.min(cursor, cur.duration - 0.2);
+    if (sel.e < sel.s + 0.2) sel.e = Math.min(cur.duration, sel.s + 10);
+    renderInfo(); request(); toast(T('Başlangıç: {t}', { t: fmt(sel.s, 1) }), 1600);
+  });
+  $('markE').addEventListener('click', () => {
+    if (!cur) return;
+    sel.e = Math.max(cursor, 0.2);
+    if (sel.s > sel.e - 0.2) sel.s = Math.max(0, sel.e - 10);
+    renderInfo(); request(); toast(T('Bitiş: {t}', { t: fmt(sel.e, 1) }), 1600);
   });
   Live.on('rec_preview', m => {
     if (!cur) return;
-    if (!m.playing) { if (playing) { playing = false; pos = null; renderInfo(); request(); } return; }
+    if (!m.playing) { if (playing) { playing = false; pos = null; pmode = null; renderInfo(); request(); } return; }
     if (m.disk !== cur.disk || m.name !== cur.name) return;
-    playing = true; pos = m.pos; request();
+    playing = true; pos = m.pos;
+    if (Date.now() < holdUntil) return;                      // sarma sürüyor: eski konum imleci geri çekmesin
+    cursor = m.pos;
+    const span = t1 - t0;                                     // çalarken pencere imleci izler
+    if (cursor > t1 - span * 0.04 || cursor < t0) { t0 = Math.max(0, Math.min(cur.duration - span, cursor - span * 0.1)); t1 = t0 + span; }
+    renderPos(); request();
   });
   $('saveBtn').addEventListener('click', () => {
     if (!cur || !removed.length) return;

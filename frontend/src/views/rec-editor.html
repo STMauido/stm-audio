@@ -84,7 +84,19 @@
   .screen.editing .rec-list, .screen.editing .empty { display: none !important; }
   .ov-wrap, .wv-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #0f0f12; border: 1px solid rgba(255,255,255,.07); flex: none; }
   .ov-wrap { height: 56px; }
-  .wv-wrap { height: 330px; touch-action: none; }
+  .wv-wrap { height: 262px; touch-action: none; }
+  /* oynatma çubuğu: sar, imleçten çal, geçen süre, imleci başlangıç / bitiş yap */
+  .transport { display: flex; align-items: center; gap: 10px; flex: none; }
+  .transport .nudge { width: 64px; }
+  .tp-play { width: 60px; height: 60px; border-radius: 50%; border: 0; background: #fff; color: #111; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+  .tp-play:active { transform: scale(.93); }
+  .tp-play svg { width: 26px; height: 26px; }
+  .tp-time { display: flex; align-items: baseline; gap: 8px; margin: 0 8px; min-width: 190px; }
+  .tp-time b { font: 500 28px 'IBM Plex Mono', monospace; color: #fff; }
+  .tp-time small { font: 400 16px 'IBM Plex Mono', monospace; color: var(--text-3); }
+  .transport .tp-mark { margin-left: auto; height: 52px; }
+  .transport .tp-mark + .tp-mark { margin-left: 0; }
+  .tp-mark svg { width: 20px; height: 20px; }
   .ov-wrap canvas, .wv-wrap canvas { display: block; width: 100%; height: 100%; }
   .wv-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     font-size: 17px; color: var(--text-2); background: #0f0f12; }
@@ -144,6 +156,16 @@
         <div class="wv-wrap" id="wvWrap">
           <canvas id="wv" width="1130" height="236"></canvas>
           <div class="wv-load"><span id="loadText">Ses dalgası hazırlanıyor…</span><div class="bar"><i id="loadBar"></i></div></div>
+        </div>
+        <div class="transport">
+          <button class="nudge" data-sk="-10" aria-label="10 sn geri">−10</button>
+          <button class="nudge" data-sk="-2" aria-label="2 sn geri">−2</button>
+          <button class="tp-play" id="cPlay" aria-label="Dinle"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l13 7-13 7z"/></svg></button>
+          <button class="nudge" data-sk="2" aria-label="2 sn ileri">+2</button>
+          <button class="nudge" data-sk="10" aria-label="10 sn ileri">+10</button>
+          <div class="tp-time"><b class="no-i18n" id="tPos">0:00.0</b><small class="no-i18n" id="tDur">/ 0:00</small></div>
+          <button class="btn tp-mark" id="markS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M19 12H9M13 8l-4 4 4 4"/></svg><span>Başlangıç buraya</span></button>
+          <button class="btn tp-mark" id="markE"><span>Bitiş buraya</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 4v16M5 12h10M11 8l4 4-4 4"/></svg></button>
         </div>
         <div class="readout">
           <div class="ro-side">
