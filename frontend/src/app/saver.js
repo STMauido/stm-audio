@@ -34,8 +34,16 @@
     '#saver-overlay.drag { transition: opacity .8s ease, transform 0s; }' +
     '#saver-overlay.spring { transition: opacity .8s ease, transform .32s cubic-bezier(.2,.9,.3,1.2); }' +
     '#saver-overlay.away { transition: opacity .35s ease, transform .35s cubic-bezier(.4,0,.6,1); }' +
-    '#saver-overlay.hop { animation: sv-hop .9s cubic-bezier(.25,.8,.35,1); }' +
-    '@keyframes sv-hop { 0% { transform: translateY(0); } 28% { transform: translateY(-70px); } 52% { transform: translateY(0); } 70% { transform: translateY(-22px); } 86%, 100% { transform: translateY(0); } }' +
+    // kısa dokunuş: katman YERİNDEN OYNAMAZ (eskiden yukarı zıplıyordu; altta ana sayfa açılıp ikinci dokunuş menü çizgisine
+    // gidiyordu). Yalnız tutamak çizgisi zıplar ve "Açmak için yukarı kaydırın" yazısı belirir.
+    '#saver-overlay.hint .sv-grab { animation: sv-grab 1.1s cubic-bezier(.25,.8,.35,1) 2; }' +
+    '@keyframes sv-grab { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-14px); } 60% { transform: translateY(0); } 78% { transform: translateY(-5px); } }' +
+    '#saver-overlay .sv-hint { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font: 500 18px "IBM Plex Sans", system-ui, sans-serif;' +
+    '  color: rgba(255,255,255,.85); text-shadow: 0 2px 10px rgba(0,0,0,.7); opacity: 0; transform: translateY(6px); transition: opacity .3s ease, transform .3s ease; pointer-events: none; }' +
+    '#saver-overlay.hint .sv-hint { opacity: 1; transform: none; }' +
+    // açıldıktan hemen sonra gelen dokunuşlar alttaki sayfaya geçmesin (katman yukarı çekildiği için artık örtmüyor)
+    '#saver-shield { position: absolute; inset: 0; z-index: 891; display: none; touch-action: none; }' +
+    '#saver-shield.on { display: block; }' +
     '#saver-overlay .sv-grab { position: absolute; left: 50%; bottom: 14px; width: 132px; height: 5px; margin-left: -66px; border-radius: 3px; background: rgba(255,255,255,.55);' +
     '  box-shadow: 0 1px 6px rgba(0,0,0,.5); display: none; }' +
     '#saver-overlay.swipe .sv-grab { display: block; }';
@@ -44,8 +52,20 @@
   var overlay = document.createElement('div');
   overlay.id = 'saver-overlay';
   overlay.innerHTML = '<div class="sv-photo"></div><div class="sv-photo"></div><div class="sv-shade"></div>' +
-    '<div class="sv-clock"><div class="sv-time"></div><div class="sv-date"></div></div><div class="sv-grab"></div>';
+    '<div class="sv-clock"><div class="sv-time"></div><div class="sv-date"></div></div><div class="sv-hint"></div><div class="sv-grab"></div>';
   document.body.appendChild(overlay);
+  var shield = document.createElement('div');
+  shield.id = 'saver-shield';
+  document.body.appendChild(shield);
+  ['pointerdown', 'pointerup', 'pointermove', 'click', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup'].forEach(function (ev) {
+    shield.addEventListener(ev, function (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }, { passive: false });
+  });
+  var hintTimer = null;
+  function hint() {
+    overlay.querySelector('.sv-hint').textContent = window.T ? T('Açmak için yukarı kaydırın') : 'Açmak için yukarı kaydırın';
+    overlay.classList.remove('hint'); void overlay.offsetWidth; overlay.classList.add('hint');
+    clearTimeout(hintTimer); hintTimer = setTimeout(function () { overlay.classList.remove('hint'); }, 2600);
+  }
   var photos = overlay.querySelectorAll('.sv-photo');
   var clockEl = overlay.querySelector('.sv-clock');
   var timeEl = overlay.querySelector('.sv-time');
@@ -192,7 +212,7 @@
   function hide() {
     if (!open) return;
     open = false;
-    drag = null; overlay.classList.remove('hop', 'drag');
+    drag = null; overlay.classList.remove('hint', 'drag');
     overlay.classList.remove('open');
     [tickTimer, photoTimer, driftTimer, awakeTimer, retryTimer].forEach(clearInterval);
     cancelAnimationFrame(logo.raf);
@@ -215,8 +235,10 @@
   var drag = null;
   function closeNow() {
     overlay.classList.add('closing');
+    shield.classList.add('on');                       // kapanırken gelen dokunuşlar ana sayfaya düşmesin
     hide();
     setTimeout(function () { overlay.classList.remove('closing'); }, 450);
+    setTimeout(function () { shield.classList.remove('on'); }, 600);
   }
   function release(ok) {
     overlay.classList.remove('drag');
@@ -234,7 +256,6 @@
   overlay.addEventListener('pointerdown', function (e) {
     e.stopPropagation(); e.preventDefault();
     if (!open || !swipeMode()) return;
-    overlay.classList.remove('hop');
     drag = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0, on: false, track: [[performance.now(), e.clientY]] };
     try { overlay.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
   });
@@ -254,17 +275,13 @@
     if (!swipeMode()) { closeNow(); return; }
     var d = drag; drag = null;
     if (!d) return;
-    if (!d.on) {                                      // kısa dokunuş: kapanmaz, yukarı zıplar
-      overlay.classList.remove('hop'); void overlay.offsetWidth; overlay.classList.add('hop');
-      return;
-    }
+    if (!d.on) { hint(); return; }                   // kısa dokunuş: kapanmaz, nasıl açılacağını gösterir
     // fiske hızı: yalnız bırakmadan önceki son 100 ms (parmak durup bıraktıysa hız ~0: yalnız mesafe sayılır)
     var now = performance.now(), pts = d.track.concat([[now, e.clientY]]).filter(function (p) { return now - p[0] <= 100; });
     var v = pts.length > 1 ? (pts[pts.length - 1][1] - pts[0][1]) / Math.max(16, pts[pts.length - 1][0] - pts[0][0]) : 0;   // px / ms (eksi: yukarı)
     release(d.dy < -overlay.clientHeight * 0.25 || v < -0.6);
   });
   overlay.addEventListener('pointercancel', function () { if (drag && drag.on) release(false); drag = null; });
-  overlay.addEventListener('animationend', function () { overlay.classList.remove('hop'); });
   ['click', 'touchend', 'mouseup'].forEach(function (ev) {
     overlay.addEventListener(ev, function (e) { e.stopPropagation(); e.preventDefault(); });
   });

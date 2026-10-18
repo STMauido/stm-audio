@@ -1041,6 +1041,7 @@
   'Şarkı adı': 'Song title',
   'Kayıt "Sanatçı - Şarkı adı" olarak adlandırılır; ikisi dosyaya da yazılır, müzik çalarda da görünür.': 'The recording is named "Artist - Song title"; both are also written into the file and shown in the music player.',
   'Etiket yazılamadı': 'Could not write tags',
+  'Açmak için yukarı kaydırın': 'Swipe up to unlock',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',
