@@ -1351,11 +1351,27 @@ class RecRenameBody(RecFileBody):
     new_name: Optional[str] = None
     artist: Optional[str] = None
     title: Optional[str] = None
+    cover_url: Optional[str] = None
+    cover_remove: bool = False
 
 
 @app.post("/api/receditor/rename")
 async def rec_editor_rename(body: RecRenameBody):
-    return await rec_editor.rename(body.disk, body.name, body.new_name, body.artist, body.title)
+    return await rec_editor.rename(body.disk, body.name, body.new_name, body.artist, body.title, body.cover_url, body.cover_remove)
+
+
+@app.get("/api/receditor/covers")
+async def rec_editor_covers(artist: str = "", title: str = ""):
+    """Kapak adayları (iTunes, Deezer)."""
+    return {"items": await rec_editor.cover_search(artist, title)}
+
+
+@app.get("/api/receditor/cover")
+async def rec_editor_cover(disk: str, name: str):
+    c = await rec_editor.cover(disk, name)
+    if not c:
+        raise HTTPException(404, "Kapak yok")
+    return Response(content=c[1], media_type=c[0], headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/receditor/tags")

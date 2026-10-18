@@ -17,6 +17,8 @@ import os
 import re
 import shutil
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +34,40 @@ DECODE_RATE = 4000                     # tepe değerleri için yeterli; çözme 
 AUDIO_EXT = {".mp3", ".aac", ".m4a", ".ogg", ".opus", ".flac", ".mka"}
 FMT = {".mp3": "mp3", ".aac": "adts", ".flac": "flac", ".ogg": "ogg", ".opus": "ogg", ".mka": "matroska", ".m4a": "ipod"}
 LOW = ["nice", "-n", "19", "ionice", "-c", "3"]
+ID3_EXT = {".aac", ".mp3"}            # etiketler (ve kapak) dosyanın başındaki ID3'e yazılır; MPD / ffmpeg okur
+COVER_HOSTS = ("mzstatic.com", "dzcdn.net")
+
+
+def _id3_read(p):
+    """(sanatçı, şarkı adı, (mime, kapak) | None)"""
+    from mutagen.id3 import ID3, ID3NoHeaderError
+    try:
+        t = ID3(str(p))
+    except ID3NoHeaderError:
+        return "", "", None
+    pics = t.getall("APIC")
+    return (str(t.get("TPE1") or ""), str(t.get("TIT2") or ""), (pics[0].mime or "image/jpeg", pics[0].data) if pics else None)
+
+
+def _id3_write(p, artist, title, pic, remove_pic):
+    from mutagen.id3 import APIC, ID3, ID3NoHeaderError, TIT2, TPE1
+    try:
+        t = ID3(str(p))
+    except ID3NoHeaderError:
+        t = ID3()
+    if artist is not None:
+        t.delall("TPE1")
+        if artist:
+            t.add(TPE1(encoding=3, text=artist))
+    if title is not None:
+        t.delall("TIT2")
+        if title:
+            t.add(TIT2(encoding=3, text=title))
+    if pic or remove_pic:
+        t.delall("APIC")
+    if pic:
+        t.add(APIC(encoding=3, mime=pic[0], type=3, desc="Cover", data=pic[1]))
+    t.save(str(p), v2_version=3)
 
 
 class EditorError(Exception):
@@ -90,8 +126,9 @@ class RecEditor:
             for p in files:
                 try:
                     st = p.stat()
+                    cover = p.suffix.lower() in ID3_EXT and bool((await asyncio.to_thread(_id3_read, p))[2])
                     out.append({"disk": d["id"], "name": p.name, "size": st.st_size, "mtime": st.st_mtime,
-                                "duration": await self._duration(p)})
+                                "duration": await self._duration(p), "cover": cover})
                 except OSError:
                     pass
         out.sort(key=lambda x: x["mtime"], reverse=True)
@@ -105,8 +142,11 @@ class RecEditor:
         return await self.list()
 
     async def tags(self, disk, name):
-        """Dosyadaki sanatçı / şarkı adı etiketleri (yoksa boş)."""
+        """Dosyadaki sanatçı / şarkı adı etiketleri (yoksa boş) ve gömülü kapak var mı."""
         p = self._resolve(disk, name)
+        if p.suffix.lower() in ID3_EXT:
+            t = await asyncio.to_thread(_id3_read, p)
+            return {"artist": t[0], "title": t[1], "cover": bool(t[2])}
         proc = await asyncio.create_subprocess_exec(
             *LOW, "ffprobe", "-v", "error", "-show_entries", "format_tags=artist,title", "-of", "json", str(p),
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
@@ -115,34 +155,116 @@ class RecEditor:
             t = {k.lower(): v for k, v in (json.loads(out.decode() or "{}").get("format", {}).get("tags") or {}).items()}
         except ValueError:
             t = {}
-        return {"artist": t.get("artist", ""), "title": t.get("title", "")}
+        return {"artist": t.get("artist", ""), "title": t.get("title", ""), "cover": False}
 
-    async def rename(self, disk, name, new_name=None, artist=None, title=None):
+    async def cover(self, disk, name):
+        """Gömülü kapak (mime, bytes) ya da None."""
+        p = self._resolve(disk, name)
+        if p.suffix.lower() not in ID3_EXT:
+            return None
+        return (await asyncio.to_thread(_id3_read, p))[2]
+
+    async def cover_search(self, artist, title):
+        """Sanatçı + şarkı adıyla kapak adayları: önce iTunes, sonra Deezer (ikisi de ücretsiz, anahtarsız).
+        [{url (büyük), thumb, artist, title, album, src}]"""
+        q = " ".join(x.strip() for x in (artist or "", title or "") if x and x.strip())
+        if not q:
+            return []
+
+        def fetch(url):
+            req = urllib.request.Request(url, headers={"User-Agent": "STM.audio"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                return json.loads(r.read().decode())
+        out, seen = [], set()
+        try:
+            d = await asyncio.to_thread(fetch, "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+                {"term": q, "entity": "song", "limit": 10, "country": "TR"}))
+            for r in d.get("results", []):
+                a = r.get("artworkUrl100") or ""
+                if a and a not in seen:
+                    seen.add(a)
+                    out.append({"url": a.replace("100x100bb", "600x600bb"), "thumb": a.replace("100x100bb", "200x200bb"),
+                                "artist": r.get("artistName", ""), "title": r.get("trackName", ""),
+                                "album": r.get("collectionName", ""), "src": "iTunes"})
+        except Exception as e:  # noqa: BLE001
+            log.info("iTunes kapak araması: %s", e)
+        try:
+            d = await asyncio.to_thread(fetch, "https://api.deezer.com/search?" + urllib.parse.urlencode({"q": q, "limit": 10}))
+            for r in d.get("data", []):
+                al = r.get("album") or {}
+                a = al.get("cover_big") or ""
+                if a and a not in seen:
+                    seen.add(a)
+                    out.append({"url": a, "thumb": al.get("cover_medium") or a, "artist": (r.get("artist") or {}).get("name", ""),
+                                "title": r.get("title", ""), "album": al.get("title", ""), "src": "Deezer"})
+        except Exception as e:  # noqa: BLE001
+            log.info("Deezer kapak araması: %s", e)
+        # aynı albüm iki kaynaktan da gelir: albüm başına bir kapak
+        uniq, albums = [], set()
+        for c in out:
+            k = (c["album"] or c["url"]).casefold().strip()
+            if k not in albums:
+                albums.add(k)
+                uniq.append(c)
+        return uniq[:16]
+
+    @staticmethod
+    def _download_cover(url):
+        host = urllib.parse.urlparse(url).hostname or ""
+        if not url.startswith("https://") or not any(host.endswith(h) for h in COVER_HOSTS):
+            raise EditorError("Kapak adresi kabul edilmedi")
+        req = urllib.request.Request(url, headers={"User-Agent": "STM.audio"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = r.read(3_000_001)
+        if len(data) > 3_000_000:
+            raise EditorError("Kapak çok büyük")
+        if data[:3] == b"\xff\xd8\xff":
+            return "image/jpeg", data
+        if data[:8] == b"\x89PNG\r\n\x1a\n":
+            return "image/png", data
+        raise EditorError("Kapak indirilemedi")
+
+    async def rename(self, disk, name, new_name=None, artist=None, title=None, cover_url=None, cover_remove=False):
         """Kaydı yeniden adlandır (uzantı korunur). Sanatçı / şarkı adı verilirse ad "Sanatçı - Şarkı" olur ve ikisi dosyanın
-        içine etiket olarak yazılır (yeniden kodlamadan; müzik çalarda da görünür). Ses dalgası özeti yeni dosyaya taşınır."""
+        içine etiket olarak yazılır; cover_url verilirse kapak indirilip gömülür (müzik çalarda da görünür). .aac / .mp3'te
+        etiketler yerinde güncellenir (ses yeniden yazılmaz). Ses dalgası özeti yeni dosyaya taşınır, kayıt tarihi korunur."""
         p = self._resolve(disk, name)
         artist, title = (artist or "").strip()[:80], (title or "").strip()[:80]
-        tagged = artist or title
+        tagged = bool(artist or title)
         base = _safe_name(" - ".join(x for x in (artist, title) if x) if tagged else new_name)
         if not base:
             raise EditorError("Geçerli bir ad yazın")
         out = p.with_name(base + p.suffix)
         if out != p and out.exists() and out.name.lower() != p.name.lower():
             raise EditorError("Bu adda bir kayıt zaten var", 409)
+        pic = None
+        if cover_url:
+            try:
+                pic = await asyncio.to_thread(self._download_cover, cover_url)
+            except EditorError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                log.info("kapak indirilemedi: %s", e)
+                raise EditorError("Kapak indirilemedi (internet?)")
         if self.preview and self.preview["disk"] == disk and self.preview["name"] == name:
             await self.stop_preview()
         old_peaks = self._peaks_file(p)
         st = p.stat()
-        if tagged:
+        id3 = p.suffix.lower() in ID3_EXT
+        if id3 and (tagged or pic or cover_remove):
+            try:
+                await asyncio.to_thread(_id3_write, p, artist if tagged else None, title if tagged else None, pic, cover_remove)
+            except Exception as e:  # noqa: BLE001
+                log.warning("etiket yazılamadı: %s", e)
+                raise EditorError("Etiket yazılamadı")
+            os.utime(p, (st.st_atime, st.st_mtime))           # listedeki sırası (tarih) değişmesin
+        elif tagged:                                            # diğer biçimler: kopyalayarak (yeniden kodlamadan)
             fmt = FMT.get(p.suffix.lower())
             tmp = p.with_name(".etiket-" + p.name)
-            args = ["-y", "-i", str(p), "-map", "0:a", "-c", "copy", "-map_metadata", "0",
-                    "-metadata", f"artist={artist}", "-metadata", f"title={title}"]
-            if fmt == "adts":
-                args += ["-write_id3v2", "1"]
-            args += (["-f", fmt] if fmt else []) + [str(tmp)]
+            args = ["-i", str(p), "-map", "0:a", "-c", "copy", "-map_metadata", "0",
+                    "-metadata", f"artist={artist}", "-metadata", f"title={title}"] + (["-f", fmt] if fmt else []) + [str(tmp)]
             try:
-                await self._ff(args[1:])
+                await self._ff(args)
                 ok = tmp.exists() and tmp.stat().st_size >= st.st_size * 0.9
             except (RuntimeError, OSError) as e:
                 log.warning("etiket yazılamadı: %s", e)
@@ -150,17 +272,17 @@ class RecEditor:
             if not ok:
                 tmp.unlink(missing_ok=True)
                 raise EditorError("Etiket yazılamadı")
-            os.utime(tmp, (st.st_atime, st.st_mtime))           # listedeki sırası (tarih) değişmesin
-            tmp.replace(out)
-            if out != p:
-                p.unlink(missing_ok=True)
-        elif out != p:
+            os.utime(tmp, (st.st_atime, st.st_mtime))
+            tmp.replace(p)
+        if out != p:
             p.rename(out)
         try:
             if old_peaks.exists():
                 old_peaks.rename(self._peaks_file(out))
         except OSError:
             pass
+        for f in (f"{disk}/{FOLDER}/{name}", f"{disk}/{FOLDER}/{out.name}"):      # müzik çaların kapak önbelleği
+            getattr(self.music, "_covers", {}).pop(f, None)
         await self.storage._update_db(f"{disk}/{FOLDER}")
         return await self.list()
 

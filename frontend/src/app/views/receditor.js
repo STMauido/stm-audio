@@ -47,7 +47,8 @@
     listEl.style.display = items.length ? '' : 'none';
     listEl.innerHTML = items.map((x, i) =>
       '<div class="rec-row" data-i="' + i + '"><button class="rec-delete" data-a="del">' + ICON_TRASH + '<span>' + T('Sil') + '</span></button>' +
-      '<div class="rec-slide"><div class="rec-ic">' + ICON_WAVE + '</div>' +
+      '<div class="rec-slide"><div class="rec-ic' + (x.cover ? ' cov' : '') + '"' + (x.cover ? ' style="background-image:url(&quot;/api/receditor/cover?disk=' +
+        encodeURIComponent(x.disk) + '&amp;name=' + encodeURIComponent(x.name) + '&amp;s=' + x.size + '&quot;)"' : '') + '>' + (x.cover ? '' : ICON_WAVE) + '</div>' +
       '<div class="rec-txt"><div class="rec-name no-i18n"></div><div class="rec-meta no-i18n">' +
       x.disk + ' · ' + fmt(x.duration) + ' · ' + size(x.size) + ' · ' + when(x.mtime) + '</div></div>' +
       '<button class="btn" data-a="ren">' + ICON_RENAME + '<span>' + T('Yeniden adlandır') + '</span></button>' +
@@ -113,41 +114,76 @@
   });
 
   // ---------------------------------------------------------------- yeniden adlandır (ekran klavyesi kutuya dokununca / açılınca gelir)
-  const ren = $('ren'), renA = $('renArtist'), renT = $('renTitle');
-  let renItem = null;
+  const ren = $('ren'), renA = $('renArtist'), renT = $('renTitle'), renImg = $('renImg'), renRes = $('renRes');
+  let renItem = null, renHasCover = false, coverSel = null, covers = [], searchSeq = 0;   // coverSel: null (değişmez) | 'none' | {url}
+  function esc(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+  function setImg(url) { renImg.style.backgroundImage = url ? 'url("' + url.replace(/"/g, '%22') + '")' : ''; renImg.classList.toggle('has', !!url); }
+  function curCoverUrl(x) { return '/api/receditor/cover?disk=' + encodeURIComponent(x.disk) + '&name=' + encodeURIComponent(x.name) + '&t=' + Date.now(); }
+  function resMsg(t) { renRes.innerHTML = '<div class="msg">' + esc(t) + '</div>'; }
+  function renderCovers() {
+    if (!covers.length) { resMsg(T('Kapak bulunamadı. Sanatçı ve şarkı adını kontrol edip yeniden arayın.')); return; }
+    renRes.innerHTML = (renHasCover || coverSel ? '<div class="rc none' + (coverSel === 'none' ? ' sel' : '') + '" data-c="none"><i>' + esc(T('Kapak yok')) + '</i><span></span></div>' : '') +
+      covers.map((c, i) => '<div class="rc' + (coverSel && coverSel.url === c.url ? ' sel' : '') + '" data-c="' + i + '"><i style="background-image:url(&quot;' +
+        esc(c.thumb) + '&quot;)"></i><span class="no-i18n">' + esc(c.album || c.title) + '</span></div>').join('');
+  }
+  function searchCovers() {
+    const a = renA.value.trim(), t = renT.value.trim();
+    if (!a && !t) { resMsg(T('Önce sanatçı ve şarkı adını yazın.')); return; }
+    const my = ++searchSeq;
+    resMsg(T('Kapak aranıyor…'));
+    fetch('/api/receditor/covers?artist=' + encodeURIComponent(a) + '&title=' + encodeURIComponent(t)).then(r => r.json())
+      .then(d => { if (my !== searchSeq || !renItem) return; covers = d.items || []; renderCovers(); })
+      .catch(() => { if (my === searchSeq) resMsg(T('Arama yapılamadı (internet bağlantısı?)')); });
+  }
+  renRes.addEventListener('click', e => {
+    const c = e.target.closest('.rc');
+    if (!c) return;
+    if (c.dataset.c === 'none') { coverSel = 'none'; setImg(''); }
+    else { const x = covers[+c.dataset.c]; coverSel = { url: x.url }; setImg(x.thumb); }
+    renderCovers();
+  });
+  $('renFind').addEventListener('click', searchCovers);
   function openRename(x) {
-    renItem = x;
+    renItem = x; renHasCover = false; coverSel = null; covers = []; searchSeq++;
     const stem = x.name.replace(/\.[^.]+$/, ''), i = stem.indexOf(' - ');
     renA.value = i > 0 ? stem.slice(0, i) : '';                // adı "Sanatçı - Şarkı" ise ikiye böl
     renT.value = i > 0 ? stem.slice(i + 3) : stem;
     $('renExt').textContent = (x.name.match(/\.[^.]+$/) || [''])[0];
     $('renErr').textContent = '';
+    setImg('');
+    resMsg(T('Sanatçı ve şarkı adını yazıp "Kapak ara"ya dokunun.'));
     ren.classList.add('on');
-    // dosyada etiket varsa onlar gelir
+    // dosyadaki etiketler ve kapak; ikisi de yazılıysa kapak kendiliğinden aranır
     fetch('/api/receditor/tags?disk=' + encodeURIComponent(x.disk) + '&name=' + encodeURIComponent(x.name)).then(r => r.json())
-      .then(t => { if (renItem === x && (t.artist || t.title)) { renA.value = t.artist || ''; renT.value = t.title || ''; } }).catch(() => {});
+      .then(t => {
+        if (renItem !== x) return;
+        if (t.artist || t.title) { renA.value = t.artist || ''; renT.value = t.title || ''; }
+        if (t.cover) { renHasCover = true; setImg(curCoverUrl(x)); }
+        else if (renA.value.trim() && renT.value.trim()) searchCovers();
+      }).catch(() => {});
     setTimeout(() => { const f = renA.value ? renT : renA; f.focus(); const n = f.value.length; f.setSelectionRange(n, n); }, 60);
   }
   function closeRename() {
-    ren.classList.remove('on'); renItem = null;
+    ren.classList.remove('on'); renItem = null; searchSeq++;
     renA.blur(); renT.blur(); if (window.OSK && OSK.isOpen()) OSK.close();
   }
   function doRename() {
     if (!renItem) return;
     const a = renA.value.trim(), t = renT.value.trim();
     if (!a && !t) { $('renErr').textContent = T('Geçerli bir ad yazın'); return; }
-    const x = renItem;
-    $('renOk').disabled = true;
-    api('/rename', { disk: x.disk, name: x.name, artist: a, title: t })
-      .then(d => { items = d.items || []; renderList(); closeRename(); toast(T('Ad değiştirildi')); })
+    const x = renItem, ok = $('renOk');
+    ok.disabled = true; ok.textContent = T('Kaydediliyor…');
+    api('/rename', { disk: x.disk, name: x.name, artist: a, title: t,
+                     cover_url: coverSel && coverSel.url || null, cover_remove: coverSel === 'none' })
+      .then(d => { items = d.items || []; renderList(); closeRename(); toast(T('Kaydedildi')); })
       .catch(err => { $('renErr').textContent = T(err.message); })
-      .finally(() => { $('renOk').disabled = false; });
+      .finally(() => { ok.disabled = false; ok.textContent = T('Kaydet'); });
   }
   ren.querySelectorAll('[data-clr]').forEach(b => b.addEventListener('click', () => { const f = $(b.dataset.clr); f.value = ''; f.focus(); }));
   $('renCancel').addEventListener('click', closeRename);
   $('renOk').addEventListener('click', doRename);
   renA.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); renT.focus(); } });   // Enter: sonraki satır
-  renT.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doRename(); } });
+  renT.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchCovers(); } });  // Enter: kapak ara
   ren.addEventListener('pointerdown', e => { if (e.target === ren) closeRename(); });
 
   // ---------------------------------------------------------------- düzenleyici
