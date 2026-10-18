@@ -24,6 +24,7 @@ import websockets
 import hub
 from ui_sound import ui_sound
 import settings_store
+import webapp_tr
 
 log = logging.getLogger("webapps")
 
@@ -48,7 +49,7 @@ APPS = {
     "spotify": {"name": "Spotify", "url": "https://open.spotify.com/intl-tr/", "keyboard": True, "btn_offset": 480, "btn_top": 3},
     # SoundCloud web: ücretsiz, DRM yok. Üst çubuk sağa kadar dolu: "Yükle" gizlenir, arama kutusu daraltılır, sağ grup sola
     # kayar; köşede bizim Ana arayüz / Geri düğmelerine yer açılır. Yazı alanlarında büyük klavye.
-    "soundcloud": {"name": "SoundCloud", "url": "https://soundcloud.com/discover", "keyboard": True, "btn_top": 0,
+    "soundcloud": {"name": "SoundCloud", "url": "https://soundcloud.com/discover", "keyboard": True, "btn_top": 0, "tr": "soundcloud",
                    "css": ".header__upload,.header__proUpsell,.header__upsell{display:none!important}"
                           ".header__middle,.header__search{width:330px!important}.headerSearch{width:310px!important}"
                           ".header__right{margin-right:138px!important}"},
@@ -1348,6 +1349,7 @@ class WebApps:
                            + (f"window.__mediahubBtnTop = {app['btn_top']};\n" if app.get("btn_top") is not None else "")
                            + (_keyboard_js() if app.get("search") else "") + (_field_keyboard_js() if app.get("keyboard") else "")
                            + (_css_js(app["css"]) if app.get("css") else "")
+                           + (webapp_tr.tr_js(app["tr"]) if app.get("tr") and settings_store.get("general").get("language", "tr") != "en" else "")
                            + f"window.__mediahubApp = {json.dumps(self.current)};\n"
                            + f"window.__mediahubFloatOn = {'true' if settings_store.get('apps').get('float_btn') else 'false'};\n" + NAV_JS
                            + OVERLAY_JS + _hud_js())
