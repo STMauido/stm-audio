@@ -50,7 +50,9 @@ APPS = {
     # SoundCloud web: ücretsiz, DRM yok. Üst çubuk sağa kadar dolu: "Yükle" gizlenir, arama kutusu daraltılır, sağ grup sola
     # kayar; köşede bizim Ana arayüz / Geri düğmelerine yer açılır. Yazı alanlarında büyük klavye.
     "soundcloud": {"name": "SoundCloud", "url": "https://soundcloud.com/discover", "keyboard": True, "btn_top": 0, "tr": "soundcloud",
-                   "css": ".header__upload,.header__proUpsell,.header__upsell{display:none!important}"
+                   # girişliyken: "Try Artist Pro", "Artist Studio", "Yükle" de gizlenir (yoksa Ana Sayfa / Akış alt satıra kayar)
+                   "css": ".header__upload,.header__proUpsell,.header__upsell,.header__upsellWrapper,.header__forArtistsButton,"
+                          ".header__soundInput{display:none!important}"
                           ".header__middle,.header__search{width:330px!important}.headerSearch{width:310px!important}"
                           ".header__right{margin-right:138px!important}"},
 }
@@ -347,8 +349,8 @@ async def _send_key(cdp, name):
 def _css_js(css):
     """Uygulama sayfasına kalıcı stil (sayfa geçişlerinde de; head hazır olunca eklenir)."""
     return ("(() => { const add = () => { if (!document.head) return setTimeout(add, 50); "
-            "if (document.getElementById('mediahub-css')) return; const s = document.createElement('style'); "
-            f"s.id = 'mediahub-css'; s.textContent = {json.dumps(css)}; document.head.appendChild(s); }}; add(); }})();\n")
+            "const s = document.getElementById('mediahub-css') || document.createElement('style'); "
+            f"s.id = 'mediahub-css'; s.textContent = {json.dumps(css)}; if (!s.parentNode) document.head.appendChild(s); }}; add(); }})();\n")
 
 
 def _keyboard_js():
