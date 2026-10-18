@@ -103,6 +103,29 @@ class RecEditor:
         await self.storage._update_db(f"{disk}/{FOLDER}")
         return await self.list()
 
+    async def rename(self, disk, name, new_name):
+        """Kaydı yeniden adlandır (uzantı korunur). Ses dalgası özeti de yeni ada taşınır (yeniden hesaplanmaz)."""
+        p = self._resolve(disk, name)
+        base = _safe_name(new_name)
+        if not base:
+            raise EditorError("Geçerli bir ad yazın")
+        out = p.with_name(base + p.suffix)
+        if out == p:
+            return await self.list()
+        if out.exists() and out.name.lower() != p.name.lower():
+            raise EditorError("Bu adda bir kayıt zaten var", 409)
+        if self.preview and self.preview["disk"] == disk and self.preview["name"] == name:
+            await self.stop_preview()
+        old_peaks = self._peaks_file(p)
+        p.rename(out)
+        try:
+            if old_peaks.exists():
+                old_peaks.rename(self._peaks_file(out))
+        except OSError:
+            pass
+        await self.storage._update_db(f"{disk}/{FOLDER}")
+        return await self.list()
+
     # ---------------------------------------------------------------- ses dalgası
     def _peaks_file(self, p):
         st = p.stat()
@@ -260,7 +283,9 @@ class RecEditor:
                 segs.append((s, e))
         if not segs:
             raise EditorError("Kaydedilecek bölüm kalmadı")
-        base = _safe_name(new_name) or (p.stem + " (düzenlendi)")
+        # "(düzenlendi)" eki birikmesin: düzenlenmiş bir kayıt yeniden kaydedilince "Ad (düzenlendi) (2)" olur
+        stem = re.sub(r"( \(düzenlendi\))+( \(\d+\))?$", "", p.stem)
+        base = _safe_name(new_name) or (stem + " (düzenlendi)")
         out = p.with_name(base + p.suffix)
         n = 2
         while out.exists():

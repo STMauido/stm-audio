@@ -8,6 +8,7 @@
   const HANDLE_HIT = 36;                            // tutamaca dokunma payı (px)
   const ICON_WAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+  const ICON_RENAME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/></svg>';
 
   let items = [], cur = null, peaks = null;
@@ -49,6 +50,7 @@
       '<div class="rec-txt"><div class="rec-name no-i18n"></div><div class="rec-meta no-i18n">' +
       x.disk + ' · ' + fmt(x.duration) + ' · ' + size(x.size) + ' · ' + when(x.mtime) + '</div></div>' +
       '<button class="btn icon danger" data-a="del" aria-label="Sil">' + ICON_TRASH + '</button>' +
+      '<button class="btn" data-a="ren">' + ICON_RENAME + '<span>' + T('Yeniden adlandır') + '</span></button>' +
       '<button class="btn primary" data-a="edit">' + ICON_EDIT + '<span>' + T('Düzenle') + '</span></button></div>').join('');
     listEl.querySelectorAll('.rec-name').forEach((el, i) => { el.textContent = items[i].name.replace(/\.[^.]+$/, ''); });
   }
@@ -57,6 +59,7 @@
     if (!b || !row) return;
     const x = items[+row.dataset.i];
     if (b.dataset.a === 'edit') { openEditor(x); return; }
+    if (b.dataset.a === 'ren') { openRename(x); return; }
     if (sureDel !== b) {                                   // iki dokunuşla sil
       listEl.querySelectorAll('.sure').forEach(n => n.classList.remove('sure'));
       sureDel = b; b.classList.add('sure');
@@ -68,6 +71,36 @@
     api('/delete', { disk: x.disk, name: x.name }).then(d => { items = d.items || []; renderList(); toast(T('Kayıt silindi')); })
       .catch(err => toast(T(err.message)));
   });
+
+  // ---------------------------------------------------------------- yeniden adlandır (ekran klavyesi kutuya dokununca / açılınca gelir)
+  const ren = $('ren'), renInput = $('renInput');
+  let renItem = null;
+  function openRename(x) {
+    renItem = x;
+    renInput.value = x.name.replace(/\.[^.]+$/, '');
+    $('renExt').textContent = (x.name.match(/\.[^.]+$/) || [''])[0];
+    $('renErr').textContent = '';
+    ren.classList.add('on');
+    setTimeout(() => { renInput.focus(); const n = renInput.value.length; renInput.setSelectionRange(n, n); }, 60);
+  }
+  function closeRename() {
+    ren.classList.remove('on'); renItem = null;
+    renInput.blur(); if (window.OSK && OSK.isOpen()) OSK.close();
+  }
+  function doRename() {
+    if (!renItem) return;
+    const v = renInput.value.trim();
+    if (!v) { $('renErr').textContent = T('Geçerli bir ad yazın'); return; }
+    const x = renItem;
+    api('/rename', { disk: x.disk, name: x.name, new_name: v })
+      .then(d => { items = d.items || []; renderList(); closeRename(); toast(T('Ad değiştirildi')); })
+      .catch(err => { $('renErr').textContent = T(err.message); });
+  }
+  $('renClear').addEventListener('click', () => { renInput.value = ''; renInput.focus(); });
+  $('renCancel').addEventListener('click', closeRename);
+  $('renOk').addEventListener('click', doRename);
+  renInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doRename(); } });
+  ren.addEventListener('pointerdown', e => { if (e.target === ren) closeRename(); });
 
   // ---------------------------------------------------------------- düzenleyici
   function openEditor(x) {

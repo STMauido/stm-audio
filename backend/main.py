@@ -1347,6 +1347,15 @@ async def rec_editor_save(body: RecSaveBody):
     return await rec_editor.save(body.disk, body.name, body.keep, body.new_name)
 
 
+class RecRenameBody(RecFileBody):
+    new_name: str
+
+
+@app.post("/api/receditor/rename")
+async def rec_editor_rename(body: RecRenameBody):
+    return await rec_editor.rename(body.disk, body.name, body.new_name)
+
+
 @app.post("/api/receditor/delete")
 async def rec_editor_delete(body: RecFileBody):
     return await rec_editor.delete(body.disk, body.name)

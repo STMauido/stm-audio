@@ -118,6 +118,20 @@
   .actions .btn { flex: 1; padding: 0 12px; }
   .actions .btn.save { flex: 1.2; }
   .result { font-size: 15px; color: var(--text-3); flex: none; text-align: right; }
+  /* yeniden adlandır: üstte durur, ekran klavyesi altta açılır */
+  .ren { position: absolute; inset: 0; z-index: 30; display: none; align-items: flex-start; justify-content: center; padding-top: 70px; background: rgba(8,8,10,.6); }
+  .ren.on { display: flex; }
+  .ren-card { width: 860px; padding: 24px 28px; border-radius: 20px; background: #1a1a1f; border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px; }
+  .ren-title { font: 600 24px 'Space Grotesk', sans-serif; }
+  .ren-note { font-size: 15px; color: var(--text-3); margin-top: -6px; }
+  .ren-field { display: flex; align-items: center; gap: 10px; height: 62px; padding: 0 10px 0 18px; border-radius: 14px; background: #0f0f12; border: 1.5px solid var(--accent); }
+  .ren-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: 500 22px 'IBM Plex Sans', sans-serif; }
+  .ren-field span { font: 400 17px 'IBM Plex Mono', monospace; color: var(--text-3); }
+  .ren-x { width: 44px; height: 44px; border-radius: 12px; border: 0; background: #26262c; color: var(--text-2); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+  .ren-x svg { width: 20px; height: 20px; }
+  .ren-err { min-height: 20px; font-size: 15px; color: #ff8a8d; }
+  .ren-btns { display: flex; gap: 12px; justify-content: flex-end; }
+  .ren-btns .btn { min-width: 150px; }
   .busy { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(8,8,10,.7); }
   .busy.on { display: flex; }
   .busy-card { padding: 28px 36px; border-radius: 18px; background: #1a1a1f; border: 1px solid var(--border); font-size: 19px; display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 420px; }
@@ -195,6 +209,14 @@
     </div>
   </div>
 
+  <div class="ren" id="ren"><div class="ren-card">
+    <div class="ren-title">Yeniden adlandır</div>
+    <div class="ren-note">Örnek: Sanatçı - Şarkı adı</div>
+    <div class="ren-field"><input id="renInput" type="text" autocomplete="off" spellcheck="false" maxlength="80"><span class="no-i18n" id="renExt"></span>
+      <button class="ren-x" id="renClear" aria-label="Temizle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="ren-err no-i18n" id="renErr"></div>
+    <div class="ren-btns"><button class="btn" id="renCancel">Vazgeç</button><button class="btn primary" id="renOk">Kaydet</button></div>
+  </div></div>
   <div class="busy" id="busy"><div class="busy-card"><span id="busyText">Kaydediliyor…</span><div class="bar"><i id="busyBar"></i></div></div></div>
 </div>
 </body>
