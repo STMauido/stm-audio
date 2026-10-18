@@ -23,6 +23,7 @@
     bluetooth: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
     youtube: '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
     spotify: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+    soundcloud: '<svg width="28" height="28" viewBox="0 0 64 64" fill="#fff"><path d="M31.5 21.6c1.9-.9 4-1.4 6.2-1.4 7.4 0 13.5 5.6 14.2 12.8.6-.2 1.3-.3 2-.3 4.6 0 8.1 3.4 8.1 7.7S58.5 45 53.9 45H33a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
     ytmusic: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff" stroke="none"/></svg>',
   };
   const smallIcons = {
@@ -48,6 +49,7 @@
     bluetooth: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
     youtube: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 8.5v7l6-3.5z"/></svg>',
     spotify: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 10.5c4-1.2 8-1.2 12 .5"/><path d="M6.5 14c3.2-1 6.8-1 11 .3"/><path d="M7 17.3c2.6-.7 5.4-.7 8 .3"/></svg>',
+    soundcloud: '<svg width="13" height="13" viewBox="0 0 64 64" fill="currentColor"><path d="M31.5 21.6c1.9-.9 4-1.4 6.2-1.4 7.4 0 13.5 5.6 14.2 12.8.6-.2 1.3-.3 2-.3 4.6 0 8.1 3.4 8.1 7.7S58.5 45 53.9 45H33a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
     ytmusic: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>',
   };
 
@@ -72,7 +74,7 @@
     power: 'Güç', playpause: 'Oynat / Duraklat', next: 'Sonraki', prev: 'Önceki', up: 'Yukarı', down: 'Aşağı', left: 'Sol',
     right: 'Sağ', ok: 'Tamam / Seç', list: 'Liste', favorites: 'Favoriler', search: 'Arama', spectrum: 'Spektrum', home: 'Ana Sayfa', back: 'Geri', chup: 'Kanal +', chdown: 'Kanal −', volup: 'Ses +',
     voldown: 'Ses −', mute: 'Sessiz', sleep: 'Uyku', webradio: 'Web Radyo', fmradio: 'FM Radyo', mp3: 'Müzik Çalar', bluetooth: 'Bluetooth',
-    youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify',
+    youtube: 'YouTube', ytmusic: 'YouTube Music', spotify: 'Spotify', soundcloud: 'SoundCloud',
   };
   let functions = [];
   let st = { available: false, keymap: {}, protocol: null };

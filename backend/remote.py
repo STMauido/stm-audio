@@ -44,7 +44,7 @@ PROTOCOLS = {2: "RC-5", 3: "RC-5X", 4: "RC-5 (SZ)", 5: "JVC", 6: "Sony SIRC", 7:
 FUNCTIONS = ["power", "playpause", "next", "prev", "up", "down", "left", "right", "ok", "list", "favorites", "search", "spectrum",
              "home", "back",
              "chup", "chdown", "volup", "voldown", "mute", "sleep", "webradio", "fmradio", "mp3", "bluetooth",
-             "youtube", "ytmusic", "spotify"] + [f"num{n}" for n in range(10)]
+             "youtube", "ytmusic", "spotify", "soundcloud"] + [f"num{n}" for n in range(10)]
 PAGES = {"webradio": "webradio", "fmradio": "fmradio", "mp3": "music", "bluetooth": "btmedia"}
 WEBAPP_KEYS = {"up": "up", "down": "down", "left": "left", "right": "right", "ok": "enter", "back": "back"}
 
@@ -272,7 +272,7 @@ class Remote:
             hub.publish("remote", {"action": func, "t": time.time()})
         elif func in PAGES:
             hub.publish("remote", {"action": "view", "view": PAGES[func], "t": time.time()})
-        elif func in ("youtube", "ytmusic", "spotify") and self.webapps:
+        elif func in ("youtube", "ytmusic", "spotify", "soundcloud") and self.webapps:
             await self.webapps.open(func)
         elif func.startswith("num"):
             self._digit(func[3:])

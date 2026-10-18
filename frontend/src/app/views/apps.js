@@ -9,6 +9,7 @@
     youtube: { bg: 'linear-gradient(155deg, #e03d3d 0%, #a81f1f 100%)', file: 'icons8_youtube.svg' },
     ytmusic: { bg: 'linear-gradient(155deg, #d94a4a 0%, #8c1530 100%)', file: 'icons8_YouTube_Music.svg' },
     spotify: { bg: 'linear-gradient(155deg, #1fb566 0%, #11733e 100%)', file: 'icons8_spotify.svg' },
+    soundcloud: { bg: 'linear-gradient(155deg, #ff8a2b 0%, #d9480f 100%)', file: 'soundcloud.svg' },
   };
   const iconSvg = {};
   Object.keys(ICONS).forEach(k => fetch('/icons/home/' + ICONS[k].file).then(r => r.ok ? r.text() : '').then(t => {

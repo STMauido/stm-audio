@@ -45,6 +45,12 @@ APPS = {
     # Spotify web oynatıcı: şifreli ses için Widevine gerekir (libwidevinecdm0). Normal sayfa: dokunmatik kaydırma
     # çalışır (yön tuşu dönüşümü yok); yazı alanlarına dokununca büyük klavyemiz açılır.
     "spotify": {"name": "Spotify", "url": "https://open.spotify.com/intl-tr/", "keyboard": True, "btn_offset": 480, "btn_top": 3},
+    # SoundCloud web: ücretsiz, DRM yok. Üst çubuk sağa kadar dolu: "Yükle" gizlenir, arama kutusu daraltılır, sağ grup sola
+    # kayar; köşede bizim Ana arayüz / Geri düğmelerine yer açılır. Yazı alanlarında büyük klavye.
+    "soundcloud": {"name": "SoundCloud", "url": "https://soundcloud.com/discover", "keyboard": True, "btn_top": 0,
+                   "css": ".header__upload,.header__proUpsell,.header__upsell{display:none!important}"
+                          ".header__middle,.header__search{width:330px!important}.headerSearch{width:310px!important}"
+                          ".header__right{margin-right:138px!important}"},
 }
 # oturum (giriş) bilgisini tutan profil dosyaları: "Çıkış yap" bunları siler, önbellek ve ayarlar kalır
 SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/Cookies", "Default/Network/Cookies-journal",
@@ -68,6 +74,9 @@ MEDIA_SELECTORS = {
     "spotify": {"toggle": ['button[data-testid="control-button-playpause"]'],
                 "next": ['button[data-testid="control-button-skip-forward"]'],
                 "prev": ['button[data-testid="control-button-skip-back"]']},
+    "soundcloud": {"toggle": ["button.playControls__play", ".playControl"],
+                   "next": ["button.skipControl__next", ".playControls__next"],
+                   "prev": ["button.skipControl__previous", ".playControls__prev"]},
     "ytmusic": {"toggle": ["ytmusic-player-bar #play-pause-button", "#play-pause-button"],
                 "next": ["ytmusic-player-bar .next-button", ".next-button"],
                 "prev": ["ytmusic-player-bar .previous-button", ".previous-button"]},
@@ -319,6 +328,13 @@ OVERLAY_JS = r"""
   }, { passive: true, capture: true });
 })();
 """
+
+
+def _css_js(css):
+    """Uygulama sayfasına kalıcı stil (sayfa geçişlerinde de; head hazır olunca eklenir)."""
+    return ("(() => { const add = () => { if (!document.head) return setTimeout(add, 50); "
+            "if (document.getElementById('mediahub-css')) return; const s = document.createElement('style'); "
+            f"s.id = 'mediahub-css'; s.textContent = {json.dumps(css)}; document.head.appendChild(s); }}; add(); }})();\n")
 
 
 def _keyboard_js():
@@ -1314,6 +1330,7 @@ class WebApps:
                            + (f"window.__mediahubBtnOffset = {app['btn_offset']};\n" if app.get("btn_offset") else "")
                            + (f"window.__mediahubBtnTop = {app['btn_top']};\n" if app.get("btn_top") is not None else "")
                            + (_keyboard_js() if app.get("search") else "") + (_field_keyboard_js() if app.get("keyboard") else "")
+                           + (_css_js(app["css"]) if app.get("css") else "")
                            + f"window.__mediahubApp = {json.dumps(self.current)};\n"
                            + f"window.__mediahubFloatOn = {'true' if settings_store.get('apps').get('float_btn') else 'false'};\n" + NAV_JS
                            + OVERLAY_JS + _hud_js())
