@@ -58,7 +58,12 @@
   // ---- satırı sola kaydır: arkadaki Sil düğmesi açılır (aynı anda tek satır açık); dikey hareket listeyi kaydırır
   const OPEN_X = -150;
   let openRow = null, sw = null, swallowClick = false;
-  function setX(slide, x, anim) { slide.classList.toggle('drag', !anim); slide.style.transform = x ? 'translateX(' + x + 'px)' : ''; }
+  function setX(slide, x, anim) {
+    slide.classList.toggle('drag', !anim); slide.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    const row = slide.parentNode;
+    clearTimeout(row._swT);
+    if (x) row.classList.add('sw'); else row._swT = setTimeout(() => row.classList.remove('sw'), anim ? 240 : 0);   // kapanınca gizle
+  }
   function closeRow() { if (openRow) { setX(openRow.querySelector('.rec-slide'), 0, true); openRow = null; } }
   listEl.addEventListener('pointerdown', e => {
     const slide = e.target.closest('.rec-slide');
@@ -108,33 +113,41 @@
   });
 
   // ---------------------------------------------------------------- yeniden adlandır (ekran klavyesi kutuya dokununca / açılınca gelir)
-  const ren = $('ren'), renInput = $('renInput');
+  const ren = $('ren'), renA = $('renArtist'), renT = $('renTitle');
   let renItem = null;
   function openRename(x) {
     renItem = x;
-    renInput.value = x.name.replace(/\.[^.]+$/, '');
+    const stem = x.name.replace(/\.[^.]+$/, ''), i = stem.indexOf(' - ');
+    renA.value = i > 0 ? stem.slice(0, i) : '';                // adı "Sanatçı - Şarkı" ise ikiye böl
+    renT.value = i > 0 ? stem.slice(i + 3) : stem;
     $('renExt').textContent = (x.name.match(/\.[^.]+$/) || [''])[0];
     $('renErr').textContent = '';
     ren.classList.add('on');
-    setTimeout(() => { renInput.focus(); const n = renInput.value.length; renInput.setSelectionRange(n, n); }, 60);
+    // dosyada etiket varsa onlar gelir
+    fetch('/api/receditor/tags?disk=' + encodeURIComponent(x.disk) + '&name=' + encodeURIComponent(x.name)).then(r => r.json())
+      .then(t => { if (renItem === x && (t.artist || t.title)) { renA.value = t.artist || ''; renT.value = t.title || ''; } }).catch(() => {});
+    setTimeout(() => { const f = renA.value ? renT : renA; f.focus(); const n = f.value.length; f.setSelectionRange(n, n); }, 60);
   }
   function closeRename() {
     ren.classList.remove('on'); renItem = null;
-    renInput.blur(); if (window.OSK && OSK.isOpen()) OSK.close();
+    renA.blur(); renT.blur(); if (window.OSK && OSK.isOpen()) OSK.close();
   }
   function doRename() {
     if (!renItem) return;
-    const v = renInput.value.trim();
-    if (!v) { $('renErr').textContent = T('Geçerli bir ad yazın'); return; }
+    const a = renA.value.trim(), t = renT.value.trim();
+    if (!a && !t) { $('renErr').textContent = T('Geçerli bir ad yazın'); return; }
     const x = renItem;
-    api('/rename', { disk: x.disk, name: x.name, new_name: v })
+    $('renOk').disabled = true;
+    api('/rename', { disk: x.disk, name: x.name, artist: a, title: t })
       .then(d => { items = d.items || []; renderList(); closeRename(); toast(T('Ad değiştirildi')); })
-      .catch(err => { $('renErr').textContent = T(err.message); });
+      .catch(err => { $('renErr').textContent = T(err.message); })
+      .finally(() => { $('renOk').disabled = false; });
   }
-  $('renClear').addEventListener('click', () => { renInput.value = ''; renInput.focus(); });
+  ren.querySelectorAll('[data-clr]').forEach(b => b.addEventListener('click', () => { const f = $(b.dataset.clr); f.value = ''; f.focus(); }));
   $('renCancel').addEventListener('click', closeRename);
   $('renOk').addEventListener('click', doRename);
-  renInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doRename(); } });
+  renA.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); renT.focus(); } });   // Enter: sonraki satır
+  renT.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doRename(); } });
   ren.addEventListener('pointerdown', e => { if (e.target === ren) closeRename(); });
 
   // ---------------------------------------------------------------- düzenleyici

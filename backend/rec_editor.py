@@ -11,6 +11,7 @@ Ağır işler (çözme, kesme) nice 19 + ionice idle ile ayrı süreçte çalı�
 """
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import re
@@ -83,7 +84,7 @@ class RecEditor:
         for d in targets():
             folder = Path(d["path"]) / FOLDER
             try:
-                files = [p for p in folder.iterdir() if p.suffix.lower() in AUDIO_EXT and p.is_file()]
+                files = [p for p in folder.iterdir() if p.suffix.lower() in AUDIO_EXT and p.is_file() and not p.name.startswith(".")]
             except OSError:
                 continue
             for p in files:
@@ -103,21 +104,58 @@ class RecEditor:
         await self.storage._update_db(f"{disk}/{FOLDER}")
         return await self.list()
 
-    async def rename(self, disk, name, new_name):
-        """Kaydı yeniden adlandır (uzantı korunur). Ses dalgası özeti de yeni ada taşınır (yeniden hesaplanmaz)."""
+    async def tags(self, disk, name):
+        """Dosyadaki sanatçı / şarkı adı etiketleri (yoksa boş)."""
         p = self._resolve(disk, name)
-        base = _safe_name(new_name)
+        proc = await asyncio.create_subprocess_exec(
+            *LOW, "ffprobe", "-v", "error", "-show_entries", "format_tags=artist,title", "-of", "json", str(p),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await proc.communicate()
+        try:
+            t = {k.lower(): v for k, v in (json.loads(out.decode() or "{}").get("format", {}).get("tags") or {}).items()}
+        except ValueError:
+            t = {}
+        return {"artist": t.get("artist", ""), "title": t.get("title", "")}
+
+    async def rename(self, disk, name, new_name=None, artist=None, title=None):
+        """Kaydı yeniden adlandır (uzantı korunur). Sanatçı / şarkı adı verilirse ad "Sanatçı - Şarkı" olur ve ikisi dosyanın
+        içine etiket olarak yazılır (yeniden kodlamadan; müzik çalarda da görünür). Ses dalgası özeti yeni dosyaya taşınır."""
+        p = self._resolve(disk, name)
+        artist, title = (artist or "").strip()[:80], (title or "").strip()[:80]
+        tagged = artist or title
+        base = _safe_name(" - ".join(x for x in (artist, title) if x) if tagged else new_name)
         if not base:
             raise EditorError("Geçerli bir ad yazın")
         out = p.with_name(base + p.suffix)
-        if out == p:
-            return await self.list()
-        if out.exists() and out.name.lower() != p.name.lower():
+        if out != p and out.exists() and out.name.lower() != p.name.lower():
             raise EditorError("Bu adda bir kayıt zaten var", 409)
         if self.preview and self.preview["disk"] == disk and self.preview["name"] == name:
             await self.stop_preview()
         old_peaks = self._peaks_file(p)
-        p.rename(out)
+        st = p.stat()
+        if tagged:
+            fmt = FMT.get(p.suffix.lower())
+            tmp = p.with_name(".etiket-" + p.name)
+            args = ["-y", "-i", str(p), "-map", "0:a", "-c", "copy", "-map_metadata", "0",
+                    "-metadata", f"artist={artist}", "-metadata", f"title={title}"]
+            if fmt == "adts":
+                args += ["-write_id3v2", "1"]
+            args += (["-f", fmt] if fmt else []) + [str(tmp)]
+            try:
+                await self._ff(args[1:])
+                ok = tmp.exists() and tmp.stat().st_size >= st.st_size * 0.9
+            except (RuntimeError, OSError) as e:
+                log.warning("etiket yazılamadı: %s", e)
+                ok = False
+            if not ok:
+                tmp.unlink(missing_ok=True)
+                raise EditorError("Etiket yazılamadı")
+            os.utime(tmp, (st.st_atime, st.st_mtime))           # listedeki sırası (tarih) değişmesin
+            tmp.replace(out)
+            if out != p:
+                p.unlink(missing_ok=True)
+        elif out != p:
+            p.rename(out)
         try:
             if old_peaks.exists():
                 old_peaks.rename(self._peaks_file(out))

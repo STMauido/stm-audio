@@ -1348,12 +1348,19 @@ async def rec_editor_save(body: RecSaveBody):
 
 
 class RecRenameBody(RecFileBody):
-    new_name: str
+    new_name: Optional[str] = None
+    artist: Optional[str] = None
+    title: Optional[str] = None
 
 
 @app.post("/api/receditor/rename")
 async def rec_editor_rename(body: RecRenameBody):
-    return await rec_editor.rename(body.disk, body.name, body.new_name)
+    return await rec_editor.rename(body.disk, body.name, body.new_name, body.artist, body.title)
+
+
+@app.get("/api/receditor/tags")
+async def rec_editor_tags(disk: str, name: str):
+    return await rec_editor.tags(disk, name)
 
 
 @app.post("/api/receditor/delete")
