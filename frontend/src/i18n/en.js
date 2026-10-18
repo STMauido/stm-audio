@@ -1034,6 +1034,7 @@
   'YouTube, YouTube Music ve Spotify açıkken sağ üstteki Ana arayüz / Geri / Ara düğmeleri yerine tek bir yüzen düğme kullanılır. Dokununca çevresinde düğmeler açılır; sürükleyip istediğiniz kenara taşıyabilirsiniz. Uzun basış uygulamadan çıkışı sorar.': 'While YouTube, YouTube Music or Spotify is open, a single floating button replaces the Home / Back / Search buttons at the top right. Tap it to open the buttons around it; drag it to any edge. Long-press asks to exit the app.',
   'Yüzen Düğme': 'Floating Button',
   'Kapalıyken düğmeler eskisi gibi sağ üstte durur': 'When off, the buttons stay at the top right as before',
+  'Düğmeye dokun': 'Tap the button', 'Düğmeler açılır': 'Buttons open', 'Sürükle, kenara bırak': 'Drag, drop at an edge', 'Düğmeler sağ üstte durur': 'Buttons stay at the top right',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

@@ -101,8 +101,22 @@
       fetch('/api/settings/apps', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ float_btn: flBtn.checked }) })
         .catch(function () {});
     });
-    fetch('/api/settings/apps').then(function (r) { return r.json(); }).then(function (s) { flBtn.checked = !!s.float_btn; }).catch(function () {});
-    if (window.Live) Live.on('settings', function (s) { if (s.section === 'apps' && s.values) flBtn.checked = !!s.values.float_btn; });
+    var fbPrev = page.querySelector('#fbPrev');
+    var fbSize = function () {                                   // sürükleme mesafesi önizlemenin genişliğine göre
+      var w = fbPrev.clientWidth || 600;
+      fbPrev.style.setProperty('--fpx', (w - 120) + 'px'); fbPrev.style.setProperty('--fbx', (w - 68) + 'px');
+    };
+    var fbRender = function (on) {
+      flBtn.checked = on;
+      fbPrev.classList.toggle('on', on); fbPrev.classList.toggle('off', !on);
+      var steps = on ? ['Düğmeye dokun', 'Düğmeler açılır', 'Sürükle, kenara bırak'] : ['Düğmeler sağ üstte durur'];
+      page.querySelector('#fbSteps').innerHTML = steps.map(function (t, i) { return '<b>' + (i + 1) + '</b><span>' + tr(t) + '</span>'; }).join('<i>›</i>');
+      fbSize(); fbPrev.classList.remove('play'); void fbPrev.offsetWidth; fbPrev.classList.toggle('play', shown);
+    };
+    flBtn.addEventListener('change', function () { fbRender(flBtn.checked); });
+    document.addEventListener('settings-page', function (e) { fbSize(); fbPrev.classList.toggle('play', e.detail === 'homescreen'); });
+    fetch('/api/settings/apps').then(function (r) { return r.json(); }).then(function (s) { fbRender(!!s.float_btn); }).catch(function () {});
+    if (window.Live) Live.on('settings', function (s) { if (s.section === 'apps' && s.values) fbRender(!!s.values.float_btn); });
   }
   document.addEventListener('langchange', renderPage);
   if (window.Live) Live.on('settings', function (s) { if (s.section === 'home' && s.values) { apply(s.values.menu_access); applySwipeSpec(s.values.swipe_spectrum); } });
