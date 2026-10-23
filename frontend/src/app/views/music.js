@@ -793,7 +793,7 @@
     '#view-music #cdEjectBtn { display: none; color: var(--text); }' +
     '#view-music .cd-mode #cdEjectBtn { display: inline-flex; }' +
     '#view-music #cdEjectBtn:disabled { opacity: .4; }' +
-    '#view-music .cd-mode .q-fav-btn { display: none !important; }' +
+    '#view-music .cd-mode .q-fav-btn:not(.q-dl) { display: none !important; }' +   // CD'de kalp yok, kopyala düğmesi kalır
     '#view-music .cd-mode #tabFavorites { opacity: .28; pointer-events: none; }' +
     '#view-music .art { z-index: 1; }';
   document.head.appendChild(cdStyle);
