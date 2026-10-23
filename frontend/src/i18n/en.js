@@ -1082,6 +1082,7 @@
   'Dahili ekran ölçeği': 'Built-in display scale',
   'TV (HDMI) kipi': 'TV (HDMI) mode',
   'TV çözünürlüğü': 'TV resolution',
+  'Disk takıldı': 'Disc inserted', 'Okunuyor…': 'Reading…', 'Disk çıkarılıyor…': 'Ejecting disc…', 'Diski alabilirsiniz': 'You can take the disc', 'Disk çıkarılamadı': 'Could not eject the disc',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

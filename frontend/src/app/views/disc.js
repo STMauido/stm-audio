@@ -318,7 +318,7 @@
   window.__viewShowCallbacks.disc = load;
   // disk takılınca haber ver
   let ready = false;                    // Live.on son olayı hemen tekrar çağırır: açılışta bildirim çıkmasın
-  Live.on('disc_inserted', () => { if (!ready) return; toast(T('CD / DVD takıldı · Depolama > CD / DVD Kopyala')); load(); });
+  Live.on('disc_inserted', () => { if (ready) load(); });          // ekranda animasyonlu kart: app/disc-anim.js
   window.DiscPage = { open() { load(); showView('disc'); } };
   load();
   ready = true;

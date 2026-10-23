@@ -142,6 +142,7 @@ class Cancelled(Exception):
 
 class DiscManager:
     def __init__(self, radio, storage):
+        self._ejecting_at = 0.0          # ekrandan çıkarıldı (sürücü düğmesiyle çıkarılmadan ayırmak için)
         self.radio = radio
         self.storage = storage
         self.demo = None                              # demo diski: {"kind": "audio" | "data"}
@@ -317,6 +318,8 @@ class DiscManager:
             if sig != last:
                 if last is not None and sig[0] == "1" and last[0] != "1":
                     hub.publish("disc_inserted", {"t": time.time()})
+                elif last is not None and last[0] == "1" and sig[0] != "1" and time.time() - self._ejecting_at > 15:
+                    hub.publish("disc_eject", {"stage": "done", "t": time.time()})     # sürücünün kendi düğmesiyle çıkarıldı
                 last = sig
                 try:
                     await self.publish()
@@ -458,6 +461,8 @@ class DiscManager:
     async def eject(self):
         if self.job and self.job.get("running"):
             raise ValueError("Kopyalama sürerken disk çıkarılamaz")
+        self._ejecting_at = time.time()
+        hub.publish("disc_eject", {"stage": "start", "t": time.time()})          # ekranda tepsi açılma animasyonu
         if self.demo:
             self.demo = None
             await self.publish()
@@ -468,7 +473,9 @@ class DiscManager:
         proc = await asyncio.create_subprocess_exec("eject", DRIVE, stderr=asyncio.subprocess.PIPE)
         _o, err = await proc.communicate()
         if proc.returncode != 0:
+            hub.publish("disc_eject", {"stage": "error", "t": time.time()})
             raise ValueError("Disk çıkarılamadı: " + err.decode(errors="replace").strip()[-200:])
+        hub.publish("disc_eject", {"stage": "done", "t": time.time()})
         await asyncio.sleep(1)
         await self.publish()
         return await self.info()
