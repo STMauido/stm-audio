@@ -965,6 +965,8 @@ class DiscStartBody(BaseModel):
     format: str = "flac"
     tracks: Optional[list[int]] = None
     path: str = ""
+    flat: bool = False                       # doğrudan seçilen klasöre (müzik çalardaki "indir")
+    names: Optional[dict[str, str]] = None   # {parça no: dosya adı}
 
 
 class DiscDemoBody(BaseModel):
@@ -987,7 +989,7 @@ async def disc_start(body: DiscStartBody):
     except Exception as e:  # noqa: BLE001
         log.info("CD çalma durdurulamadı: %s", e)
     try:
-        return await disc.start(body.dest, body.folder, body.format, body.tracks, body.path)
+        return await disc.start(body.dest, body.folder, body.format, body.tracks, body.path, body.flat, body.names)
     except ValueError as e:
         return _disc_err(e)
 

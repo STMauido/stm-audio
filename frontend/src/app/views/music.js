@@ -33,6 +33,8 @@
   const PLAY = '<path d="M7 5l13 7-13 7z"/>';
   const FOLDER_ICON = '<svg class="fr-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
   const TRASH = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+  // CD parçası: favori yerine "kopyala" (app/cd-copy.js)
+  const DOWNLOAD = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
   const HEART = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
 
   // kapak varsa tasarımdaki yer tutucu çizim gizlenir; uzun başlık tek satırda kayar (Marquee)
@@ -301,7 +303,9 @@
         '<div class="q-info"><span class="q-title">' + esc(s.title) + '</span><span class="q-artist">' + esc(s.artist || s.album) + '</span></div>' +
         (playing ? '<div class="eq-bars' + (st.state === 'play' ? '' : ' eq-paused') + '"><span></span><span></span><span></span><span></span><span></span></div>' : '') +
         '<span class="q-dur">' + fmt(s.duration) + '</span>' +
-        '<button class="q-fav-btn' + (s.favorite ? ' favorited' : '') + '" aria-label="Favori" aria-pressed="' + !!s.favorite + '" data-file="' + esc(s.file) + '">' + HEART + '</button>' +
+        (/^cdda:\/\//.test(s.file)
+          ? '<button class="q-fav-btn q-dl" aria-label="Kopyala" data-n="' + (parseInt(s.file.replace(/^cdda:\/+/, ''), 10) || s.pos + 1) + '">' + DOWNLOAD + '</button>'
+          : '<button class="q-fav-btn' + (s.favorite ? ' favorited' : '') + '" aria-label="Favori" aria-pressed="' + !!s.favorite + '" data-file="' + esc(s.file) + '">' + HEART + '</button>') +
         '</div></div>');
     });
     openSwipe = null;
@@ -327,6 +331,13 @@
     const del = e.target.closest('.q-del');
     if (del) { e.stopPropagation(); removeRow(del.parentNode); return; }
     if (openSwipe) { closeSwipe(); return; }                                  // açık satır varken dokunuş önce onu kapatır
+    const dl = e.target.closest('.q-dl');
+    if (dl) {                                                                 // CD parçası: kopyalama penceresi
+      e.stopPropagation();
+      const it = dl.closest('.queue-item'), sg = queue.find(x => x.file === it.dataset.file) || {};
+      if (window.CdCopy) CdCopy.open({ n: +dl.dataset.n, title: sg.title, album: sg.album });
+      return;
+    }
     const fav = e.target.closest('.q-fav-btn');
     if (fav) { e.stopPropagation(); setFavorite(fav.dataset.file, !fav.classList.contains('favorited')); return; }
     const item = e.target.closest('.queue-item');

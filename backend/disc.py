@@ -142,6 +142,7 @@ class Cancelled(Exception):
 
 class DiscManager:
     def __init__(self, radio, storage):
+        self._names = {}                 # kopyalamada kullanıcının verdiği dosya adları
         self._ejecting_at = 0.0          # ekrandan çıkarıldı (sürücü düğmesiyle çıkarılmadan ayırmak için)
         self.radio = radio
         self.storage = storage
@@ -353,7 +354,10 @@ class DiscManager:
             raise Cancelled()
 
     # ---------------------------------------------------------------- başlat / denetim
-    async def start(self, dest, folder=None, fmt="flac", tracks=None, path=""):
+    async def start(self, dest, folder=None, fmt="flac", tracks=None, path="", flat=False, names=None):
+        """flat: yeni "Sanatçı - Albüm" klasörü açmadan doğrudan seçilen klasöre yaz (müzik çalardaki "indir").
+        names: {parça no: dosya adı (uzantısız)} — kullanıcının verdiği adlar."""
+        self._names = {int(k): _safe(v) for k, v in (names or {}).items() if (v or "").strip()}
         if self.job and self.job.get("running"):
             raise ValueError("Bir kopyalama zaten sürüyor")
         info = await self.info()
@@ -386,11 +390,12 @@ class DiscManager:
             raise ValueError("Seçilen klasör bulunamadı")
         if not os.access(parent, os.W_OK):
             raise ValueError("Seçilen klasöre yazılamıyor")
-        target = parent / name
+        target = parent if flat else parent / name
         self._resume.set(); self._cancel.clear()
         self.job = {"running": True, "paused": False, "kind": disc["kind"], "demo": bool(disc.get("demo")),
                     "format": fmt if disc["kind"] == "audio" else None, "dest": d["name"], "dest_kind": d["kind"],
-                    "folder": (sub + "/" + name) if sub else name, "path": str(target), "lib": "/".join(x for x in (d["lib"], sub, name) if x),
+                    "folder": (sub if flat else (sub + "/" + name) if sub else name) or "", "path": str(target),
+                    "lib": "/".join(x for x in (d["lib"], sub, None if flat else name) if x),
                     "label": disc.get("label"), "artist": disc.get("artist"), "album": disc.get("album"),
                     "started": time.time(), "paused_total": 0, "done_items": 0, "total_items": 0,
                     "done_bytes": 0, "total_bytes": 0, "percent": 0, "speed": None, "eta": None,
@@ -552,9 +557,13 @@ class DiscManager:
             for i, (t, nbytes) in enumerate(zip(sel, bytes_per)):
                 await asyncio.to_thread(self._wait)
                 title = t.get("title") or f"Parça {t['n']:02d}"
-                name = _safe(f"{t['n']:02d} - {title}" if t.get("title") else title)
+                name = getattr(self, "_names", {}).get(t["n"]) or _safe(f"{t['n']:02d} - {title}" if t.get("title") else title)
                 wav = Path(tmp) / f"{t['n']:02d}.wav"
                 out = target / f"{name}.{ext}"
+                k = 2
+                while out.exists():                            # aynı adda dosya varsa üzerine yazma
+                    out = target / f"{name} ({k}).{ext}"
+                    k += 1
                 self._set(current=f"{name}.{ext}", phase="rip", current_size=nbytes)
                 # 1) okuma (cdparanoia): ilerleme = wav dosyasının büyüklüğü
                 # Hız kendiliğinden ayarlanır: parça okunamazsa ya da okuma sürünürse bir kademe düş (aynı parçayı yeniden dene),
