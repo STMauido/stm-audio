@@ -56,6 +56,7 @@ from recorder import Recorder, RecorderError
 from rec_editor import EditorError, RecEditor
 from kiosk_guard import KioskGuard
 import nightly_check
+from display import Display
 from health import Health
 from room import Room
 from dac_keeper import DacKeeper
@@ -81,7 +82,8 @@ async def lifespan(_app):
              asyncio.create_task(https_server.run(app)), asyncio.create_task(airplay.run()),
              asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run()),
              asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run()),
-             asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop())]
+             asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
+             asyncio.create_task(display.loop())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -92,6 +94,8 @@ async def lifespan(_app):
 
 
 standby = Standby(radio)
+display = Display()
+standby.display = display
 relay = PowerButtonRelay()
 standby.relay = relay
 audio = AudioDSP(radio)
@@ -477,6 +481,8 @@ async def put_settings(section: str, values: dict):
         await playback.apply()
     if section == "apps":
         await webapps.apply_float()
+    if section == "display":
+        await display.apply("ayar")
     return saved
 
 
@@ -1657,6 +1663,7 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "standby", "state": standby.state()})
         queue.put_nowait({"type": "music", "state": music.last or music.snapshot()})
         queue.put_nowait({"type": "sleep", "state": sleep_timer.state()})
+        queue.put_nowait({"type": "display", "state": display.state()})
         queue.put_nowait({"type": "bt", "state": bluetooth.state()})
         queue.put_nowait({"type": "app", "state": webapps.state()})
         queue.put_nowait({"type": "update", "state": updater.state()})
@@ -1851,6 +1858,14 @@ def apps_hidden(name: str, body: HiddenBody):
 
 class SleepBody(BaseModel):
     minutes: int
+
+
+@app.get("/api/display")
+async def display_state():
+    """Görüntü: dahili ekran ve TV (HDMI) durumu + ayarlar."""
+    if not display.outputs:
+        await display.scan()
+    return display.state()
 
 
 @app.get("/api/sleep")

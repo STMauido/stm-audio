@@ -1918,6 +1918,16 @@
       rowT('Beklemede saati göster', '', sw('screen', 'show_time', c.show_time !== false)) + rowT('Beklemede tarihi göster', '', sw('screen', 'show_date', c.show_date !== false)));
     h += card('Ekran koruyucu', rowT('Ekran koruyucu', 'Ana ekranda boşta kalınca', sw('screen', 'saver_enabled', !!c.saver_enabled)) +
       chipsT('screen', 'saver_delay_s', c.saver_delay_s, [[30, '30 sn'], [60, '1 dk'], [120, '2 dk'], [300, '5 dk']], 'Bekleme süresi'));
+    var dp = SET.display, dx = SETX.display;           // Görüntü ve TV (backend/display.py)
+    if (dp) {
+      var tvx = dx && dx.tv, inx = dx && dx.internal;
+      h += card('Görüntü ve TV', '<div class="l" style="padding-bottom:6px"><small class="muted no-i18n">' +
+          esc(T('Dahili ekran') + ': ' + (inx ? inx.width + '×' + inx.height : '—') + ' · TV: ' + (tvx ? ((tvx.make + ' ' + tvx.model).trim() || tvx.name) + (tvx.enabled ? ' ' + tvx.width + '×' + tvx.height : '') : T('Bağlı değil'))) + '</small></div>' +
+        chipsT('display', 'scale', dp.scale, [['auto', 'Otomatik'], ['1', '%100'], ['1.25', '%125'], ['1.5', '%150'], ['2', '%200']], 'Dahili ekran ölçeği') +
+        chipsT('display', 'tv_mode', dp.tv_mode, [['off', 'Kapalı'], ['mirror', 'Ayna'], ['video', 'Yalnız video']], 'TV (HDMI) kipi') +
+        chipsT('display', 'tv_res', dp.tv_res, [['auto', 'Otomatik'], ['720', '720p'], ['1080', '1080p']], 'TV çözünürlüğü') +
+        chipsT('display', 'tv_audio', dp.tv_audio, [['dac', 'Amfi (DAC)'], ['hdmi', 'TV hoparlörü']], 'Video sesi'));
+    }
     h += card('Saat ve dil', chipsT('clock', 'hour_format', k.hour_format, [['24', '24 saat'], ['12', '12 saat']], 'Saat biçimi') +
       chipsT('clock', 'date_format', k.date_format, [['dmy', 'Gün.Ay.Yıl'], ['mdy', 'Ay/Gün/Yıl'], ['ymd', 'Yıl-Ay-Gün']], 'Tarih biçimi') +
       chipsT('general', 'language', g.language, [['tr', 'Türkçe'], ['en', 'İngilizce']], 'Dil'));
@@ -2415,7 +2425,7 @@
     audio: { secs: [], render: renderAudio, load: function () { api('audio').then(function (st) { SETX.audio = st; renderAudio(); }).catch(fail); } },
     spectrum: { secs: ['spectrum'], render: renderSpectrum, load: function () { loadSets(['spectrum'], renderSpectrum); } },
     leds: { secs: ['leds'], render: renderLeds, load: function () { loadSets(['leds'], renderLeds); } },
-    screen: { secs: ['screen', 'clock', 'general', 'home'], render: renderScreen, load: function () { loadSets(['screen', 'clock', 'general', 'home'], renderScreen);
+    screen: { secs: ['screen', 'clock', 'general', 'home', 'display'], render: renderScreen, load: function () { api('display').then(function (v) { SETX.display = v; }).catch(function () {}); loadSets(['screen', 'clock', 'general', 'home', 'display'], renderScreen);
       api('wallpapers').then(function (v) { SETX.walls = v; renderScreen(); }).catch(function () {}); } },
     system: { secs: ['aux', 'radio', 'playback', 'dlna', 'airplay', 'spconnect'], render: renderSystem, load: function () {
       loadSets(['aux', 'radio', 'playback', 'dlna', 'airplay', 'spconnect'], renderSystem);

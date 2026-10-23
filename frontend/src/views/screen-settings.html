@@ -345,6 +345,12 @@
   @keyframes fpIt { 0%, 13% { opacity: 0; transform: scale(.3); } 18%, 38% { opacity: 1; transform: scale(1); } 44%, 100% { opacity: 0; transform: scale(.3); } }
   @keyframes fpShade { 0%, 12% { opacity: 0; } 17%, 40% { opacity: 1; } 45%, 100% { opacity: 0; } }
   @keyframes fpFixed { 0%, 20% { box-shadow: none; } 35% { box-shadow: 0 0 0 4px rgba(242,166,90,.55); } 55%, 100% { box-shadow: none; } }
+  .dp-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 4px 0 16px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 17px; color: var(--text-2); }
+  .dp-ic { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(242,166,90,.14); color: var(--accent); flex: none; }
+  .dp-ic svg { width: 20px; height: 20px; }
+  .dp-stat.off .dp-ic { background: rgba(255,255,255,.06); color: var(--text-3); }
+  #dpScale .t-chip:disabled { opacity: .3; pointer-events: none; }
+  .dp-hint { font-size: 14px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
   .nc-empty { font-size: 16px; color: var(--text-3); }
   #nightlyClear.ask { background: #E5484D; color: #fff; }
   .nc-time-row { margin-top: 10px; } .nc-time-row.off { opacity: .4; pointer-events: none; }
@@ -704,6 +710,55 @@
     </div>
 
     <!-- 8: bakım — gece kontrolü (backend/nightly_check.py, app/nightly-ui.js) -->
+    <!-- görüntü ve TV (backend/display.py, app/display-ui.js) -->
+    <div class="page" data-page="display" data-title="Görüntü ve TV">
+      <div class="card">
+        <div class="card-title">Dahili Ekran</div>
+        <div class="card-note">Arayüz her zaman yatay (16:9) kullanılır. "Otomatik"te hangi ekran takılırsa takılsın ekranı tam ve keskin dolduracak şekilde ölçeklenir.</div>
+        <div class="dp-stat"><span class="dp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg></span><span class="no-i18n" id="dpInternal">—</span></div>
+        <div class="section-block" style="margin-bottom:0;">
+          <span class="section-name">Ölçek</span>
+          <div class="chip-row" id="dpScale">
+            <button class="t-chip" data-val="auto">Otomatik</button>
+            <button class="t-chip" data-val="1">%100</button>
+            <button class="t-chip" data-val="1.25">%125</button>
+            <button class="t-chip" data-val="1.5">%150</button>
+            <button class="t-chip" data-val="2">%200</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">TV (HDMI)</div>
+        <div class="card-note">CM5'in HDMI çıkışına bağlanan TV ya da monitör. Kablo takılınca seçili kip kendiliğinden uygulanır; cihaz beklemeye geçince TV'ye giden görüntü kesilir.</div>
+        <div class="dp-stat"><span class="dp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 21l5-3 5 3"/></svg></span><span class="no-i18n" id="dpTv">—</span></div>
+        <div class="section-block">
+          <span class="section-name">Kip</span>
+          <div class="chip-row" id="dpMode">
+            <button class="t-chip" data-val="off">Kapalı</button>
+            <button class="t-chip" data-val="mirror">Ayna</button>
+            <button class="t-chip" data-val="video">Yalnız video</button>
+          </div>
+          <div class="dp-hint" id="dpModeHint"></div>
+        </div>
+        <div class="section-block">
+          <span class="section-name">Çözünürlük</span>
+          <div class="chip-row" id="dpRes">
+            <button class="t-chip" data-val="auto">Otomatik</button>
+            <button class="t-chip" data-val="720">720p</button>
+            <button class="t-chip" data-val="1080">1080p</button>
+          </div>
+        </div>
+        <div class="section-block" style="margin-bottom:0;">
+          <span class="section-name">Video sesi</span>
+          <div class="chip-row" id="dpAudio">
+            <button class="t-chip" data-val="dac">Amfi (DAC)</button>
+            <button class="t-chip" data-val="hdmi">TV hoparlörü</button>
+          </div>
+          <div class="dp-hint">"Yalnız video" kipinde TV'de oynayan videonun sesi.</div>
+        </div>
+      </div>
+    </div>
+
     <div class="page" data-page="maintenance" data-title="Bakım">
       <div class="card">
         <div class="card-title">Gece Kontrolü</div>

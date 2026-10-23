@@ -81,6 +81,8 @@ class Standby:
             except OSError:
                 self.saved_brightness = None
         self._set_brightness_pct(settings_store.get("screen")["standby_brightness"])
+        if getattr(self, "display", None):
+            await self.display.set_standby(True)               # TV'ye giden görüntü kesilir
         return self.state()
 
     async def exit(self, source="api"):
@@ -90,6 +92,8 @@ class Standby:
         if self.relay:
             self.relay.set(True)                    # kullanımda güç butonu kilitli
         log.info("beklemeden çıkılıyor (%s)", source)
+        if getattr(self, "display", None):
+            await self.display.set_standby(False)
         bl = _backlight()
         if self.screen:
             self.screen.apply()

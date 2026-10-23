@@ -36,6 +36,8 @@ DEFAULTS = {
     "relay": {"enabled": True, "gpio": 6, "active_high": True},
     # web uygulamaları: ana ekranda gizlenenler
     "apps": {"hidden": [], "float_btn": False},
+    # görüntü (backend/display.py): dahili ekran ölçeği ("auto" ya da "1.5" gibi), TV (HDMI) kipi / çözünürlüğü / sesi
+    "display": {"scale": "auto", "tv_mode": "mirror", "tv_res": "auto", "tv_audio": "dac"},
     "update": {"repo": "STMauido/stm-audio", "auto_check": True},     # GitHub Releases (updater.py)
     "keyboard": {"scale": 1.0, "sound": False, "soundLevel": "mid", "autoCap": True},
     # counts_per_detent: encoder bir tıkta kaç geçiş üretiyor (çoğu encoder 4, bazıları 2)
