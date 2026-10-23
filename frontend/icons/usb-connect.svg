@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" class="usb auto" width="430" height="260">
+  <defs>
+    <linearGradient id="uBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#0e4a57"/>
+    </linearGradient>
+    <linearGradient id="uShell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9f6fb"/>
+      <stop offset=".5" stop-color="#8fc3cc"/>
+      <stop offset="1" stop-color="#5f939c"/>
+    </linearGradient>
+    <linearGradient id="uHousing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <radialGradient id="uGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff0ff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9ff0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .plug  { transform: translateX(70px); }
+    .on    { opacity: 0; }
+    .off   { opacity: 1; }
+    .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+    /* ---- Otomatik döngü ("auto" sınıfı varken) ---- */
+    .auto .plug  { animation: plugMove 6s infinite; }
+    .auto .on    { animation: onFade 6s infinite; }
+    .auto .off   { animation: offFade 6s infinite; }
+    .auto .pulse { animation: pulse 6s infinite; }
+
+    @keyframes plugMove {
+      0%, 15%   { transform: translateX(70px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+      38%, 68%  { transform: translateX(0);    animation-timing-function: cubic-bezier(.65,0,.35,1); }
+      90%, 100% { transform: translateX(70px); }
+    }
+    @keyframes onFade {
+      0%, 37%   { opacity: 0; }
+      42%, 66%  { opacity: 1; }
+      70%, 100% { opacity: 0; }
+    }
+    @keyframes offFade {
+      0%, 30%   { opacity: 1; }
+      35%, 70%  { opacity: 0; }
+      76%, 100% { opacity: 1; }
+    }
+    @keyframes pulse {
+      0%, 37%   { opacity: 0;  transform: scale(.4); }
+      39%       { opacity: .9; transform: scale(.6); }
+      50%, 100% { opacity: 0;  transform: scale(1.6); }
+    }
+
+    /* ---- Manuel kontrol ("auto" sınıfını kaldır, "connected" ekle/çıkar) ---- */
+    .usb:not(.auto) .plug { transition: transform .8s cubic-bezier(.65,0,.35,1); }
+    .usb:not(.auto) .on   { transition: opacity .3s ease; }
+    .usb:not(.auto) .off  { transition: opacity .3s ease .5s; }
+    .usb.connected:not(.auto) .plug { transform: translateX(0); }
+    .usb.connected:not(.auto) .on   { opacity: 1; transition-delay: .75s; }
+    .usb.connected:not(.auto) .off  { opacity: 0; transition-delay: 0s; }
+    .usb.connected:not(.auto) .pulse { animation: pulseOnce .7s ease-out .75s both; }
+    @keyframes pulseOnce {
+      0%   { opacity: .9; transform: scale(.6); }
+      100% { opacity: 0;  transform: scale(1.6); }
+    }
+  </style>
+
+  <!-- USB bellek (gövdenin arkasından girer) -->
+  <g class="plug">
+    <!-- bellek gövdesi -->
+    <rect x="250" y="106" width="100" height="48" rx="14" fill="url(#uHousing)" stroke="#2aa8bb" stroke-width="2.5"/>
+    <!-- uç tarafındaki yaka -->
+    <rect x="251" y="108" width="9" height="44" rx="3" fill="#0b3540"/>
+    <!-- anahtarlık deliği -->
+    <circle cx="336" cy="130" r="5.5" fill="#06141a" stroke="#2aa8bb" stroke-width="2"/>
+    <!-- etiket alanı -->
+    <rect x="298" y="114" width="26" height="32" rx="4" fill="none" stroke="#2aa8bb" stroke-opacity=".35" stroke-width="1.5"/>
+    <!-- erişim LED'i -->
+    <circle cx="311" cy="140" r="2.5" fill="#123f4a"/>
+    <circle class="on" cx="311" cy="140" r="2.5" fill="#9ff0ff" opacity="0"/>
+    <!-- USB sembolü -->
+    <g stroke="#7fd6e3" stroke-opacity=".85" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="261" y1="130" x2="281" y2="130"/>
+      <path d="M265 130 L270 122 H275"/>
+      <path d="M268 130 L273 138 H277"/>
+    </g>
+    <g fill="#7fd6e3" fill-opacity=".85">
+      <circle cx="260" cy="130" r="2.8"/>
+      <path d="M280 126 L286 130 L280 134 Z"/>
+      <circle cx="277" cy="122" r="2.2"/>
+      <rect x="276.5" y="136" width="4" height="4"/>
+    </g>
+    <!-- metal uç -->
+    <rect x="204" y="114" width="48" height="32" rx="1.5" fill="url(#uShell)" stroke="#5f939c" stroke-width="1"/>
+    <rect x="212" y="119" width="8" height="6" rx="1" fill="#3f6f78"/>
+    <rect x="230" y="119" width="8" height="6" rx="1" fill="#3f6f78"/>
+    <line x1="206" y1="140" x2="250" y2="140" stroke="#5f939c" stroke-width="1"/>
+  </g>
+
+  <!-- Cihaz gövdesi -->
+  <g class="body">
+    <rect x="40" y="36" width="210" height="188" rx="10" fill="url(#uBody)"/>
+    <g stroke="#0a3540" stroke-width="3" stroke-linecap="round">
+      <line x1="52" y1="48"  x2="92" y2="86"/>
+      <line x1="52" y1="212" x2="92" y2="174"/>
+    </g>
+
+    <!-- port simgesi (önden görünüm) -->
+    <ellipse class="on" cx="145" cy="108" rx="70" ry="42" fill="url(#uGlow)" opacity="0"/>
+    <rect x="103" y="88" width="84" height="38" rx="3" fill="#0a3540" stroke="#7fd6e3" stroke-opacity=".5" stroke-width="2.5"/>
+    <rect class="on" x="103" y="88" width="84" height="38" rx="3" fill="none" stroke="#bff4ff" stroke-width="3"/>
+    <rect x="111" y="95" width="68" height="13" rx="1.5" fill="#123f4a"/>
+    <g fill="#2a6f7c">
+      <rect x="118" y="102" width="9" height="6"/><rect x="134" y="102" width="9" height="6"/>
+      <rect x="148" y="102" width="9" height="6"/><rect x="163" y="102" width="9" height="6"/>
+    </g>
+    <g class="on">
+      <rect x="111" y="95" width="68" height="13" rx="1.5" fill="#9ff0ff" fill-opacity=".35"/>
+      <g fill="#bff4ff">
+        <rect x="118" y="102" width="9" height="6"/><rect x="134" y="102" width="9" height="6"/>
+        <rect x="148" y="102" width="9" height="6"/><rect x="163" y="102" width="9" height="6"/>
+      </g>
+    </g>
+
+    <!-- durum metni -->
+    <text class="off" x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#7fd6e3" fill-opacity=".75">Bağlantı yok</text>
+    <text class="on"  x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#bff4ff" opacity="0">USB bellek bağlandı</text>
+
+    <!-- yan port yuvası -->
+    <rect x="242" y="110" width="8" height="40" rx="2" fill="#0a3540"/>
+    <rect class="on" x="246" y="110" width="4" height="40" rx="1" fill="#9ff0ff" opacity="0"/>
+  </g>
+
+  <!-- takılma anındaki halka -->
+  <circle class="pulse" cx="250" cy="130" r="26" fill="none" stroke="#9ff0ff" stroke-width="3"/>
+</svg>

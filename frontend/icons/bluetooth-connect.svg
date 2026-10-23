@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" class="bt auto" width="430" height="260">
+  <defs>
+    <linearGradient id="bBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#0e4a57"/>
+    </linearGradient>
+    <linearGradient id="bShell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9f6fb"/>
+      <stop offset=".5" stop-color="#8fc3cc"/>
+      <stop offset="1" stop-color="#5f939c"/>
+    </linearGradient>
+    <linearGradient id="bHousing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <linearGradient id="bAnt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b3540"/>
+      <stop offset=".45" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <radialGradient id="bGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff0ff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9ff0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .plug  { transform: translateX(70px); }
+    .on    { opacity: 0; }
+    .off   { opacity: 1; }
+    .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+    /* Anten dalgaları (sürekli yayılır, görünürlüğü .on ile kontrol edilir) */
+    .wave { transform-box: view-box; transform-origin: 318px 52px; animation: wave 1.8s ease-out infinite; opacity: 0; }
+    .wave.w2 { animation-delay: .6s; }
+    .wave.w3 { animation-delay: 1.2s; }
+    @keyframes wave {
+      0%   { opacity: 0;  transform: scale(.5); }
+      20%  { opacity: .9; }
+      100% { opacity: 0;  transform: scale(1.5); }
+    }
+
+    /* ---- Otomatik döngü ("auto" sınıfı varken) ---- */
+    .auto .plug  { animation: plugMove 6s infinite; }
+    .auto .on    { animation: onFade 6s infinite; }
+    .auto .off   { animation: offFade 6s infinite; }
+    .auto .pulse { animation: pulse 6s infinite; }
+
+    @keyframes plugMove {
+      0%, 15%   { transform: translateX(70px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+      38%, 68%  { transform: translateX(0);    animation-timing-function: cubic-bezier(.65,0,.35,1); }
+      90%, 100% { transform: translateX(70px); }
+    }
+    @keyframes onFade {
+      0%, 37%   { opacity: 0; }
+      42%, 66%  { opacity: 1; }
+      70%, 100% { opacity: 0; }
+    }
+    @keyframes offFade {
+      0%, 30%   { opacity: 1; }
+      35%, 70%  { opacity: 0; }
+      76%, 100% { opacity: 1; }
+    }
+    @keyframes pulse {
+      0%, 37%   { opacity: 0;  transform: scale(.4); }
+      39%       { opacity: .9; transform: scale(.6); }
+      50%, 100% { opacity: 0;  transform: scale(1.6); }
+    }
+
+    /* ---- Manuel kontrol ("auto" sınıfını kaldır, "connected" ekle/çıkar) ---- */
+    .bt:not(.auto) .plug { transition: transform .8s cubic-bezier(.65,0,.35,1); }
+    .bt:not(.auto) .on   { transition: opacity .3s ease; }
+    .bt:not(.auto) .off  { transition: opacity .3s ease .5s; }
+    .bt.connected:not(.auto) .plug { transform: translateX(0); }
+    .bt.connected:not(.auto) .on   { opacity: 1; transition-delay: .75s; }
+    .bt.connected:not(.auto) .off  { opacity: 0; transition-delay: 0s; }
+    .bt.connected:not(.auto) .pulse { animation: pulseOnce .7s ease-out .75s both; }
+    @keyframes pulseOnce {
+      0%   { opacity: .9; transform: scale(.6); }
+      100% { opacity: 0;  transform: scale(1.6); }
+    }
+  </style>
+
+  <!-- USB Bluetooth adaptörü (gövdenin arkasından girer) -->
+  <g class="plug">
+    <!-- anten -->
+    <rect x="311" y="46" width="14" height="80" rx="7" fill="url(#bAnt)" stroke="#2aa8bb" stroke-width="2"/>
+    <g stroke="#2aa8bb" stroke-opacity=".45" stroke-width="1.5" stroke-linecap="round">
+      <line x1="314" y1="62" x2="322" y2="62"/>
+      <line x1="314" y1="68" x2="322" y2="68"/>
+    </g>
+    <circle cx="318" cy="52" r="2.5" fill="#9ff0ff" class="on"/>
+    <!-- anten mafsalı -->
+    <rect x="300" y="118" width="26" height="24" rx="5" fill="#0e4450" stroke="#2aa8bb" stroke-width="2"/>
+    <circle cx="318" cy="130" r="4" fill="#0b3540" stroke="#2aa8bb" stroke-width="1.5"/>
+
+    <!-- adaptör gövdesi -->
+    <rect x="250" y="106" width="56" height="48" rx="8" fill="url(#bHousing)" stroke="#2aa8bb" stroke-width="2.5"/>
+    <path d="M271 121 L285 135 L278 142 V114 L285 121 L271 135" fill="none" stroke="#7fd6e3" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- durum LED'i -->
+    <circle cx="296" cy="146" r="2.5" fill="#123f4a"/>
+    <circle cx="296" cy="146" r="2.5" fill="#9ff0ff" class="on"/>
+
+    <!-- metal uç -->
+    <rect x="204" y="114" width="48" height="32" rx="1.5" fill="url(#bShell)" stroke="#5f939c" stroke-width="1"/>
+    <rect x="212" y="119" width="8" height="6" rx="1" fill="#3f6f78"/>
+    <rect x="230" y="119" width="8" height="6" rx="1" fill="#3f6f78"/>
+    <line x1="206" y1="140" x2="250" y2="140" stroke="#5f939c" stroke-width="1"/>
+
+    <!-- yayılan sinyal dalgaları -->
+    <g class="on" fill="none" stroke="#9ff0ff" stroke-width="2.5" stroke-linecap="round">
+      <path class="wave"    d="M306 40 A17 17 0 0 0 306 64 M330 40 A17 17 0 0 1 330 64"/>
+      <path class="wave w2" d="M306 40 A17 17 0 0 0 306 64 M330 40 A17 17 0 0 1 330 64"/>
+      <path class="wave w3" d="M306 40 A17 17 0 0 0 306 64 M330 40 A17 17 0 0 1 330 64"/>
+    </g>
+  </g>
+
+  <!-- Cihaz gövdesi -->
+  <g class="body">
+    <rect x="40" y="36" width="210" height="188" rx="10" fill="url(#bBody)"/>
+    <g stroke="#0a3540" stroke-width="3" stroke-linecap="round">
+      <line x1="52" y1="48"  x2="92" y2="86"/>
+      <line x1="52" y1="212" x2="92" y2="174"/>
+    </g>
+
+    <!-- Bluetooth simgesi -->
+    <ellipse class="on" cx="145" cy="106" rx="62" ry="44" fill="url(#bGlow)" opacity="0"/>
+    <circle cx="145" cy="106" r="30" fill="#0a3540" stroke="#7fd6e3" stroke-opacity=".5" stroke-width="2.5"/>
+    <circle class="on" cx="145" cy="106" r="30" fill="none" stroke="#bff4ff" stroke-width="3" opacity="0"/>
+    <path d="M134 95 L156 117 L145 128 V84 L156 95 L134 117" fill="none" stroke="#2a6f7c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="on" d="M134 95 L156 117 L145 128 V84 L156 95 L134 117" fill="none" stroke="#bff4ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+
+    <!-- durum metni -->
+    <text class="off" x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#7fd6e3" fill-opacity=".75">Bağlantı yok</text>
+    <text class="on"  x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#bff4ff" opacity="0">Bluetooth bağlandı</text>
+
+    <!-- yan port yuvası -->
+    <rect x="242" y="110" width="8" height="40" rx="2" fill="#0a3540"/>
+    <rect class="on" x="246" y="110" width="4" height="40" rx="1" fill="#9ff0ff" opacity="0"/>
+  </g>
+
+  <!-- takılma anındaki halka -->
+  <circle class="pulse" cx="250" cy="130" r="26" fill="none" stroke="#9ff0ff" stroke-width="3"/>
+</svg>

@@ -42,12 +42,7 @@
   function load() { fetch('/api/display').then(function (r) { return r.json(); }).then(function (v) { st = v; render(); }).catch(function () {}); }
   if (window.Live) {
     Live.on('display', function (v) { st = v; render(); });
-    // TV takıldı / çıkarıldı: kısa bildirim
-    Live.on('display_event', function (e) {
-      if (!window.showToast) return;
-      var M = { off: 'kapalı', mirror: 'ayna', video: 'yalnız video' };
-      showToast(e.plugged ? tr('TV bağlandı') + (e.tv && e.tv.width ? ' · ' + res(e.tv) : '') + ' · ' + tr(M[e.mode] || e.mode) : tr('TV bağlantısı kesildi'), 3200);
-    });
+    // TV takıldı / çıkarıldı: animasyonlu kart (app/connect-anim.js)
   }
   document.addEventListener('langchange', render);
   load();

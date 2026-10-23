@@ -1086,6 +1086,7 @@
   'Video ve uygulama sesi': 'Video & app audio',
   'TV hoparlörü seçiliyken TV bağlı ve açıkken video, YouTube, Spotify ve SoundCloud sesi TV\'den çıkar; ses düğmesi TV sesini de ayarlar. Radyo ve müzik çalar amfide kalır.': 'With TV speakers selected and the TV on, video, YouTube, Spotify and SoundCloud play through the TV; the volume knob controls it too. Radio and the music player stay on the amplifier.',
   'TV\'de oynatılıyor': 'Playing on the TV',
+  'Görüntü yalnız bu ekranda': 'Picture on this screen only', 'TV kapalı': 'TV off', 'USB bellek takıldı': 'USB drive connected', 'USB bellek çıkarıldı': 'USB drive removed', '{s} boş': '{s} free', 'Bluetooth modülü takıldı': 'Bluetooth module connected', 'Bluetooth modülü çıkarıldı': 'Bluetooth module removed', 'Hoparlör ve telefon bağlanabilir': 'Speakers and phones can connect', 'HDMI bağlandı': 'HDMI connected', 'USB bellek bağlandı': 'USB drive connected', 'Bluetooth bağlandı': 'Bluetooth connected',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

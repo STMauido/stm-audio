@@ -99,5 +99,5 @@
       if (t) { sub.textContent = t; wantInfo = false; show(4500); }
     });
   }
-  window.DiscAnim = { inserted: inserted, eject: ejecting };         // deneme / başka yerden
+  window.DiscAnim = { inserted: inserted, eject: ejecting, hide: function () { if (el.classList.contains('on')) hide(); } };         // deneme / başka yerden
 })();
