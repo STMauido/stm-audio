@@ -58,6 +58,7 @@ from kiosk_guard import KioskGuard
 import nightly_check
 from display import Display
 from tv_player import TvPlayer
+from netwatch import NetWatch
 from health import Health
 from room import Room
 from dac_keeper import DacKeeper
@@ -84,7 +85,7 @@ async def lifespan(_app):
              asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run()),
              asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run()),
              asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
-             asyncio.create_task(display.loop())]
+             asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -96,6 +97,7 @@ async def lifespan(_app):
 
 standby = Standby(radio)
 display = Display()
+netwatch = NetWatch()                  # kablo / Wi-Fi / internet değişince ekranda kart (connect-anim.js)
 standby.display = display
 tv_player = TvPlayer(display)
 display.tv_player = tv_player

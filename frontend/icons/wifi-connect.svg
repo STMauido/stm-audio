@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" class="wifi auto" width="430" height="260">
+  <defs>
+    <linearGradient id="wBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#0e4a57"/>
+    </linearGradient>
+    <linearGradient id="wHousing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <radialGradient id="wGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff0ff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9ff0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .on    { opacity: 0; }
+    .off   { opacity: 1; }
+    .dev   { opacity: .4; }
+    .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+    /* Bağlantı hattında akan veri */
+    .flow { stroke-dasharray: 3 9; animation: flow .6s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -12; } }
+
+    /* Modem antenlerinden yayılan dalgalar */
+    .wave { transform-box: view-box; transform-origin: 364px 96px; animation: wave 1.8s ease-out infinite; opacity: 0; }
+    .wave.w2 { animation-delay: .6s; }
+    .wave.w3 { animation-delay: 1.2s; }
+    @keyframes wave {
+      0%   { opacity: 0;  transform: scale(.5); }
+      20%  { opacity: .8; }
+      100% { opacity: 0;  transform: scale(1.4); }
+    }
+
+    /* Wi-Fi yaylarının sırayla dolması */
+    .arc { opacity: 0; }
+    .auto .arc     { animation: arcFill 6s infinite; }
+    .auto .arc.a2  { animation-name: arcFill2; }
+    .auto .arc.a3  { animation-name: arcFill3; }
+    @keyframes arcFill  { 0%, 34% { opacity: 0; } 37%, 78% { opacity: 1; } 84%, 100% { opacity: 0; } }
+    @keyframes arcFill2 { 0%, 37% { opacity: 0; } 40%, 78% { opacity: 1; } 84%, 100% { opacity: 0; } }
+    @keyframes arcFill3 { 0%, 40% { opacity: 0; } 43%, 78% { opacity: 1; } 84%, 100% { opacity: 0; } }
+
+    /* ---- Otomatik döngü ("auto" sınıfı varken) ---- */
+    .auto .on    { animation: onFade 6s infinite; }
+    .auto .off   { animation: offFade 6s infinite; }
+    .auto .dev   { animation: devFade 6s infinite; }
+    .auto .pulse { animation: pulse 6s infinite; }
+
+    @keyframes onFade {
+      0%, 33%   { opacity: 0; }
+      40%, 78%  { opacity: 1; }
+      84%, 100% { opacity: 0; }
+    }
+    @keyframes offFade {
+      0%, 30%   { opacity: 1; }
+      35%, 82%  { opacity: 0; }
+      88%, 100% { opacity: 1; }
+    }
+    @keyframes devFade {
+      0%, 33%   { opacity: .4; }
+      40%, 78%  { opacity: 1; }
+      84%, 100% { opacity: .4; }
+    }
+    @keyframes pulse {
+      0%, 34%   { opacity: 0;  transform: scale(.5); }
+      37%       { opacity: .9; transform: scale(.7); }
+      50%, 100% { opacity: 0;  transform: scale(1.5); }
+    }
+
+    /* ---- Manuel kontrol ("auto" sınıfını kaldır, "connected" ekle/çıkar) ---- */
+    .wifi:not(.auto) .on,
+    .wifi:not(.auto) .off,
+    .wifi:not(.auto) .dev,
+    .wifi:not(.auto) .arc { transition: opacity .35s ease; }
+    .wifi:not(.auto) .arc.a2 { transition-delay: .15s; }
+    .wifi:not(.auto) .arc.a3 { transition-delay: .3s; }
+    .wifi.connected:not(.auto) .on,
+    .wifi.connected:not(.auto) .arc { opacity: 1; }
+    .wifi.connected:not(.auto) .off { opacity: 0; }
+    .wifi.connected:not(.auto) .dev { opacity: 1; }
+    .wifi.connected:not(.auto) .pulse { animation: pulseOnce .7s ease-out both; }
+    @keyframes pulseOnce {
+      0%   { opacity: .9; transform: scale(.7); }
+      100% { opacity: 0;  transform: scale(1.5); }
+    }
+  </style>
+
+  <!-- Cihaz gövdesi -->
+  <g class="body">
+    <rect x="40" y="36" width="210" height="188" rx="10" fill="url(#wBody)"/>
+    <g stroke="#0a3540" stroke-width="3" stroke-linecap="round">
+      <line x1="52" y1="48"  x2="92" y2="86"/>
+      <line x1="52" y1="212" x2="92" y2="174"/>
+    </g>
+
+    <!-- Wi-Fi simgesi -->
+    <ellipse class="on" cx="145" cy="104" rx="62" ry="44" fill="url(#wGlow)" opacity="0"/>
+    <g fill="none" stroke-width="5" stroke-linecap="round">
+      <!-- sönük yaylar -->
+      <g stroke="#4a9aa6" stroke-opacity=".6">
+        <path d="M135.1 114.1 A14 14 0 0 1 154.9 114.1"/>
+        <path d="M126.6 105.6 A26 26 0 0 1 163.4 105.6"/>
+        <path d="M118.1 97.1 A38 38 0 0 1 171.9 97.1"/>
+      </g>
+      <!-- dolan yaylar -->
+      <g stroke="#bff4ff">
+        <path class="arc"    d="M135.1 114.1 A14 14 0 0 1 154.9 114.1"/>
+        <path class="arc a2" d="M126.6 105.6 A26 26 0 0 1 163.4 105.6"/>
+        <path class="arc a3" d="M118.1 97.1 A38 38 0 0 1 171.9 97.1"/>
+      </g>
+    </g>
+    <circle cx="145" cy="124" r="4.5" fill="#4a9aa6" fill-opacity=".6"/>
+    <circle class="on" cx="145" cy="124" r="4.5" fill="#bff4ff" opacity="0"/>
+    <!-- bağlantı yokken çapraz çizgi -->
+    <line class="off" x1="121" y1="86" x2="169" y2="130" stroke="#7fd6e3" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/>
+
+    <!-- durum metni -->
+    <text class="off" x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#7fd6e3" fill-opacity=".75">Wi-Fi bağlantısı koptu</text>
+    <text class="on"  x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#bff4ff" opacity="0">Wi-Fi bağlandı</text>
+  </g>
+
+  <!-- Bağlantı hattı: bağlıyken akan veri -->
+  <g class="on" opacity="0">
+    <line class="flow" x1="258" y1="154" x2="310" y2="154" stroke="#9ff0ff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Bağlantı hattı: kopukken kırık hat -->
+  <g class="off" stroke="#7fd6e3" stroke-opacity=".45" stroke-width="3" stroke-linecap="round">
+    <line x1="258" y1="154" x2="272" y2="154" stroke-dasharray="3 6"/>
+    <line x1="296" y1="154" x2="310" y2="154" stroke-dasharray="3 6"/>
+    <path d="M278 146 L284 154 L280 157 L286 164" fill="none" stroke-opacity=".7" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Modem / erişim noktası -->
+  <g class="dev">
+    <!-- antenler -->
+    <rect x="327" y="92" width="9" height="52" rx="4.5" fill="url(#wHousing)" stroke="#2aa8bb" stroke-width="2" transform="rotate(-10 331.5 144)"/>
+    <rect x="392" y="92" width="9" height="52" rx="4.5" fill="url(#wHousing)" stroke="#2aa8bb" stroke-width="2" transform="rotate(10 396.5 144)"/>
+    <!-- gövde -->
+    <rect x="316" y="138" width="96" height="34" rx="9" fill="url(#wHousing)" stroke="#2aa8bb" stroke-width="2.5"/>
+    <line x1="324" y1="164" x2="404" y2="164" stroke="#2aa8bb" stroke-opacity=".3" stroke-width="1.5"/>
+    <!-- durum LED'leri -->
+    <g fill="#123f4a">
+      <circle cx="340" cy="152" r="2.5"/><circle cx="352" cy="152" r="2.5"/>
+      <circle cx="364" cy="152" r="2.5"/><circle cx="376" cy="152" r="2.5"/>
+    </g>
+    <g class="on" fill="#9ff0ff" opacity="0">
+      <circle cx="340" cy="152" r="2.5"/><circle cx="352" cy="152" r="2.5"/>
+      <circle cx="364" cy="152" r="2.5"/><circle cx="376" cy="152" r="2.5"/>
+    </g>
+  </g>
+
+  <!-- yayılan sinyal dalgaları -->
+  <g class="on" fill="none" stroke="#9ff0ff" stroke-width="2.5" stroke-linecap="round" opacity="0">
+    <path class="wave"    d="M342 78 A30 30 0 0 1 386 78"/>
+    <path class="wave w2" d="M342 78 A30 30 0 0 1 386 78"/>
+    <path class="wave w3" d="M342 78 A30 30 0 0 1 386 78"/>
+  </g>
+
+  <!-- bağlanma anındaki halka -->
+  <circle class="pulse" cx="364" cy="130" r="50" fill="none" stroke="#9ff0ff" stroke-width="3"/>
+</svg>

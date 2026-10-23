@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------- TV (HDMI), USB bellek ve Bluetooth modülü takılınca / çıkarılınca kart
 // Görseller: /icons/hdmi-connect.svg, usb-connect.svg, bluetooth-connect.svg (satır içine konur; "connected" sınıfı fişi
 // içeri sokar ve ışıkları yakar, kaldırılınca fiş çıkar). CD / DVD kartıyla (app/disc-anim.js) aynı görünüm.
-// Olaylar: Live 'display_event' (backend/display.py), 'storage' (disk listesi değişimi), 'bt' (adaptör var / yok).
+// Olaylar: Live 'display_event' (backend/display.py), 'storage' (disk listesi değişimi), 'bt' (adaptör var / yok, cihaz
+// bağlandı / koptu), 'net_event' (backend/netwatch.py: kablo, Wi-Fi, internet), 'airplay' / 'spconnect' / 'dlna' (yayın başladı).
 // Açılıştaki ilk durum kart göstermez; yalnız sonradan olan değişiklikler.
 (function () {
   function tr(s, p) { return window.T ? T(s, p) : s; }
@@ -23,7 +24,10 @@
   el.innerHTML = '<div class="ca-card"><div class="ca-svg"></div><h3></h3><p class="no-i18n"></p></div>';
   document.body.appendChild(el);
   var box = el.querySelector('.ca-svg'), h3 = el.querySelector('h3'), sub = el.querySelector('p');
-  var SVG = { hdmi: null, usb: null, bt: null }, FILES = { hdmi: 'hdmi-connect.svg', usb: 'usb-connect.svg', bt: 'bluetooth-connect.svg' };
+  var FILES = { hdmi: 'hdmi-connect.svg', usb: 'usb-connect.svg', bt: 'bluetooth-connect.svg', btdev: 'bluetooth-device.svg',
+    eth: 'ethernet-connect.svg', wifi: 'wifi-connect.svg', net: 'internet-status.svg', airplay: 'airplay-status.svg',
+    spconnect: 'spotify-connect-status.svg', dlna: 'dlna-status.svg' };
+  var SVG = {};
   Object.keys(FILES).forEach(function (k) {
     fetch('/icons/' + FILES[k]).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { SVG[k] = t; }).catch(function () {});
   });
@@ -84,14 +88,59 @@
     }
     usb = now;
   });
-  // ---- Bluetooth modülü (USB adaptör takılı mı)
-  var btAvail = null;
+  // ---- Bluetooth: modül (USB adaptör) takıldı / çıkarıldı, cihaz (hoparlör / telefon) bağlandı / koptu
+  var btAvail = null, btDev = null;                         // adres -> {name, sink}
   Live.on('bt', function (s) {
     if (!s || typeof s.available !== 'boolean') return;
     if (btAvail !== null && s.available !== btAvail) {
       show('bt', s.available, tr(s.available ? 'Bluetooth modülü takıldı' : 'Bluetooth modülü çıkarıldı'),
         tr(s.available ? 'Hoparlör ve telefon bağlanabilir' : 'Bluetooth kullanılamıyor'));
+      btAvail = s.available; btDev = null;                  // modül değişti: cihaz listesi baştan
+      return;
     }
     btAvail = s.available;
+    var now = {};
+    (s.devices || []).forEach(function (d) { if (d.connected && d.address) now[d.address] = d; });
+    if (btDev) {
+      Object.keys(now).forEach(function (a) {
+        if (btDev[a]) return;
+        var d = now[a];
+        show('btdev', true, tr('{n} bağlandı', { n: d.name }),
+          tr(d.sink ? 'Ses artık bu hoparlörde' : d.audio ? 'Telefondan müzik çalabilirsiniz' : 'Bluetooth cihazı'));
+      });
+      Object.keys(btDev).forEach(function (a) {
+        if (now[a]) return;
+        var d = btDev[a];
+        show('btdev', false, tr('{n} bağlantısı koptu', { n: d.name }), d.sink ? tr('Ses cihazın kendi çıkışına döndü') : '');
+      });
+    }
+    btDev = now;
   });
+
+  // ---- ağ: kablo, Wi-Fi, internet (backend/netwatch.py)
+  Live.on('net_event', function (e) {
+    if (!e) return;
+    if (e.kind === 'eth') show('eth', e.up, tr(e.up ? 'Ağ kablosu takıldı' : 'Ağ kablosu çıkarıldı'), tr(e.up ? 'Kablolu ağ kullanılıyor' : 'Wi-Fi varsa onunla devam edilir'));
+    else if (e.kind === 'wifi') show('wifi', e.up, tr(e.up ? 'Wi-Fi bağlandı' : 'Wi-Fi bağlantısı koptu'), e.name || '');
+    else if (e.kind === 'internet') show('net', e.up, tr(e.up ? 'İnternet geri geldi' : 'İnternet bağlantısı kesildi'),
+      tr(e.up ? 'Radyo ve uygulamalar yeniden çalışabilir' : 'Radyo ve uygulamalar çalışmaz; ağ bağlantısını kontrol edin'));
+  });
+
+  // ---- telefondan yayın başladı: AirPlay, Spotify Connect, DLNA (duraklat / devam kart göstermez: oturum başı)
+  function streamWatch(ev, kind, on, title, who) {
+    var was = null, lastEnd = 0;
+    Live.on(ev, function (s) {
+      if (!s) return;
+      var now = !!on(s);
+      if (was === false && now && Date.now() - lastEnd > 60000) show(kind, true, tr(title), who(s) || '');
+      if (was && !now) lastEnd = Date.now();
+      was = now;
+    });
+  }
+  streamWatch('airplay', 'airplay', function (s) { return s.playing; }, 'AirPlay başladı',
+    function (s) { return [s.client, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
+  streamWatch('spconnect', 'spconnect', function (s) { return s.active; }, 'Spotify Connect başladı',
+    function (s) { return [s.user, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
+  streamWatch('dlna', 'dlna', function (s) { return s.playing; }, 'DLNA başladı',
+    function (s) { return [s.controller, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
 })();

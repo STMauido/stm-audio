@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" class="btdev auto" width="430" height="260">
+  <defs>
+    <linearGradient id="dBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#0e4a57"/>
+    </linearGradient>
+    <linearGradient id="dHousing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <radialGradient id="dGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff0ff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9ff0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .on    { opacity: 0; }
+    .off   { opacity: 1; }
+    .dev   { opacity: .4; }
+    .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+    /* Bağlantı hattında akan veri */
+    .flow { stroke-dasharray: 3 9; animation: flow .6s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -12; } }
+
+    /* Cihazın hafif süzülmesi */
+    .float { animation: float 3s ease-in-out infinite; }
+    @keyframes float { 50% { transform: translateY(-4px); } }
+
+    /* ---- Otomatik döngü ("auto" sınıfı varken) ---- */
+    .auto .on    { animation: onFade 6s infinite; }
+    .auto .off   { animation: offFade 6s infinite; }
+    .auto .dev   { animation: devFade 6s infinite; }
+    .auto .pulse { animation: pulse 6s infinite; }
+
+    @keyframes onFade {
+      0%, 33%   { opacity: 0; }
+      40%, 78%  { opacity: 1; }
+      84%, 100% { opacity: 0; }
+    }
+    @keyframes offFade {
+      0%, 30%   { opacity: 1; }
+      35%, 82%  { opacity: 0; }
+      88%, 100% { opacity: 1; }
+    }
+    @keyframes devFade {
+      0%, 33%   { opacity: .4; }
+      40%, 78%  { opacity: 1; }
+      84%, 100% { opacity: .4; }
+    }
+    @keyframes pulse {
+      0%, 34%   { opacity: 0;  transform: scale(.5); }
+      37%       { opacity: .9; transform: scale(.7); }
+      50%, 100% { opacity: 0;  transform: scale(1.5); }
+    }
+
+    /* ---- Manuel kontrol ("auto" sınıfını kaldır, "connected" ekle/çıkar) ---- */
+    .btdev:not(.auto) .on,
+    .btdev:not(.auto) .off,
+    .btdev:not(.auto) .dev { transition: opacity .4s ease; }
+    .btdev.connected:not(.auto) .on  { opacity: 1; }
+    .btdev.connected:not(.auto) .off { opacity: 0; }
+    .btdev.connected:not(.auto) .dev { opacity: 1; }
+    .btdev.connected:not(.auto) .pulse { animation: pulseOnce .7s ease-out both; }
+    @keyframes pulseOnce {
+      0%   { opacity: .9; transform: scale(.7); }
+      100% { opacity: 0;  transform: scale(1.5); }
+    }
+  </style>
+
+  <!-- Cihaz gövdesi -->
+  <g class="body">
+    <rect x="40" y="36" width="210" height="188" rx="10" fill="url(#dBody)"/>
+    <g stroke="#0a3540" stroke-width="3" stroke-linecap="round">
+      <line x1="52" y1="48"  x2="92" y2="86"/>
+      <line x1="52" y1="212" x2="92" y2="174"/>
+    </g>
+
+    <!-- Bluetooth simgesi -->
+    <ellipse class="on" cx="145" cy="106" rx="62" ry="44" fill="url(#dGlow)" opacity="0"/>
+    <circle cx="145" cy="106" r="30" fill="#0a3540" stroke="#7fd6e3" stroke-opacity=".5" stroke-width="2.5"/>
+    <circle class="on" cx="145" cy="106" r="30" fill="none" stroke="#bff4ff" stroke-width="3" opacity="0"/>
+    <path d="M134 95 L156 117 L145 128 V84 L156 95 L134 117" fill="none" stroke="#2a6f7c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="on" d="M134 95 L156 117 L145 128 V84 L156 95 L134 117" fill="none" stroke="#bff4ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+
+    <!-- durum metni -->
+    <text class="off" x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#7fd6e3" fill-opacity=".75">Bağlantı koptu</text>
+    <text class="on"  x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#bff4ff" opacity="0">Cihaz bağlandı</text>
+  </g>
+
+  <!-- Bağlantı hattı: bağlıyken akan veri -->
+  <g class="on" opacity="0">
+    <line class="flow" x1="258" y1="130" x2="314" y2="130" stroke="#9ff0ff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Bağlantı hattı: kopukken kırık hat -->
+  <g class="off" stroke="#7fd6e3" stroke-opacity=".45" stroke-width="3" stroke-linecap="round">
+    <line x1="258" y1="130" x2="274" y2="130" stroke-dasharray="3 6"/>
+    <line x1="298" y1="130" x2="314" y2="130" stroke-dasharray="3 6"/>
+    <path d="M280 122 L286 130 L282 133 L288 140" fill="none" stroke-opacity=".7" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Kablosuz kulaklık -->
+  <g class="float">
+    <g class="dev">
+      <!-- kafa bandı -->
+      <path d="M326 140 V126 A38 38 0 0 1 402 126 V140" fill="none" stroke="#0b3540" stroke-width="9" stroke-linecap="round"/>
+      <path d="M326 140 V126 A38 38 0 0 1 402 126 V140" fill="none" stroke="#2aa8bb" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- kulaklık kapları -->
+      <rect x="316" y="128" width="20" height="42" rx="8" fill="url(#dHousing)" stroke="#2aa8bb" stroke-width="2.5"/>
+      <rect x="392" y="128" width="20" height="42" rx="8" fill="url(#dHousing)" stroke="#2aa8bb" stroke-width="2.5"/>
+      <rect x="321" y="138" width="10" height="22" rx="4" fill="none" stroke="#2aa8bb" stroke-opacity=".4" stroke-width="1.5"/>
+      <rect x="397" y="138" width="10" height="22" rx="4" fill="none" stroke="#2aa8bb" stroke-opacity=".4" stroke-width="1.5"/>
+      <!-- durum LED'i -->
+      <circle cx="402" cy="133" r="2" fill="#123f4a"/>
+      <circle class="on" cx="402" cy="133" r="2" fill="#9ff0ff" opacity="0"/>
+    </g>
+    <!-- bağlanma anındaki halka -->
+    <circle class="pulse" cx="364" cy="135" r="46" fill="none" stroke="#9ff0ff" stroke-width="3"/>
+  </g>
+</svg>

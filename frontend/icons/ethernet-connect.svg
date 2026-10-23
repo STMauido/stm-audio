@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" class="eth auto" width="430" height="260">
+  <defs>
+    <linearGradient id="eBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#0e4a57"/>
+    </linearGradient>
+    <linearGradient id="eBoot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <linearGradient id="eClear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9f6fb" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#8fc3cc" stop-opacity=".35"/>
+    </linearGradient>
+    <radialGradient id="eGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff0ff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9ff0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .plug  { transform: translateX(70px); }
+    .on    { opacity: 0; }
+    .off   { opacity: 1; }
+    .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+    /* Aktivite LED'i yanıp söner */
+    .blink { animation: blink .5s steps(2, jump-none) infinite; }
+    @keyframes blink { 50% { opacity: .15; } }
+
+    /* ---- Otomatik döngü ("auto" sınıfı varken) ---- */
+    .auto .plug  { animation: plugMove 6s infinite; }
+    .auto .on    { animation: onFade 6s infinite; }
+    .auto .off   { animation: offFade 6s infinite; }
+    .auto .pulse { animation: pulse 6s infinite; }
+
+    @keyframes plugMove {
+      0%, 15%   { transform: translateX(70px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+      38%, 68%  { transform: translateX(0);    animation-timing-function: cubic-bezier(.65,0,.35,1); }
+      90%, 100% { transform: translateX(70px); }
+    }
+    @keyframes onFade {
+      0%, 37%   { opacity: 0; }
+      42%, 66%  { opacity: 1; }
+      70%, 100% { opacity: 0; }
+    }
+    @keyframes offFade {
+      0%, 30%   { opacity: 1; }
+      35%, 70%  { opacity: 0; }
+      76%, 100% { opacity: 1; }
+    }
+    @keyframes pulse {
+      0%, 37%   { opacity: 0;  transform: scale(.4); }
+      39%       { opacity: .9; transform: scale(.6); }
+      50%, 100% { opacity: 0;  transform: scale(1.6); }
+    }
+
+    /* ---- Manuel kontrol ("auto" sınıfını kaldır, "connected" ekle/çıkar) ---- */
+    .eth:not(.auto) .plug { transition: transform .8s cubic-bezier(.65,0,.35,1); }
+    .eth:not(.auto) .on   { transition: opacity .3s ease; }
+    .eth:not(.auto) .off  { transition: opacity .3s ease .5s; }
+    .eth.connected:not(.auto) .plug { transform: translateX(0); }
+    .eth.connected:not(.auto) .on   { opacity: 1; transition-delay: .75s; }
+    .eth.connected:not(.auto) .off  { opacity: 0; transition-delay: 0s; }
+    .eth.connected:not(.auto) .pulse { animation: pulseOnce .7s ease-out .75s both; }
+    @keyframes pulseOnce {
+      0%   { opacity: .9; transform: scale(.6); }
+      100% { opacity: 0;  transform: scale(1.6); }
+    }
+  </style>
+
+  <!-- RJ45 fiş + kablo (gövdenin arkasından girer) -->
+  <g class="plug">
+    <!-- kablo -->
+    <path d="M300 130 C 360 130, 390 152, 520 152" fill="none" stroke="#0b3540" stroke-width="14" stroke-linecap="round"/>
+    <path d="M300 126 C 360 126, 390 148, 520 148" fill="none" stroke="#2aa8bb" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
+    <!-- koruyucu kılıf -->
+    <path d="M250 112 H282 L304 122 V138 L282 148 H250 Z" fill="url(#eBoot)" stroke="#2aa8bb" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M254 112 L262 104 H278 L282 112" fill="url(#eBoot)" stroke="#2aa8bb" stroke-width="2" stroke-linejoin="round"/>
+    <g stroke="#2aa8bb" stroke-opacity=".45" stroke-width="1.5" stroke-linecap="round">
+      <line x1="288" y1="122" x2="288" y2="138"/>
+      <line x1="295" y1="125" x2="295" y2="135"/>
+    </g>
+    <!-- şeffaf fiş başlığı -->
+    <rect x="204" y="114" width="48" height="34" rx="2" fill="url(#eClear)" stroke="#7fd6e3" stroke-width="1.5"/>
+    <!-- kilit dili -->
+    <path d="M210 114 L244 103 L248 106 L240 114" fill="url(#eClear)" stroke="#7fd6e3" stroke-width="1.5" stroke-linejoin="round"/>
+    <!-- kontaklar ve iç teller -->
+    <g stroke="#d9f6fb" stroke-width="1.5">
+      <line x1="208" y1="117" x2="208" y2="123"/>
+      <line x1="212" y1="117" x2="212" y2="123"/>
+      <line x1="216" y1="117" x2="216" y2="123"/>
+      <line x1="220" y1="117" x2="220" y2="123"/>
+    </g>
+    <g stroke-width="2" stroke-linecap="round" stroke-opacity=".7">
+      <line x1="224" y1="124" x2="250" y2="124" stroke="#9ff0ff"/>
+      <line x1="224" y1="130" x2="250" y2="130" stroke="#2aa8bb"/>
+      <line x1="224" y1="136" x2="250" y2="136" stroke="#7fd6e3"/>
+      <line x1="224" y1="142" x2="250" y2="142" stroke="#1f8798"/>
+    </g>
+  </g>
+
+  <!-- Cihaz gövdesi -->
+  <g class="body">
+    <rect x="40" y="36" width="210" height="188" rx="10" fill="url(#eBody)"/>
+    <g stroke="#0a3540" stroke-width="3" stroke-linecap="round">
+      <line x1="52" y1="48"  x2="92" y2="86"/>
+      <line x1="52" y1="212" x2="92" y2="174"/>
+    </g>
+
+    <!-- RJ45 port simgesi (önden görünüm) -->
+    <ellipse class="on" cx="145" cy="106" rx="62" ry="44" fill="url(#eGlow)" opacity="0"/>
+    <rect x="111" y="80" width="68" height="52" rx="4" fill="#0a3540" stroke="#7fd6e3" stroke-opacity=".5" stroke-width="2.5"/>
+    <rect class="on" x="111" y="80" width="68" height="52" rx="4" fill="none" stroke="#bff4ff" stroke-width="3" opacity="0"/>
+    <path d="M121 92 H169 V116 H157 V124 H133 V116 H121 Z" fill="#06141a" stroke="#2a6f7c" stroke-width="2" stroke-linejoin="round"/>
+    <g stroke="#2a6f7c" stroke-width="2">
+      <line x1="127" y1="93" x2="127" y2="100"/><line x1="132" y1="93" x2="132" y2="100"/>
+      <line x1="137" y1="93" x2="137" y2="100"/><line x1="142" y1="93" x2="142" y2="100"/>
+      <line x1="147" y1="93" x2="147" y2="100"/><line x1="152" y1="93" x2="152" y2="100"/>
+      <line x1="157" y1="93" x2="157" y2="100"/><line x1="162" y1="93" x2="162" y2="100"/>
+    </g>
+    <g class="on" opacity="0" stroke="#bff4ff" stroke-width="2">
+      <line x1="127" y1="93" x2="127" y2="100"/><line x1="132" y1="93" x2="132" y2="100"/>
+      <line x1="137" y1="93" x2="137" y2="100"/><line x1="142" y1="93" x2="142" y2="100"/>
+      <line x1="147" y1="93" x2="147" y2="100"/><line x1="152" y1="93" x2="152" y2="100"/>
+      <line x1="157" y1="93" x2="157" y2="100"/><line x1="162" y1="93" x2="162" y2="100"/>
+    </g>
+    <!-- link / aktivite LED'leri -->
+    <rect x="115" y="84" width="10" height="4" rx="1" fill="#123f4a"/>
+    <rect x="165" y="84" width="10" height="4" rx="1" fill="#123f4a"/>
+    <g class="on" opacity="0">
+      <rect x="115" y="84" width="10" height="4" rx="1" fill="#9ff0ff"/>
+      <rect class="blink" x="165" y="84" width="10" height="4" rx="1" fill="#9ff0ff"/>
+    </g>
+
+    <!-- durum metni -->
+    <text class="off" x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#7fd6e3" fill-opacity=".75">Ağ kablosu çıkarıldı</text>
+    <text class="on"  x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#bff4ff" opacity="0">Ağ kablosu takıldı</text>
+
+    <!-- yan port yuvası -->
+    <rect x="242" y="110" width="8" height="42" rx="2" fill="#0a3540"/>
+    <rect class="on" x="246" y="110" width="4" height="42" rx="1" fill="#9ff0ff" opacity="0"/>
+  </g>
+
+  <!-- takılma anındaki halka -->
+  <circle class="pulse" cx="250" cy="131" r="26" fill="none" stroke="#9ff0ff" stroke-width="3"/>
+</svg>

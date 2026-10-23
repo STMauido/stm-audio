@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 260" class="net auto" width="430" height="260">
+  <defs>
+    <linearGradient id="nBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#0e4a57"/>
+    </linearGradient>
+    <linearGradient id="nHousing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b5f6c"/>
+      <stop offset="1" stop-color="#0b3540"/>
+    </linearGradient>
+    <radialGradient id="nGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff0ff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#9ff0ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <style>
+    .on    { opacity: 0; }
+    .off   { opacity: 1; }
+    .dev   { opacity: .4; }
+    .pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+    /* Bağlantı hattında akan veri */
+    .flow { stroke-dasharray: 3 9; animation: flow .6s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -12; } }
+
+    /* Bulut içindeki yükleme/indirme okları */
+    .up   { animation: up 1.2s ease-in-out infinite; }
+    .down { animation: down 1.2s ease-in-out infinite; }
+    @keyframes up   { 0%, 100% { transform: translateY(2px); }  50% { transform: translateY(-3px); } }
+    @keyframes down { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+
+    /* Kesikken uyarı rozeti yanıp söner */
+    .warn { animation: warn 1s ease-in-out infinite; }
+    @keyframes warn { 50% { opacity: .35; } }
+
+    /* Dünya simgesinin yavaş dönüşü (bağlıyken) */
+    .spin { animation: spin 3s linear infinite; }
+    @keyframes spin { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
+
+    /* ---- Otomatik döngü ("auto" sınıfı varken) ---- */
+    .auto .on    { animation: onFade 6s infinite; }
+    .auto .off   { animation: offFade 6s infinite; }
+    .auto .dev   { animation: devFade 6s infinite; }
+    .auto .pulse { animation: pulse 6s infinite; }
+
+    @keyframes onFade {
+      0%, 33%   { opacity: 0; }
+      40%, 78%  { opacity: 1; }
+      84%, 100% { opacity: 0; }
+    }
+    @keyframes offFade {
+      0%, 30%   { opacity: 1; }
+      35%, 82%  { opacity: 0; }
+      88%, 100% { opacity: 1; }
+    }
+    @keyframes devFade {
+      0%, 33%   { opacity: .4; }
+      40%, 78%  { opacity: 1; }
+      84%, 100% { opacity: .4; }
+    }
+    @keyframes pulse {
+      0%, 34%   { opacity: 0;  transform: scale(.5); }
+      37%       { opacity: .9; transform: scale(.7); }
+      50%, 100% { opacity: 0;  transform: scale(1.5); }
+    }
+
+    /* ---- Manuel kontrol ("auto" sınıfını kaldır, "connected" ekle/çıkar) ---- */
+    .net:not(.auto) .on,
+    .net:not(.auto) .off,
+    .net:not(.auto) .dev { transition: opacity .4s ease; }
+    .net.connected:not(.auto) .on  { opacity: 1; }
+    .net.connected:not(.auto) .off { opacity: 0; }
+    .net.connected:not(.auto) .dev { opacity: 1; }
+    .net.connected:not(.auto) .pulse { animation: pulseOnce .7s ease-out both; }
+    @keyframes pulseOnce {
+      0%   { opacity: .9; transform: scale(.7); }
+      100% { opacity: 0;  transform: scale(1.5); }
+    }
+  </style>
+
+  <!-- Cihaz gövdesi -->
+  <g class="body">
+    <rect x="40" y="36" width="210" height="188" rx="10" fill="url(#nBody)"/>
+    <g stroke="#0a3540" stroke-width="3" stroke-linecap="round">
+      <line x1="52" y1="48"  x2="92" y2="86"/>
+      <line x1="52" y1="212" x2="92" y2="174"/>
+    </g>
+
+    <!-- Dünya simgesi -->
+    <ellipse class="on" cx="145" cy="104" rx="62" ry="44" fill="url(#nGlow)" opacity="0"/>
+    <clipPath id="globeClip"><circle cx="145" cy="104" r="28"/></clipPath>
+    <circle cx="145" cy="104" r="30" fill="#0a3540"/>
+    <!-- sönük çizgiler -->
+    <g fill="none" stroke="#4a9aa6" stroke-opacity=".6" stroke-width="2.5">
+      <circle cx="145" cy="104" r="28"/>
+      <ellipse cx="145" cy="104" rx="12" ry="28"/>
+      <line x1="117" y1="104" x2="173" y2="104"/>
+      <path d="M121 90 H169 M121 118 H169"/>
+    </g>
+    <!-- parlak çizgiler (bağlıyken boylamlar kayar) -->
+    <g class="on" fill="none" stroke="#bff4ff" stroke-width="2.5" opacity="0">
+      <circle cx="145" cy="104" r="28"/>
+      <line x1="117" y1="104" x2="173" y2="104"/>
+      <path d="M121 90 H169 M121 118 H169"/>
+      <g clip-path="url(#globeClip)">
+        <g class="spin">
+          <ellipse cx="145" cy="104" rx="12" ry="28"/>
+          <line x1="145" y1="76" x2="145" y2="132"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- uyarı rozeti (kesikken) -->
+    <g class="off">
+      <g class="warn">
+        <circle cx="168" cy="126" r="10" fill="#0a3540" stroke="#bff4ff" stroke-width="2"/>
+        <line x1="168" y1="120" x2="168" y2="127" stroke="#bff4ff" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="168" cy="131" r="1.6" fill="#bff4ff"/>
+      </g>
+    </g>
+    <!-- onay rozeti (bağlıyken) -->
+    <g class="on" opacity="0">
+      <circle cx="168" cy="126" r="10" fill="#9ff0ff"/>
+      <path d="M163 126 L166.5 129.5 L173 122.5" fill="none" stroke="#0a3540" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- durum metni -->
+    <text class="off" x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#7fd6e3" fill-opacity=".75">İnternet bağlantısı kesildi</text>
+    <text class="on"  x="145" y="168" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#bff4ff" opacity="0">İnternet bağlantısı geri geldi</text>
+  </g>
+
+  <!-- Bağlantı hattı: bağlıyken akan veri -->
+  <g class="on" opacity="0">
+    <line class="flow" x1="258" y1="140" x2="318" y2="140" stroke="#9ff0ff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Bağlantı hattı: kesikken kırık hat -->
+  <g class="off" stroke="#7fd6e3" stroke-opacity=".45" stroke-width="3" stroke-linecap="round">
+    <line x1="258" y1="140" x2="276" y2="140" stroke-dasharray="3 6"/>
+    <line x1="300" y1="140" x2="318" y2="140" stroke-dasharray="3 6"/>
+    <path d="M282 132 L288 140 L284 143 L290 150" fill="none" stroke-opacity=".7" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- İnternet bulutu -->
+  <g class="dev">
+    <path d="M338 164 H396 A20 20 0 0 0 398 124 A28 28 0 0 0 346 116 A24 24 0 0 0 338 164 Z" fill="url(#nHousing)" stroke="#2aa8bb" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- sönük oklar -->
+    <g stroke="#4a9aa6" stroke-opacity=".6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M360 152 V130 M354 136 L360 130 L366 136"/>
+      <path d="M376 130 V152 M370 146 L376 152 L382 146"/>
+    </g>
+    <!-- hareketli oklar -->
+    <g class="on" stroke="#bff4ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0">
+      <path class="up"   d="M360 152 V130 M354 136 L360 130 L366 136"/>
+      <path class="down" d="M376 130 V152 M370 146 L376 152 L382 146"/>
+    </g>
+  </g>
+
+  <!-- bağlanma anındaki halka -->
+  <circle class="pulse" cx="368" cy="138" r="50" fill="none" stroke="#9ff0ff" stroke-width="3"/>
+</svg>
