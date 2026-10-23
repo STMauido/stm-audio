@@ -1675,6 +1675,7 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "display", "state": display.state()})
         queue.put_nowait({"type": "tv", "state": tv_player.state()})
         queue.put_nowait({"type": "bt", "state": bluetooth.state()})
+        queue.put_nowait({"type": "storage", "state": storage.state()})   # USB takıldı kartı için başlangıç listesi
         queue.put_nowait({"type": "app", "state": webapps.state()})
         queue.put_nowait({"type": "update", "state": updater.state()})
         queue.put_nowait({"type": "notifications", "state": notifications.state()})
