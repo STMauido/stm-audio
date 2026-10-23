@@ -794,6 +794,8 @@
     '#view-music .cd-mode #cdEjectBtn { display: inline-flex; }' +
     '#view-music #cdEjectBtn:disabled { opacity: .4; }' +
     '#view-music .cd-mode .q-fav-btn:not(.q-dl) { display: none !important; }' +   // CD'de kalp yok, kopyala düğmesi kalır
+    '#view-music .q-dl { width: 56px !important; height: 56px !important; border-radius: 14px; color: #F2A65A; background: rgba(242,166,90,.12) !important; }' +
+    '#view-music .q-dl svg { width: 28px !important; height: 28px !important; }' +
     '#view-music .cd-mode #tabFavorites { opacity: .28; pointer-events: none; }' +
     '#view-music .art { z-index: 1; }';
   document.head.appendChild(cdStyle);
