@@ -20,6 +20,9 @@ import glob
 import json
 import logging
 import os
+import re
+import signal
+from pathlib import Path
 
 import hub
 import settings_store
@@ -27,6 +30,14 @@ import settings_store
 log = logging.getLogger("display")
 
 DESIGN_W, DESIGN_H = 1280, 720
+LABWC_RC = Path.home() / ".config" / "labwc" / "rc.xml"
+# "Yalnız video" kipinde TV'deki oynatıcı penceresi (tv_player.py; Chromium --app kimliği adresten gelir) TV'ye taşınır
+TV_RULE = """    <!-- mediahub-tv: "Yalnız video" kipinde TV'deki oynatıcı (backend/display.py yazar) -->
+    <windowRule identifier="chrome-127.0.0.1__tv.html*" serverDecoration="no">
+      <action name="MoveToOutput" output="%s"/>
+      <action name="ToggleFullscreen"/>
+    </windowRule>
+"""
 ENV = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0")
 
 
@@ -129,6 +140,7 @@ class Display:
                             or internal.get("position", {}).get("x") != 0 or internal.get("position", {}).get("y") != 0):
                         args += ["--output", internal["name"], "--transform", transform, "--scale", f"{scale:.4f}", "--pos", "0,0"]
             for tv in (o for o in outs if _is_tv(o["name"])):
+                self._ensure_tv_rule(tv["name"])
                 mode = cfg.get("tv_mode", "mirror")
                 if mode == "off" or self.standby:
                     if tv.get("enabled"):
@@ -149,6 +161,9 @@ class Display:
                     log.warning("görüntü uygulanamadı: %s", e)
                 await self.scan()
             hub.publish("display", self.state())
+            tvp = getattr(self, "tv_player", None)              # TV çıkarıldı / kip değişti: TV penceresi dokunmatik ekrana düşmesin
+            if tvp and tvp.running() and not tvp.available():
+                asyncio.get_running_loop().create_task(tvp.stop())
             card = self.audio_card()
             if card != getattr(self, "_audio_card", "?"):           # TV hoparlörüne geç / geri dön
                 a = getattr(self, "audio", None)
@@ -170,6 +185,28 @@ class Display:
         if not tv:
             return None
         return "vc4hdmi0" if tv["name"].endswith("-1") else "vc4hdmi1"
+
+    def _ensure_tv_rule(self, output):
+        """labwc kuralı: TV oynatıcısı penceresi bu çıkışa (HDMI-A-1 / -2) gitsin. Değiştiyse labwc yeniden okur (SIGHUP)."""
+        try:
+            s = LABWC_RC.read_text(encoding="utf-8")
+        except OSError:
+            return
+        block = TV_RULE % output
+        if block in s:
+            return
+        s2 = re.sub(r"    <!-- mediahub-tv:.*?</windowRule>\n", "", s, flags=re.S)
+        if "</windowRules>" not in s2:
+            return
+        s2 = s2.replace("  </windowRules>", block + "  </windowRules>", 1)
+        try:
+            LABWC_RC.write_text(s2, encoding="utf-8")
+            pid = int(os.popen("pgrep -o -x labwc").read().strip() or 0)
+            if pid:
+                os.kill(pid, signal.SIGHUP)
+            log.info("labwc kuralı: TV oynatıcısı -> %s", output)
+        except (OSError, ValueError) as e:
+            log.warning("labwc kuralı yazılamadı: %s", e)
 
     async def set_standby(self, on):
         self.standby = bool(on)

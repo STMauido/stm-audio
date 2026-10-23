@@ -65,6 +65,8 @@ class Standby:
                 log.warning("uygulama kapatılamadı: %s", e)
         if self.screen and self.screen.videos:
             self.screen.videos.stop()                       # ekran bekleme sayfasına geçince video durur
+        if getattr(self, "tv_player", None):
+            await self.tv_player.stop()                     # TV'deki video da
         if self.bt:
             try:
                 await self.bt.release_dac(pause_phone=True)

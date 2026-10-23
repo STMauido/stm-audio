@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>STM.audio TV</title>
+<!-- TV'de video ("Yalnız video" kipi): backend/tv_player.py açar, kiosk'taki Video sayfası yönetir. Elle yazılır (derlenmez). -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #msg { position: fixed; left: 0; right: 0; bottom: 8%; text-align: center; color: rgba(255,255,255,.85);
+    font: 500 28px "IBM Plex Sans", system-ui, sans-serif; text-shadow: 0 2px 12px #000; opacity: 0; transition: opacity .4s; }
+  #msg.on { opacity: 1; }
+</style>
+</head>
+<body>
+<video id="v" playsinline autoplay></video>
+<div id="msg"></div>
+<script>
+(function () {
+  var v = document.getElementById('v'), msg = document.getElementById('msg');
+  var q = new URLSearchParams(location.search), startAt = parseFloat(q.get('t') || '0') || 0;
+  function report(extra) {
+    var d = { url: v.getAttribute('src'), pos: v.currentTime || 0, dur: isFinite(v.duration) ? v.duration : null, paused: v.paused, ended: v.ended,
+      error: v.error ? v.error.code : null };
+    if (extra) for (var k in extra) d[k] = extra[k];
+    fetch('/api/tv/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }).catch(function () {});
+  }
+  function load(url, pos) {
+    startAt = pos || 0;
+    v.src = url;
+    v.play().catch(function () {});
+  }
+  v.addEventListener('loadedmetadata', function () { if (startAt > 0 && startAt < v.duration - 5) v.currentTime = startAt; startAt = 0; report(); });
+  ['play', 'pause', 'ended', 'seeked', 'error'].forEach(function (ev) { v.addEventListener(ev, function () { report(); }); });
+  setInterval(function () { if (!v.paused) report(); }, 500);
+  var mt = 0;
+  function note(t) { msg.textContent = t; msg.classList.add('on'); clearTimeout(mt); mt = setTimeout(function () { msg.classList.remove('on'); }, 1800); }
+
+  // komutlar: Live "tvcmd" (kiosk -> backend -> burası)
+  function connect() {
+    var ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onmessage = function (e) {
+      var m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.type !== 'tvcmd') return;
+      var c = m.state || {};
+      if (c.cmd === 'load') load(c.url, c.pos);
+      else if (c.cmd === 'play') v.play().catch(function () {});
+      else if (c.cmd === 'pause') { v.pause(); note('❚❚'); }
+      else if (c.cmd === 'seek' && c.pos != null && isFinite(c.pos)) { v.currentTime = Math.max(0, c.pos); }
+    };
+    ws.onclose = function () { setTimeout(connect, 1500); };
+  }
+  connect();
+  if (q.get('u')) load(q.get('u'), startAt);
+})();
+</script>
+</body>
+</html>

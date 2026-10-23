@@ -57,6 +57,7 @@ from rec_editor import EditorError, RecEditor
 from kiosk_guard import KioskGuard
 import nightly_check
 from display import Display
+from tv_player import TvPlayer
 from health import Health
 from room import Room
 from dac_keeper import DacKeeper
@@ -96,6 +97,10 @@ async def lifespan(_app):
 standby = Standby(radio)
 display = Display()
 standby.display = display
+tv_player = TvPlayer(display)
+display.tv_player = tv_player
+tv_player.cleanup()
+standby.tv_player = tv_player
 relay = PowerButtonRelay()
 standby.relay = relay
 audio = AudioDSP(radio)
@@ -1668,6 +1673,7 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "music", "state": music.last or music.snapshot()})
         queue.put_nowait({"type": "sleep", "state": sleep_timer.state()})
         queue.put_nowait({"type": "display", "state": display.state()})
+        queue.put_nowait({"type": "tv", "state": tv_player.state()})
         queue.put_nowait({"type": "bt", "state": bluetooth.state()})
         queue.put_nowait({"type": "app", "state": webapps.state()})
         queue.put_nowait({"type": "update", "state": updater.state()})
@@ -1869,6 +1875,33 @@ async def apps_viz_close():
     """Uygulama penceresinin üstündeki spektrum kapandı (viz.html): pencereyi kapat, uygulamaya dön."""
     await webapps.close_viz()
     return {"ok": True}
+
+
+class TvCmdBody(BaseModel):
+    cmd: str
+    url: Optional[str] = None
+    pos: Optional[float] = None
+
+
+@app.post("/api/tv/cmd")
+async def tv_cmd(body: TvCmdBody):
+    """Video sayfası (TV vekili): load / play / pause / seek / stop."""
+    try:
+        return await tv_player.cmd(body.cmd, body.url, body.pos)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/tv/state")
+async def tv_state_report(body: dict):
+    """tv.html'den oynatma durumu."""
+    tv_player.report(body)
+    return {"ok": True}
+
+
+@app.get("/api/tv")
+def tv_state():
+    return tv_player.state()
 
 
 @app.get("/api/display")

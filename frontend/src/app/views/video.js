@@ -55,10 +55,83 @@
     '#view-video .queue-empty { font-size: 18px; }';
   document.head.appendChild(style);
 
-  const video = document.createElement('video');
-  video.setAttribute('playsinline', '');
-  video.preload = 'metadata';
-  frame.appendChild(video);
+  const el = document.createElement('video');
+  el.setAttribute('playsinline', '');
+  el.preload = 'metadata';
+  frame.appendChild(el);
+
+  // ---------------------------------------------------------------- TV vekili ("Görüntü ve TV" > Kip: Yalnız video)
+  // TV bağlı ve "Yalnız video" kipindeyken video TV'deki ayrı pencerede oynar (backend/tv_player.py, frontend/tv.html);
+  // bu sayfa kumanda olur. Vekil <video>'nun buradaki kullanılan kısmını taklit eder: src, play(), pause(), currentTime,
+  // duration, paused ve aynı olaylar (play, pause, timeupdate, loadedmetadata, ended, error) — düğmeler, sarma çubuğu,
+  // ±10 sn, sonraki video ve kaldığı yer değişmeden çalışır.
+  let disp = null;
+  function tvMode() { return !!(disp && disp.tv && disp.tv.enabled && disp.settings && disp.settings.tv_mode === 'video'); }
+  Live.on('display', d => { disp = d; });
+  fetch('/api/display').then(r => r.json()).then(d => { disp = d; }).catch(() => {});
+  function tvSend(cmd, extra) {
+    return fetch('/api/tv/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ cmd: cmd }, extra || {})) })
+      .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.detail || d.error || 'TV'); return d; }));
+  }
+  const tvv = (function () {
+    const t = new EventTarget();
+    let src = '', dur = NaN, pos = 0, paused = true, ended = false, err = null, metaSent = false;
+    const fire = (ev) => t.dispatchEvent(new Event(ev));
+    Object.defineProperties(t, {
+      src: { get: () => src, set: (v) => { src = v || ''; dur = NaN; pos = 0; paused = true; ended = false; err = null; metaSent = false;
+        if (src) tvSend('load', { url: src, pos: 0 }).catch(e => { err = { message: e.message }; fire('error'); }); } },
+      currentTime: { get: () => pos, set: (v) => { pos = Math.max(0, +v || 0); tvSend('seek', { pos: pos }).catch(() => {}); fire('timeupdate'); } },
+      duration: { get: () => dur },
+      paused: { get: () => paused },
+      ended: { get: () => ended },
+      error: { get: () => err },
+      buffered: { get: () => ({ length: 0 }) },
+    });
+    t.play = () => { tvSend('play').catch(() => {}); return Promise.resolve(); };
+    t.pause = () => { tvSend('pause').catch(() => {}); };
+    t.load = () => {};
+    t.removeAttribute = (a) => { if (a === 'src' && src) { src = ''; tvSend('stop').catch(() => {}); if (!paused) { paused = true; fire('pause'); } } };
+    t.getAttribute = (a) => (a === 'src' ? (src || null) : null);
+    Live.on('tv', s => {
+      if (!src || !s) return;
+      if (!s.active) {                                        // pencere kapandı (TV çıkarıldı, kip değişti...)
+        if (s.closed || s.active === false) { const was = !paused; paused = true; if (was) fire('pause'); }
+        return;
+      }
+      if (s.url && s.url !== src) return;                     // eski videonun durumu
+      if (s.dur && isFinite(s.dur)) { dur = s.dur; if (!metaSent) { metaSent = true; fire('loadedmetadata'); } }
+      if (typeof s.pos === 'number') { pos = s.pos; fire('timeupdate'); }
+      if (typeof s.paused === 'boolean' && s.paused !== paused) { paused = s.paused; fire(paused ? 'pause' : 'play'); }
+      if (s.ended && !ended) { ended = true; fire('ended'); }
+      if (s.error && !err) { err = { code: s.error }; fire('error'); }
+    });
+    return t;
+  })();
+  let video = el;
+  // olaylar iki oynatıcıya da bağlanır (hangisi kullanılıyorsa o tetikler)
+  function on(ev, fn) { el.addEventListener(ev, fn); tvv.addEventListener(ev, fn); }
+  // "TV'de oynatılıyor" göstergesi (video karesinin yerinde)
+  const onTv = document.createElement('div');
+  onTv.className = 'on-tv-badge';
+  onTv.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 21l5-3 5 3"/></svg><span></span>';
+  frame.appendChild(onTv);
+  const tvStyle = document.createElement('style');
+  tvStyle.textContent =
+    '#view-video .on-tv-badge { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;' +
+    '  color: #9fd9e3; font: 500 22px "IBM Plex Sans", system-ui, sans-serif; background: radial-gradient(circle at 50% 45%, #10303a 0%, #06090c 70%); }' +
+    '#view-video .on-tv-badge svg { width: 96px; height: 96px; }' +
+    '#view-video .video-frame.on-tv .on-tv-badge { display: flex; }' +
+    '#view-video .video-frame.on-tv video { visibility: hidden; }';
+  document.head.appendChild(tvStyle);
+  function useTarget() {
+    const want = tvMode() ? tvv : el;
+    if (want !== video) {
+      if (video.getAttribute('src')) { video.pause(); video.removeAttribute('src'); video.load(); }
+      video = want;
+    }
+    frame.classList.toggle('on-tv', video === tvv);
+    onTv.lastChild.textContent = T('TV\'de oynatılıyor');
+  }
 
   let items = [];              // kütüphane
   let current = null;          // oynatılan / seçili video
@@ -87,7 +160,7 @@
   function showControls() {
     screenEl.classList.remove('controls-hidden');
     clearTimeout(hideTimer);
-    if (playingNow) hideTimer = setTimeout(() => { if (playingNow) screenEl.classList.add('controls-hidden'); }, 3500);
+    if (playingNow && video !== tvv) hideTimer = setTimeout(() => { if (playingNow) screenEl.classList.add('controls-hidden'); }, 3500);
   }
   ['mousedown', 'touchstart'].forEach(ev => screenEl.addEventListener(ev, showControls, { passive: true }));
 
@@ -116,6 +189,7 @@
     subEl.textContent = v.problem ? '⚠ ' + v.problem : subText(v);
     subEl.classList.toggle('warn', !!v.problem);
     frame.classList.add('has-video');
+    useTarget();
     video.src = idUrl('file', v.id);
     const start = v.position || 0;
     video.addEventListener('loadedmetadata', function once() {
@@ -143,16 +217,16 @@
     renderPlaying();
   }
 
-  video.addEventListener('play', () => { playingNow = true; renderPlaying(); if (current) post('start', { id: current.id }); });
-  video.addEventListener('pause', () => { playingNow = false; renderPlaying(); savePosition(true); post('stop'); });
-  video.addEventListener('timeupdate', () => { renderTime(); savePosition(false); });
-  video.addEventListener('progress', renderTime);
-  video.addEventListener('ended', () => {
+  on('play', () => { playingNow = true; renderPlaying(); if (current) post('start', { id: current.id }); });
+  on('pause', () => { playingNow = false; renderPlaying(); savePosition(true); post('stop'); });
+  on('timeupdate', () => { renderTime(); savePosition(false); });
+  on('progress', renderTime);
+  on('ended', () => {
     savePosition(true);
     const i = items.findIndex(x => current && x.id === current.id);
     if (i >= 0 && i + 1 < items.length) select(items[i + 1], true);
   });
-  video.addEventListener('error', () => {
+  on('error', () => {
     if (!video.getAttribute('src')) return;
     playingNow = false; renderPlaying();
     subEl.textContent = '⚠ Bu video oynatılamıyor' + (current && current.problem ? ': ' + current.problem : ' (biçim desteklenmiyor olabilir)');
@@ -326,7 +400,7 @@
       loadList();
       renderPlaying();
     } else {
-      unload();                              // sayfadan çıkınca durdur, ses aygıtını bırak
+      if (video !== tvv) unload();           // sayfadan çıkınca durdur, ses aygıtını bırak (TV'de oynuyorsa sürer)
       queuePanel.classList.remove('open');
     }
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });

@@ -5,5 +5,10 @@
   <touch mapToOutput="DSI-2" mouseEmulation="no"/>
   <windowRules>
     <windowRule identifier="chromium*" serverDecoration="no"/>
+    <!-- mediahub-tv: "Yalnız video" kipinde TV'deki oynatıcı (backend/display.py yazar) -->
+    <windowRule identifier="chrome-127.0.0.1__tv.html*" serverDecoration="no">
+      <action name="MoveToOutput" output="HDMI-A-1"/>
+      <action name="ToggleFullscreen"/>
+    </windowRule>
   </windowRules>
 </labwc_config>
