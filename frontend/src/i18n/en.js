@@ -1083,6 +1083,8 @@
   'TV (HDMI) kipi': 'TV (HDMI) mode',
   'TV çözünürlüğü': 'TV resolution',
   'Disk takıldı': 'Disc inserted', 'Okunuyor…': 'Reading…', 'Disk çıkarılıyor…': 'Ejecting disc…', 'Diski alabilirsiniz': 'You can take the disc', 'Disk çıkarılamadı': 'Could not eject the disc',
+  'Video ve uygulama sesi': 'Video & app audio',
+  'TV hoparlörü seçiliyken TV bağlı ve açıkken video, YouTube, Spotify ve SoundCloud sesi TV\'den çıkar; ses düğmesi TV sesini de ayarlar. Radyo ve müzik çalar amfide kalır.': 'With TV speakers selected and the TV on, video, YouTube, Spotify and SoundCloud play through the TV; the volume knob controls it too. Radio and the music player stay on the amplifier.',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

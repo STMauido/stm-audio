@@ -149,7 +149,27 @@ class Display:
                     log.warning("görüntü uygulanamadı: %s", e)
                 await self.scan()
             hub.publish("display", self.state())
+            card = self.audio_card()
+            if card != getattr(self, "_audio_card", "?"):           # TV hoparlörüne geç / geri dön
+                a = getattr(self, "audio", None)
+                try:
+                    if a:
+                        a._route_default(a.active)
+                    self._audio_card = card
+                except Exception as e:  # noqa: BLE001 - ses yolu yazılamadı: bir sonraki uygulamada yeniden denenir
+                    log.warning("ses yolu güncellenemedi: %s", e)
             return True
+
+    def audio_card(self):
+        """Uygulama / video sesi TV'ye gitmeli mi: "TV hoparlörü" seçili, TV bağlı ve görüntü açık (kapalı kipte değil,
+        beklemede değil) ise HDMI ses kartı adı."""
+        cfg = settings_store.get("display")
+        if cfg.get("tv_audio") != "hdmi" or cfg.get("tv_mode") == "off" or self.standby:
+            return None
+        tv = next((o for o in self.outputs if _is_tv(o["name"]) and o.get("enabled")), None)
+        if not tv:
+            return None
+        return "vc4hdmi0" if tv["name"].endswith("-1") else "vc4hdmi1"
 
     async def set_standby(self, on):
         self.standby = bool(on)
@@ -171,8 +191,11 @@ class Display:
     async def loop(self):
         """Açılışta ekran yöneticisi hazır olunca bir kez uygula; sonra HDMI tak-çıkarı izle (2 sn'de bir, yalnız dosya okur)."""
         for _ in range(90):
-            if await self.apply("açılış"):
-                break
+            try:
+                if await self.apply("açılış"):
+                    break
+            except Exception as e:  # noqa: BLE001
+                log.warning("açılışta görüntü uygulanamadı: %s", e)
             await asyncio.sleep(2)
         self.tv_connected = self._hdmi_status()
         while True:
@@ -183,7 +206,10 @@ class Display:
             plugged = [n for n, c in now.items() if c and not self.tv_connected.get(n)]
             self.tv_connected = now
             await asyncio.sleep(1.5)                       # TV EDID'sini bildirsin
-            await self.apply("TV takıldı" if plugged else "TV çıkarıldı")
+            try:
+                await self.apply("TV takıldı" if plugged else "TV çıkarıldı")
+            except Exception as e:  # noqa: BLE001 - izleme sürsün
+                log.warning("TV değişikliği uygulanamadı: %s", e)
             tv = self.state()["tv"]
             hub.publish("display_event", {"plugged": bool(plugged), "tv": tv,
                                           "mode": settings_store.get("display").get("tv_mode", "mirror")})

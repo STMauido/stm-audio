@@ -99,6 +99,8 @@ standby.display = display
 relay = PowerButtonRelay()
 standby.relay = relay
 audio = AudioDSP(radio)
+audio.display = display               # "Video sesi: TV hoparlörü" -> uygulama sesi HDMI
+display.audio = audio
 bluetooth = Bluetooth(radio)
 standby.bt = bluetooth
 audio.on_route_change.append(bluetooth.restart_audio)

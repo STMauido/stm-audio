@@ -335,7 +335,7 @@ def check_deep():
     m = (re.search(r'pcm\.mh_app_rest \{[^}]*slave\.pcm "([^"]+)"', rc)          # spektrum kopyası olan yol
          or re.search(r'pcm\.!default \{[^}]*slave\.pcm "([^"]+)"', rc))
     dflt = m.group(1) if m else "?"
-    want_default = ("mh_bt_appeq", "mh_bt_vol") if out == "bt" else ("mh_eq", "mh_dmix")
+    want_default = ("mh_bt_appeq", "mh_bt_vol") if out == "bt" else ("mh_eq", "mh_dmix", "mh_hdmi_vol")   # mh_hdmi_vol: TV hoparlörü
     if dflt not in want_default:
         bad.append(f"uygulama sesi yolu {dflt} (çıkış {out})")
     outs = subprocess.run(["mpc", "outputs"], capture_output=True, text=True).stdout

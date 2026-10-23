@@ -82,6 +82,21 @@ ASOUNDRC_BT_VOL = """pcm.mh_bt_vol {
 }
 """
 BT_VOL_CTL = "MH BT Ses"
+# TV (HDMI) hoparlörü: Görüntü ve TV > "Video sesi: TV hoparlörü" seçiliyken ve TV açıkken uygulama / video sesi HDMI'ye gider
+# (radyo ve müzik amfide kalır). Ses düğmesi Bluetooth'taki gibi yazılım ses denetimiyle izler.
+HDMI_VOL_CTL = "MH HDMI Ses"
+ASOUNDRC_HDMI = """pcm.mh_hdmi_out {
+    type plug
+    slave.pcm "hdmi:CARD=%s,DEV=0"
+}
+pcm.mh_hdmi_vol {
+    type softvol
+    slave.pcm "mh_hdmi_out"
+    control { name "MH HDMI Ses" card Pro }
+    min_dB -60.0
+    max_dB 0.0
+}
+"""
 # EQ açıkken uygulama sesi: ekolayzır -> (plug) -> ses denetimi -> Bluetooth. Ekolayzır eklentisinin ÖNÜNE eklenti konamıyor
 # ama ARKASINA plug üzerinden ses denetimi bağlanabiliyor; Bluetooth'ta plug'a biçim / hız açıkça verilmeli (vermeyince
 # ALSA arabellek ayarını çözemiyor: "snd_interval_empty"). Yol kurulunca sessizlikle sınanır; açılmazsa
@@ -280,13 +295,21 @@ class AudioDSP:
     def _bt_route(self):
         return self.output == "bt" and bool(self.bt and self.bt.speaker())
 
+    def _hdmi_route(self):
+        """TV hoparlörü seçili ve TV açıksa HDMI ses kartı (vc4hdmi0 / vc4hdmi1), değilse None. display.py bağlar."""
+        d = getattr(self, "display", None)
+        return d.audio_card() if d else None
+
     def _route_default(self, eq_on):
         """Varsayılan ses: DAC'ta EQ açıkken ekolayzır -> dmix -> DAC, kapalıyken dmix -> DAC (bkz. ASOUNDRC_BASE).
         Bluetooth çıkışı seçiliyken: ses denetimi (radyo sesine bağlı) -> Bluetooth hoparlör (EQ'suz, aşağıya bakın)."""
         try:
             eng = ENGINES[self.engine]
-            bt = self._bt_route()
-            if bt:
+            hdmi = self._hdmi_route()
+            bt = self._bt_route() and not hdmi
+            if hdmi:
+                text = ASOUNDRC_BASE % eng + ASOUNDRC_HDMI % hdmi + ASOUNDRC_DEFAULT % "mh_hdmi_vol"
+            elif bt:
                 # EQ açıksa uygulama sesi de ekolayzırdan geçer (ASOUNDRC_BT_APPEQ); yol sınanamazsa EQ'suz (_bt_app_eq_ok)
                 use_eq = eq_on and self.engine == "mh" and getattr(self, "_bt_app_eq_ok", True)
                 text = (ASOUNDRC_BASE % eng + ASOUNDRC_BT_VOL % "mh_bt_out" + (ASOUNDRC_BT_APPEQ % eng if use_eq else "")
@@ -297,7 +320,7 @@ class AudioDSP:
                 from levels import ensure_fifo          # spektrum kanalı yoksa ses eklentisi düz dosya açıp büyütür
                 ensure_fifo(VIZ_APP_FIFO)
                 ASOUNDRC.write_text(text)
-                log.info("uygulama sesi: %s", "Bluetooth" if bt else "DAC")
+                log.info("uygulama sesi: %s", "TV (HDMI)" if hdmi else "Bluetooth" if bt else "DAC")
                 try:
                     asyncio.get_running_loop().create_task(self._after_route(bt))
                 except RuntimeError:
@@ -308,7 +331,7 @@ class AudioDSP:
     async def _after_route(self, bt):
         """Yol değişti: Bluetooth'ta önce ses kontrolü radyo seviyesine çekilir, sonra açık uygulama pencerelerinin ses
         süreci yeniden başlatılır (çalan YouTube yeni yola sayfa yenilenmeden geçer)."""
-        if bt:
+        if bt or self._hdmi_route():
             await self.set_bt_volume(prime=True)
             # yolun tamamını sına (kısa sessizlik): EQ'lu yol açılmazsa EQ'suz yola dön
             if "mh_bt_appeq" in ASOUNDRC.read_text():
@@ -335,8 +358,8 @@ class AudioDSP:
         return max(-60.0, 20 * math.log10(g))
 
     def on_volume(self):
-        """radio.volume_listeners: ses seviyesi değişti (Bluetooth'taysa uygulama sesi de izlesin)."""
-        if not self._bt_route():
+        """radio.volume_listeners: ses seviyesi değişti (Bluetooth'ta / TV'de uygulama sesi de izlesin)."""
+        if not self._bt_route() and not self._hdmi_route():
             return
         self._bt_vol_want = True
         if not getattr(self, "_bt_vol_task", None) or self._bt_vol_task.done():
@@ -353,21 +376,23 @@ class AudioDSP:
         p = 0 if r.muted else r.volume_target
         db = self._bt_db(p)
         arg = "0%" if db is None else f"{db:.1f}dB"
+        hdmi = bool(self._hdmi_route())
+        ctl, pcm = (HDMI_VOL_CTL, "mh_hdmi_vol") if hdmi else (BT_VOL_CTL, "mh_bt_vol")
         try:
-            await _run("amixer", "-c", CARD, "-q", "sset", BT_VOL_CTL, "--", arg)
+            await _run("amixer", "-c", CARD, "-q", "sset", ctl, "--", arg)
             return
         except (RuntimeError, OSError, asyncio.TimeoutError):
             if not prime:
                 return
         # denetim ilk açılışta oluşur: kısa bir sessizlik çalarak oluştur, sonra seviyeyi yaz (uygulama tam sesle başlamasın)
         try:
-            await _run("aplay", "-q", "-D", "mh_bt_vol", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-d", "1", "/dev/zero")
+            await _run("aplay", "-q", "-D", pcm, "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-d", "1", "/dev/zero")
         except (RuntimeError, OSError, asyncio.TimeoutError) as e:
             log.warning("Bluetooth ses denetimi oluşturulamadı: %s", e)
         try:
-            await _run("amixer", "-c", CARD, "-q", "sset", BT_VOL_CTL, "--", arg)
+            await _run("amixer", "-c", CARD, "-q", "sset", ctl, "--", arg)
         except (RuntimeError, OSError, asyncio.TimeoutError) as e:
-            log.warning("Bluetooth uygulama sesi ayarlanamadı: %s", e)
+            log.warning("%s uygulama sesi ayarlanamadı: %s", "TV" if hdmi else "Bluetooth", e)
 
     async def _mpd_outputs_safe(self):
         try:
