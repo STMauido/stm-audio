@@ -270,7 +270,50 @@ def build():
 """
 
 
+# Uygulama penceresinin (Spotify, YouTube...) üstünde açılan spektrum: yalnız spektrum kodu, ana arayüz yok.
+# backend/webapps.py yüzen düğmedeki "Spektrum" ile bu sayfayı ayrı tam ekran pencerede açar; dokununca kapanır.
+VIZ_APP_FILES = ["spectrum-engine.js", "bar-viz.js", "fire-viz.js", "fireplace-viz.js", "ice-viz.js", "viz-volume.js", "viz.js"]
+
+
+def build_viz():
+    shell = SRC / "shell"
+    app_js = "".join(f"\n/* ===== app/{n} ===== */\n{(SRC / 'app' / n).read_text(encoding='utf-8')}\n"
+                     for n in VIZ_APP_FILES if (SRC / "app" / n).is_file())
+    return f"""<!doctype html>
+<html lang="tr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>Spektrum</title>
+<meta name="viewport" content="width=1280, height=720, initial-scale=1">
+<!-- BU DOSYA OTOMATIK URETILIR (tools/build.py build_viz) - elle duzenleme! -->
+<style>
+{(shell / "fonts.css").read_text(encoding="utf-8")}
+{(shell / "base.css").read_text(encoding="utf-8")}
+html, body {{ background: #000; overflow: hidden; }}
+</style>
+</head>
+<body>
+<script>
+window.VIZ_APP = new URLSearchParams(location.search).get('app') || 'Uygulama';
+{(shell / "live.js").read_text(encoding="utf-8")}
+{chr(10).join(f.read_text(encoding="utf-8") for f in sorted((SRC / "i18n").glob("*.js")))}
+{(shell / "i18n.js").read_text(encoding="utf-8")}
+{app_js}
+// açılışta spektrum (temalar yüklenince); açılamazsa pencere kapanır
+(function start(n) {{ if (window.Viz && Viz.show('app')) return; if (n > 0) setTimeout(function () {{ start(n - 1); }}, 300);
+  else fetch('/api/apps/viz/close', {{ method: 'POST' }}).catch(function () {{}}); }})(20);
+</script>
+</body>
+</html>
+"""
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
     out.write_text(build(), encoding="utf-8")
     print(f"OK -> {out} ({out.stat().st_size // 1024} KB)")
+    if out == OUT:
+        viz = OUT.with_name("viz.html")
+        viz.write_text(build_viz(), encoding="utf-8")
+        print(f"OK -> {viz} ({viz.stat().st_size // 1024} KB)")

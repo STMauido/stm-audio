@@ -332,7 +332,8 @@ def check_deep():
     # 1) ses yolu
     bad = []
     rc = Path.home().joinpath(".asoundrc").read_text()
-    m = re.search(r'pcm\.!default \{[^}]*slave\.pcm "([^"]+)"', rc)
+    m = (re.search(r'pcm\.mh_app_rest \{[^}]*slave\.pcm "([^"]+)"', rc)          # spektrum kopyası olan yol
+         or re.search(r'pcm\.!default \{[^}]*slave\.pcm "([^"]+)"', rc))
     dflt = m.group(1) if m else "?"
     want_default = ("mh_bt_appeq", "mh_bt_vol") if out == "bt" else ("mh_eq", "mh_dmix")
     if dflt not in want_default:

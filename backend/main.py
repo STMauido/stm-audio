@@ -1860,6 +1860,13 @@ class SleepBody(BaseModel):
     minutes: int
 
 
+@app.post("/api/apps/viz/close")
+async def apps_viz_close():
+    """Uygulama penceresinin üstündeki spektrum kapandı (viz.html): pencereyi kapat, uygulamaya dön."""
+    await webapps.close_viz()
+    return {"ok": True}
+
+
 @app.get("/api/display")
 async def display_state():
     """Görüntü: dahili ekran ve TV (HDMI) durumu + ayarlar."""

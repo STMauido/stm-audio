@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 # Derlenmiş arayüz: güncellemede tools/build.py ile yeniden üretilir
 /frontend/index.html
+/frontend/viz.html

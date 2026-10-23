@@ -3,6 +3,7 @@
 Sesin bir kopyası iki kanaldan (FIFO) gelir:
   data/viz-mpd.fifo  MPD'nin "Görselleştirici" çıkışı (radyo, müzik) — 44100 Hz, 16 bit, stereo
   data/viz-bt.fifo   Bluetooth (bluealsa-aplay -> asound.conf mediahub_bt) — 44100 Hz, 16 bit, stereo
+  data/viz-app.fifo  uygulama sesi (~/.asoundrc varsayılan yolu: YouTube, Spotify, video...) — 48000 Hz, 16 bit, stereo
 Kanallar sürekli okunur (okunmazsa Bluetooth sesi durur); hesaplama sadece ekranda gösterge açıkken yapılır
 ve "levels" olayı ile saniyede ~30 kez yayınlanır:
   {"l": dBFS, "r": dBFS, "pl": tepe dBFS, "pr": tepe dBFS, "bands": [0..1, ...], "wave": [-1..1, ...], "src": "mpd" | "bt" | None}
@@ -22,7 +23,8 @@ import hub
 log = logging.getLogger("levels")
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-FIFOS = {"mpd": DATA / "viz-mpd.fifo", "bt": DATA / "viz-bt.fifo"}
+FIFOS = {"mpd": DATA / "viz-mpd.fifo", "bt": DATA / "viz-bt.fifo", "app": DATA / "viz-app.fifo"}
+RATES = {"mpd": 44100, "bt": 44100, "app": 48000}
 RATE = 44100
 FPS = 40
 WINDOW = 1024                 # FFT penceresi (~23 ms: kısa pencere = sese daha yakın)
@@ -32,7 +34,7 @@ WINDOW_LO = 4096              # ~93 ms; LO_SPLIT altındaki bantlar bundan okunu
 LO_SPLIT = 450.0              # Hz
 LO_GAIN_DB = 3.0              # uzun pencere geniş bantlı sesi kutu başına daha düşük gösterir: dengele
 TOP_MIN = 44                  # çubuklar en az bu banda (~4 kHz) kadar yayılır (yalnız bas çalan bir an ekranı germesin)
-BUF = RATE                    # kanal başına saklanan örnek (1 sn)
+BUF = 48000                   # kanal başına saklanan örnek (~1 sn)
 N_BANDS = 64
 WAVE_POINTS = 128             # dalga biçimi noktası (WINDOW'u tam bölmeli)
 F_LO, F_HI = 40.0, 16000.0
@@ -76,15 +78,20 @@ class Levels:
         # Her bant: (uzun pencere mi, kutular | None, alt kutu, kesir). Bant en az bir kutu içeriyorsa o kutuların en yükseği;
         # kutudan dar bantta (en kalın sesler) iki komşu kutu arasında ara değer — böylece komşu çubuklar aynı kutuya
         # yapışıp birlikte oynamaz, yumuşak bir geçiş gösterir.
-        self.band_map = []
-        for i in range(N_BANDS):
-            lo = centres[i] < LO_SPLIT
-            n = WINDOW_LO if lo else WINDOW
-            freqs = np.fft.rfftfreq(n, 1 / RATE)
-            idx = np.where((freqs >= edges[i]) & (freqs < edges[i + 1]))[0]
-            pos = centres[i] / (RATE / n)
-            k = int(min(len(freqs) - 2, max(1, np.floor(pos))))
-            self.band_map.append((lo, idx if len(idx) else None, k, float(min(1.0, max(0.0, pos - k)))))
+        # örnekleme hızı başına (44,1 / 48 kHz) ayrı bant haritası
+        self.band_maps = {}
+        for rate in set(RATES.values()):
+            bm = []
+            for i in range(N_BANDS):
+                lo = centres[i] < LO_SPLIT
+                n = WINDOW_LO if lo else WINDOW
+                freqs = np.fft.rfftfreq(n, 1 / rate)
+                idx = np.where((freqs >= edges[i]) & (freqs < edges[i + 1]))[0]
+                pos = centres[i] / (rate / n)
+                k = int(min(len(freqs) - 2, max(1, np.floor(pos))))
+                bm.append((lo, idx if len(idx) else None, k, float(min(1.0, max(0.0, pos - k)))))
+            self.band_maps[rate] = bm
+        self.band_map = self.band_maps[RATE]
         self.band_gain = np.array([LO_GAIN_DB if m[0] else 0.0 for m in self.band_map])
         # Kaynağın en ince sesi nerede bitiyorsa çubuklar oraya kadar yayılır: web radyoları (sıkıştırılmış yayın) ~13 kHz
         # üstünü hiç göndermez, o yüzden en sağdaki çubuklar hiç oynamıyordu. Her bandın son ~15 sn'deki tepesi izlenir.
@@ -173,7 +180,8 @@ class Levels:
                 "wave": [0.0] * WAVE_POINTS, "src": None}
         long_block = self._latest(src, WINDOW_LO).astype(np.float32) / 32768.0
         block = long_block[-WINDOW:]
-        vu = block[-RATE // FPS:]                        # son kare süresi (~33 ms)
+        rate = RATES.get(src, RATE)
+        vu = block[-rate // FPS:]                        # son kare süresi (~25 ms)
         rms = np.sqrt(np.mean(vu * vu, axis=0) + 1e-12)
         peak = np.max(np.abs(vu), axis=0) + 1e-12
         raw = block.mean(axis=1)
@@ -182,7 +190,7 @@ class Levels:
         mag = np.abs(np.fft.rfft(mono)) / (WINDOW / 4)
         mag_lo = np.abs(np.fft.rfft(long_block.mean(axis=1) * self.window_lo)) / (WINDOW_LO / 4)
         vals = np.empty(N_BANDS)
-        for i, (lo, idx, k, frac) in enumerate(self.band_map):
+        for i, (lo, idx, k, frac) in enumerate(self.band_maps[rate]):
             m = mag_lo if lo else mag
             vals[i] = m[idx].max() if idx is not None else m[k] * (1 - frac) + m[k + 1] * frac
         db = 20 * np.log10(vals + 1e-9) + self.band_gain

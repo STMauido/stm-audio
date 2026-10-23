@@ -98,11 +98,24 @@ pcm.mh_bt_appeq {
     module "%(module)s"
 }
 """
-ASOUNDRC_DEFAULT = """pcm.!default {
+# Uygulama sesi (YouTube, Spotify, SoundCloud, video...): 48 kHz / 16 bit'e çevrilip bir kopyası spektruma gider
+# (data/viz-app.fifo -> levels.py "app"), sonra asıl yoldan (EQ / DAC / Bluetooth) çalar. Kanalı levels.py sürekli okur.
+VIZ_APP_FIFO = ROOT / "data" / "viz-app.fifo"
+ASOUNDRC_DEFAULT = """pcm.mh_app_rest {
     type plug
     slave.pcm "%s"
 }
-"""
+pcm.mh_app_tap {
+    type file
+    slave.pcm "mh_app_rest"
+    file "VIZ_APP_FIFO"
+    format "raw"
+}
+pcm.!default {
+    type plug
+    slave { pcm "mh_app_tap" format S16_LE rate 48000 channels 2 }
+}
+""".replace("VIZ_APP_FIFO", str(VIZ_APP_FIFO))
 
 # PCM5242'nin DSP filtre programları ("Fixed process flow" özel DSP programı içindir, gösterilmez)
 FILTERS = [
@@ -281,6 +294,8 @@ class AudioDSP:
             else:
                 text = ASOUNDRC_BASE % eng + ASOUNDRC_DEFAULT % ("mh_eq" if eq_on else "mh_dmix")
             if not ASOUNDRC.exists() or ASOUNDRC.read_text() != text:
+                from levels import ensure_fifo          # spektrum kanalı yoksa ses eklentisi düz dosya açıp büyütür
+                ensure_fifo(VIZ_APP_FIFO)
                 ASOUNDRC.write_text(text)
                 log.info("uygulama sesi: %s", "Bluetooth" if bt else "DAC")
                 try:

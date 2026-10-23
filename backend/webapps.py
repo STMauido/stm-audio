@@ -134,6 +134,22 @@ SLEEP_JS = r"""
 })();
 """
 
+# Çalan şarkının bilgisi (Media Session: başlık, sanatçı, albüm, kapak): değişince backend'e "meta:{...}" gider;
+# uygulama penceresindeki spektrum (viz.html) bunu gösterir.
+META_JS = r"""
+(() => {
+  if (window.__mediahubMeta || window.top !== window) return;
+  window.__mediahubMeta = true;
+  let last = '';
+  setInterval(() => {
+    const m = navigator.mediaSession && navigator.mediaSession.metadata;
+    const a = m && m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : null;
+    const v = m ? JSON.stringify({ title: m.title || '', artist: m.artist || '', album: m.album || '', art: a }) : '';
+    if (v !== last) { last = v; try { window.mediahub('meta:' + v); } catch (e) {} }
+  }, 2000);
+})();
+"""
+
 # Sayfaya enjekte edilen eklenti: köşe düğmeleri + kaydırma -> yön tuşu
 OVERLAY_JS = r"""
 (() => {
@@ -230,6 +246,7 @@ OVERLAY_JS = r"""
     v.style.cssText = 'width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block;';
     d.forEach(x => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', x); v.appendChild(p); }); return v; };
   const ICONS = { home: ['M3 11l9-7 9 7', 'M5 10v10h14V10', 'M10 20v-6h4v6'], 'key:back': ['M15 5l-7 7 7 7'],
+                  viz: ['M4 20V14', 'M8 20V9', 'M12 20V4', 'M16 20V11', 'M20 20V7'],
                   search: ['M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13', 'M20 20l-4.6-4.6'] };
   const SIZE = 64, ITEM = 62, R = 112, MARGIN = 10;
   const posKey = '__mhFloat_' + (window.__mediahubApp || '');
@@ -284,7 +301,7 @@ OVERLAY_JS = r"""
       wake();
     };
     const openMenu = () => {
-      const acts = ['home', 'key:back'].concat(window.__mediahubSearch ? ['search'] : []);
+      const acts = ['home', 'key:back'].concat(window.__mediahubSearch ? ['search'] : [], ['viz']);   // viz: spektrum (ayrı pencere)
       const bx = xOf() + SIZE / 2, by = clampY(pos.y) + SIZE / 2;
       // içeri bakan yarım çember; ekrana sığmayan açılar atılır (köşede çeyrek çembere döner), düğmeler eşit aralıkla dizilir
       const face = pos.side === 'l' ? 0 : Math.PI, fits = (t) => {
@@ -1139,6 +1156,8 @@ class WebApps:
         self._ws_task = None
         self._msg_id = 0
         self.typing = False              # uygulama penceresinde klavye açık (kumanda rakamları yazar)
+        self.meta = None                 # çalan şarkı (Media Session): {title, artist, album, art}
+        self._viz_target = None          # uygulamanın üstünde açık spektrum penceresi (CDP hedef kimliği)
 
     async def cleanup_orphans(self):
         """Backend yeniden başladıysa (güncelleme, çökme) önceki uygulama penceresi hâlâ açıktır: kapatmak yerine sahiplen —
@@ -1174,6 +1193,7 @@ class WebApps:
 
     def state(self):
         return {"active": self.current, "name": APPS[self.current]["name"] if self.current else None,
+                "meta": self.meta if self.current else None,
                 "apps": {k: v["name"] for k, v in APPS.items() if not v.get("coming")}}
 
     # ---------------------------------------------------------------- Ayarlar > Uygulamalar
@@ -1285,6 +1305,7 @@ class WebApps:
             *args, env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True)
         self.current = app
+        self.meta, self._viz_target = None, None
         log.info("%s açıldı", cfg["name"])
         asyncio.get_running_loop().create_task(self._watch_process(self.proc))
         self._ws_task = asyncio.get_running_loop().create_task(self._attach())
@@ -1316,6 +1337,7 @@ class WebApps:
         proc, self.proc = self.proc, None
         was = self.current
         self.current = None
+        self.meta, self._viz_target = None, None
         try:
             if self._ws_task and self._ws_task is not asyncio.current_task():
                 self._ws_task.cancel()
@@ -1340,6 +1362,7 @@ class WebApps:
         if self.proc is proc:            # pencere kendiliğinden kapandı / çöktü
             self.proc = None
             self.current = None
+            self.meta, self._viz_target = None, None
             hub.publish("app", self.state())
 
     @staticmethod
@@ -1397,7 +1420,7 @@ class WebApps:
                            + (webapp_tr.tr_js(app["tr"]) if app.get("tr") and settings_store.get("general").get("language", "tr") != "en" else "")
                            + f"window.__mediahubApp = {json.dumps(self.current)};\n"
                            + f"window.__mediahubFloatOn = {'true' if settings_store.get('apps').get('float_btn') else 'false'};\n" + NAV_JS
-                           + OVERLAY_JS + SLEEP_JS + _hud_js())
+                           + OVERLAY_JS + SLEEP_JS + META_JS + _hud_js())
                 await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": page_js})
                 await self._cdp("Runtime.evaluate", {"expression": page_js})
                 volume_task = asyncio.get_running_loop().create_task(self._forward_volume())
@@ -1446,7 +1469,8 @@ class WebApps:
                 except Exception:  # noqa: BLE001
                     continue
                 for t in tabs:
-                    if t.get("type") == "page" and t["id"] not in seen and not t["url"].startswith(("chrome", "devtools")):
+                    if (t.get("type") == "page" and t["id"] not in seen and not t["url"].startswith(("chrome", "devtools"))
+                            and "/viz.html" not in t["url"] and t["id"] != self._viz_target):
                         seen.add(t["id"])
                         tasks.append(asyncio.get_running_loop().create_task(self._popup(t)))
         finally:
@@ -1485,6 +1509,44 @@ class WebApps:
             raise
         except Exception as e:  # noqa: BLE001 - pencere kapandı
             log.debug("açılır pencere kapandı: %s", e)
+
+    @staticmethod
+    async def _browser(method, params=None):
+        """Uygulama tarayıcısının kendisine (sekmeye değil) tek bir CDP komutu; sonucu döner."""
+        v = json.loads(await asyncio.to_thread(
+            lambda: urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=1).read()))
+        async with websockets.connect(v["webSocketDebuggerUrl"], max_size=None) as ws:
+            await ws.send(json.dumps({"id": 1, "method": method, "params": params or {}}))
+            while True:
+                r = json.loads(await asyncio.wait_for(ws.recv(), 5))
+                if r.get("id") == 1:
+                    return r.get("result") or {}
+
+    async def open_viz(self):
+        """Yüzen düğmedeki "Spektrum": uygulamanın üstünde tam ekran spektrum penceresi (frontend/viz.html; ana arayüzdeki
+        spektrumla aynı temalar). Uygulama sesi spektruma levels.py "app" kanalından gelir. Dokununca kapanır."""
+        if not self.current or self._viz_target:
+            return
+        name = APPS[self.current]["name"]
+        try:
+            r = await self._browser("Target.createTarget", {"url": f"http://127.0.0.1:8000/viz.html?app={urllib.parse.quote(name)}",
+                                                            "newWindow": True})
+            self._viz_target = r.get("targetId")
+            if self._viz_target:
+                await self._fullscreen(self._viz_target)
+                log.info("spektrum açıldı (%s)", name)
+        except Exception as e:  # noqa: BLE001
+            log.warning("spektrum açılamadı: %s", e)
+            self._viz_target = None
+
+    async def close_viz(self):
+        t, self._viz_target = self._viz_target, None
+        if not t:
+            return
+        try:
+            await self._browser("Target.closeTarget", {"targetId": t})
+        except Exception as e:  # noqa: BLE001 - uygulama zaten kapanmış
+            log.debug("spektrum penceresi kapatılamadı: %s", e)
 
     @staticmethod
     async def _fullscreen(target_id):
@@ -1532,6 +1594,16 @@ class WebApps:
             hub.unsubscribe(queue)
 
     async def _on_page_message(self, payload):
+        if payload.startswith("meta:"):
+            try:
+                self.meta = json.loads(payload[5:]) if payload[5:] else None
+            except ValueError:
+                self.meta = None
+            hub.publish("app", self.state())
+            return
+        if payload == "viz":
+            await self.open_viz()
+            return
         if payload.startswith("sleep:"):
             st = getattr(self, "sleep_timer", None)
             if st:

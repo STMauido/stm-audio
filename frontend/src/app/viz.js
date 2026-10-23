@@ -264,6 +264,11 @@
   }
   // çalan kaynağın bilgisi: {title, artist, album, art, logo, rate, remaining}
   function current() {
+    if (window.VIZ_APP) {                                   // uygulama penceresi: çalan şarkı (Media Session) ya da uygulama adı
+      var mt = media.app && media.app.meta;
+      return mt && mt.title ? { title: mt.title, artist: mt.artist || window.VIZ_APP, album: mt.album || '', art: mt.art || null }
+        : { title: window.VIZ_APP, artist: '', album: '' };
+    }
     var b = media.bt, m = media.music, r = media.radio, a = media.airplay, sc = media.spconnect;
     if (sc && sc.playing) return { title: sc.title || 'Spotify', artist: sc.artist || '', album: sc.album || '', art: sc.art || null,
       remaining: sc.duration ? (sc.duration - sc.position) / 1000 - (Date.now() / 1000 - sc.at) : null };
@@ -407,6 +412,7 @@
   // ---------------------------------------------------------------- aç / kapa
   var media = { radio: null, music: null, bt: null, app: null, airplay: null, spconnect: null };
   function nowPlaying() {
+    if (window.VIZ_APP) { var mt = media.app && media.app.meta; return mt && mt.title ? (mt.artist ? mt.artist + ' — ' : '') + mt.title : window.VIZ_APP; }
     var b = media.bt, m = media.music, r = media.radio, a = media.airplay, sc = media.spconnect;
     if (sc && sc.playing) return sc.title ? (sc.artist ? sc.artist + ' — ' : '') + sc.title : 'Spotify';
     if (a && a.playing) return a.title ? (a.artist ? a.artist + ' — ' : '') + a.title : 'AirPlay' + (a.client ? ' · ' + a.client : '');
@@ -431,7 +437,7 @@
     if (auto && (touching || (window.MediaEdge && MediaEdge.busy()))) return false;
     if (auto && document.querySelector('#lyricsCard.open, #radioInfoCard.open, #homeWallPick.open, .cover-pick.open')) return false;      // şarkı sözleri okunurken / seçim kartı açıkken kendiliğinden açılmasın
     if (window.MediaEdge) MediaEdge.cancel();
-    if (media.app && media.app.active) return false;                   // YouTube açık
+    if (media.app && media.app.active && !window.VIZ_APP) return false;  // YouTube açık (viz.html'de değil)
     loadMeters().catch(function () {}).then(function () {
       if (open) return;
       open = true;
@@ -468,6 +474,8 @@
       stage.innerHTML = '';
     }, 400);
     idleSince = Date.now();
+    // uygulama penceresindeki spektrum: kapanınca pencere de kapanır, uygulamaya dönülür
+    if (window.VIZ_APP) fetch('/api/apps/viz/close', { method: 'POST' }).catch(function () {});
   }
   function ping() {
     fetch('/api/viz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"on":true}' }).catch(function () {});
@@ -631,7 +639,7 @@
     var v = document.querySelector('.view.active');
     var vid = v ? v.id : null;
     if (vid !== lastView) { lastView = vid; idleSince = Date.now(); }
-    if (media.app && media.app.active) { idleSince = Date.now(); return; }   // uygulama açık: bekleme sayılmasın
+    if (media.app && media.app.active && !window.VIZ_APP) { idleSince = Date.now(); return; }   // uygulama açık: bekleme sayılmasın
     if (open) {
       if (!playing()) { if (!overlay.__stopAt) overlay.__stopAt = Date.now(); if (Date.now() - overlay.__stopAt > 4000) hide(); }
       else { overlay.__stopAt = 0; titleEl.textContent = nowPlaying(); updateInfo(); }
@@ -654,7 +662,11 @@
   Live.on('bt', function (s) { media.bt = s; mediaChanged(); });
   Live.on('spconnect', function (s) { media.spconnect = s; mediaChanged(); });     // Spotify Connect (backend/spconnect.py)
   Live.on('airplay', function (s) { media.airplay = s; mediaChanged(); });         // iPhone'dan AirPlay (backend/airplay.py)
-  Live.on('app', function (s) { media.app = s; if (s && s.active) hide(); idleSince = Date.now(); });
+  Live.on('app', function (s) {
+    media.app = s;
+    if (window.VIZ_APP) { if (!s || !s.active) hide(); return; }       // viz.html: uygulama kapandıysa spektrum da kapanır
+    if (s && s.active) hide(); idleSince = Date.now();
+  });
   Live.on('standby', function (s) { if (s.active) hide(); idleSince = Date.now(); });
 
   function applyCfg(v) {
