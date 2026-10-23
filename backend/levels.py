@@ -69,6 +69,7 @@ class Levels:
         self.last_data = {k: 0.0 for k in FIFOS}
         self._partial = {k: b"" for k in FIFOS}
         self.fds = {}
+        self.app_sink = None          # uygulama kaydı (recorder.py): ham ses (48 kHz, S16, stereo) buraya da verilir
         self.active_until = 0.0
         self.window = np.hanning(WINDOW).astype(np.float32)
         self.window_lo = np.hanning(WINDOW_LO).astype(np.float32)
@@ -142,6 +143,12 @@ class Levels:
         data = self._partial[kind] + data
         cut = len(data) - len(data) % 4
         self._partial[kind] = data[cut:]
+        if kind == "app" and self.app_sink and cut:
+            try:
+                self.app_sink(data[:cut])
+            except Exception as e:  # noqa: BLE001 - kayıt sorunu ölçümü durdurmasın
+                log.warning("uygulama kaydına ses verilemedi: %s", e)
+                self.app_sink = None
         frames = np.frombuffer(data[:cut], dtype=np.int16).reshape(-1, 2)
         n = len(frames)
         if n >= BUF:

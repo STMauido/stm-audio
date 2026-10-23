@@ -247,8 +247,13 @@ OVERLAY_JS = r"""
     d.forEach(x => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', x); v.appendChild(p); }); return v; };
   const ICONS = { home: ['M3 11l9-7 9 7', 'M5 10v10h14V10', 'M10 20v-6h4v6'], 'key:back': ['M15 5l-7 7 7 7'],
                   viz: ['M4 20V14', 'M8 20V9', 'M12 20V4', 'M16 20V11', 'M20 20V7'],
+                  rec: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14'], recstop: ['M8 8h8v8H8z'],
                   search: ['M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13', 'M20 20l-4.6-4.6'] };
   const SIZE = 64, ITEM = 62, R = 112, MARGIN = 10;
+  let rec = { active: false, started_at: 0 };
+  window.__mediahubRec = (s) => { rec = { active: !!(s && s.active), started_at: s && s.current ? s.current.started_at : 0 };
+    if (window.__mediahubRecUI) window.__mediahubRecUI.show(); };
+  window.__mediahubRecMsg = (t) => { if (window.__mediahubRecUI) window.__mediahubRecUI.msg(t); };
   const posKey = '__mhFloat_' + (window.__mediahubApp || '');
   let fl = null;
   const setFloat = (on) => {
@@ -275,10 +280,21 @@ OVERLAY_JS = r"""
       '.it{position:fixed;width:' + ITEM + 'px;height:' + ITEM + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
       ' background:rgba(30,30,36,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 20px rgba(0,0,0,.45);' +
       ' display:flex;align-items:center;justify-content:center;transform:scale(.3);opacity:0;transition:transform .22s cubic-bezier(.34,1.4,.64,1),opacity .18s}' +
-      '.it.on{transform:scale(1);opacity:1}.it.home{background:rgba(232,93,117,.92);border-color:#E85D75}';
+      '.it.on{transform:scale(1);opacity:1}.it.home{background:rgba(232,93,117,.92);border-color:#E85D75}' +
+      '.it.rec{background:rgba(200,30,40,.92);border-color:#ff5a5f}' +
+      // kayıt sürerken: düğme kırmızı, nabız gibi atan halka; yanında geçen süre
+      '.ball.rec{background:rgba(205,28,38,.9);border-color:#ff7a7f;opacity:1!important;animation:recPulse 1.6s ease-in-out infinite}' +
+      '@keyframes recPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,60,70,.55),0 8px 22px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 10px rgba(255,60,70,0),0 8px 22px rgba(0,0,0,.45)}}' +
+      '.rtime{position:fixed;height:34px;padding:0 12px 0 10px;border-radius:17px;background:rgba(20,20,24,.85);color:#fff;display:none;align-items:center;gap:7px;' +
+      ' font:600 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.4)}' +
+      '.rtime i{width:10px;height:10px;border-radius:50%;background:#ff3b45;display:block}.rtime.on{display:flex}' +
+      '.rmsg{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);padding:12px 20px;border-radius:14px;background:rgba(20,20,24,.92);color:#fff;' +
+      ' font:500 17px system-ui,sans-serif;display:none;pointer-events:none}.rmsg.on{display:block}';
     const shade = document.createElement('div'); shade.className = 'shade';
     const ball = document.createElement('div'); ball.className = 'ball'; ball.appendChild(document.createElement('i'));
-    root.append(st, shade, ball);
+    const rtime = document.createElement('div'); rtime.className = 'rtime'; rtime.append(document.createElement('i'), document.createElement('span'));
+    const rmsg = document.createElement('div'); rmsg.className = 'rmsg';
+    root.append(st, shade, ball, rtime, rmsg);
     document.body.appendChild(host);
     const W = () => innerWidth, H = () => innerHeight;
     const clampY = (y) => Math.max(MARGIN, Math.min(H() - SIZE - MARGIN, y));
@@ -287,7 +303,28 @@ OVERLAY_JS = r"""
     let pos = { side: 'r', y: top0 - (SIZE - 58) / 2, x: null };
     try { const s = JSON.parse(localStorage.getItem(posKey) || 'null'); if (s && typeof s.y === 'number') pos = s; } catch (e) {}
     const xOf = () => pos.side === 'l' ? MARGIN : W() - SIZE - MARGIN - (pos.side === 'r' && pos.x == null ? (window.__mediahubBtnOffset || 0) : 0);
-    const place = () => { ball.style.left = xOf() + 'px'; ball.style.top = clampY(pos.y) + 'px'; };
+    const place = () => { ball.style.left = xOf() + 'px'; ball.style.top = clampY(pos.y) + 'px'; placeTime(); };
+    // kayıt süresi etiketi: düğmenin ekranın içine bakan yanında
+    const placeTime = () => {
+      const bx = parseFloat(ball.style.left) || xOf(), by = parseFloat(ball.style.top) || clampY(pos.y);
+      rtime.style.top = (by + (SIZE - 34) / 2) + 'px';
+      if (bx + SIZE / 2 < W() / 2) { rtime.style.left = (bx + SIZE + 8) + 'px'; rtime.style.right = ''; }
+      else { rtime.style.right = (W() - bx + 8) + 'px'; rtime.style.left = ''; }
+    };
+    let recT = 0;
+    const fmt = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+      return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+    const showRec = () => {
+      ball.classList.toggle('rec', !!rec.active); rtime.classList.toggle('on', !!rec.active);
+      clearInterval(recT);
+      if (rec.active) {
+        const tick = () => { rtime.lastChild.textContent = fmt(Date.now() / 1000 - (rec.started_at || Date.now() / 1000)); };
+        tick(); recT = setInterval(tick, 1000); placeTime();
+      }
+    };
+    window.__mediahubRecUI = { show: showRec, msg: (t) => { rmsg.textContent = t; rmsg.classList.add('on'); clearTimeout(rmsg.__t);
+      rmsg.__t = setTimeout(() => rmsg.classList.remove('on'), 3200); } };
+    showRec();
     place();
     let idleT = 0;
     const wake = () => { ball.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (!items.length) ball.classList.add('idle'); }, 3000); };
@@ -298,26 +335,35 @@ OVERLAY_JS = r"""
       clearTimeout(menuT); shade.classList.remove('on');
       const old = items; items = [];
       old.forEach(n => n.classList.remove('on')); setTimeout(() => old.forEach(n => n.remove()), 220);
+      rtime.style.visibility = '';
       wake();
     };
     const openMenu = () => {
-      const acts = ['home', 'key:back'].concat(window.__mediahubSearch ? ['search'] : [], ['viz']);   // viz: spektrum (ayrı pencere)
+      const acts = ['home', 'key:back'].concat(window.__mediahubSearch ? ['search'] : [], ['viz', 'rec']);   // viz: spektrum, rec: kayıt
       const bx = xOf() + SIZE / 2, by = clampY(pos.y) + SIZE / 2;
       // içeri bakan yarım çember; ekrana sığmayan açılar atılır (köşede çeyrek çembere döner), düğmeler eşit aralıkla dizilir
-      const face = pos.side === 'l' ? 0 : Math.PI, fits = (t) => {
-        const x = bx + Math.cos(t) * R, y = by + Math.sin(t) * R;
-        return x - ITEM / 2 >= MARGIN && x + ITEM / 2 <= W() - MARGIN && y - ITEM / 2 >= MARGIN && y + ITEM / 2 <= H() - MARGIN; };
-      const ok = [];
-      for (let d = -90; d <= 90; d += 5) { const t = face + d * Math.PI / 180; if (fits(t)) ok.push(t); }
-      const a0 = ok.length ? ok[0] : face - 0.8, a1 = ok.length ? ok[ok.length - 1] : face + 0.8;
+      // düğmeler sığmazsa (köşede, çok düğme) yay büyür: komşu düğmeler arası en az ITEM + 8 px
+      const face = pos.side === 'l' ? 0 : Math.PI;
+      let R2 = R, a0 = face - 0.8, a1 = face + 0.8;
+      for (const r of [R, 140, 170, 200, 235]) {
+        const fits = (t) => { const x = bx + Math.cos(t) * r, y = by + Math.sin(t) * r;
+          return x - ITEM / 2 >= MARGIN && x + ITEM / 2 <= W() - MARGIN && y - ITEM / 2 >= MARGIN && y + ITEM / 2 <= H() - MARGIN; };
+        const ok = [];
+        for (let d = -90; d <= 90; d += 5) { const t = face + d * Math.PI / 180; if (fits(t)) ok.push(t); }
+        if (!ok.length) continue;
+        R2 = r; a0 = ok[0]; a1 = ok[ok.length - 1];
+        if (acts.length < 2 || r * (a1 - a0) / (acts.length - 1) >= ITEM + 8) break;
+      }
       const span = Math.min(a1 - a0, 0.9 * (acts.length - 1)), mid = (a0 + a1) / 2;
       shade.classList.add('on');
       acts.forEach((a, i) => {
         const ang = acts.length === 1 ? mid : mid - span / 2 + span * i / (acts.length - 1);
-        let x = bx + Math.cos(ang) * R - ITEM / 2, y = by + Math.sin(ang) * R - ITEM / 2;
+        let x = bx + Math.cos(ang) * R2 - ITEM / 2, y = by + Math.sin(ang) * R2 - ITEM / 2;
         x = Math.max(MARGIN, Math.min(W() - ITEM - MARGIN, x)); y = Math.max(MARGIN, Math.min(H() - ITEM - MARGIN, y));
-        const n = document.createElement('div'); n.className = 'it' + (a === 'home' ? ' home' : '');
-        n.style.left = x + 'px'; n.style.top = y + 'px'; n.appendChild(ico(ICONS[a]));
+        const recOn = a === 'rec' && rec.active;
+        const n = document.createElement('div'); n.className = 'it' + (a === 'home' ? ' home' : '') + (a === 'rec' ? ' rec' : '');
+        n.style.left = x + 'px'; n.style.top = y + 'px'; n.appendChild(ico(ICONS[recOn ? 'recstop' : a]));
+        if (a === 'rec' && !recOn) n.lastChild.style.fill = '#fff';
         const go = (e) => { e.preventDefault(); e.stopPropagation(); closeMenu(); doAction(a); };
         n.addEventListener('touchend', go, { passive: false }); n.addEventListener('mouseup', go);
         ['touchstart', 'mousedown'].forEach(ev => n.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
@@ -325,6 +371,7 @@ OVERLAY_JS = r"""
         requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('on')));
       });
       clearTimeout(idleT); ball.classList.remove('idle');
+      rtime.style.visibility = 'hidden';
       menuT = setTimeout(closeMenu, 6000);
     };
     const shadeOff = (e) => { e.preventDefault(); e.stopPropagation(); if (e.type === 'touchend' || e.type === 'mouseup') closeMenu(); };
@@ -347,6 +394,7 @@ OVERLAY_JS = r"""
       if (!g.moved) { g.moved = true; clearTimeout(g.lt); ball.classList.add('drag'); ball.classList.remove('press'); if (items.length) closeMenu(); }
       ball.style.left = Math.max(0, Math.min(W() - SIZE, g.bx + dx)) + 'px';
       ball.style.top = clampY(g.by + dy) + 'px';
+      placeTime();
     };
     const up = (e) => {
       if (!g) return;
@@ -368,7 +416,7 @@ OVERLAY_JS = r"""
     addEventListener('mousemove', move, true);
     addEventListener('mouseup', up, true);
     addEventListener('resize', place);
-    return { destroy: () => { closeMenu(); clearTimeout(idleT); host.remove();
+    return { destroy: () => { closeMenu(); clearTimeout(idleT); clearInterval(recT); window.__mediahubRecUI = null; host.remove();
       removeEventListener('touchmove', move, true); removeEventListener('touchend', up, true);
       removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); removeEventListener('resize', place); } };
   };
@@ -1334,6 +1382,9 @@ class WebApps:
             log.warning("profil ayarları yazılamadı: %s", e)
 
     async def close(self):
+        rc = getattr(self, "recorder", None)
+        if rc and rc.info and rc.info.get("app"):                 # uygulama kaydı: uygulama kapanınca biter
+            await rc.stop("app")
         proc, self.proc = self.proc, None
         was = self.current
         self.current = None
@@ -1360,6 +1411,9 @@ class WebApps:
     async def _watch_process(self, proc):
         await proc.wait()
         if self.proc is proc:            # pencere kendiliğinden kapandı / çöktü
+            rc = getattr(self, "recorder", None)
+            if rc and rc.info and rc.info.get("app"):
+                await rc.stop("app")
             self.proc = None
             self.current = None
             self.meta, self._viz_target = None, None
@@ -1425,6 +1479,9 @@ class WebApps:
                 await self._cdp("Runtime.evaluate", {"expression": page_js})
                 volume_task = asyncio.get_running_loop().create_task(self._forward_volume())
                 popup_task = asyncio.get_running_loop().create_task(self._watch_popups(ws_url.rsplit("/", 1)[-1]))
+                rc = getattr(self, "recorder", None)
+                if rc and rc.info:
+                    await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubRec && window.__mediahubRec({json.dumps(rc.snapshot())})"})
                 st = getattr(self, "sleep_timer", None)
                 if st and st.ends_at:
                     await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubSleep && window.__mediahubSleep({json.dumps(st.state())})"})
@@ -1539,6 +1596,21 @@ class WebApps:
             log.warning("spektrum açılamadı: %s", e)
             self._viz_target = None
 
+    async def toggle_record(self):
+        """Yüzen düğmedeki kayıt: açık uygulamanın sesini kaydet / durdur (recorder.py start_app)."""
+        rec = getattr(self, "recorder", None)
+        if not rec or not self.current:
+            return
+        from recorder import RecorderError
+        try:
+            if rec.info:
+                await rec.stop("user")
+            else:
+                await rec.start_app(self.current, APPS[self.current]["name"], self.meta)
+        except RecorderError as e:
+            if self._ws:
+                await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubRecMsg && window.__mediahubRecMsg({json.dumps(__import__('webapps').WEBAPP_EN.get(str(e), str(e)) if settings_store.get('general').get('language') == 'en' else str(e))})"})
+
     async def close_viz(self):
         t, self._viz_target = self._viz_target, None
         if not t:
@@ -1574,6 +1646,12 @@ class WebApps:
         try:
             while True:
                 msg = await queue.get()
+                if msg["type"] == "recorder" and self._ws:           # kayıt: yüzen düğme kırmızı + süre
+                    try:
+                        await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubRec && window.__mediahubRec({json.dumps(msg['state'])})"})
+                    except Exception:  # noqa: BLE001
+                        return
+                    continue
                 if msg["type"] == "sleep" and self._ws:              # uyku zamanlayıcısı: son 10 sn uyarısı
                     try:
                         await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubSleep && window.__mediahubSleep({json.dumps(msg['state'])})"})
@@ -1603,6 +1681,9 @@ class WebApps:
             return
         if payload == "viz":
             await self.open_viz()
+            return
+        if payload == "rec":
+            await self.toggle_record()
             return
         if payload.startswith("sleep:"):
             st = getattr(self, "sleep_timer", None)

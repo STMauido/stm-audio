@@ -10,6 +10,11 @@ düzeltilir.
 
 Kayıt kendiliğinden durur: istasyon değişince ya da radyo durunca, en uzun süre dolunca, diskte yer azalınca, disk
 çıkarılınca ya da yayın uzun süre gelmeyince.
+
+Uygulama kaydı (YouTube, Spotify, SoundCloud...; uygulamadaki yüzen düğmeden): yayın adresi yoktur, uygulamanın sesi
+spektrum kanalından (levels.py "app": 48 kHz, 16 bit) alınıp ffmpeg ile AAC'ye (192 kbps, .aac) kodlanır. Aynı klasöre
+yazılır (Ses Düzenleyici'de açılır). Duraklatılınca kayıt bekler (ses gelmez, dosya büyümez; "yayın kesildi" sayılmaz);
+uygulama kapanınca biter. Çalan şarkı biliniyorsa ad "Sanatçı - Şarkı <tarih>" olur ve etiketlere de yazılır.
 """
 import asyncio
 import logging
@@ -100,6 +105,7 @@ class Recorder:
             except OSError:
                 size = 0
             cur = {k: self.info[k] for k in ("station", "sid", "disk", "started_at")}
+            cur["app"] = self.info.get("app")
             cur["name"] = os.path.basename(self.info["final"])
             cur["size"] = size
         return {"active": bool(self.info), "starting": bool(self.info) and self.proc is None,
@@ -146,7 +152,15 @@ class Recorder:
             return self.snapshot()
         self._stopping = reason
         proc = self.proc
+        if self.info.get("app") and getattr(self, "levels", None):
+            self.levels.app_sink = None
         if proc and proc.returncode is None:
+            if self.info.get("app") and proc.stdin:
+                try:
+                    proc.stdin.close()                   # uygulama kaydı: girdi biter, ffmpeg dosyayı kapatır
+                except Exception:  # noqa: BLE001
+                    pass
+                return self.snapshot()
             try:
                 proc.send_signal(signal.SIGINT)          # ffmpeg dosyayı düzgün kapatır
             except ProcessLookupError:
@@ -155,9 +169,70 @@ class Recorder:
             self._task.cancel()                          # henüz başlamadı (yayın sorgulanıyor)
         return self.snapshot()
 
+    async def start_app(self, app_id, app_name, meta=None):
+        """Açık uygulamanın sesini kaydet (yüzen düğme). levels: Levels (app_sink)."""
+        if self.info:
+            return self.snapshot()
+        if not getattr(self, "levels", None):
+            raise RecorderError("Kayıt yapılamıyor")
+        disk = self._target()
+        if disk["free"] < MIN_FREE * 2:
+            raise RecorderError(f"{disk['label']} üzerinde yer kalmadı")
+        folder = Path(disk["path"]) / FOLDER
+        stamp = time.strftime("%Y-%m-%d %H.%M")
+        meta = meta or {}
+        artist, title = (meta.get("artist") or "").strip(), (meta.get("title") or "").strip()
+        base = _safe(f"{artist} - {title}" if artist and title else title or app_name)
+        self.error = None
+        self.info = {"station": app_name, "sid": "app:" + app_id, "app": app_id, "disk": disk["id"], "folder": str(folder),
+                     "started_at": time.time(), "path": "", "final": str(folder / f"{base} {stamp}"),
+                     "tags": {"artist": artist, "title": title} if title else None}
+        self._stopping = False
+        self._publish()
+        self._task = asyncio.get_running_loop().create_task(self._run_app(folder))
+        return self.snapshot()
+
+    async def _run_app(self, folder):
+        reason, path = "error", None
+        try:
+            final = Path(self.info["final"] + ".aac")
+            n = 2
+            while final.exists():
+                final = folder / f"{Path(self.info['final']).name} ({n}).aac"
+                n += 1
+            await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+            path = Path(str(final) + ".part")
+            self.info.update(final=str(final), path=str(path))
+            limit_s = max(1, int(settings_store.get("recorder").get("max_hours") or 4)) * 3600
+            self.proc = await asyncio.create_subprocess_exec(
+                "nice", "-n", "10", "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0",
+                "-c:a", "aac", "-b:a", "192k", "-f", "adts", "-t", str(limit_s), "-y", str(path),
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+            proc = self.proc
+
+            def sink(data):
+                if proc.stdin and not proc.stdin.is_closing():
+                    proc.stdin.write(data)
+            self.levels.app_sink = sink
+            log.info("uygulama kaydı başladı: %s -> %s", self.info["station"], final)
+            self._publish()
+            reason = await self._watch(path, limit_s)
+        except asyncio.CancelledError:
+            reason = self._stopping or "user"
+        except RecorderError as e:
+            self.error = str(e)
+        except Exception as e:  # noqa: BLE001
+            log.warning("uygulama kaydı hatası: %s", e)
+            self.error = "Kayıt yapılamadı"
+        finally:
+            if getattr(self, "levels", None):
+                self.levels.app_sink = None
+            await self._finish(path, reason)
+
     async def _on_radio(self, _status, _song):
         """İstasyon değişti ya da radyo durdu: kayıt da durur (kaydedilen hep dinlenen yayın olsun)."""
-        if not self.info or self._stopping:
+        if not self.info or self._stopping or self.info.get("app"):
             return
         r = self.radio
         if not r.desired or r.current_id != self.info["sid"]:
@@ -234,7 +309,7 @@ class Recorder:
                 last_size, grew_at = size, time.monotonic()
             if free < MIN_FREE:
                 await self.stop("full")
-            elif time.monotonic() - grew_at > STALL_S:
+            elif time.monotonic() - grew_at > STALL_S and not (self.info and self.info.get("app")):   # uygulama duraklatılmış olabilir
                 await self.stop("stalled")
             elif self.info and time.time() - self.info["started_at"] > limit_s + 30:
                 await self.stop("limit")
@@ -265,6 +340,14 @@ class Recorder:
                     path.unlink()
                 else:
                     path.rename(final)
+                    if info.get("tags"):                   # uygulama kaydı: çalan şarkının adı etiketlere
+                        try:
+                            from rec_editor import _id3_write
+                            st = final.stat()
+                            await asyncio.to_thread(_id3_write, final, info["tags"]["artist"], info["tags"]["title"], None, False)
+                            os.utime(final, (st.st_atime, st.st_mtime))
+                        except Exception as e:  # noqa: BLE001
+                            log.info("kayıt etiketlenemedi: %s", e)
                     self.last = {"name": final.name, "disk": info["disk"], "size": size, "reason": reason,
                                  "seconds": int(time.time() - info["started_at"])}
                     log.info("kayıt bitti (%s): %s, %d KB", reason, final, size // 1024)
