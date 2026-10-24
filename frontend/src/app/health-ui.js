@@ -21,7 +21,8 @@
     add(st.undervoltage_now ? 'bad' : st.undervoltage_past ? 'warn' : '', tr('Besleme'),
       tr(st.undervoltage_now ? 'Gerilim düşük' : st.undervoltage_past ? 'Açılıştan beri en az bir kez düştü' : 'Yeterli'));
     add(st.online ? '' : 'bad', tr('İnternet'), tr(st.online ? 'Bağlı' : 'Bağlantı yok'));
-    add(st.io_errors ? 'warn' : '', tr('Disk hataları'), st.io_errors ? tr('Açılıştan beri {n} hata kaydı', { n: st.io_errors }) : tr('Yok'));
+    add(st.disk_drops ? 'bad' : st.io_errors ? 'warn' : '', tr('Disk hataları'),
+      st.disk_drops ? tr('Açılıştan beri {n} kez bağlantı koptu', { n: st.disk_drops }) : st.io_errors ? tr('Açılıştan beri {n} hata kaydı', { n: st.io_errors }) : tr('Yok'));
     (st.disks || []).forEach(function (d) {
       var pct = d.size ? Math.round(100 * d.free / d.size) : 0;
       add(d.readonly && d.kind !== 'usb' ? 'bad' : d.low ? 'bad' : pct < 10 ? 'warn' : '', d.kind === 'internal' ? tr('Dahili hafıza') : d.name,

@@ -165,6 +165,7 @@ AirPlay / Spotify Connect / DLNA başladı, klasörleri karışık çal açık /
 
 - **Güncelleme:** GitHub sürümlerinden, cihazdan tek dokunuşla (Ayarlar › Sistem › Yazılım); önceki sürüme dönme.
 - **Yedekleme:** haftalık otomatik yedek (ayarlar, istasyonlar, listeler) USB / SSD'ye; elle yedek ve geri yükleme, telefona indirme.
+- **Disk kopması:** SATA disk çalışırken bir an ayrılıp yeniden bağlanırsa bildirim gelir; Cihaz Sağlığı'nda "bağlantı koptu" sayısı görünür.
 - **Gece kontrolü:** her gece seçilen saatte kendini sınar (arayüz, arka uç, ayar kaydı, ses yolu, ses düğmesi, gerçek radyo çalma); "Şimdi kontrol et" canlı listeyle; geçmiş ve temizleme.
 - **Kendini onarma:** MPD çökerse hızla yeniden başlar; ekran takılırsa kiosk bekçisi sayfayı / tarayıcıyı yeniler; uygulama pencereleri arka uç yeniden başlarken kapanmaz; bozulan ayar / istasyon dosyası yedekten döner.
 - Sorunlar (disk, sıcaklık, besleme, internet) kontrol panelindeki bildirimlere düşer.

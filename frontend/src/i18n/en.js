@@ -913,6 +913,7 @@
   '{a} dolmak üzere': '{a} is almost full',
   '{a} salt okunur bağlandı': '{a} was mounted read-only',
   'Diskte okuma / yazma hataları görülüyor': 'Disk read / write errors detected',
+  'Disk bağlantısı koptu': 'Disk connection dropped', 'Açılıştan beri {n} kez bağlantı koptu': 'Connection dropped {n} times since boot',
   'İşlemci çok ısındı: {a} °C': 'Processor overheated: {a} °C',
   'Besleme gerilimi düşük': 'Supply voltage is low',
   'İnternet bağlantısı yok': 'No internet connection',

@@ -29,6 +29,8 @@ log = logging.getLogger("health")
 EVERY_S = 60
 HOT_C = 80.0
 IO_RE = re.compile(r"I/O error|failed command|exception Emask|hard resetting link|Medium Error|EXT4-fs error|exFAT-fs \(\w+\): error", re.I)
+# disk çalışırken koptu (kablo / besleme): her kopma bir "disable device" satırı bırakır
+DROP_LINE_RE = re.compile(r"ata\d+\.\d+: disable device", re.I)
 REPEAT_S = 3600
 
 
@@ -48,11 +50,13 @@ def _online():
 
 
 def _io_errors():
+    """(hata satırı sayısı, SATA diskin çalışırken kopma sayısı) — açılıştan beri, çekirdek kayıtlarından."""
     try:
         out = subprocess.run(["dmesg"], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.TimeoutExpired):
-        return None
-    return sum(1 for line in out.splitlines() if IO_RE.search(line))
+        return None, None
+    lines = out.splitlines()
+    return sum(1 for line in lines if IO_RE.search(line)), sum(1 for line in lines if DROP_LINE_RE.search(line))
 
 
 class Health:
@@ -62,6 +66,7 @@ class Health:
         self.hot = 0
         self.offline = 0
         self.io_seen = None
+        self.drops_seen = None
         self.status = {}
 
     def _warn(self, key, tkey, targs, body, action):
@@ -116,7 +121,13 @@ class Health:
             self.active.discard(key)                 # disk çıkarıldı
             notifications.remove_key(key)
         # ---- disk hataları (çekirdek kayıtları)
-        n = _io_errors()
+        n, drops = _io_errors()
+        if drops is not None:
+            if self.drops_seen is not None and drops > self.drops_seen:
+                self._event("disk-drop", "Disk bağlantısı koptu", {},
+                            "SATA diski çalışırken bir an ayrılıp yeniden bağlandı; o sırada yazılan veriler kaybolmuş olabilir. "
+                            "Disk kablosunu ve beslemeyi denetle.", "storage")
+            self.drops_seen = drops
         if n is not None:
             if self.io_seen is not None and n >= self.io_seen + 3:
                 self._event("disk-io", "Diskte okuma / yazma hataları görülüyor", {},
@@ -141,7 +152,7 @@ class Health:
         self.offline = 0 if online else self.offline + 1
         self._state("net-down", self.offline >= 3, "İnternet bağlantısı yok", {},
                     "Web radyo, Spotify ve güncellemeler çalışmaz. Wi-Fi ya da kabloyu denetle.", "wifi")
-        self.status = {"temp": temp, "online": online, "io_errors": n, "active": sorted(self.active), "at": time.time(),
+        self.status = {"temp": temp, "online": online, "io_errors": n, "disk_drops": drops, "active": sorted(self.active), "at": time.time(),
                        "disks": rows, "undervoltage_now": "undervoltage" in (thr.get("now") or []),
                        "undervoltage_past": "undervoltage" in (thr.get("since_boot") or []),
                        "throttled_past": bool(set(thr.get("since_boot") or []) & {"throttled", "soft_temp_limit"})}
