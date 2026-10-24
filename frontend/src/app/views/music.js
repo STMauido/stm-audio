@@ -281,10 +281,15 @@
   fsBtn.addEventListener('click', () => {
     const on = !(st && st.folder_shuffle);
     run(api('folder_shuffle', { on: on }));
-    if (window.showToast) showToast(T(on ? 'Klasörleri karışık çal açık: klasör bitince başka bir klasöre geçilir' : 'Klasörleri karışık çal kapalı'), 2600);
+    if (window.ConnectAnim) ConnectAnim.show('fshuffle', on, T(on ? 'Klasörleri karışık çal açık' : 'Klasörleri karışık çal kapalı'),
+      T(on ? 'Klasör bitince rastgele başka bir klasöre geçilir' : 'Klasör bitince çalma durur'));
   });
   Live.on('music', () => renderFs());
-  Live.on('music_next_folder', e => { if (window.showToast && e) showToast(T('Sıradaki klasör: {n}', { n: e.name || e.folder }), 3200); });
+  Live.on('music_next_folder', e => {                     // klasör bitti, yenisi başladı
+    if (!e) return;
+    if (window.ConnectAnim) ConnectAnim.show('fshuffle', true, T('Sıradaki klasör'), e.name || e.folder);
+    else if (window.showToast) showToast(T('Sıradaki klasör: {n}', { n: e.name || e.folder }), 3200);
+  });
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) renderFs(); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(placeFs).observe($('folderSelectBtn'), { childList: true, subtree: true, characterData: true });
   favBtn.addEventListener('click', () => {

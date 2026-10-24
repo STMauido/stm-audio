@@ -1114,6 +1114,7 @@
   'DLNA bekleniyor': 'Waiting for DLNA',
   'CD\'den kopyala': 'Copy from CD', 'Dosya adı': 'File name', 'Parça {n}': 'Track {n}', 'Disk bilgisi alınamadı': 'Could not read disc info', 'Kopyalama iptal edildi': 'Copy cancelled', 'Kopyalanamadı': 'Could not copy', 'Kopyalandı': 'Copied',
   'Klasörleri karışık çal': 'Shuffle folders', 'Klasörleri karışık çal: açık': 'Shuffle folders: on', 'Klasörleri karışık çal açık: klasör bitince başka bir klasöre geçilir': 'Shuffle folders on: when a folder ends another one starts', 'Klasörleri karışık çal kapalı': 'Shuffle folders off', 'Sıradaki klasör: {n}': 'Next folder: {n}',
+  'Klasörleri karışık çal açık': 'Shuffle folders on', 'Klasör bitince rastgele başka bir klasöre geçilir': 'When a folder ends, a random one starts', 'Klasör bitince çalma durur': 'Playback stops when the folder ends', 'Sıradaki klasör': 'Next folder', 'Karışık çalma kapalı': 'Shuffle off', 'Klasör karışık çalıyor': 'Shuffling folders',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

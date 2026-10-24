@@ -26,7 +26,8 @@
   var box = el.querySelector('.ca-svg'), h3 = el.querySelector('h3'), sub = el.querySelector('p');
   var FILES = { hdmi: 'hdmi-connect.svg', usb: 'usb-connect.svg', bt: 'bluetooth-connect.svg', btdev: 'bluetooth-device.svg',
     eth: 'ethernet-connect.svg', wifi: 'wifi-connect.svg', net: 'internet-status.svg', airplay: 'airplay-status.svg',
-    spconnect: 'spotify-connect-status.svg', dlna: 'dlna-status.svg' };
+    spconnect: 'spotify-connect-status.svg', dlna: 'dlna-status.svg', fshuffle: 'folder-shuffle.svg' };
+  var CLS = { fshuffle: 'active' };                         // açık hali "connected" yerine bu sınıfla gösterilen görseller
   var SVG = {};
   Object.keys(FILES).forEach(function (k) {
     fetch('/icons/' + FILES[k]).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { SVG[k] = t; }).catch(function () {});
@@ -47,7 +48,8 @@
     var s = box.querySelector('svg');
     if (s) {
       s.classList.remove('auto');
-      s.classList.toggle('connected', !plugged);            // başlangıç: takılırken çıkık, çıkarılırken takılı
+      var cls = CLS[kind] || 'connected';
+      s.classList.toggle(cls, !plugged);                     // başlangıç: takılırken çıkık, çıkarılırken takılı
       s.querySelectorAll('text').forEach(function (t) { t.textContent = tr(t.textContent.trim()); });
     }
     h3.textContent = title;
@@ -55,7 +57,7 @@
     if (window.DiscAnim && DiscAnim.hide) DiscAnim.hide();     // iki kart üst üste binmesin
     el.classList.add('on');
     requestAnimationFrame(function () { el.classList.add('show'); });
-    stepT = setTimeout(function () { if (s) s.classList.toggle('connected', plugged); }, 450);   // fiş girer / çıkar
+    stepT = setTimeout(function () { if (s) s.classList.toggle(CLS[kind] || 'connected', plugged); }, 450);   // fiş girer / çıkar
     hideT = setTimeout(hide, 4800);
   }
   window.ConnectAnim = { show: show, hide: hide };
