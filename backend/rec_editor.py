@@ -25,6 +25,7 @@ import numpy as np
 
 import hub
 from recorder import FOLDER, targets
+from storage import MUSIC_DIR
 
 log = logging.getLogger("rec_editor")
 
@@ -36,6 +37,78 @@ FMT = {".mp3": "mp3", ".aac": "adts", ".flac": "flac", ".ogg": "ogg", ".opus": "
 LOW = ["nice", "-n", "19", "ionice", "-c", "3"]
 ID3_EXT = {".aac", ".mp3"}            # etiketler (ve kapak) dosyanın başındaki ID3'e yazılır; MPD / ffmpeg okur
 COVER_HOSTS = ("mzstatic.com", "dzcdn.net")
+
+
+TAG_EXT = {".aac", ".mp3", ".flac", ".m4a"}   # sanatçı / şarkı adı / kapak dosyanın içine yazılabilen biçimler
+
+
+def _tags_read(p):
+    """(sanatçı, şarkı adı, (mime, kapak) | None, albüm) — biçime göre."""
+    ext = p.suffix.lower()
+    if ext in ID3_EXT:
+        a, t, pic = _id3_read(p)
+        album = ""
+        try:
+            from mutagen.id3 import ID3
+            album = str(ID3(str(p)).get("TALB") or "")
+        except Exception:  # noqa: BLE001
+            pass
+        return a, t, pic, album
+    try:
+        if ext == ".flac":
+            from mutagen.flac import FLAC
+            f = FLAC(str(p))
+            g = lambda k: (f.get(k) or [""])[0]
+            pic = (f.pictures[0].mime or "image/jpeg", f.pictures[0].data) if f.pictures else None
+            return g("artist"), g("title"), pic, g("album")
+        if ext == ".m4a":
+            from mutagen.mp4 import MP4
+            f = MP4(str(p))
+            g = lambda k: str((f.tags or {}).get(k, [""])[0] or "")
+            cov = (f.tags or {}).get("covr")
+            pic = (("image/png" if cov[0].imageformat == 14 else "image/jpeg"), bytes(cov[0])) if cov else None
+            return g("\xa9ART"), g("\xa9nam"), pic, g("\xa9alb")
+    except Exception:  # noqa: BLE001
+        pass
+    return "", "", None, ""
+
+
+def _tags_write(p, artist, title, pic, remove_pic):
+    """Sanatçı / şarkı adı (None = dokunma) ve kapak; ses yeniden yazılmaz."""
+    ext = p.suffix.lower()
+    if ext in ID3_EXT:
+        return _id3_write(p, artist, title, pic, remove_pic)
+    if ext == ".flac":
+        from mutagen.flac import FLAC, Picture
+        f = FLAC(str(p))
+        if artist is not None:
+            f["artist"] = [artist] if artist else []
+        if title is not None:
+            f["title"] = [title] if title else []
+        if pic or remove_pic:
+            f.clear_pictures()
+        if pic:
+            pc = Picture()
+            pc.type, pc.mime, pc.desc, pc.data = 3, pic[0], "Cover", pic[1]
+            f.add_picture(pc)
+        f.save()
+        return
+    if ext == ".m4a":
+        from mutagen.mp4 import MP4, MP4Cover
+        f = MP4(str(p))
+        if f.tags is None:
+            f.add_tags()
+        if artist is not None:
+            f.tags["\xa9ART"] = [artist] if artist else []
+        if title is not None:
+            f.tags["\xa9nam"] = [title] if title else []
+        if pic or remove_pic:
+            f.tags.pop("covr", None)
+        if pic:
+            f.tags["covr"] = [MP4Cover(pic[1], MP4Cover.FORMAT_PNG if pic[0] == "image/png" else MP4Cover.FORMAT_JPEG)]
+        f.save()
+        return
+    raise EditorError("Bu biçime etiket yazılamıyor")
 
 
 def _id3_read(p):
@@ -90,16 +163,40 @@ class RecEditor:
         self.preview = None            # {file, start, end, task}
 
     # ---------------------------------------------------------------- dosyalar
-    def _resolve(self, disk, name):
-        """Yalnız kayıt klasöründeki bir dosya (yol dışına çıkılamaz)."""
+    @staticmethod
+    def _root(disk):
+        """Diskin kökü: takılı yazılabilir disk (SSD / USB) ya da "internal" (dahili hafıza ~/Music)."""
+        if disk == "internal":
+            return MUSIC_DIR
         for d in targets():
             if d["id"] == disk:
-                folder = Path(d["path"]) / FOLDER
-                p = folder / name
-                if "/" in name or name.startswith(".") or p.parent != folder or not p.is_file():
-                    break
-                return p
-        raise EditorError("Kayıt bulunamadı", 404)
+                return Path(d["path"])
+        raise EditorError("Disk takılı değil", 404)
+
+    def _resolve(self, disk, name):
+        """name: kayıt adı ("Radyo Kayıtları" içinde) ya da diskin köküne göre yol ("Albüm/01 - Şarkı.flac").
+        Diskin dışına çıkılamaz; yalnız ses dosyası."""
+        root = self._root(disk)
+        p = (root / FOLDER / name) if "/" not in name else (root / name)
+        try:
+            rp, rroot = p.resolve(), root.resolve()
+        except OSError:
+            raise EditorError("Kayıt bulunamadı", 404)
+        if (rroot not in rp.parents or any(x.startswith(".") for x in Path(name).parts) or ".." in Path(name).parts
+                or p.suffix.lower() not in AUDIO_EXT or not p.is_file()):
+            raise EditorError("Kayıt bulunamadı", 404)
+        return p
+
+    def _api_name(self, disk, p):
+        """Arayüze verilen ad: kayıt klasöründeyse yalnız dosya adı, değilse diskin köküne göre yol."""
+        root = self._root(disk)
+        return p.name if p.parent == root / FOLDER else str(p.relative_to(root))
+
+    def _mpd_rel(self, disk, p):
+        """MPD'deki yol (müzik kütüphanesi ~/Music; diskler orada kendi adlarıyla)."""
+        root = self._root(disk)
+        rel = p.relative_to(root)
+        return str(rel) if disk == "internal" else f"{disk}/{rel}"
 
     async def _duration(self, p):
         st = p.stat()
@@ -137,16 +234,17 @@ class RecEditor:
     async def delete(self, disk, name):
         p = self._resolve(disk, name)
         await self.stop_preview()
+        lib = self._mpd_rel(disk, p.parent)
         p.unlink()
-        await self.storage._update_db(f"{disk}/{FOLDER}")
+        await self.storage._update_db(lib)
         return await self.list()
 
     async def tags(self, disk, name):
         """Dosyadaki sanatçı / şarkı adı etiketleri (yoksa boş) ve gömülü kapak var mı."""
         p = self._resolve(disk, name)
-        if p.suffix.lower() in ID3_EXT:
-            t = await asyncio.to_thread(_id3_read, p)
-            return {"artist": t[0], "title": t[1], "cover": bool(t[2])}
+        if p.suffix.lower() in TAG_EXT:
+            t = await asyncio.to_thread(_tags_read, p)
+            return {"artist": t[0], "title": t[1], "cover": bool(t[2]), "album": t[3]}
         proc = await asyncio.create_subprocess_exec(
             *LOW, "ffprobe", "-v", "error", "-show_entries", "format_tags=artist,title", "-of", "json", str(p),
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
@@ -160,16 +258,21 @@ class RecEditor:
     async def cover(self, disk, name):
         """Gömülü kapak (mime, bytes) ya da None."""
         p = self._resolve(disk, name)
-        if p.suffix.lower() not in ID3_EXT:
+        if p.suffix.lower() not in TAG_EXT:
             return None
-        return (await asyncio.to_thread(_id3_read, p))[2]
+        return (await asyncio.to_thread(_tags_read, p))[2]
 
-    async def cover_search(self, artist, title):
+    async def cover_search(self, artist, title, kind="song"):
         """Sanatçı + şarkı adıyla kapak adayları: önce iTunes, sonra Deezer (ikisi de ücretsiz, anahtarsız).
         [{url (büyük), thumb, artist, title, album, src}]"""
+        # derleme sanatçı adları ("Various Artists", "Çeşitli Sanatçılar") aramayı bozar: albüm adıyla aranır
+        if (artist or "").strip().casefold() in ("various artists", "various", "va", "çeşitli sanatçılar", "karışık"):
+            artist = ""
         q = " ".join(x.strip() for x in (artist or "", title or "") if x and x.strip())
         if not q:
             return []
+        if kind == "album":
+            return await self._album_cover_search(q)
 
         def fetch(url):
             req = urllib.request.Request(url, headers={"User-Agent": "STM.audio"})
@@ -207,6 +310,36 @@ class RecEditor:
                 albums.add(k)
                 uniq.append(c)
         return uniq[:16]
+
+    async def _album_cover_search(self, q):
+        """Klasöre kapak: albüm araması (iTunes entity=album, Deezer /search/album)."""
+        def fetch(url):
+            req = urllib.request.Request(url, headers={"User-Agent": "STM.audio"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                return json.loads(r.read().decode())
+        out, seen = [], set()
+        try:
+            d = await asyncio.to_thread(fetch, "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+                {"term": q, "entity": "album", "limit": 12, "country": "TR"}))
+            for r in d.get("results", []):
+                a = r.get("artworkUrl100") or ""
+                if a and a not in seen:
+                    seen.add(a)
+                    out.append({"url": a.replace("100x100bb", "600x600bb"), "thumb": a.replace("100x100bb", "200x200bb"),
+                                "artist": r.get("artistName", ""), "title": "", "album": r.get("collectionName", ""), "src": "iTunes"})
+        except Exception as e:  # noqa: BLE001
+            log.info("iTunes albüm araması: %s", e)
+        try:
+            d = await asyncio.to_thread(fetch, "https://api.deezer.com/search/album?" + urllib.parse.urlencode({"q": q, "limit": 12}))
+            for r in d.get("data", []):
+                a = r.get("cover_big") or ""
+                if a and a not in seen:
+                    seen.add(a)
+                    out.append({"url": a, "thumb": r.get("cover_medium") or a, "artist": (r.get("artist") or {}).get("name", ""),
+                                "title": "", "album": r.get("title", ""), "src": "Deezer"})
+        except Exception as e:  # noqa: BLE001
+            log.info("Deezer albüm araması: %s", e)
+        return out[:16]
 
     @staticmethod
     def _download_cover(url):
@@ -250,10 +383,10 @@ class RecEditor:
             await self.stop_preview()
         old_peaks = self._peaks_file(p)
         st = p.stat()
-        id3 = p.suffix.lower() in ID3_EXT
+        id3 = p.suffix.lower() in TAG_EXT
         if id3 and (tagged or pic or cover_remove):
             try:
-                await asyncio.to_thread(_id3_write, p, artist if tagged else None, title if tagged else None, pic, cover_remove)
+                await asyncio.to_thread(_tags_write, p, artist if tagged else None, title if tagged else None, pic, cover_remove)
             except Exception as e:  # noqa: BLE001
                 log.warning("etiket yazılamadı: %s", e)
                 raise EditorError("Etiket yazılamadı")
@@ -281,10 +414,119 @@ class RecEditor:
                 old_peaks.rename(self._peaks_file(out))
         except OSError:
             pass
-        for f in (f"{disk}/{FOLDER}/{name}", f"{disk}/{FOLDER}/{out.name}"):      # müzik çaların kapak önbelleği
+        for f in (self._mpd_rel(disk, p), self._mpd_rel(disk, out)):              # müzik çaların kapak önbelleği
             getattr(self.music, "_covers", {}).pop(f, None)
-        await self.storage._update_db(f"{disk}/{FOLDER}")
-        return await self.list()
+        await self.storage._update_db(self._mpd_rel(disk, out.parent))
+        return {**await self.list(), "renamed": self._api_name(disk, out)}
+
+    # ---------------------------------------------------------------- Gözat: disklerdeki her klasör
+    def roots(self):
+        out = [{"id": d["id"], "label": d["id"], "kind": d.get("kind", "disk"), "free": d.get("free")} for d in targets()]
+        if MUSIC_DIR.is_dir():
+            out.append({"id": "internal", "label": "Dahili Hafıza", "kind": "internal", "free": None})
+        return out
+
+    def _dir(self, disk, path):
+        root = self._root(disk)
+        d = root / path if path else root
+        try:
+            rd, rroot = d.resolve(), root.resolve()
+        except OSError:
+            raise EditorError("Klasör bulunamadı", 404)
+        if (rd != rroot and rroot not in rd.parents) or ".." in Path(path or ".").parts or not d.is_dir():
+            raise EditorError("Klasör bulunamadı", 404)
+        return root, d
+
+    async def browse(self, disk=None, path=""):
+        """Diskler (disk yoksa) ya da bir klasörün alt klasörleri ve ses dosyaları."""
+        if not disk:
+            return {"roots": self.roots()}
+        root, d = self._dir(disk, path)
+
+        def scan():
+            dirs, files = [], []
+            try:
+                entries = sorted(os.scandir(d), key=lambda e: e.name.casefold())
+            except OSError as e:
+                raise EditorError(f"Klasör okunamadı: {e}")
+            for e in entries:
+                if e.name.startswith("."):
+                    continue
+                try:
+                    if disk == "internal" and d == root and e.is_symlink():
+                        continue                          # dahili hafızadaki disk kısayolları (diskler ayrı listelenir)
+                    if e.is_dir():
+                        dirs.append({"name": e.name})
+                    elif e.is_file() and os.path.splitext(e.name)[1].lower() in AUDIO_EXT:
+                        st = e.stat()
+                        files.append({"name": e.name, "path": str(Path(e.path).relative_to(root)), "size": st.st_size, "mtime": st.st_mtime})
+                except OSError:
+                    continue
+            return dirs, files
+        dirs, files = await asyncio.to_thread(scan)
+        return {"disk": disk, "path": path or "", "dirs": dirs, "files": files[:1000]}
+
+    async def info(self, disk, name):
+        """Düzenleyicide açmak için: süre, boyut, tarih."""
+        p = self._resolve(disk, name)
+        st = p.stat()
+        return {"disk": disk, "name": self._api_name(disk, p), "size": st.st_size, "mtime": st.st_mtime,
+                "duration": await self._duration(p), "taggable": p.suffix.lower() in TAG_EXT}
+
+    async def folder_info(self, disk, path):
+        """Klasöre kapak: kaç şarkı, kaçında kapak var, en sık geçen sanatçı / albüm (kapak aramasına hazır)."""
+        _root, d = self._dir(disk, path)
+
+        def scan():
+            from collections import Counter
+            arts, albs, n, cov = Counter(), Counter(), 0, 0
+            for f in sorted(d.iterdir()):
+                if f.is_file() and f.suffix.lower() in TAG_EXT and not f.name.startswith("."):
+                    a, _t, pic, al = _tags_read(f)
+                    n += 1
+                    cov += bool(pic)
+                    if a:
+                        arts[a] += 1
+                    if al:
+                        albs[al] += 1
+            return {"count": n, "covered": cov, "artist": arts.most_common(1)[0][0] if arts else "",
+                    "album": albs.most_common(1)[0][0] if albs else d.name}
+        return await asyncio.to_thread(scan)
+
+    async def folder_cover(self, disk, path, cover_url):
+        """Klasördeki bütün şarkılara (MP3, AAC, FLAC, M4A) aynı kapağı göm. Kayıt tarihleri korunur."""
+        _root, d = self._dir(disk, path)
+        try:
+            pic = await asyncio.to_thread(self._download_cover, cover_url)
+        except EditorError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            log.info("kapak indirilemedi: %s", e)
+            raise EditorError("Kapak indirilemedi (internet?)")
+        playing = (self.radio.last_song or {}).get("file", "")
+
+        def work():
+            done, failed, skipped = 0, 0, 0
+            for f in sorted(d.iterdir()):
+                if not (f.is_file() and f.suffix.lower() in TAG_EXT and not f.name.startswith(".")):
+                    continue
+                if playing and playing == self._mpd_rel(disk, f):
+                    skipped += 1                          # çalan dosyaya yazılmaz (ses takılabilir)
+                    continue
+                try:
+                    st = f.stat()
+                    _tags_write(f, None, None, pic, False)
+                    os.utime(f, (st.st_atime, st.st_mtime))
+                    getattr(self.music, "_covers", {}).pop(self._mpd_rel(disk, f), None)
+                    done += 1
+                except Exception as e:  # noqa: BLE001
+                    log.info("kapak yazılamadı: %s (%s)", f.name, e)
+                    failed += 1
+            return {"done": done, "failed": failed, "skipped": skipped}
+        res = await asyncio.to_thread(work)
+        await self.storage._update_db(self._mpd_rel(disk, d) if d != self._root(disk) else (disk if disk != "internal" else ""))
+        log.info("klasöre kapak: %s (%s)", d, res)
+        return res
 
     # ---------------------------------------------------------------- ses dalgası
     def _peaks_file(self, p):
@@ -365,7 +607,7 @@ class RecEditor:
         if not self.preview:                               # müzik çaların kaldığı yer: dinleme bitince geri yazılır
             self._resume = (self.music.saved_file, self.music.saved_elapsed)
         await self.stop_preview(clear=False)
-        rel = f"{disk}/{FOLDER}/{p.name}"
+        rel = self._mpd_rel(disk, p)
         await self.music._take_over()                     # radyo / telefon susar (müzik çaların klasörü değişmez)
 
         async def run(c):
@@ -374,7 +616,7 @@ class RecEditor:
         try:
             await self.radio._locked(run)
         except Exception:  # noqa: BLE001 — MPD henüz taramadıysa
-            await self.storage._update_db(f"{disk}/{FOLDER}")
+            await self.storage._update_db(self._mpd_rel(disk, p.parent))
             await asyncio.sleep(1.5)
             await self.radio._locked(run)
         await self.radio.duck(0)
@@ -478,7 +720,7 @@ class RecEditor:
                 await self._ff(["-f", "concat", "-safe", "0", "-i", str(lst), "-vn", "-c", "copy", "-f", fmt, str(tmp)])
             tmp.rename(out)
             log.info("düzenlenmiş kayıt yazıldı: %s (%d bölüm)", out, len(segs))
-            await self.storage._update_db(f"{disk}/{FOLDER}")
+            await self.storage._update_db(self._mpd_rel(disk, out.parent))
         except Exception as e:  # noqa: BLE001
             log.warning("düzenleme kaydedilemedi: %s", e)
             self.job["error"] = "Kaydedilemedi" if not isinstance(e, EditorError) else str(e)

@@ -45,13 +45,15 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 - Kendiliğinden durur: istasyon değişince, en uzun süre dolunca, disk dolunca / çıkarılınca, yayın uzun süre gelmeyince.
 - Elektrik kesintisinde yarım kalan kayıtlar açılışta kurtarılır.
 
-## 5. Ses Düzenleyici (kayıtlar için)
+## 5. Ses Düzenleyici
 
 - Kayıt listesi: dalga görünümü, yakınlaştırma, seçimi dinleme, **seçimi sil / yalnız seçimi tut**, geri al, kaydet (yeni dosya; orijinal korunur, kalite kaybı yok).
 - **Oynatma çubuğu:** geçen süre, ±2 / ±10 sn sarma, zaman cetvelinden sürükleyerek sarma, "Başlangıç buraya / Bitiş buraya".
 - **Yeniden adlandır:** Sanatçı ve Şarkı adı ayrı satırlar; bilgiler dosyaya etiket olarak da yazılır.
 - **Albüm kapağı bulma:** sanatçı + şarkı adıyla iTunes ve Deezer'da arama, seçilen kapak dosyaya gömülür (Müzik Çalar'da da görünür).
 - Satırı sola kaydırınca **Sil**.
+- **Gözat:** SSD, USB ve dahili hafızadaki herhangi bir şarkıyı açıp düzenleme (kesme, yeniden adlandırma, etiket, kapak). MP3, AAC, FLAC ve M4A dosyalarına etiket / kapak yazılır.
+- **Klasöre kapak ekle:** kapaksız albüm klasörü (ör. CD'den kopyalanan) için sanatçı / albüm adıyla albüm kapağı arama; seçilen kapak klasördeki tüm şarkılara gömülür. "Various Artists" gibi derleme adları aramada yok sayılır.
 
 ## 6. Müzik Çalar
 

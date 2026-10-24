@@ -145,7 +145,7 @@
   $('renFind').addEventListener('click', searchCovers);
   function openRename(x) {
     renItem = x; renHasCover = false; coverSel = null; covers = []; searchSeq++;
-    const stem = x.name.replace(/\.[^.]+$/, ''), i = stem.indexOf(' - ');
+    const stem = x.name.split('/').pop().replace(/\.[^.]+$/, ''), i = stem.indexOf(' - ');
     renA.value = i > 0 ? stem.slice(0, i) : '';                // adı "Sanatçı - Şarkı" ise ikiye böl
     renT.value = i > 0 ? stem.slice(i + 3) : stem;
     $('renExt').textContent = (x.name.match(/\.[^.]+$/) || [''])[0];
@@ -175,7 +175,7 @@
     ok.disabled = true; ok.textContent = T('Kaydediliyor…');
     api('/rename', { disk: x.disk, name: x.name, artist: a, title: t,
                      cover_url: coverSel && coverSel.url || null, cover_remove: coverSel === 'none' })
-      .then(d => { items = d.items || []; renderList(); closeRename(); toast(T('Kaydedildi')); })
+      .then(d => { items = d.items || []; renderList(); closeRename(); toast(T('Kaydedildi')); if (x.browsed) Browser.reload(); })
       .catch(err => { $('renErr').textContent = T(err.message); })
       .finally(() => { ok.disabled = false; ok.textContent = T('Kaydet'); });
   }
@@ -185,6 +185,162 @@
   renA.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); renT.focus(); } });   // Enter: sonraki satır
   renT.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchCovers(); } });  // Enter: kapak ara
   ren.addEventListener('pointerdown', e => { if (e.target === ren) closeRename(); });
+
+  // ---------------------------------------------------------------- Gözat: disklerdeki her şarkı (yalnız kayıtlar değil)
+  // Klasörlerde gezilir; şarkı satırında "Yeniden adlandır" (sanatçı / şarkı adı / kapak) ve "Düzenle" (dalga, kesme).
+  // Klasörün içindeyken "Klasöre kapak ekle": bir kapak klasördeki bütün şarkılara gömülür (CD kopyaları için).
+  const FOLDER_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const DISK_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01M11 14h6"/></svg>';
+  const TAG_EXT = /\.(mp3|aac|flac|m4a)$/i;
+  const Browser = (() => {
+    const st = document.createElement('style');
+    st.textContent =
+      '#view-receditor .h-browse { margin-left: auto; height: 50px; padding: 0 20px; border-radius: 14px; border: 1px solid rgba(242,166,90,.45); background: rgba(242,166,90,.1);' +
+      '  color: var(--text); font: 500 17px "IBM Plex Sans", sans-serif; display: flex; align-items: center; gap: 10px; cursor: pointer; }' +
+      '#view-receditor .h-browse svg { width: 22px; height: 22px; color: var(--accent); }' +
+      '#view-receditor .screen.editing .h-browse { display: none; }' +
+      '#view-receditor .brw { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; }' +
+      '#view-receditor .screen.browsing .brw { display: flex; }' +
+      '#view-receditor .screen.browsing .rec-list, #view-receditor .screen.browsing .empty { display: none !important; }' +
+      '#view-receditor .brw-bar { display: flex; align-items: center; gap: 12px; flex: none; }' +
+      '#view-receditor .brw-crumb { flex: 1; min-width: 0; font-size: 18px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '#view-receditor .brw-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px; }' +
+      '#view-receditor .brw-dir { display: flex; align-items: center; gap: 16px; padding: 0 18px; min-height: 64px; border-radius: 14px; background: rgba(255,255,255,.04);' +
+      '  border: 1px solid rgba(255,255,255,.06); font-size: 19px; cursor: pointer; flex: none; }' +
+      '#view-receditor .brw-dir svg { width: 26px; height: 26px; color: var(--accent); flex: none; }' +
+      '#view-receditor .brw-dir span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '#view-receditor .brw-dir small { color: var(--text-3); font-size: 15px; }' +
+      '#view-receditor .brw-empty { padding: 30px 6px; color: var(--text-3); font-size: 17px; }';
+    document.head.appendChild(st);
+    const btn = document.createElement('button');
+    btn.className = 'h-browse';
+    btn.innerHTML = FOLDER_IC + '<span></span>';
+    __VIEW.querySelector('.header').appendChild(btn);
+    const el = document.createElement('div');
+    el.className = 'brw';
+    el.innerHTML = '<div class="brw-bar"><div class="brw-crumb no-i18n"></div><button class="btn brw-cover"></button></div><div class="brw-list"></div>';
+    listEl.parentNode.appendChild(el);
+    const crumb = el.querySelector('.brw-crumb'), list = el.querySelector('.brw-list'), coverBtn = el.querySelector('.brw-cover');
+    let open = false, disk = null, path = '', roots = [], files = [], seq = 0;
+    function label() { btn.lastChild.textContent = T(open ? 'Kayıtlar' : 'Gözat'); }
+    function dname(id) { const r = roots.find(x => x.id === id); return r ? (r.kind === 'internal' ? T('Dahili Hafıza') : r.label) : id; }
+    function load() {
+      const my = ++seq;
+      const q = disk ? '?disk=' + encodeURIComponent(disk) + '&path=' + encodeURIComponent(path) : '';
+      list.innerHTML = '<div class="brw-empty">' + esc(T('Yükleniyor…')) + '</div>';
+      coverBtn.style.display = 'none';
+      crumb.textContent = disk ? dname(disk) + (path ? ' / ' + path.split('/').join(' / ') : '') : T('Diskler');
+      $('title').textContent = T('Gözat');
+      $('sub').textContent = '';
+      fetch('/api/receditor/browse' + q).then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; })).then(d => {
+        if (my !== seq) return;
+        if (!disk) {
+          roots = d.roots || [];
+          list.innerHTML = roots.map(r => '<div class="brw-dir" data-disk="' + esc(r.id) + '">' + DISK_IC + '<span class="no-i18n">' + esc(dname(r.id)) + '</span>' +
+            (r.free != null ? '<small class="no-i18n">' + esc(size(r.free)) + ' ' + esc(T('boş')) + '</small>' : '') + '</div>').join('') ||
+            '<div class="brw-empty">' + esc(T('Takılı disk yok')) + '</div>';
+          return;
+        }
+        files = d.files || [];
+        coverBtn.style.display = files.some(f => TAG_EXT.test(f.name)) ? '' : 'none';
+        coverBtn.textContent = T('Klasöre kapak ekle');
+        list.innerHTML = (d.dirs || []).map(x => '<div class="brw-dir" data-dir="' + esc(x.name) + '">' + FOLDER_IC + '<span class="no-i18n">' + esc(x.name) + '</span></div>').join('') +
+          files.map((f, i) => '<div class="rec-row" data-f="' + i + '"><div class="rec-slide"><div class="rec-ic">' + ICON_WAVE + '</div>' +
+            '<div class="rec-txt"><div class="rec-name no-i18n">' + esc(f.name.replace(/\.[^.]+$/, '')) + '</div><div class="rec-meta no-i18n">' +
+            esc(f.name.split('.').pop().toUpperCase() + ' · ' + size(f.size) + ' · ' + when(f.mtime)) + '</div></div>' +
+            (TAG_EXT.test(f.name) ? '<button class="btn" data-a="ren">' + ICON_RENAME + '<span>' + esc(T('Yeniden adlandır')) + '</span></button>' : '') +
+            '<button class="btn primary" data-a="edit">' + ICON_EDIT + '<span>' + esc(T('Düzenle')) + '</span></button></div></div>').join('') ||
+          '<div class="brw-empty">' + esc(T('Bu klasörde ses dosyası ya da alt klasör yok')) + '</div>';
+      }).catch(err => { if (my === seq) list.innerHTML = '<div class="brw-empty">⚠ ' + esc(T(err.message)) + '</div>'; });
+    }
+    function show() { open = true; screenEl.classList.add('browsing'); label(); load(); }
+    function hide() { open = false; screenEl.classList.remove('browsing'); label(); renderList(); }
+    function back() {
+      if (disk && path) { path = path.split('/').slice(0, -1).join('/'); load(); }
+      else if (disk) { disk = null; path = ''; load(); }
+      else hide();
+    }
+    btn.addEventListener('click', () => { if (open) hide(); else show(); });
+    list.addEventListener('click', e => {
+      const dk = e.target.closest('[data-disk]'), dr = e.target.closest('[data-dir]'), b = e.target.closest('[data-a]'), row = e.target.closest('[data-f]');
+      if (dk) { disk = dk.dataset.disk; path = ''; load(); return; }
+      if (dr) { path = (path ? path + '/' : '') + dr.dataset.dir; load(); return; }
+      if (!b || !row) return;
+      const f = files[+row.dataset.f];
+      if (b.dataset.a === 'ren') { openRename({ disk: disk, name: f.path, browsed: true }); return; }
+      fetch('/api/receditor/info?disk=' + encodeURIComponent(disk) + '&name=' + encodeURIComponent(f.path)).then(r => r.json())
+        .then(x => { if (x.name) { screenEl.classList.remove('browsing'); open = false; label(); openEditor(Object.assign(x, { browsed: true })); } })
+        .catch(() => toast(T('Dosya açılamadı')));
+    });
+    coverBtn.addEventListener('click', () => FolderCover.open(disk, path, crumb.textContent));
+    label();
+    return { show, back, reload: () => { if (open) load(); }, isOpen: () => open };
+  })();
+
+  // ---- klasöre kapak: sanatçı + albüm adıyla ara, seçilen kapak klasördeki bütün şarkılara gömülür
+  const FolderCover = (() => {
+    const el = document.createElement('div');
+    el.className = 'ren';
+    el.innerHTML = '<div class="ren-card"><div class="ren-head"><div class="ren-title"></div><div class="ren-btns"><button class="btn fc-cancel"></button>' +
+      '<button class="btn primary fc-ok"></button></div></div><div class="ren-note no-i18n fc-note"></div>' +
+      '<div class="ren-body"><div class="ren-cov"><div class="ren-img fc-img">' + ICON_WAVE + '</div><button class="btn ren-find fc-find"><span></span></button></div>' +
+      '<div class="ren-fields"><label class="ren-lbl fc-la"></label><div class="ren-field"><input class="fc-a" type="text" autocomplete="off" spellcheck="false" maxlength="80"></div>' +
+      '<label class="ren-lbl fc-lb"></label><div class="ren-field"><input class="fc-b" type="text" autocomplete="off" spellcheck="false" maxlength="80"></div></div></div>' +
+      '<div class="ren-res fc-res"></div><div class="ren-err no-i18n fc-err"></div></div>';
+    screenEl.appendChild(el);
+    const q = c => el.querySelector(c);
+    let target = null, list = [], pick = null, seq = 0, count = 0;
+    function msg(t) { q('.fc-res').innerHTML = '<div class="msg">' + esc(t) + '</div>'; }
+    function search() {
+      const a = q('.fc-a').value.trim(), b = q('.fc-b').value.trim();
+      if (!a && !b) { msg(T('Önce sanatçı ve albüm adını yazın.')); return; }
+      const my = ++seq; msg(T('Kapak aranıyor…'));
+      fetch('/api/receditor/covers?kind=album&artist=' + encodeURIComponent(a) + '&title=' + encodeURIComponent(b)).then(r => r.json()).then(d => {
+        if (my !== seq) return; list = d.items || [];
+        if (!list.length) { msg(T('Kapak bulunamadı. Sanatçı ve albüm adını kontrol edip yeniden arayın.')); return; }
+        q('.fc-res').innerHTML = list.map((c, i) => '<div class="rc' + (pick === c ? ' sel' : '') + '" data-i="' + i + '"><i style="background-image:url(&quot;' + esc(c.thumb) +
+          '&quot;)"></i><span class="no-i18n">' + esc(c.album || c.title) + '</span></div>').join('');
+      }).catch(() => { if (my === seq) msg(T('Arama yapılamadı (internet bağlantısı?)')); });
+    }
+    q('.fc-res').addEventListener('click', e => {
+      const c = e.target.closest('.rc'); if (!c) return;
+      pick = list[+c.dataset.i];
+      const img = q('.fc-img'); img.style.backgroundImage = 'url("' + pick.thumb.replace(/"/g, '%22') + '")'; img.classList.add('has');
+      q('.fc-res').querySelectorAll('.rc').forEach(x => x.classList.toggle('sel', x === c));
+      q('.fc-ok').disabled = false;
+    });
+    q('.fc-find').addEventListener('click', search);
+    q('.fc-b').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+    function close() { el.classList.remove('on'); seq++; if (window.OSK && OSK.isOpen()) OSK.close(); }
+    q('.fc-cancel').addEventListener('click', close);
+    el.addEventListener('pointerdown', e => { if (e.target === el) close(); });
+    q('.fc-ok').addEventListener('click', () => {
+      if (!pick || !target) return;
+      const ok = q('.fc-ok'); ok.disabled = true; ok.textContent = T('Kaydediliyor…');
+      fetch('/api/receditor/folder_cover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ disk: target.disk, path: target.path, cover_url: pick.url }) })
+        .then(r => r.json().then(d => { if (!r.ok || d.error) throw new Error(d.error || 'Hata'); return d; }))
+        .then(d => { close(); toast(T('{n} şarkıya kapak eklendi', { n: d.done }) + (d.failed ? ' · ' + T('{n} şarkıya yazılamadı', { n: d.failed }) : '') + (d.skipped ? ' · ' + T('çalan şarkı atlandı') : ''), 4000); })
+        .catch(err => { q('.fc-err').textContent = T(err.message); ok.disabled = false; ok.textContent = T('Kapağı ekle'); });
+    });
+    return { open(disk, path, label) {
+      target = { disk, path }; list = []; pick = null; seq++;
+      q('.ren-title').textContent = T('Klasöre kapak ekle');
+      q('.fc-cancel').textContent = T('Vazgeç'); q('.fc-ok').textContent = T('Kapağı ekle'); q('.fc-ok').disabled = true;
+      q('.fc-find span').textContent = T('Kapak ara'); q('.fc-la').textContent = T('Sanatçı'); q('.fc-lb').textContent = T('Albüm');
+      q('.fc-note').textContent = label; q('.fc-err').textContent = '';
+      const img = q('.fc-img'); img.style.backgroundImage = ''; img.classList.remove('has');
+      q('.fc-a').value = ''; q('.fc-b').value = '';
+      msg(T('Sanatçı ve albüm adını yazıp "Kapak ara"ya dokunun.'));
+      el.classList.add('on');
+      fetch('/api/receditor/folder?disk=' + encodeURIComponent(disk) + '&path=' + encodeURIComponent(path)).then(r => r.json()).then(d => {
+        if (!target || target.path !== path) return;
+        count = d.count || 0;
+        q('.fc-note').textContent = label + ' · ' + T('{n} şarkı', { n: count }) + ' · ' + T('{n} kapaklı', { n: d.covered || 0 });
+        q('.fc-a').value = d.artist || ''; q('.fc-b').value = d.album || '';
+        if ((d.artist || d.album)) search();
+      }).catch(() => {});
+    } };
+  })();
 
   // ---------------------------------------------------------------- düzenleyici
   function openEditor(x) {
@@ -197,16 +353,18 @@
     wvWrap.classList.remove('ready');
     $('loadBar').style.width = '0%';
     $('loadText').textContent = T('Ses dalgası hazırlanıyor…');
-    $('title').textContent = x.name.replace(/\.[^.]+$/, '');
+    $('title').textContent = x.name.split('/').pop().replace(/\.[^.]+$/, '');
     sizeCanvases();
     renderInfo(); request();
     fetchPeaks();
   }
   function closeEditor() {
     if (playing) api('/stop', {}).catch(() => {});
+    const back = cur && cur.browsed;
     cur = null; peaks = null; playing = false;
     screenEl.classList.remove('editing');
     loadList();
+    if (back) Browser.show();                     // Gözat'tan açılmıştı: o klasöre dön
   }
   function fetchPeaks() {
     const x = cur;
@@ -525,6 +683,7 @@
   }
   $('backBtn').addEventListener('click', () => {
     if (cur) { if (leaveGuard('back')) closeEditor(); return; }
+    if (Browser.isOpen()) { Browser.back(); return; }
     showView('home');
   });
   $('homeBtn').addEventListener('click', () => { if (leaveGuard('home')) showView('home'); });

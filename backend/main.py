@@ -1402,9 +1402,37 @@ async def rec_editor_rename(body: RecRenameBody):
 
 
 @app.get("/api/receditor/covers")
-async def rec_editor_covers(artist: str = "", title: str = ""):
+async def rec_editor_covers(artist: str = "", title: str = "", kind: str = "song"):
     """Kapak adayları (iTunes, Deezer)."""
-    return {"items": await rec_editor.cover_search(artist, title)}
+    return {"items": await rec_editor.cover_search(artist, title, kind)}
+
+
+@app.get("/api/receditor/browse")
+async def rec_editor_browse(disk: str = "", path: str = ""):
+    """Ses Düzenleyici > Gözat: diskler ya da bir klasörün alt klasörleri ve ses dosyaları."""
+    return await rec_editor.browse(disk or None, path)
+
+
+@app.get("/api/receditor/info")
+async def rec_editor_info(disk: str, name: str):
+    return await rec_editor.info(disk, name)
+
+
+@app.get("/api/receditor/folder")
+async def rec_editor_folder(disk: str, path: str = ""):
+    """Klasöre kapak ekleme için: şarkı sayısı, kapaklı sayısı, sanatçı / albüm önerisi."""
+    return await rec_editor.folder_info(disk, path)
+
+
+class RecFolderCoverBody(BaseModel):
+    disk: str
+    path: str = ""
+    cover_url: str
+
+
+@app.post("/api/receditor/folder_cover")
+async def rec_editor_folder_cover(body: RecFolderCoverBody):
+    return await rec_editor.folder_cover(body.disk, body.path, body.cover_url)
 
 
 @app.get("/api/receditor/cover")
