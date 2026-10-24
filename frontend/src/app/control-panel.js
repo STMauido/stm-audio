@@ -60,7 +60,10 @@
     '#cp-panel .cp-bright { display: flex; align-items: center; gap: 14px; height: 58px; }' +
     '#cp-panel .cp-bright svg { width: 28px; height: 28px; color: #9a9aa4; flex: none; }' +
     '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: #F2A65A; }' +
-    '#cp-panel .cp-fill { flex: 1; min-height: 0; }' +
+    // orta alan: kayıt çubuğu, açık Özel süre ve bildirimler birlikte sığmazsa kaydırılır (tutamak hep altta kalır)
+    '#cp-panel .cp-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; touch-action: pan-y; margin: 0 -14px; padding: 0 14px 6px; }' +
+    '#cp-panel .cp-scroll > * { flex: none; }' +
+    '#cp-panel .cp-scroll > .cp-fill { flex: 1; min-height: 0; }' +
     '#cp-panel .cp-handle { width: 100%; padding: 18px 0 8px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; color: #8C8C93; }' +
     '#cp-panel .cp-handle::before { content: ""; width: 72px; height: 6px; border-radius: 3px; background: #6a6a74; }';
   document.head.appendChild(style);
@@ -74,6 +77,7 @@
   panel.id = 'cp-panel';
   panel.innerHTML =
     '<div class="cp-top"><div><div class="cp-clock no-i18n" id="cpClock">--:--</div><div class="cp-date no-i18n" id="cpDate"></div></div><div class="cp-title">Kontrol Paneli</div></div>' +
+    '<div class="cp-scroll" id="cpScroll">' +
     '<div class="cp-row">' +
       '<div class="cp-tile" id="cpWifi"><div class="ic">' + ICON.wifi + '</div><div><div class="cp-name">Wi-Fi</div><div class="cp-sub">…</div></div></div>' +
       '<div class="cp-tile" id="cpBt"><div class="ic">' + ICON.bt + '</div><div><div class="cp-name">Bluetooth</div><div class="cp-sub">…</div></div></div>' +
@@ -90,7 +94,7 @@
     '<div class="cp-block"><div class="cp-head">' + ICON.sunL + 'Ekran Parlaklığı<span class="cp-val" id="cpBrightVal"></span></div>' +
       '<div class="cp-bright">' + ICON.sunS + '<input type="range" id="cpBright" min="10" max="100">' + ICON.sunL + '</div></div>' +
     '</div>' +
-    '<div class="cp-fill" id="cpFill"></div>' +
+    '<div class="cp-fill" id="cpFill"></div></div>' +
     '<div class="cp-handle" id="cpHandle">Kapatmak için yukarı kaydır ya da boş alana dokun</div>';
   document.body.appendChild(backdrop);
   document.body.appendChild(panel);
@@ -216,6 +220,7 @@
     if (window.Saver && window.Saver.isOpen()) return;
     isOpen = true;
     if (window.OSK) window.OSK.close();
+    scroller.scrollTop = 0;
     refresh(); renderBt(); renderCustom(); renderSleep(); renderBright(); renderMute(); renderClock();
     backdrop.classList.add('open'); panel.classList.add('open'); document.documentElement.classList.add('cp-open');
     refreshTimer = setInterval(refresh, 5000);
@@ -237,7 +242,11 @@
   // tam sayfa: kutucukların dışındaki boş alana dokunmak da kapatır
   panel.addEventListener('click', function (e) { if (!e.target.closest('.cp-tile, .cp-block, #cp-ntf')) close(); });
   var py = null;
-  panel.addEventListener('touchstart', function (e) { py = e.touches[0].clientY; }, { passive: true });
+  var scroller = $p('cpScroll');
+  panel.addEventListener('touchstart', function (e) {
+    // kaydırılabilir orta alanda yukarı sürükleme kaydırmadır, paneli kapatmaz
+    py = scroller.contains(e.target) && scroller.scrollHeight > scroller.clientHeight + 2 ? null : e.touches[0].clientY;
+  }, { passive: true });
   panel.addEventListener('touchend', function (e) {
     if (py === null) return;
     var dy = e.changedTouches[0].clientY - py; py = null;

@@ -43,7 +43,7 @@
     row.innerHTML = DOT + '<div class="cp-rec-txt"><div class="cp-rec-name no-i18n"></div><div class="cp-rec-sub no-i18n"></div></div>' +
       '<div class="cp-rec-time no-i18n">00:00</div><button class="cp-rec-stop"><i></i><span>Kaydı Durdur</span></button>';
     var fill = panel.querySelector('#cpFill');
-    panel.insertBefore(row, fill || null);
+    if (fill) fill.before(row); else panel.appendChild(row);
     row.querySelector('.cp-rec-stop').addEventListener('click', function (e) {
       var b = e.currentTarget; b.classList.add('busy');
       fetch('/api/recorder/stop', { method: 'POST' }).then(function (r) { return r.json(); })
