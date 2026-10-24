@@ -4,7 +4,8 @@ Argümanlar: JS ifadesi | "sleep:sn" | "shot:dosya.png" | "raw:Method {json}" ""
 import asyncio, base64, json, sys, urllib.request
 import websockets
 tabs = json.loads(urllib.request.urlopen("http://127.0.0.1:9222/json").read())
-url = next(t["webSocketDebuggerUrl"] for t in tabs if t["type"] == "page" and not t["url"].startswith("chrome"))
+pages = [t for t in tabs if t["type"] == "page" and not t["url"].startswith("chrome")]
+url = next((t for t in pages if "kiosk=1" in t["url"]), pages[0])["webSocketDebuggerUrl"]  # kiosk sekmesi öncelikli (artık test sekmesi kalmış olabilir)
 async def call(ws, i, m, p=None):
     await ws.send(json.dumps({"id": i, "method": m, "params": p or {}}))
     while True:

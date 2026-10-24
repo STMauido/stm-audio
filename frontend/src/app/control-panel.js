@@ -219,6 +219,7 @@
     refresh(); renderBt(); renderCustom(); renderSleep(); renderBright(); renderMute(); renderClock();
     backdrop.classList.add('open'); panel.classList.add('open'); document.documentElement.classList.add('cp-open');
     refreshTimer = setInterval(refresh, 5000);
+    document.dispatchEvent(new Event('cp-open'));         // update-ui.js: bildirimler okundu
     sleepTick = setInterval(function () { renderSleep(); renderClock(); }, 1000);
   }
   function close() {
@@ -234,7 +235,7 @@
   backdrop.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); close(); });
   $p('cpHandle').addEventListener('click', close);
   // tam sayfa: kutucukların dışındaki boş alana dokunmak da kapatır
-  panel.addEventListener('click', function (e) { if (!e.target.closest('.cp-tile, .cp-block')) close(); });
+  panel.addEventListener('click', function (e) { if (!e.target.closest('.cp-tile, .cp-block, #cp-ntf')) close(); });
   var py = null;
   panel.addEventListener('touchstart', function (e) { py = e.touches[0].clientY; }, { passive: true });
   panel.addEventListener('touchend', function (e) {

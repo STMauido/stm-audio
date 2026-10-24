@@ -22,6 +22,7 @@ from pathlib import Path
 import websockets
 
 import hub
+import notifications
 from ui_sound import ui_sound
 import settings_store
 import webapp_tr
@@ -133,6 +134,66 @@ SLEEP_JS = r"""
   window.__mediahubSleep = (s) => { endsAt = s && s.ends_at || null; clearInterval(tick); tick = endsAt ? setInterval(render, 250) : null; render(); };
 })();
 """
+
+# Bildirimler uygulama penceresinde de görünsün (ana arayüzdeki app/update-ui.js balonunun kısa hali): yeni bildirim
+# üstte renkli balon olarak şişer, okunana kadar üst kenarda renkli ince iz kalır. window.__mediahubNotify(iz rengi, yeni bildirimler).
+NOTIFY_JS = r"""
+(() => {
+  if (window.__mediahubNotify || window.top !== window) return;
+  const host = document.createElement('mediahub-ui');
+  host.style.cssText = 'display:block !important;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = '<style>' +
+    '.isl{position:fixed;top:12px;left:50%;height:64px;max-width:760px;display:flex;align-items:center;gap:14px;padding:0 26px 0 10px;border-radius:32px;' +
+    'background:var(--nc);color:#16110a;font-family:system-ui,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.5);transform:translateX(-50%) scale(.12);opacity:0;' +
+    'pointer-events:none;overflow:hidden;white-space:nowrap;transition:transform .5s cubic-bezier(.34,1.56,.64,1),opacity .25s ease;}' +
+    '.isl.show{transform:translateX(-50%) scale(1);opacity:1;pointer-events:auto;}' +
+    '.isl.hide{transition:transform .35s cubic-bezier(.5,0,.75,0),opacity .3s ease .1s;}' +
+    '.ic{width:46px;height:46px;flex:none;border-radius:50%;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;font:700 24px system-ui;}' +
+    '.t{font-size:20px;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0;}' +
+    '.n{flex:none;font:600 15px monospace;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.18);}' +
+    '.line{position:fixed;top:4px;left:50%;width:130px;height:6px;margin-left:-65px;border-radius:3px;background:var(--nc);box-shadow:0 0 14px var(--nc);' +
+    'pointer-events:none;opacity:0;transition:opacity .4s ease;}' +
+    '.line.on{opacity:1;animation:p 2.4s ease-in-out infinite;} .isl.show~.line{opacity:0;animation:none;}' +
+    '@keyframes p{50%{opacity:.45}}</style><div class="isl"></div><div class="line"></div>';
+  const isl = root.querySelector('.isl'), line = root.querySelector('.line');
+  const COLOR = { update: '#F2A65A', installed: '#4ECB71', error: '#E85D75', warning: '#F5B43C', info: '#5B9CF5' };
+  const MARK = { update: '↓', installed: '✓', error: '!', warning: '!', info: 'i' };
+  let queue = [], busy = false, timer = null;
+  const hide = () => { clearTimeout(timer); isl.classList.add('hide'); isl.classList.remove('show'); setTimeout(() => { busy = false; next(); }, 450); };
+  const next = () => {
+    if (busy || !queue.length) return;
+    const items = queue.splice(0), n = items[0];
+    busy = true;
+    isl.style.setProperty('--nc', COLOR[n.kind] || COLOR.info);
+    isl.textContent = '';
+    const el = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; isl.append(e); };
+    el('ic', MARK[n.kind] || 'i'); el('t', n.title || '');
+    if (items.length > 1) el('n', '+' + (items.length - 1));
+    isl.classList.remove('hide'); void isl.offsetWidth; isl.classList.add('show');
+    timer = setTimeout(hide, 5500);
+  };
+  ['touchstart', 'mousedown', 'pointerdown'].forEach(ev => isl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+  isl.addEventListener('touchend', (e) => { e.preventDefault(); hide(); }, { passive: false });
+  isl.addEventListener('mouseup', hide);
+  const mount = () => { if (!host.isConnected) document.documentElement.appendChild(host); };
+  window.__mediahubNotify = (kind, fresh) => {
+    mount();
+    line.classList.toggle('on', !!kind);
+    if (kind) line.style.setProperty('--nc', COLOR[kind] || COLOR.info);
+    if (fresh && fresh.length) { queue = queue.concat(fresh); next(); }
+  };
+})();
+"""
+
+
+def _notify_args(state, seen):
+    """Bildirim durumu -> (__mediahubNotify argümanları, yeni görülen kimlikler). İz rengi: ilk okunmamış bildirimin türü."""
+    items = state.get("items", [])
+    unread = next((n for n in items if not n.get("read")), None)
+    fresh = [{"kind": n.get("kind"), "title": n.get("title", "")} for n in items if not n.get("read") and seen is not None and n["id"] not in seen]
+    return f"{json.dumps(unread['kind'] if unread else None)}, {json.dumps(fresh, ensure_ascii=False)}", {n["id"] for n in items}
+
 
 # Çalan şarkının bilgisi (Media Session: başlık, sanatçı, albüm, kapak): değişince backend'e "meta:{...}" gider;
 # uygulama penceresindeki spektrum (viz.html) bunu gösterir.
@@ -1474,9 +1535,11 @@ class WebApps:
                            + (webapp_tr.tr_js(app["tr"]) if app.get("tr") and settings_store.get("general").get("language", "tr") != "en" else "")
                            + f"window.__mediahubApp = {json.dumps(self.current)};\n"
                            + f"window.__mediahubFloatOn = {'true' if settings_store.get('apps').get('float_btn') else 'false'};\n" + NAV_JS
-                           + OVERLAY_JS + SLEEP_JS + META_JS + _hud_js())
+                           + OVERLAY_JS + SLEEP_JS + NOTIFY_JS + META_JS + _hud_js())
                 await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": page_js})
                 await self._cdp("Runtime.evaluate", {"expression": page_js})
+                self._ntf_seen = None                           # bu oturumda önceden gelmiş bildirimler balon olmaz, yalnız iz
+                await self._push_notify()
                 volume_task = asyncio.get_running_loop().create_task(self._forward_volume())
                 popup_task = asyncio.get_running_loop().create_task(self._watch_popups(ws_url.rsplit("/", 1)[-1]))
                 rc = getattr(self, "recorder", None)
@@ -1491,6 +1554,7 @@ class WebApps:
                         await self._on_page_message(msg["params"].get("payload", ""))
                     elif msg.get("method") == "Page.loadEventFired":
                         await self._cdp("Runtime.evaluate", {"expression": page_js})
+                        await self._push_notify()
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - pencere kapandı
@@ -1501,6 +1565,13 @@ class WebApps:
                 volume_task.cancel()
             if "popup_task" in locals():
                 popup_task.cancel()
+
+    async def _push_notify(self, state=None):
+        """Uygulama penceresine bildirim durumu: ilk çağrıda (sayfa yüklenince) yalnız iz, sonra yeni gelenler balonla."""
+        if not self._ws:
+            return
+        args, self._ntf_seen = _notify_args(state or notifications.state(), getattr(self, "_ntf_seen", None))
+        await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubNotify && window.__mediahubNotify({args})"})
 
     async def apply_float(self):
         """Yüzen düğme ayarı değişti: açık uygulamada hemen uygula (sonraki sayfa yüklemeleri için de)."""
@@ -1649,6 +1720,12 @@ class WebApps:
                 if msg["type"] == "recorder" and self._ws:           # kayıt: yüzen düğme kırmızı + süre
                     try:
                         await self._cdp("Runtime.evaluate", {"expression": f"window.__mediahubRec && window.__mediahubRec({json.dumps(msg['state'])})"})
+                    except Exception:  # noqa: BLE001
+                        return
+                    continue
+                if msg["type"] == "notifications" and self._ws:      # bildirim: üstte renkli balon + okunmamış izi
+                    try:
+                        await self._push_notify(msg["state"])
                     except Exception:  # noqa: BLE001
                         return
                     continue

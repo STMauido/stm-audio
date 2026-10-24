@@ -27,7 +27,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 - Kartlar basılı tutup sürüklenerek **yeniden sıralanır**; AUX kartlarına ad verilebilir (TV, Telefon…).
 - Kart açılırken ekranın sol alt köşesinden büyüyen geçiş animasyonu.
 - Altta **çalan medya paneli** (kapak, başlık, önceki / oynat / sonraki); sağ kenardan kaydırınca çalan sayfası.
-- Üst şerit: saat, Wi-Fi, Bluetooth, takılı bellek, bildirimler.
+- Üst şerit: saat, Wi-Fi, Bluetooth, takılı bellek.
 - Arka plan resmi seçimi; kendi resmini telefondan yükleme.
 
 ## 3. Web Radyo
@@ -133,6 +133,8 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 - Wi-Fi ve Bluetooth aç / kapa, Sessiz, Bekleme.
 - **Uyku zamanlayıcısı:** 15 / 30 / 60 / 90 dk ya da **Özel** (5 dk – 4 sa); son 10 saniyede ekranda geri sayım (İptal / 15 dk daha), uygulama açıkken de.
 - Ekran parlaklığı, saat ve tarih.
+- **Bildirimler** (güncelleme, gece kontrolü, disk / sıcaklık / besleme / internet uyarıları): panelde liste, dokununca ilgili yer açılır; Tümünü temizle.
+- **Bildirim balonu:** yeni bildirim gelince ekranın üst ortasında türüne göre renkli balon şişer (turuncu güncelleme, sarı uyarı, kırmızı hata, yeşil kuruldu); her şeyin üstünde, uygulamalar (YouTube, Spotify…) ve ekran koruyucu açıkken de. Okunana kadar üst kenarda renkli ince iz kalır; balona dokununca kontrol paneli açılır.
 
 ## 17. Donanım girişleri
 
@@ -165,7 +167,7 @@ AirPlay / Spotify Connect / DLNA başladı, klasörleri karışık çal açık /
 - **Yedekleme:** haftalık otomatik yedek (ayarlar, istasyonlar, listeler) USB / SSD'ye; elle yedek ve geri yükleme, telefona indirme.
 - **Gece kontrolü:** her gece seçilen saatte kendini sınar (arayüz, arka uç, ayar kaydı, ses yolu, ses düğmesi, gerçek radyo çalma); "Şimdi kontrol et" canlı listeyle; geçmiş ve temizleme.
 - **Kendini onarma:** MPD çökerse hızla yeniden başlar; ekran takılırsa kiosk bekçisi sayfayı / tarayıcıyı yeniler; uygulama pencereleri arka uç yeniden başlarken kapanmaz; bozulan ayar / istasyon dosyası yedekten döner.
-- Bildirim paneli: disk, sıcaklık, besleme, internet sorunları.
+- Sorunlar (disk, sıcaklık, besleme, internet) kontrol panelindeki bildirimlere düşer.
 - Geliştirici araçları: `tools/selftest.py` (her yayından önce), `tools/soak.py` (uzun çalışma testi).
 
 ## 22. Planlanan / donanım bekleyen
