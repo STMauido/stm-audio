@@ -1119,6 +1119,7 @@
   'Yeni Şarkıları Kendiliğinden Ölç': 'Measure New Songs Automatically',
   'SSD\'ye ya da belleğe eklenen şarkılar arka planda, cihazı yormadan ölçülür': 'Songs added to the SSD or a USB drive are measured in the background without slowing the device',
   'Kendiliğinden ölçülüyor': 'Measuring automatically',
+  'Sanatçılar': 'Artists', 'Albümler': 'Albums', 'Albüm ya da sanatçı ara': 'Search albums or artists', 'Sanatçı ara': 'Search artists', '{n} albüm': '{n} albums', 'Eşleşen sanatçı yok': 'No matching artist', 'Sanatçı bilgisi olan şarkı yok': 'No songs with artist info', 'Eşleşen albüm yok': 'No matching album', 'En az iki şarkılı albüm bulunamadı (albüm etiketleri)': 'No albums with at least two songs (album tags)', 'Şarkılar': 'Songs',
   'Dinle': 'Listen', 'Dokunma Hareketleri': 'Touch Gestures', 'Dokunma hareketleri': 'Touch gestures',
   'Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.': 'Gestures while the spectrum is open. Tapping to close always works.',
   'Kaydırarak tema değiştir': 'Swipe to change theme', 'Sağa / sola kaydırınca sonraki / önceki tema': 'Swipe right / left for the next / previous theme',

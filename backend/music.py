@@ -77,6 +77,28 @@ def _is_pl(folder):
     return isinstance(folder, str) and folder.startswith(PL_PREFIX)
 
 
+# Sanatçı / albüm görünümü: self.folder "artist:<ad>" ya da "album:<albüm sanatçısı>\x1f<albüm>"
+ART_PREFIX, ALB_PREFIX, ALB_SEP = "artist:", "album:", "\x1f"
+
+
+def _is_set(folder):
+    return isinstance(folder, str) and (folder.startswith(ART_PREFIX) or folder.startswith(ALB_PREFIX))
+
+
+def _tag(v):
+    """MPD etiketi bazen liste döner (çoklu değer): ilkini al."""
+    if isinstance(v, list):
+        v = v[0] if v else ""
+    return (v or "").strip()
+
+
+def _num(v):
+    try:
+        return int(str(_tag(v)).split("/")[0])
+    except ValueError:
+        return 0
+
+
 def _is_cd(file):
     return (file or "").startswith(CD_PREFIX)
 
@@ -184,6 +206,11 @@ class MusicPlayer:
         if _is_pl(path):
             pl = self._pl(path)
             return "Favoriler" if path == PL_FAV else ("Liste · " + pl[0] if pl else "Çalma listesi")
+        if path.startswith(ART_PREFIX):
+            return "Sanatçı · " + path[len(ART_PREFIX):]
+        if path.startswith(ALB_PREFIX):
+            artist, _, album = path[len(ALB_PREFIX):].partition(ALB_SEP)
+            return "Albüm · " + album + (" — " + artist if artist else "")
         path = path.replace("_", " ")
         if path == "":
             return "Tüm Müzikler"
@@ -260,6 +287,8 @@ class MusicPlayer:
 
     # ---------------------------------------------------------------- kütüphane
     async def _count(self, path):
+        if _is_set(path):
+            return len(await self._set_songs(path))
         if _is_pl(path):
             pl = self._pl(path)
             return self._available(pl[1], await self._tops()) if pl else 0
@@ -324,7 +353,9 @@ class MusicPlayer:
         if self.folder is None:
             return empty
         try:
-            if _is_pl(self.folder):
+            if _is_set(self.folder):
+                found = await self._set_songs(self.folder)
+            elif _is_pl(self.folder):
                 pl = self._pl(self.folder)
                 found = await self._pl_songs(pl[1]) if pl else []
             else:
@@ -348,7 +379,11 @@ class MusicPlayer:
 
     async def _load(self, folder):
         files = None
-        if _is_pl(folder):                           # çalma listesi: şarkılar tek tek, listedeki sırayla
+        if _is_set(folder):                          # sanatçı / albüm: dosyalar dizinden, albüm sırasıyla
+            files = [s["file"] for s in await self._set_songs(folder)]
+            if not files:
+                raise MusicError("Bu sanatçıya / albüme ait şarkı bulunamadı", 404)
+        elif _is_pl(folder):                           # çalma listesi: şarkılar tek tek, listedeki sırayla
             pl = self._pl(folder)
             if not pl:
                 raise MusicError("Çalma listesi bulunamadı", 404)
@@ -533,6 +568,84 @@ class MusicPlayer:
             settings_store.put("music", {"folder_shuffle": False})   # tekrar seçildi: klasörleri karışık çal kapanır
         await self._mpd(name, 1 if on else 0)
         return await self.publish()
+
+    # ---------------------------------------------------------------- sanatçı / albüm dizini
+    async def _index(self):
+        """Kütüphane etiketlerinden sanatçı ve albüm dizini. MPD veritabanı değişmedikçe önbellekten (stats db_update)."""
+        try:
+            stamp = (await self._mpd("stats")).get("db_update")
+        except Exception:  # noqa: BLE001
+            stamp = None
+        cache = getattr(self, "_lib", None)
+        if cache and cache["stamp"] == stamp and stamp is not None:
+            return cache
+        songs = []
+        for s in await self._mpd("listallinfo"):
+            f = s.get("file")
+            if not f or os.path.splitext(f)[1].lower() in VIDEO_EXT:
+                continue
+            songs.append(s)
+        artists, albums = {}, {}
+        for s in songs:
+            artist = _tag(s.get("artist")) or "Bilinmeyen sanatçı"
+            album = _tag(s.get("album"))
+            aa = _tag(s.get("albumartist")) or _tag(s.get("artist"))
+            a = artists.setdefault(artist, {"name": artist, "files": [], "albums": set()})
+            a["files"].append(s)
+            if album:
+                a["albums"].add((aa, album))
+                al = albums.setdefault((aa, album), {"artist": aa, "name": album, "files": [], "year": ""})
+                al["files"].append(s)
+                al["year"] = al["year"] or _tag(s.get("date"))[:4]
+        order = lambda s: (_num(s.get("disc")), _num(s.get("track")), s.get("file", ""))
+        for al in albums.values():
+            al["files"].sort(key=order)
+        for a in artists.values():
+            a["files"].sort(key=lambda s: (_tag(s.get("album")).casefold(), *order(s)))
+        self._lib = {"stamp": stamp, "artists": artists, "albums": albums}
+        return self._lib
+
+    @staticmethod
+    def _sortkey(name):
+        return name.casefold().replace("ı", "i").replace("ş", "s").replace("ğ", "g").replace("ü", "u").replace("ö", "o").replace("ç", "c")
+
+    def _album_out(self, key, al):
+        return {"key": ALB_PREFIX + key[0] + ALB_SEP + key[1], "name": al["name"], "artist": al["artist"], "year": al["year"],
+                "songs": len(al["files"]), "cover": al["files"][0]["file"]}
+
+    async def artists(self):
+        lib = await self._index()
+        out = [{"key": ART_PREFIX + a["name"], "name": a["name"], "songs": len(a["files"]), "albums": len(a["albums"])}
+               for a in lib["artists"].values()]
+        out.sort(key=lambda x: (x["name"] == "Bilinmeyen sanatçı", self._sortkey(x["name"])))
+        return {"items": out}
+
+    async def albums(self, min_songs=2):
+        """Gerçek albümler (en az min_songs şarkılı); tek şarkılık single'lar sanatçı sayfasında."""
+        lib = await self._index()
+        out = [self._album_out(k, al) for k, al in lib["albums"].items() if len(al["files"]) >= min_songs]
+        out.sort(key=lambda x: (self._sortkey(x["artist"]), x["year"] or "9999", self._sortkey(x["name"])))
+        return {"items": out}
+
+    async def artist(self, name):
+        lib = await self._index()
+        a = lib["artists"].get(name)
+        if not a:
+            raise MusicError("Sanatçı bulunamadı", 404)
+        albs = [self._album_out(k, lib["albums"][k]) for k in a["albums"] if k in lib["albums"]]
+        albs.sort(key=lambda x: (x["year"] or "9999", self._sortkey(x["name"])))
+        singles = [_song(s) for s in a["files"] if not _tag(s.get("album"))]
+        return {"key": ART_PREFIX + name, "name": name, "songs": len(a["files"]), "albums": albs,
+                "singles": singles[:200], "cover": a["files"][0]["file"]}
+
+    async def _set_songs(self, folder):
+        lib = await self._index()
+        if folder.startswith(ART_PREFIX):
+            a = lib["artists"].get(folder[len(ART_PREFIX):])
+            return a["files"] if a else []
+        artist, _, album = folder[len(ALB_PREFIX):].partition(ALB_SEP)
+        al = lib["albums"].get((artist, album))
+        return al["files"] if al else []
 
     async def _shuffle_candidates(self):
         """Klasörleri karışık çal için klasörler: disklerin ana klasörleri (alt klasörleriyle), dahili hafızanın klasörleri.

@@ -640,6 +640,27 @@ async def music_folders():
     return out
 
 
+@app.get("/api/music/library/artists")
+async def music_artists():
+    """Sanatçılar (şarkı etiketlerinden): ad, şarkı ve albüm sayısı."""
+    return await music.artists()
+
+
+@app.get("/api/music/library/albums")
+async def music_albums():
+    """Albümler (en az 2 şarkılı): ad, sanatçı, yıl, kapak dosyası."""
+    return await music.albums()
+
+
+@app.get("/api/music/library/artist")
+async def music_lib_artist(name: str):
+    """Sanatçı sayfası: albümleri ve tek şarkıları (single). (/api/music/artist = sanatçı bilgisi, lyrics.py)"""
+    try:
+        return await music.artist(name)
+    except MusicError as e:
+        raise HTTPException(e.status, str(e))
+
+
 @app.get("/api/music/queue")
 async def music_queue():
     return await music.queue()

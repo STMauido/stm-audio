@@ -619,6 +619,7 @@
   const PL_ICON = '<svg class="fr-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M17 18.5V9l4-1.2"/><circle cx="15.2" cy="18.5" r="1.9"/></svg>';
   const PL_HEART = '<svg class="fr-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.600 12 20 12 20z"/></svg>';
   function renderFolders() {
+    if (libTab && libTab !== 'folders') { renderLib(); return; }       // Sanatçılar / Albümler sekmesi açık
     if (!folders) { folderListEl.innerHTML = '<div class="folder-source-label">Yükleniyor…</div>'; return; }
     const html = [];
     if (folders.updating) html.push('<div class="folder-source-label">Kütüphane taranıyor… (yeni takılan birim)</div>');
@@ -679,10 +680,135 @@
     run(api('folder', { path: row.dataset.path })).then(() => loadQueue());
   });
   function openFolders() {
+    renderLibTabs();
     renderFolders();
     folderModal.classList.add('open');
     loadFolders();
+    if (libTab && libTab !== 'folders') loadLib(libTab);
   }
+
+  // ---------------------------------------------------------------- Klasörler · Sanatçılar · Albümler
+  // Şarkı etiketlerinden (backend/music.py _index): sanatçı listesi (arama kutulu) -> sanatçı sayfası (albümleri kapaklarıyla +
+  // albümsüz şarkıları), albüm ızgarası (en az 2 şarkılı albümler). Çalma klasörle aynı yoldan (POST /api/music/folder,
+  // path = "artist:..." / "album:..."): karışık, tekrar, kaldığı yer, klasörleri karışık çal aynen çalışır.
+  var libTab = 'folders', libArtist = null, libQ = '';
+  const libData = { artists: null, albums: null };
+  const ART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+  const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+  try { libTab = localStorage.getItem('mh_lib_tab') || 'folders'; } catch (e) { /* yok */ }
+  const libStyle = document.createElement('style');
+  libStyle.textContent =
+    '#view-music #folderModal .modal-card { width: 980px; height: 640px; max-height: 640px; }' +
+    '#view-music #folderModal .modal-title { display: none; }' +
+    '#view-music .lib-tabs { display: flex; gap: 8px; }' +
+    '#view-music .lib-tabs button { height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-2);' +
+    '  font: 500 17px "IBM Plex Sans", sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer; }' +
+    '#view-music .lib-tabs button svg { width: 20px; height: 20px; }' +
+    '#view-music .lib-tabs button.on { background: #F5F4F1; color: #111; border-color: #F5F4F1; }' +
+    '#view-music .lib-search { display: none; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--border); background: #0f0f12; flex: none; }' +
+    '#view-music .lib-search.on { display: flex; } #view-music .lib-search svg { width: 20px; height: 20px; color: var(--text-3); flex: none; }' +
+    '#view-music .lib-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 500 18px "IBM Plex Sans", sans-serif; }' +
+    '#view-music .lib-av { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(242,166,90,.14); color: var(--accent);' +
+    '  font: 600 18px "Space Grotesk", sans-serif; }' +
+    '#view-music .lib-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; padding: 6px 2px 10px; }' +
+    '#view-music .lib-album { display: flex; flex-direction: column; gap: 6px; min-width: 0; cursor: pointer; }' +
+    '#view-music .la-cover { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #1d1d23; display: grid; place-items: center; color: var(--text-4); border: 2px solid transparent; }' +
+    '#view-music .la-cover svg { width: 40%; height: 40%; } #view-music .la-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }' +
+    '#view-music .lib-album.active .la-cover { border-color: var(--accent); }' +
+    '#view-music .lib-album b { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-music .lib-album small { font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -3px; }' +
+    '#view-music .lib-head { display: flex; align-items: center; gap: 14px; padding: 2px 0 8px; }' +
+    '#view-music .lib-back { width: 50px; height: 50px; flex: none; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 24px; cursor: pointer; }' +
+    '#view-music .lib-head .lh-t { flex: 1; min-width: 0; } #view-music .lib-head b { display: block; font: 600 22px "Space Grotesk", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-music .lib-head small { font-size: 15px; color: var(--text-3); }' +
+    '#view-music .lib-play { height: 50px; padding: 0 20px; border-radius: 14px; border: 0; background: var(--accent); color: #1a1208; font: 600 17px "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; }' +
+    '#view-music .lib-empty { padding: 30px 6px; color: var(--text-3); font-size: 17px; }';
+  document.head.appendChild(libStyle);
+  const libTabsEl = document.createElement('div');
+  libTabsEl.className = 'lib-tabs';
+  folderModal.querySelector('.modal-title').after(libTabsEl);
+  const libSearch = document.createElement('div');
+  libSearch.className = 'lib-search';
+  libSearch.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="text" autocomplete="off" spellcheck="false">';
+  folderListEl.parentNode.insertBefore(libSearch, folderListEl);
+  const libInput = libSearch.querySelector('input');
+  function renderLibTabs() {
+    libTabsEl.innerHTML = [['folders', 'Klasörler', FOLDER_ICON], ['artists', 'Sanatçılar', ART_ICON], ['albums', 'Albümler', NOTE_ICON]].map(t =>
+      '<button class="' + (libTab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[2].replace(/class="[^"]*"/, '') + '<span>' + esc(T(t[1])) + '</span></button>').join('');
+    libSearch.classList.toggle('on', libTab !== 'folders' && !libArtist);
+    libInput.placeholder = T(libTab === 'albums' ? 'Albüm ya da sanatçı ara' : 'Sanatçı ara');
+  }
+  libTabsEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    libTab = b.dataset.tab; libArtist = null; libQ = ''; libInput.value = '';
+    try { localStorage.setItem('mh_lib_tab', libTab); } catch (err) { /* yok */ }
+    renderLibTabs(); renderFolders();
+    if (libTab !== 'folders') loadLib(libTab);
+  });
+  libInput.addEventListener('input', () => { libQ = libInput.value.trim().toLocaleLowerCase('tr'); renderLib(); });
+  function loadLib(kind) {
+    fetch('/api/music/library/' + kind).then(r => r.json()).then(d => { libData[kind] = d.items || []; if (libTab === kind && !libArtist) renderLib(); }).catch(() => {});
+  }
+  function thumb(file) { return '/api/music/thumb?file=' + encodeURIComponent(file); }
+  function albumCard(a) {
+    return '<div class="lib-album' + (st && st.folder === a.key ? ' active' : '') + '" data-key="' + esc(a.key) + '"><div class="la-cover">' + NOTE_ICON +
+      '<img loading="lazy" alt="" src="' + thumb(a.cover) + '" onerror="this.remove()"></div><b class="no-i18n">' + esc(a.name) + '</b>' +
+      '<small class="no-i18n">' + esc([libArtist ? '' : a.artist, a.year].filter(Boolean).join(' · ') || T('{n} şarkı', { n: a.songs })) + '</small></div>';
+  }
+  function renderLib() {
+    if (libArtist) { renderArtist(); return; }
+    const items = libData[libTab];
+    if (!items) { folderListEl.innerHTML = '<div class="folder-source-label">' + esc(T('Yükleniyor…')) + '</div>'; return; }
+    const q = libQ;
+    if (libTab === 'artists') {
+      const list = items.filter(a => !q || a.name.toLocaleLowerCase('tr').includes(q));
+      folderListEl.innerHTML = list.length ? list.slice(0, 500).map(a =>
+        '<div class="folder-row' + (st && st.folder === a.key ? ' active' : '') + '" data-artist="' + esc(a.name) + '"><span class="lib-av no-i18n">' + esc((a.name.trim()[0] || '?').toLocaleUpperCase('tr')) + '</span>' +
+        '<span class="fr-name no-i18n">' + esc(a.name) + '</span><span class="fr-count">' + esc(T('{n} şarkı', { n: a.songs })) + (a.albums ? ' · ' + esc(T('{n} albüm', { n: a.albums })) : '') + '</span></div>').join('')
+        : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen sanatçı yok' : 'Sanatçı bilgisi olan şarkı yok')) + '</div>';
+    } else {
+      const list = items.filter(a => !q || (a.name + ' ' + a.artist).toLocaleLowerCase('tr').includes(q));
+      folderListEl.innerHTML = list.length ? '<div class="lib-grid">' + list.map(albumCard).join('') + '</div>'
+        : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen albüm yok' : 'En az iki şarkılı albüm bulunamadı (albüm etiketleri)')) + '</div>';
+    }
+  }
+  function renderArtist() {
+    const a = libArtist;
+    if (!a.loaded) { folderListEl.innerHTML = '<div class="folder-source-label">' + esc(T('Yükleniyor…')) + '</div>'; return; }
+    let h = '<div class="lib-head"><button class="lib-back" aria-label="Geri">‹</button><div class="lh-t"><b class="no-i18n">' + esc(a.name) + '</b><small>' +
+      esc(T('{n} şarkı', { n: a.songs })) + (a.albums.length ? ' · ' + esc(T('{n} albüm', { n: a.albums.length })) : '') + '</small></div>' +
+      '<button class="lib-play" data-play="' + esc(a.key) + '">▶ ' + esc(T('Tümünü çal')) + '</button></div>';
+    if (a.albums.length) h += '<div class="folder-source-label">' + esc(T('Albümler')) + '</div><div class="lib-grid">' + a.albums.map(albumCard).join('') + '</div>';
+    if (a.singles.length) h += '<div class="folder-source-label">' + esc(T('Şarkılar')) + '</div>' + a.singles.map(sg =>
+      '<div class="folder-row' + (st && st.song && st.song.file === sg.file ? ' active' : '') + '" data-single="' + esc(sg.file) + '">' + NOTE_ICON.replace('<svg ', '<svg class="fr-icon" ') +
+      '<span class="fr-name no-i18n">' + esc(sg.title) + '</span><span class="fr-count">' + fmt(sg.duration) + '</span></div>').join('');
+    folderListEl.innerHTML = h;
+  }
+  function openArtist(name) {
+    libArtist = { name: name, loaded: false };
+    renderLibTabs(); renderArtist(); folderListEl.scrollTop = 0;
+    fetch('/api/music/library/artist?name=' + encodeURIComponent(name)).then(r => r.json()).then(d => {
+      if (!libArtist || libArtist.name !== name) return;
+      libArtist = Object.assign({ loaded: true, albums: [], singles: [] }, d); renderArtist();
+    }).catch(() => {});
+  }
+  function playSet(key, file) {
+    folderModal.classList.remove('open');
+    run(api('folder', file ? { path: key, file: file } : { path: key })).then(() => loadQueue());
+  }
+  // sanatçı / albüm dokunuşları: klasör satırlarının dinleyicisinden önce (yakalama evresi)
+  folderListEl.addEventListener('click', e => {
+    if (libTab === 'folders') return;
+    const art = e.target.closest('[data-artist]'), alb = e.target.closest('.lib-album'), back = e.target.closest('.lib-back'),
+      play = e.target.closest('[data-play]'), single = e.target.closest('[data-single]');
+    if (!(art || alb || back || play || single)) return;
+    e.stopImmediatePropagation();
+    if (back) { libArtist = null; renderLibTabs(); renderLib(); return; }
+    if (art) { openArtist(art.dataset.artist); return; }
+    if (alb) { playSet(alb.dataset.key); return; }
+    if (play) { playSet(play.dataset.play); return; }
+    if (single) playSet(libArtist.key, single.dataset.single);
+  }, true);
   $('folderSelectBtn').addEventListener('click', openFolders);
   $('folderModalClose').addEventListener('click', () => folderModal.classList.remove('open'));
   folderModal.addEventListener('click', e => { if (e.target === folderModal) folderModal.classList.remove('open'); });
