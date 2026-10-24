@@ -1,0 +1,4 @@
+# mediahub-kiosk: tty1'de otomatik labwc + kiosk
+if [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ]; then
+  exec labwc > /tmp/labwc.log 2>&1
+fi
