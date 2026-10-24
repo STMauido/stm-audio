@@ -181,17 +181,29 @@
   $('powerCancel').addEventListener('click', closeModal);
   nowBtn.addEventListener('click', execute);
 
-  // ------------------------------------------------------------ 3 sayfa: kaydır ya da noktalara dokun
-  // (1: sistem, 2: DAC, 3: telefondan kontrol / eşleşmiş cihazlar)
+  // ------------------------------------------------------------ bölümler: soldaki listeden seçilir (Genel Ayarlar ile aynı düzen)
   const pager = $('pager');
-  const dots = Array.from(__VIEW.querySelectorAll('.page-dot'));
   const pages = Array.from(pager.querySelectorAll('.page'));
+  const sideNav = $('sideNav');
   let currentPage = 0;
+  const NAV_ICON = {
+    hardware: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>',
+    health: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    software: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    backup: '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    dac: '<path d="M2 12c2-6 4-6 5 0s3 6 5 0 3-6 5 0 3 6 5 0"/>',
+    remote: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  };
+  sideNav.innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
+  const navBtns = Array.from(sideNav.children);
+  sideNav.addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
   function goToPage(n) {
     currentPage = Math.max(0, Math.min(pages.length - 1, n));
-    pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - currentPage) * 100) + '%)'; });
-    dots.forEach((d, i) => d.classList.toggle('active', i === currentPage));
-    if (pages[currentPage] && pages[currentPage].classList.contains('page-3')) loadRemote();   // Telefondan Kontrol sayfası
+    pages.forEach((p, i) => p.classList.toggle('on', i === currentPage));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === currentPage));
+    $('pageSub').textContent = pages[currentPage].dataset.title;
+    if (pages[currentPage].classList.contains('page-3')) loadRemote();   // Telefondan Kontrol
   }
 
   // ------------------------------------------------------------ uzaktan erişim: adresler + eşleşmiş cihazlar
@@ -240,8 +252,6 @@
       .catch(loadRemote);
   });
   Live.on('clients', () => { if (pages[currentPage] && pages[currentPage].classList.contains('page-3')) loadRemote(); });
-  dots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-  PageSwipe(__VIEW, { next: () => goToPage(currentPage + 1), prev: () => goToPage(currentPage - 1) });
 
   // ------------------------------------------------------------ sayfa açık/kapalı
   function onVisibility() {

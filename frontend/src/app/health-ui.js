@@ -33,12 +33,12 @@
     page.querySelector('#hlSumText').textContent = tr(worst === 'bad' ? 'Dikkat gereken bir sorun var' : worst === 'warn' ? 'Çalışıyor; göz atılacak noktalar var' : 'Her şey yolunda');
   }
   function load() { fetch('/api/hardware-health').then(function (r) { return r.json(); }).then(function (v) { st = v; draw(); }).catch(function () {}); }
-  function shown() { return view.classList.contains('active') && /translateX\(0(%|px)?\)/.test(page.style.transform || ''); }
+  function shown() { return view.classList.contains('active') && page.classList.contains('on'); }   // bölüm seçili (systeminfo.js .on)
   function sync() {
     if (shown()) { if (!timer) { load(); timer = setInterval(load, 5000); } }
     else if (timer) { clearInterval(timer); timer = null; }
   }
-  new MutationObserver(sync).observe(page, { attributes: true, attributeFilter: ['style'] });
+  new MutationObserver(sync).observe(page, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(sync).observe(view, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('langchange', draw);
 })();

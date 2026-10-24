@@ -1,15 +1,15 @@
-// ---------------------------------------------------------------- Yedekleme kartı (Sistem > Yazılım sayfası)
+// ---------------------------------------------------------------- Yedekleme kartı (Sistem > Yedekleme bölümü)
 // Ayarlar, istasyonlar ve favoriler takılı bir diske (USB / SSD) yedeklenir; diskte bulunan yedek geri yüklenir.
 // Arka uç: backend/backup.py. Telefona / bilgisayara indirme ve dosyadan yükleme web kumandada (/m/ > Ayarlar > Sistem).
 (function () {
-  var page = document.querySelector('#view-systeminfo .page-sw');
+  var page = document.querySelector('#view-systeminfo .page-bk');
   if (!page) return;
   var card = document.createElement('div');
   card.className = 'card bk-card';
   page.appendChild(card);
   var css = document.createElement('style');
   css.textContent =
-    '#view-systeminfo .page-sw .bk-card { flex: 0 0 440px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }' +
+    '#view-systeminfo .page-bk .bk-card { display: flex; flex-direction: column; gap: 10px; }' +
     '#view-systeminfo .bk-sum { font-size: 16px; line-height: 1.4; color: #8f8f99; }' +
     '#view-systeminfo .bk-btn { height: 56px; border-radius: 14px; border: none; background: #2b2b35; color: #fff; font: 600 18px "IBM Plex Sans", sans-serif; padding: 0 16px; }' +
     '#view-systeminfo .bk-btn:active { transform: scale(.97); }' +

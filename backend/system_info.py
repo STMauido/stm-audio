@@ -172,7 +172,7 @@ def snapshot():
         "os": os_name(),
         "kernel": platform.release(),
         "python": platform.python_version(),
-        "app_version": APP_VERSION,
+        "app_version": _app_version(),          # her seferinde dosyadan: yalnız arayüz güncellense de doğru sürüm
         "audio_device": audio_device(),
         "bluetooth": bluetooth(),
         "storage_kind": storage_kind(),

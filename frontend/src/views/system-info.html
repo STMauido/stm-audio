@@ -59,7 +59,7 @@
   .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
 
   .home-btn {
-    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    width: 54px; height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
     background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
     color: var(--text); display: flex; align-items: center; justify-content: center;
     cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
@@ -70,13 +70,25 @@
   .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
   .header-text { display: flex; flex-direction: column; gap: 3px; }
   .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
-  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 28px; margin: 0; }
+  .home-btn svg { width: 24px; height: 24px; }
 
-  .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 92px; overflow: hidden; }
-  .page { position: absolute; inset: 0; display: flex; gap: 22px; padding-bottom: 22px; transition: transform .38s cubic-bezier(.22,.61,.36,1); }
-  .page-1 { transform: translateX(0); }
-  .page-2 { transform: translateX(100%); }
-  .page-h { transform: translateX(100%); }
+  .h-sub { font-size: 16px; color: var(--text-3); }
+  /* ---- bölüm listesi (solda) + bölümler: Genel Ayarlar ile aynı düzen ---- */
+  .side-nav { position: absolute; z-index: 2; left: 44px; top: 114px; bottom: 24px; width: 214px; display: flex; flex-direction: column; gap: 6px; }
+  .sn-btn { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 16px; border-radius: 14px; border: 1px solid transparent;
+    background: transparent; color: var(--text-2); font: 500 18px 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; flex: none;
+    transition: background .2s ease, color .2s ease, border-color .2s ease; }
+  .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3); transition: color .2s ease; }
+  .sn-btn:active { transform: scale(.98); }
+  .sn-btn.active { background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.35); color: var(--text); }
+  .sn-btn.active svg { color: var(--accent); }
+  .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 88px; margin-left: 236px; overflow: hidden; }
+  .page { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 22px 0;
+    opacity: 0; visibility: hidden; transform: translateY(14px);
+    transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s; }
+  .page.on { opacity: 1; visibility: visible; transform: none; transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s; }
+  .page > .card { flex: none !important; min-width: 0; }
   .hl-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .hl-card .card-title { font-size: 24px; }
   .hl-sum { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; margin: 6px 0 18px; }
@@ -89,9 +101,6 @@
   .hl-item small { display: block; font-size: 15px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hl-item.warn small { color: #F5B43C; } .hl-item.bad small { color: #E85D75; }
   .hl-foot { margin-top: auto; padding-top: 14px; font-size: 15px; color: var(--text-3); }
-  .pager.on-2 .page-1 { transform: translateX(-100%); }
-  .pager.on-2 .page-2 { transform: translateX(0); }
-  .page-3 { transform: translateX(200%); }
 
   /* ---- uzaktan erişim (telefon / bilgisayar kumandası) ---- */
   .ra-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -104,7 +113,7 @@
   .ra-steps li { display: flex; gap: 14px; align-items: flex-start; font-size: 17px; color: var(--text-2); line-height: 1.4; }
   .ra-steps .n { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border);
     display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--text); }
-  .ra-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-right: 6px; }
+  .ra-list { overflow-y: auto; max-height: 420px; display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-right: 6px; }
   /* kaydırma çubuğu: müzik çalar / web radyo listeleriyle aynı (geniş dokunma alanı, ince yuvarlak tutamak, zemin yok) */
   .ra-list::-webkit-scrollbar { width: 24px; }
   .ra-list::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
@@ -121,9 +130,6 @@
   .ra-dev .rm.confirm { background: var(--bad); color: #fff; }
   .ra-empty { color: var(--text-3); font-size: 16px; text-align: center; padding: 40px 10px; line-height: 1.5; }
 
-  .page-dots { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 5; display: flex; justify-content: center; gap: 8px; }
-  .page-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); cursor: pointer; transition: background .2s ease, width .2s ease; }
-  .page-dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
 
   .card {
     background: rgba(19,19,22,.82);
@@ -281,7 +287,6 @@
   .action-btn { padding: 15px 0; font-size: 17px; border-radius: 14px; }
 
   /* ---------- sayfa 1: Donanım (sol) + Bileşenler ve güç düğmeleri (sağ); sayfa 2: Yazılım ---------- */
-  .page-sw { transform: translateX(100%); }
   .page-1 .hw-card { flex: 1.25; }
   .page-1 .hw-card .device-id { padding: 14px 16px; margin-bottom: 22px; }
   .page-1 .hw-card .meter-block { margin-bottom: 22px; }
@@ -294,7 +299,7 @@
   .pw-card .spec-grid { grid-template-columns: 1fr; gap: 16px; margin-top: 4px; padding-top: 0; border-top: none; }
   .pw-card .spec-lbl { font-size: 13.5px; }
   .pw-card .spec-val { font-size: 21px; color: var(--text); }
-  .pw-card .action-row { margin-top: auto; }
+  .pw-card .action-row { margin-top: 22px; }
   .pw-card .action-btn { padding: 18px 0; font-size: 19px; }
   .page-sw .sw-card { flex: 1; }
   .page-sw .card-title { font-size: 24px; }
@@ -323,12 +328,15 @@
     </button>
     <div class="header-text">
       <h1 class="h-title">Sistem</h1>
+      <span class="h-sub" id="pageSub">Donanım</span>
     </div>
   </div>
 
+  <nav class="side-nav" id="sideNav"></nav>
+
   <div class="pager" id="pager">
 
-    <div class="page page-1">
+    <div class="page page-1" data-page="hardware" data-title="Donanım">
       <!-- hardware + software cards go here (unchanged below) -->
 
     <!-- hardware card -->
@@ -391,16 +399,16 @@
 
     <!-- sayfa 2: yazılım -->
     <!-- Cihaz Sağlığı (backend/health.py; app/health-ui.js doldurur) -->
-    <div class="page page-h">
+    <div class="page page-h" data-page="health" data-title="Cihaz Sağlığı">
       <div class="card hl-card">
         <div class="card-title">Cihaz Sağlığı</div>
         <div class="hl-sum" id="hlSum"><span class="hl-dot"></span><span id="hlSumText">…</span></div>
         <div class="hl-grid" id="hlGrid"></div>
-        <div class="hl-foot">Bir sorun görülünce ana sayfadaki zil simgesine uyarı düşer.</div>
+        <div class="hl-foot">Bir sorun görülünce kontrol panelindeki bildirimlere uyarı düşer.</div>
       </div>
     </div>
 
-    <div class="page page-sw">
+    <div class="page page-sw" data-page="software" data-title="Yazılım">
     <div class="card sw-card">
       <div class="card-title">Yazılım</div>
       <div class="card-note">Sürüm ve çalışma zamanı bilgileri.</div>
@@ -426,7 +434,10 @@
     </div>
     <!-- /page-sw -->
 
-    <div class="page page-2">
+    <!-- Yedekleme (app/backup-ui.js doldurur) -->
+    <div class="page page-bk" data-page="backup" data-title="Yedekleme"></div>
+
+    <div class="page page-2" data-page="dac" data-title="DAC">
       <!-- DAC specs card -->
       <div class="card dac-page-card">
         <div class="card-title">DAC Özellikleri <span class="chip-name">Raspberry Pi DAC Pro · TI PCM5242</span></div>
@@ -447,7 +458,7 @@
     </div>
     <!-- /page-2 -->
 
-    <div class="page page-3">
+    <div class="page page-3" data-page="remote" data-title="Telefon">
       <div class="card ra-card">
         <div class="card-title">Telefondan Kontrol</div>
         <div class="card-note">Aynı Wi-Fi ağındaki telefon, tablet ya da bilgisayarın tarayıcısında aç:</div>
@@ -468,13 +479,6 @@
 
   </div>
 
-  <div class="page-dots" id="pageDots">
-    <span class="page-dot active" data-page="0"></span>
-    <span class="page-dot" data-page="1"></span>
-    <span class="page-dot" data-page="2"></span>
-    <span class="page-dot" data-page="3"></span>
-    <span class="page-dot" data-page="4"></span>
-  </div>
 
 
   <!-- yeniden başlat / kapat: geri sayım -->
