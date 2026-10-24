@@ -350,6 +350,7 @@
   .dp-ic svg { width: 20px; height: 20px; }
   .dp-stat.off .dp-ic { background: rgba(255,255,255,.06); color: var(--text-3); }
   #dpScale .t-chip:disabled { opacity: .3; pointer-events: none; }
+  .always-on-row.off { opacity: .45; pointer-events: none; }
   .dp-hint { font-size: 14px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
   .nc-empty { font-size: 16px; color: var(--text-3); }
   #nightlyClear.ask { background: #E5484D; color: #fff; }
@@ -660,6 +661,13 @@
             <span class="always-on-desc">Yalnız ölçülmüş şarkılarda etkilidir · <span class="no-i18n" id="normCount">—</span> <span>ölçülmüş</span></span>
           </div>
           <label class="switch"><input type="checkbox" id="normOn"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="always-on-row">
+          <div class="always-on-text">
+            <span class="always-on-name">Yeni Şarkıları Kendiliğinden Ölç</span>
+            <span class="always-on-desc">SSD'ye ya da belleğe eklenen şarkılar arka planda, cihazı yormadan ölçülür</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="autoMeasure"><span class="track"></span><span class="thumb"></span></label>
         </div>
         <div class="pb-job" id="pbJob"><div class="pb-bar"><i id="jobBar"></i></div><div class="pb-job-text no-i18n" id="jobText"></div></div>
         <div class="pb-btns"><button class="t-chip pb-main" id="scanBtn">Şarkıları ölç</button><button class="t-chip" id="clearBtn">Ölçümleri sil</button></div>

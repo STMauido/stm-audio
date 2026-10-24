@@ -8,6 +8,8 @@ Etiketi olmayan şarkıda eşitleme bir şey yapmaz; bu yüzden "Şarkıları ö
 (EBU R128, ebur128 süzgeci) ile ölçülür ve ReplayGain 2 hedefine (-18 LUFS) göre kazanç + tepe değeri dosyanın ETİKETİNE
 yazılır (mutagen). Sesin kendisi değişmez; etiketi tanımayan çalarlar yok sayar. clear() etiketleri geri siler.
 Ölçülenler data/loudness.json içinde izlenir (yol -> [mtime, boyut, durum]); çalan şarkıya dokunulmaz (sonraki turda).
+Kendiliğinden ölçme (auto_measure, varsayılan açık): eşitleme açıkken açılıştan ve kütüphaneye şarkı eklenince 2 dk sonra
+ölçülmemiş şarkılar arka planda en düşük öncelikte ölçülür; ölçülemeyen (bozuk) dosyalar kendiliğinden yeniden denenmez.
 """
 import asyncio
 import json
@@ -118,6 +120,11 @@ class Playback:
         self._task = None
         self._stop = False
         self._counts = None                   # (toplam, ölçülmüş) — son sayım
+        self._auto_t = None                   # kendiliğinden ölçme zamanlayıcısı
+        try:
+            music.storage.on_change.append(self._library_changed)
+        except AttributeError:
+            pass
         try:
             self.index = json.loads(INDEX.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -132,6 +139,10 @@ class Playback:
         except Exception as e:  # noqa: BLE001
             log.warning("çalma ayarları uygulanamadı: %s", e)
         self.publish()
+        try:
+            self.schedule_auto(60)                # eşitleme / kendiliğinden ölçme açıldıysa ölçülmemişler sıraya
+        except RuntimeError:
+            pass
 
     async def run(self):
         """Açılış: MPD hazır olunca ayarları uygula (MPD yeniden başlarsa değerler onun durum dosyasından gelir)."""
@@ -142,6 +153,34 @@ class Playback:
             except Exception:  # noqa: BLE001
                 await asyncio.sleep(3)
         await self.apply()
+        self.schedule_auto(120)
+
+    # ---------------------------------------------------------------- kendiliğinden ölçme
+    def schedule_auto(self, delay=120):
+        """Eşitleme ve kendiliğinden ölçme açıksa, kısa bir beklemeden sonra ölçülmemiş şarkıları ölç (ard arda değişiklikler
+        tek ölçüme toplanır)."""
+        cfg = settings_store.get("playback")
+        if not (cfg.get("normalize") and cfg.get("auto_measure", True)):
+            return
+        if self._auto_t and not self._auto_t.done():
+            self._auto_t.cancel()
+        self._auto_t = asyncio.get_running_loop().create_task(self._auto(delay))
+
+    async def _auto(self, delay):
+        try:
+            await asyncio.sleep(delay)
+        except asyncio.CancelledError:
+            return
+        if self.job:
+            return
+        try:
+            self.start("scan", auto=True)
+            log.info("kendiliğinden ölçme başladı")
+        except ValueError:
+            pass
+
+    async def _library_changed(self):
+        self.schedule_auto(120)
 
     # ---------------------------------------------------------------- kütüphane
     def _files(self):
@@ -205,7 +244,7 @@ class Playback:
     async def _measure(self, path):
         """(kazanç dB, tepe doğrusal) — ffmpeg ebur128; ölçülemezse None."""
         proc = await asyncio.create_subprocess_exec(
-            "nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", "a:0",
+            "nice", "-n", "19", "ionice", "-c", "3", "ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", "a:0",
             "-af", "ebur128=peak=true", "-f", "null", "-",
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
         try:
@@ -231,7 +270,9 @@ class Playback:
     async def _work(self, mode):
         files = await asyncio.to_thread(self._files)
         if mode == "scan":
-            todo = [p for p in files if self._known(p) != "ok" and not await asyncio.to_thread(has_gain, p)]
+            auto = bool(self.job and self.job.get("auto"))      # kendiliğinden: bozuk dosyalar yeniden denenmez
+            todo = [p for p in files if self._known(p) not in (("ok", "fail") if auto else ("ok",))
+                    and not await asyncio.to_thread(has_gain, p)]
         else:
             todo = [p for p in files if self._known(p) == "ok" or await asyncio.to_thread(has_gain, p)]
         self.job.update(total=len(todo))
@@ -275,12 +316,12 @@ class Playback:
         self.last_result = result
         self.publish()
 
-    def start(self, mode):
+    def start(self, mode, auto=False):
         if self.job:
             raise ValueError("Bir işlem zaten sürüyor")
         if mode not in ("scan", "clear"):
             raise ValueError("Bilinmeyen işlem")
-        self.job = {"mode": mode, "done": 0, "total": 0, "failed": 0, "file": ""}
+        self.job = {"mode": mode, "done": 0, "total": 0, "failed": 0, "file": "", "auto": auto}
         self._stop = False
         self.last_result = None
         self._task = asyncio.create_task(self._work(mode))
@@ -294,7 +335,8 @@ class Playback:
     def snapshot(self):
         cfg = settings_store.get("playback")
         total, done = self._counts or (None, None)
-        return {"crossfade_s": cfg["crossfade_s"], "normalize": bool(cfg["normalize"]), "total": total, "measured": done,
+        return {"crossfade_s": cfg["crossfade_s"], "normalize": bool(cfg["normalize"]), "auto_measure": bool(cfg.get("auto_measure", True)),
+                "total": total, "measured": done,
                 "job": self.job, "result": getattr(self, "last_result", None)}
 
     def publish(self):

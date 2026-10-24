@@ -14,12 +14,14 @@
     if (!st) return;
     Array.prototype.forEach.call(q('xfChips').children, function (c) { c.classList.toggle('active', +c.dataset.v === st.crossfade_s); });
     q('normOn').checked = !!st.normalize;
+    q('autoMeasure').checked = st.auto_measure !== false;
+    q('autoMeasure').closest('.always-on-row').classList.toggle('off', !st.normalize);
     q('normCount').textContent = st.total == null ? '…' : st.measured + ' / ' + st.total;
     var j = st.job;
     q('pbJob').classList.toggle('on', !!j);
     if (j) {
       q('jobBar').style.width = (j.total ? Math.round(100 * j.done / j.total) : 0) + '%';
-      q('jobText').textContent = tr(j.mode === 'scan' ? 'Ölçülüyor' : 'Siliniyor') + ' ' + j.done + ' / ' + j.total + (j.file ? ' · ' + j.file : '');
+      q('jobText').textContent = tr(j.mode === 'scan' ? (j.auto ? 'Kendiliğinden ölçülüyor' : 'Ölçülüyor') : 'Siliniyor') + ' ' + j.done + ' / ' + j.total + (j.file ? ' · ' + j.file : '');
     }
     var scan = q('scanBtn'), clear = q('clearBtn');
     scan.textContent = tr(j ? 'Durdur' : 'Şarkıları ölç');
@@ -41,6 +43,7 @@
     put({ normalize: e.target.checked });
     if (e.target.checked && st && st.total && !st.measured) toast(tr('Etkili olması için önce "Şarkıları ölç"e dokun'));
   });
+  q('autoMeasure').addEventListener('change', function (e) { put({ auto_measure: e.target.checked }); });
   q('scanBtn').addEventListener('click', function () { act(st && st.job ? 'stop' : 'scan'); });
   q('clearBtn').addEventListener('click', function () {
     if (!sure) { sure = setTimeout(function () { sure = null; render(); }, 5000); render(); return; }     // iki dokunuşla onay
