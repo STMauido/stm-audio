@@ -12,11 +12,13 @@ import io
 import json
 import logging
 import os
+import random
 import time
 import uuid
 from pathlib import Path
 
 import hub
+import settings_store
 
 log = logging.getLogger("music")
 
@@ -25,6 +27,7 @@ STATE_FILE = DATA / "music_state.json"
 FAV_FILE = DATA / "music_favorites.json"
 PL_FILE = DATA / "playlists.json"              # kullanıcının çalma listeleri: [{"id", "name", "files": [...]}]
 SAVE_EVERY_S = 10
+VIDEO_EXT = {".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".ts", ".wmv", ".flv", ".3gp", ".mpg", ".mpeg"}
 COVER_CACHE = 64
 THUMB_DIR = DATA / "thumbs"                     # listedeki küçük kapaklar (diskte önbellek)
 THUMB_SIZE = 112
@@ -133,6 +136,8 @@ class MusicPlayer:
         self._last_save = 0
         self._covers = {}                           # dosya -> (mime, bytes) | None
         self._thumb_lock = asyncio.Semaphore(1)     # küçük kapaklar sırayla: kullanıcı komutları beklemesin
+        self._fs_history = []            # klasörleri karışık çal: son çalınan klasörler (hemen yeniden seçilmesin)
+        self._fs_busy = False
         radio.listeners.append(self._on_mpd)
         storage.on_change.append(self._library_changed)
 
@@ -216,6 +221,7 @@ class MusicPlayer:
             "at": time.time(),
             "repeat": status.get("repeat") == "1",
             "random": status.get("random") == "1",
+            "folder_shuffle": bool(settings_store.get("music").get("folder_shuffle")),
             "queue_length": int(status.get("playlistlength", 0)) if active else 0,
             "queue_version": status.get("playlist"),
             "bitrate": int(status["bitrate"]) if active and status.get("bitrate", "0").isdigit() else None,
@@ -226,6 +232,15 @@ class MusicPlayer:
 
     async def _on_mpd(self, status, song):
         snap = self.snapshot(status, song)
+        prev = self.last
+        # klasörleri karışık çal: klasör kendiliğinden bitti (çalarken durdu ve şarkı sonuna gelmişti) -> sıradaki klasör.
+        # Kullanıcının durdurması, radyoya / videoya geçme, bekleme şarkının ortasında olduğu için tetiklemez.
+        if (prev and prev.get("active") and prev.get("state") == "play" and status.get("state") == "stop"
+                and not prev.get("cd") and not prev.get("dlna") and snap.get("folder_shuffle") and not self._fs_busy):
+            dur = (prev.get("song") or {}).get("duration") or 0
+            played = (prev.get("elapsed") or 0) + (time.time() - (prev.get("at") or time.time()))
+            if dur and played >= dur - 4:
+                asyncio.get_running_loop().create_task(self._next_folder())
         if snap["active"]:
             changed_song = not self.last or not self.last.get("song") or self.last["song"]["file"] != snap["song"]["file"]
             if changed_song or status.get("state") != "play" or time.monotonic() - self._last_save > SAVE_EVERY_S:
@@ -507,10 +522,71 @@ class MusicPlayer:
         return await self.publish()
 
     async def set_option(self, name, on):
+        if name == "folder_shuffle":
+            settings_store.put("music", {"folder_shuffle": bool(on)})
+            if on and (await self._mpd("status")).get("repeat") == "1":
+                await self._mpd("repeat", 0)              # tekrar açıkken klasör hiç bitmez: kapatılır
+            return await self.publish()
         if name not in ("repeat", "random"):
             raise MusicError("Bilinmeyen seçenek")
+        if name == "repeat" and on and settings_store.get("music").get("folder_shuffle"):
+            settings_store.put("music", {"folder_shuffle": False})   # tekrar seçildi: klasörleri karışık çal kapanır
         await self._mpd(name, 1 if on else 0)
         return await self.publish()
+
+    async def _shuffle_candidates(self):
+        """Klasörleri karışık çal için klasörler: disklerin ana klasörleri (alt klasörleriyle), dahili hafızanın klasörleri.
+        CD, DLNA ve çalma listeleri dahil değil."""
+        out = []
+        try:
+            top = await self._mpd("lsinfo", "")
+        except Exception:  # noqa: BLE001
+            return out
+        for e in top:
+            name = e.get("directory")
+            if not name:
+                continue
+            if self.storage.kind_of(name) == "internal":
+                if await self._count(name):
+                    out.append(name)
+                continue
+            for sub in await self._mpd("lsinfo", name):
+                d = sub.get("directory")
+                if d and await self._count(d) and not await self._mostly_video(d):
+                    out.append(d)
+        return out
+
+    async def _mostly_video(self, folder):
+        """Klasördeki "şarkılar" aslında video mu (MPD mp4 / mkv'nin sesini de şarkı sayar): ilk 20 dosyanın çoğu video ise."""
+        try:
+            found = await self._mpd("find", f"(base {_quote(folder)})", "window", "0:20")
+        except Exception:  # noqa: BLE001
+            return False
+        files = [f.get("file", "") for f in found if f.get("file")]
+        vids = sum(1 for f in files if os.path.splitext(f)[1].lower() in VIDEO_EXT)
+        return bool(files) and vids * 2 > len(files)
+
+    async def _next_folder(self):
+        """Çalan klasör bitti: son çalınan 3 klasör dışından rastgele bir klasör seç ve çal."""
+        self._fs_busy = True
+        try:
+            cands = await self._shuffle_candidates()
+            if self.folder and self.folder not in self._fs_history:
+                self._fs_history.append(self.folder)
+            self._fs_history = self._fs_history[-3:]
+            pool = [c for c in cands if c not in self._fs_history] or [c for c in cands if c != self.folder] or cands
+            if not pool:
+                return
+            nxt = random.choice(pool)
+            self._fs_history = (self._fs_history + [nxt])[-3:]
+            log.info("klasörleri karışık çal: sıradaki klasör %s", nxt)
+            self.folder = nxt
+            await self.play_folder(nxt)
+            hub.publish("music_next_folder", {"folder": nxt, "name": self.folder_name(nxt)})
+        except Exception as e:  # noqa: BLE001
+            log.warning("sıradaki klasör çalınamadı: %s", e)
+        finally:
+            self._fs_busy = False
 
     def set_favorite(self, file, on):
         if _is_cd(file):

@@ -246,6 +246,47 @@
   $('nextBtn').addEventListener('click', () => run(api('next')));
   repeatBtn.addEventListener('click', () => run(api('repeat', { on: !(st && st.repeat) })));
   shuffleBtn.addEventListener('click', () => run(api('random', { on: !(st && st.random) })));
+
+  // ---------------------------------------------------------------- klasörleri karışık çal (sağ üstte, klasör seçimin solunda)
+  // Açıkken çalan klasör bitince rastgele başka bir klasöre geçilir (backend/music.py _next_folder); kapalıyken eskisi gibi.
+  const fsBtn = document.createElement('button');
+  fsBtn.className = 'folder-shuffle';
+  fsBtn.id = 'folderShuffleBtn';
+  fsBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h6"/>' +
+    '<path d="M15 14h2.5c1 0 1.7.5 2.3 1.3l1.2 1.7"/><path d="M15 20h2.5c1 0 1.7-.5 2.3-1.3l1.2-1.7"/><path d="M20 12l2 2-2 2M20 18l2 2-2 2"/></svg>';
+  $('folderSelectBtn').parentNode.insertBefore(fsBtn, $('folderSelectBtn'));
+  const fsStyle = document.createElement('style');
+  fsStyle.textContent =
+    '#view-music .folder-shuffle { position: absolute; top: 24px; z-index: 20; height: 50px; width: 50px; border-radius: 999px; display: grid; place-items: center;' +
+    '  border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); backdrop-filter: blur(6px); color: var(--text-2); cursor: pointer;' +
+    '  transition: background .15s ease, border-color .15s ease, color .15s ease; }' +
+    '#view-music .folder-shuffle svg { width: 24px; height: 24px; }' +
+    '#view-music .folder-shuffle.active { background: rgba(242,166,90,.18); border-color: rgba(242,166,90,.7); color: #F2A65A; }';
+  document.head.appendChild(fsStyle);
+  function placeFs() {                                   // klasör seçim düğmesinin hemen soluna, aynı yükseklikte
+    const pill = $('folderSelectBtn');
+    if (!pill.offsetWidth) return;
+    fsBtn.style.height = fsBtn.style.width = pill.offsetHeight + 'px';
+    fsBtn.style.top = pill.offsetTop + 'px';
+    fsBtn.style.right = (pill.offsetParent.clientWidth - pill.offsetLeft + 10) + 'px';
+  }
+  function renderFs() {
+    const on = !!(st && st.folder_shuffle);
+    fsBtn.classList.toggle('active', on);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.setAttribute('aria-label', T(on ? 'Klasörleri karışık çal: açık' : 'Klasörleri karışık çal'));
+    requestAnimationFrame(placeFs);
+  }
+  fsBtn.addEventListener('click', () => {
+    const on = !(st && st.folder_shuffle);
+    run(api('folder_shuffle', { on: on }));
+    if (window.showToast) showToast(T(on ? 'Klasörleri karışık çal açık: klasör bitince başka bir klasöre geçilir' : 'Klasörleri karışık çal kapalı'), 2600);
+  });
+  Live.on('music', () => renderFs());
+  Live.on('music_next_folder', e => { if (window.showToast && e) showToast(T('Sıradaki klasör: {n}', { n: e.name || e.folder }), 3200); });
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) renderFs(); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(placeFs).observe($('folderSelectBtn'), { childList: true, subtree: true, characterData: true });
   favBtn.addEventListener('click', () => {
     if (!st || !st.song) return;
     setFavorite(st.song.file, !st.favorite);

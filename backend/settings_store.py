@@ -69,7 +69,9 @@ DEFAULTS = {
     "spconnect": {"enabled": True, "name": "STM.audio", "bitrate": 320, "normalise": False},
     # Müzik Çalar / Web Radyo: kapak görünümü (plain | stack | turntable | sleeve) — kapağa basılı tutunca seçilir
     "music": {"cover_style": "plain", "radio_cover_style": "plain",
-              "player_layout": "classic"},      # çalar düzeni: classic | side (solda büyük kapak) — app/player-layout.js
+              "player_layout": "classic",
+              # klasörleri karışık çal: çalan klasör bitince rastgele başka bir klasöre geçilir (backend/music.py)
+              "folder_shuffle": False},      # çalar düzeni: classic | side (solda büyük kapak) — app/player-layout.js
     # volume_follow: spektrum ses seviyesine hafif tepki verir, sessizde söner (app/viz-volume.js)
     "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30, "volume_follow": True,
                  "bars": 48, "segments": 22, "fall_speed": 4, "side_meters": True,
