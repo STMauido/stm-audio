@@ -271,20 +271,24 @@
     fsBtn.style.top = pill.offsetTop + 'px';
     fsBtn.style.right = (pill.offsetParent.clientWidth - pill.offsetLeft + 10) + 'px';
   }
-  function renderFs() {
-    const on = !!(st && st.folder_shuffle);
+  let fsOn = null;                                       // son bilinen durum (olayın kendisinden: st bu dinleyiciden sonra güncellenir)
+  function renderFs(snap) {
+    if (snap && typeof snap.folder_shuffle === 'boolean') fsOn = snap.folder_shuffle;
+    else if (fsOn === null && st) fsOn = !!st.folder_shuffle;
+    const on = !!fsOn;
     fsBtn.classList.toggle('active', on);
     fsBtn.setAttribute('aria-pressed', String(on));
     fsBtn.setAttribute('aria-label', T(on ? 'Klasörleri karışık çal: açık' : 'Klasörleri karışık çal'));
     requestAnimationFrame(placeFs);
   }
   fsBtn.addEventListener('click', () => {
-    const on = !(st && st.folder_shuffle);
+    const on = !fsOn;
+    fsOn = on; renderFs();                                // dokununca hemen
     run(api('folder_shuffle', { on: on }));
     if (window.ConnectAnim) ConnectAnim.show('fshuffle', on, T(on ? 'Klasörleri karışık çal açık' : 'Klasörleri karışık çal kapalı'),
       T(on ? 'Klasör bitince rastgele başka bir klasöre geçilir' : 'Klasör bitince çalma durur'));
   });
-  Live.on('music', () => renderFs());
+  Live.on('music', s => renderFs(s));
   Live.on('music_next_folder', e => {                     // klasör bitti, yenisi başladı
     if (!e) return;
     if (window.ConnectAnim) ConnectAnim.show('fshuffle', true, T('Sıradaki klasör'), e.name || e.folder);
