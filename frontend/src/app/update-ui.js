@@ -63,11 +63,12 @@
     '#ntf-isl .ni-ic svg { width: 26px; height: 26px; }' +
     '#ntf-isl .ni-t { font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; min-width: 0; }' +
     '#ntf-isl .ni-n { flex: none; font: 600 15px "IBM Plex Mono", monospace; padding: 4px 10px; border-radius: 12px; background: rgba(0,0,0,.18); }' +
-    '#ntf-line { position: absolute; top: 4px; left: 50%; z-index: 5000; width: 130px; height: 6px; margin-left: -65px; border-radius: 3px; background: var(--nc);' +
-    '  box-shadow: 0 0 14px var(--nc); pointer-events: none; opacity: 0; transition: opacity .4s ease; }' +
-    '#ntf-line.on { opacity: 1; animation: ntfPulse 2.4s ease-in-out infinite; }' +
+    // okunmamış izi: telefonda sayfayı sonuna kadar çekince çıkan esneme parıltısı gibi — ekran genişliğinde, ortası derin yay
+    '#ntf-line { position: absolute; top: 0; left: 0; right: 0; z-index: 5000; height: 64px; pointer-events: none; opacity: 0; transform-origin: 50% 0;' +
+    '  background: radial-gradient(ellipse 72% 100% at 50% 0, var(--nc) 0%, color-mix(in srgb, var(--nc) 55%, transparent) 50%, color-mix(in srgb, var(--nc) 18%, transparent) 68%, transparent 72%); transition: opacity .5s ease; }' +
+    '#ntf-line.on { opacity: .8; animation: ntfPull 2.8s ease-in-out infinite; }' +
     'html.cp-open #ntf-line, #ntf-isl.show ~ #ntf-line { opacity: 0; animation: none; }' +
-    '@keyframes ntfPulse { 50% { opacity: .45; } }';
+    '@keyframes ntfPull { 50% { transform: scaleY(.55); opacity: .5; } }';
   document.head.appendChild(css);
 
   var ICONS = {

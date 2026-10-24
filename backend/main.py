@@ -1654,6 +1654,18 @@ def notifications_read(body: ReadBody):
     return notifications.mark_read(body.ids)
 
 
+class TestNotifyBody(BaseModel):
+    kind: str = "info"
+    title: str = "Test bildirimi"
+
+
+@app.post("/api/notifications/test")
+def notifications_test(body: TestNotifyBody):
+    """Geliştirme / deneme: balonu ve kontrol paneli bölümünü görmek için sahte bildirim."""
+    kind = body.kind if body.kind in ("update", "installed", "error", "info", "warning") else "info"
+    return notifications.add(kind, body.title[:120], key="test:" + kind)
+
+
 @app.delete("/api/notifications")
 def notifications_clear():
     return notifications.delete()

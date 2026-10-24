@@ -134,7 +134,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 - **Uyku zamanlayıcısı:** 15 / 30 / 60 / 90 dk ya da **Özel** (5 dk – 4 sa); son 10 saniyede ekranda geri sayım (İptal / 15 dk daha), uygulama açıkken de.
 - Ekran parlaklığı, saat ve tarih.
 - **Bildirimler** (güncelleme, gece kontrolü, disk / sıcaklık / besleme / internet uyarıları): panelde liste, dokununca ilgili yer açılır; Tümünü temizle.
-- **Bildirim balonu:** yeni bildirim gelince ekranın üst ortasında türüne göre renkli balon şişer (turuncu güncelleme, sarı uyarı, kırmızı hata, yeşil kuruldu); her şeyin üstünde, uygulamalar (YouTube, Spotify…) ve ekran koruyucu açıkken de. Okunana kadar üst kenarda renkli ince iz kalır; balona dokununca kontrol paneli açılır.
+- **Bildirim balonu:** yeni bildirim gelince ekranın üst ortasında türüne göre renkli balon şişer (turuncu güncelleme, sarı uyarı, kırmızı hata, yeşil kuruldu); her şeyin üstünde, uygulamalar (YouTube, Spotify…) ve ekran koruyucu açıkken de. Okunana kadar üst kenarda ekran genişliğinde, telefondaki sayfa esneme parıltısı gibi yay şeklinde renkli iz kalır; balona dokununca kontrol paneli açılır.
 
 ## 17. Donanım girişleri
 
