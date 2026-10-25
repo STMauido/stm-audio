@@ -114,7 +114,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 13. Spektrum ve VU göstergeleri
 
-- Ayar sayfası Genel Ayarlar düzeninde: Temalar · Zamanlama · Tema Ayarları.
+- Ayar sayfası Genel Ayarlar düzeninde: Temalar · Zamanlama · Tema Ayarları · Ayarlar (aç / kapa, dokunma hareketleri).
 - Onlarca tema: ibreli amfiler (PeppyMeter görselleri), çubuklar, Alev, Şömine, Buz Kristali modları, neon / okyanus / yağmurlu cam…
 - Kendiliğinden açılma (boşta / her zaman), sağa-sola kaydırarak tema değiştirme, basılı tutunca tema seçici.
 - Radyo, müzik, Bluetooth ve uygulama sesinin hepsinden çalışır.

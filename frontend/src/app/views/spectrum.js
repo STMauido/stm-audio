@@ -85,10 +85,6 @@
   });
   $('fireSparksSwitch').addEventListener('change', e => save({ fire_sparks: e.target.checked }));
   // dokunma hareketleri penceresi
-  const gestureDlg = $('gestureDlg');
-  $('gestureBtn').addEventListener('click', () => gestureDlg.classList.add('open'));
-  $('gestureClose').addEventListener('click', () => gestureDlg.classList.remove('open'));
-  gestureDlg.addEventListener('click', e => { if (e.target === gestureDlg) gestureDlg.classList.remove('open'); });
   $('swipeChange').addEventListener('change', e => save({ swipe_change: e.target.checked }));
   $('holdPicker').addEventListener('change', e => save({ hold_picker: e.target.checked }));
 
@@ -102,6 +98,7 @@
     themes: '<rect x="3" y="12" width="3" height="9" rx="1"/><rect x="8.5" y="7" width="3" height="14" rx="1"/><rect x="14" y="3" width="3" height="18" rx="1"/><rect x="19.5" y="9" width="2" height="12" rx="1"/>',
     timing: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
     theme: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   };
   sideNav.innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
     (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');

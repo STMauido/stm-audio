@@ -256,6 +256,9 @@
   .gd-title { font: 600 24px 'Space Grotesk', sans-serif; }
   .gd-card { color: var(--text); }          /* pencere ekranın dışında: yazı rengi kendisi verilmeli (siyah görünüyordu) */
   .enable-card { flex: none; padding: 18px 24px; }
+  .gesture-card { padding: 18px 24px; gap: 0; }
+  .gesture-card .card-note { margin-bottom: 6px; }
+  .gesture-card .bar-toggle-row { padding: 16px 0; border-top: 1px solid #1f1f24; margin: 0; align-self: stretch; }
   .enable-card .card-title { margin-bottom: 4px; }
   .enable-card .card-note { margin-bottom: 14px; }
   .enable-card .enable-row { margin-bottom: 0 !important; }
@@ -349,27 +352,8 @@
   <div class="page page-1" data-page="themes" data-title="Temalar">
 
     <!-- mode card -->
-    <!-- aç / kapa: tema seçiminden ayrı kart -->
-    <div class="card enable-card">
-      <div class="card-title">Spektrum</div>
-      <div class="card-note" style="display:block">Müzik çalarken ekranı canlı bir ses spektrumuna çevirir.</div>
-      <div class="enable-row">
-        <div class="enable-text">
-          <span class="enable-name">Spektrumu Etkinleştir</span>
-          <span class="enable-desc">Kapalıyken hiçbir zaman devreye girmez</span>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="specEnable" checked>
-          <span class="track"></span><span class="thumb"></span>
-        </label>
-      </div>
-    </div>
-
     <div class="card mode-card" id="modeCard">
       <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">Görselleştirici
-        <button class="gear-btn" id="gestureBtn" aria-label="Dokunma hareketleri">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        </button>
       </div>
       <div class="mode-body">
         <div class="mode-grid" id="modeGrid">
@@ -659,24 +643,39 @@
     </div>
     </div>
   </div>
+  <div class="page page-4 pg-set" data-page="settings" data-title="Ayarlar">
+    <!-- aç / kapa: tema seçiminden ayrı kart -->
+    <div class="card enable-card">
+      <div class="card-title">Spektrum</div>
+      <div class="card-note" style="display:block">Müzik çalarken ekranı canlı bir ses spektrumuna çevirir.</div>
+      <div class="enable-row">
+        <div class="enable-text">
+          <span class="enable-name">Spektrumu Etkinleştir</span>
+          <span class="enable-desc">Kapalıyken hiçbir zaman devreye girmez</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="specEnable" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card gesture-card">
+      <div class="card-title">Dokunma Hareketleri</div>
+      <div class="card-note" style="display:block">Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.</div>
+      <div class="bar-toggle-row">
+        <div class="bar-toggle-text"><span class="tt-name">Kaydırarak tema değiştir</span><span class="tt-sub">Sağa / sola kaydırınca sonraki / önceki tema</span></div>
+        <label class="switch"><input type="checkbox" id="swipeChange" checked><span class="track"></span><span class="thumb"></span></label>
+      </div>
+      <div class="bar-toggle-row">
+        <div class="bar-toggle-text"><span class="tt-name">Basılı tutunca tema seçici</span><span class="tt-sub">Önizlemelerle tema seçme şeridi açılır</span></div>
+        <label class="switch"><input type="checkbox" id="holdPicker" checked><span class="track"></span><span class="thumb"></span></label>
+      </div>
+    </div>
+  </div>
   </div>
 </div>
 
-<div class="gesture-dlg" id="gestureDlg">
-  <div class="gd-card">
-    <div class="gd-title">Dokunma Hareketleri</div>
-    <div class="gd-note">Spektrum açıkken ekrandaki hareketler. Dokununca kapanma her zaman çalışır.</div>
-    <div class="bar-toggle-row">
-      <div class="bar-toggle-text"><span class="tt-name">Kaydırarak tema değiştir</span><span class="tt-sub">Sağa / sola kaydırınca sonraki / önceki tema</span></div>
-      <label class="switch"><input type="checkbox" id="swipeChange" checked><span class="track"></span><span class="thumb"></span></label>
-    </div>
-    <div class="bar-toggle-row">
-      <div class="bar-toggle-text"><span class="tt-name">Basılı tutunca tema seçici</span><span class="tt-sub">Önizlemelerle tema seçme şeridi açılır</span></div>
-      <label class="switch"><input type="checkbox" id="holdPicker" checked><span class="track"></span><span class="thumb"></span></label>
-    </div>
-    <button class="gd-close" id="gestureClose">Tamam</button>
-  </div>
-</div>
 
 <script>
   const modeCard = document.getElementById('modeCard');
