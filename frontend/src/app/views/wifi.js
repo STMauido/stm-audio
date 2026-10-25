@@ -101,20 +101,28 @@
     '#view-wifi .h-title { font-size: 28px; margin: 0; }' +
     '#view-wifi .wf-sub { font-size: 16px; color: var(--text-3, #8C8C93); }' +
     '#view-wifi .header-text { display: flex; flex-direction: column; gap: 3px; }' +
-    // Wi-Fi bölümü: üstte sabit yatay Wi-Fi kartı, altında ağlar; yalnız ağ listesi kayar
+    // Wi-Fi bölümü: üstte sabit Wi-Fi kartı (üst sıra: ağ + aç/kapa; alt sıra: bilgiler + düğmeler), altında ağlar; yalnız ağ listesi kayar
     '#view-wifi .wf-page:first-child { flex-direction: column; gap: 18px; }' +
-    '#view-wifi .status-card { width: auto !important; flex: none; flex-direction: row; align-items: center; text-align: left; gap: 24px; padding: 20px 24px; }' +
-    '#view-wifi .status-card .wifi-orb { width: 88px; height: 88px; margin: 0; flex: none; }' +
+    '#view-wifi .status-card { width: auto !important; flex: none; align-items: stretch; text-align: left; gap: 0; padding: 22px 26px; }' +
+    '#view-wifi .st-top { display: flex; align-items: center; gap: 22px; }' +
+    '#view-wifi .status-card .wifi-orb { width: 84px; height: 84px; margin: 0; flex: none; }' +
     '#view-wifi .status-card .wifi-orb .core { width: 76px; height: 76px; }' +
     '#view-wifi .st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }' +
-    '#view-wifi .st-main .status-name { font-size: 26px; margin: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }' +
-    '#view-wifi .st-main .status-detail { margin: 0; }' +
+    '#view-wifi .st-main .status-name { font-size: 28px; margin: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }' +
+    '#view-wifi .st-main .status-detail { margin: 0; font-size: 17px; }' +
     '#view-wifi .st-main .band-chip { align-self: flex-start; margin-top: 8px; font-size: 15px; padding: 4px 12px; }' +
-    '#view-wifi .st-info { flex: none; width: 290px; display: flex; flex-direction: column; gap: 10px; }' +
-    '#view-wifi .st-info .info-row { padding: 0; border: 0; }' +
-    '#view-wifi .st-side { flex: none; width: 190px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }' +
-    '#view-wifi .st-side .status-toprow { margin: 0; }' +
-    '#view-wifi .st-side .add-network-btn { margin: 0; padding: 12px 0; font-size: 15px; }' +
+    '#view-wifi .st-top .status-toprow { width: auto; margin: 0; gap: 16px; padding: 12px 16px 12px 20px; border-radius: 16px; background: var(--panel-2, #17171B); border: 1px solid var(--border, #3A3A42); }' +
+    '#view-wifi .st-top .status-toprow .label { font-size: 18px; color: var(--text, #F5F4F1); }' +
+    '#view-wifi .st-top .switch { width: 58px; height: 32px; } #view-wifi .st-top .switch .thumb { width: 26px; height: 26px; top: 3px; left: 3px; }' +
+    '#view-wifi .st-top .switch input:checked ~ .thumb { transform: translateX(26px); }' +
+    '#view-wifi .st-bottom { display: flex; align-items: center; gap: 30px; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.07); }' +
+    '#view-wifi .st-bottom .info-row { width: auto; flex: none; padding: 0; border: 0; gap: 6px; }' +
+    '#view-wifi .st-bottom .info-row .val { font-size: 19px; }' +
+    '#view-wifi .st-actions { margin-left: auto; display: flex; gap: 12px; }' +
+    '#view-wifi .st-actions button { height: 50px; padding: 0 20px; margin: 0; width: auto; border-radius: 14px; font: 500 16px "IBM Plex Sans", sans-serif;' +
+    '  border: 1px solid var(--border, #3A3A42); background: var(--panel-2, #17171B); color: var(--text-2, #C9C9CE); cursor: pointer; }' +
+    '#view-wifi .st-actions button:active { transform: scale(.96); border-color: var(--accent); }' +
+    '#view-wifi .screen:not(.wf-conn) #ipEditBtn { display: none; }' +             // bağlı değilken IP ayarı yok
     '#view-wifi .devices-card { flex: 1; min-height: 0; }' +
     '#view-wifi .devices-card .device-list { flex: 1; min-height: 0; overflow-y: auto; }' +
     '#view-wifi .eth-card { flex: 1; display: grid; grid-template-columns: 370px minmax(0, 1fr); column-gap: 40px; padding: 30px 34px; }' +
@@ -173,6 +181,7 @@
     wifiEnable.checked = state.enabled;
     screenEl.classList.toggle('wifi-off', !state.enabled);
     if (statusDetail.classList.contains('error')) return;
+    screenEl.classList.toggle('wf-conn', !!state.connected);
     if (state.connected) {
       statusName.textContent = state.ssid || state.connection;
       statusDetail.textContent = 'Bağlı · ' + strengthLabel(bars(state.signal || 0));

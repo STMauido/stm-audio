@@ -5,7 +5,7 @@
   'Ayarlar': 'Settings', 'Ana Sayfa': 'Home', 'Ana sayfa': 'Home', 'Geri': 'Back', 'Kapat': 'Close', 'Kaydet': 'Save',
   'Kaydedildi': 'Saved', 'İptal': 'Cancel', 'Tamam': 'OK', 'Aç': 'On', 'Açık': 'On', 'Kapalı': 'Off', 'Sil': 'Delete',
   'Değiştir': 'Change', 'Dene': 'Try', 'Sıfırla': 'Reset', 'Kaldır': 'Remove', 'Ekle': 'Add', 'Düzenle': 'Edit',
-  'Hata': 'Error', 'Bir hata oluştu': 'An error occurred', 'Yükleniyor…': 'Loading…', 'Başarısız': 'Failed',
+  'IP Ayarı': 'IP Settings', 'Hata': 'Error', 'Bir hata oluştu': 'An error occurred', 'Yükleniyor…': 'Loading…', 'Başarısız': 'Failed',
   'Tamamlandı': 'Completed', 'Bitti': 'Done', 'Uygulanıyor…': 'Applying…', 'Yapılamadı': 'Could not be done',
   'Sunucuya ulaşılamadı': 'Server unreachable', 'Sunucuya bağlanılamıyor': 'Cannot reach server',
   'Emin misin?': 'Are you sure?', 'Emin misiniz?': 'Are you sure?', 'Emin misin? Sil': 'Are you sure? Delete',
