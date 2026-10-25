@@ -582,20 +582,28 @@
   window.addEventListener('resize', renderPeqGraph);
   load();
 
-  // ------------------------------------------------------------ sayfalar: 1) EQ  2) DAC (kaydır ya da noktalara dokun)
+  // ------------------------------------------------------------ bölümler: soldaki listeden seçilir (Genel Ayarlar ile aynı düzen)
   const pager = $('pager');
   const pages = Array.from(pager.querySelectorAll('.page'));
-  const pageDots = Array.from(__VIEW.querySelectorAll('.page-dot'));
+  const NAV_ICON = {
+    hub: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    eq: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    peq: '<path d="M2 15c3 0 4-9 7-9s3 12 6 12 3-6 7-6"/>',
+    dac: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>',
+  };
+  $('sideNav').innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
+  const navBtns = Array.from($('sideNav').children);
+  $('sideNav').addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
   let curPage = 0;
   function goToPage(n) {
     curPage = Math.max(0, Math.min(pages.length - 1, n));
-    pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - curPage) * 100) + '%)'; });
-    pageDots.forEach((d, i) => d.classList.toggle('active', i === curPage));
+    pages.forEach((p, i) => p.classList.toggle('on', i === curPage));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === curPage));
+    $('pageSub').textContent = pages[curPage].dataset.title;
+    requestAnimationFrame(() => { renderEQ(); renderPeqGraph(); });         // grafikler görünür genişliğe göre çizilir
   }
-  pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-  PageSwipe(__VIEW, { next: () => goToPage(curPage + 1), prev: () => goToPage(curPage - 1), ignore: '.eq-bands, .presets-row, .peq-graph, .peq-step',
-                     enabled: () => !presetDlg.classList.contains('open') });   // EQ sürgüleri kendi sürüklenir
-  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })     // her girişte ana sayfa
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })     // her girişte genel bakış
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   goToPage(0);

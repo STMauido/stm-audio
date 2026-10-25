@@ -57,10 +57,10 @@
   .header-text { display: flex; flex-direction: column; gap: 3px; }
   .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
   .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
-  .h-sub { font-size: 12.5px; color: var(--text-3); }
+  .h-sub { font-size: 16px; color: var(--text-3); }
 
   .home-btn {
-    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    width: 54px; height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
     background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
     color: var(--text); display: flex; align-items: center; justify-content: center;
     cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
@@ -338,6 +338,26 @@
   .ps-b { width: 54px; height: 52px; flex: none; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
   .ps-b:active { border-color: var(--accent); transform: scale(.94); }
   .ps-v { flex: 1; min-width: 0; text-align: center; font: 500 18px 'IBM Plex Mono', monospace; white-space: nowrap; }
+  /* ---- bölüm listesi (solda) + bölümler: Genel Ayarlar ile aynı düzen; EQ bölümleri ekranı doldurur (kaymaz) ---- */
+  .h-title { font-size: 28px; margin: 0; }
+  .home-btn svg { width: 24px; height: 24px; }
+  .side-nav { position: absolute; z-index: 2; left: 44px; top: 114px; bottom: 24px; width: 214px; display: flex; flex-direction: column; gap: 6px; }
+  .sn-btn { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 16px; border-radius: 14px; border: 1px solid transparent;
+    background: transparent; color: var(--text-2); font: 500 18px 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; flex: none;
+    transition: background .2s ease, color .2s ease, border-color .2s ease; }
+  .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3); transition: color .2s ease; }
+  .sn-btn:active { transform: scale(.98); }
+  .sn-btn.active { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.35); color: var(--text); }
+  .sn-btn.active svg { color: var(--accent); }
+  .pager { margin-top: 88px; margin-left: 236px; touch-action: auto; }
+  .pager .page { transform: translateY(14px); opacity: 0; visibility: hidden; padding-bottom: 0;
+    transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s; }
+  .pager .page.on { transform: none; opacity: 1; visibility: visible; transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s; }
+  .pager .page-hub { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 16px; }
+  .pager .page-hub .hub-card { min-height: 0; }
+  .pager .page-hub .hub-big { margin-top: 8px; }
+  .pager .page-hub .gain-step { margin-top: 14px; }
+  .pager .page-hub .step-btn { height: 60px; }
 </style>
 </head>
 <body>
@@ -355,11 +375,14 @@
     </button>
     <div class="header-text">
       <h1 class="h-title">Ses Ayarları</h1>
+      <span class="h-sub" id="pageSub">Genel Bakış</span>
     </div>
   </div>
 
+  <nav class="side-nav" id="sideNav"></nav>
+
   <div class="pager" id="pager">
-  <div class="page page-hub">
+  <div class="page page-hub" data-page="hub" data-title="Genel Bakış">
     <!-- Ön kazanç -->
     <div class="card hub-card" id="hubGain">
       <div class="card-head"><span class="card-title">Ön Kazanç</span></div>
@@ -407,7 +430,7 @@
       <div class="hub-foot"><div class="hub-foot-text"><span class="hub-foot-name">DAC Ayarları</span><span class="hub-foot-desc no-i18n">PCM5242</span></div><span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>
     </div>
   </div>
-  <div class="page page-1">
+  <div class="page page-1" data-page="eq" data-title="Grafik EQ">
 
     <!-- Software graphic EQ -->
     <div class="card eq-card" id="eqCard">
@@ -452,7 +475,7 @@
     </div>
 
   </div>
-  <div class="page page-peq">
+  <div class="page page-peq" data-page="peq" data-title="Parametrik EQ">
     <div class="card peq-card" id="peqCard">
       <div class="card-head">
         <span class="card-title">Parametrik EQ</span>
@@ -476,7 +499,7 @@
       </div>
     </div>
   </div>
-  <div class="page page-2">
+  <div class="page page-2" data-page="dac" data-title="DAC">
     <!-- DAC hardware filter -->
     <div class="card dac-card">
       <div class="card-head">
@@ -522,7 +545,6 @@
     </div>
   </div>
   </div>
-  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span><span class="page-dot" data-page="2"></span><span class="page-dot" data-page="3"></span></div>
   <div class="name-dlg" id="presetDlg"><div class="nd-card">
     <div class="nd-title">Ayarı kaydet</div>
     <input class="nd-input" id="presetName" maxlength="24" autocomplete="off" placeholder="Ad">

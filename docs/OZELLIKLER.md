@@ -106,6 +106,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 12. Ses
 
+- Ses Ayarları Genel Ayarlar düzeninde: Genel Bakış (ön kazanç + özet kartlar) · Grafik EQ · Parametrik EQ · DAC.
 - **DAC:** Raspberry Pi DAC Pro (PCM5242); filtre, kazanç, otomatik susturma, DAC'ı uyanık tutma ayarları.
 - **Ekolayzır:** 10 bant grafik + 10 bant parametrik, ön ayarlar, ön kazanç (kendi ses eklentimiz `native/mh_eq`).
 - **Ses göstergesi:** encoder / kumanda ile ses değişince ekranda (uygulamalarda da).
