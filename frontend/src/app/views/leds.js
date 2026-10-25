@@ -79,5 +79,23 @@
     }
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
+  // ---- bölümler: soldaki listeden seçilir (Genel Ayarlar ile aynı düzen)
+  const pages = Array.from($('pager').querySelectorAll('.page'));
+  const NAV_ICON = {
+    color: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',
+    behavior: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+    hardware: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>',
+  };
+  $('sideNav').innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
+  const navBtns = Array.from($('sideNav').children);
+  $('sideNav').addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
+  function goToPage(n) {
+    pages.forEach((p, i) => p.classList.toggle('on', i === n));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === n));
+    $('pageSub').textContent = pages[n].dataset.title;
+  }
+  goToPage(0);
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));

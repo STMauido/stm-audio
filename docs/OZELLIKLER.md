@@ -146,7 +146,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 - **Döner düğme (encoder):** ses; **buton:** sessiz / uzun basışta seçenekler.
 - **Kızılötesi kumanda:** her kumandayı tuş tuş öğretme (Ayarlar › Kumanda), uygulamaları ve sayfaları doğrudan açan tuşlar.
 - **Güç butonu kilidi (röle):** cihaz çalışırken CM5 güç butonu kilitli, beklemede açılır.
-- **LED halka (WS2812B):** kapak renkleri, uygulama renkleri, ses yayı, sessizde kırmızı, beklemede nefes alma.
+- **LED halka (WS2812B):** kapak renkleri, uygulama renkleri, ses yayı, sessizde kırmızı, beklemede nefes alma. Ayar sayfası Genel Ayarlar düzeninde: Renk (önizlemeyle) · Davranış · Donanım.
 
 ## 18. Depolama
 
