@@ -353,7 +353,9 @@
   .pager .page { transform: translateY(14px); opacity: 0; visibility: hidden; padding-bottom: 0;
     transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s; }
   .pager .page.on { transform: none; opacity: 1; visibility: visible; transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s; }
-  .pager .page-hub { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(282px, auto); gap: 16px; overflow-y: auto; padding-right: 10px; }
+  /* Genel Bakış: yalnız Ön Kazanç ve DAC (EQ'lar kendi bölümlerinde; kartları JS kullandığı için gizlenir, silinmez) */
+  .pager .page-hub { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; gap: 16px; }
+  .pager .page-hub #hubEq, .pager .page-hub #hubPeq { display: none; }
   /* Parametrik EQ daralan alana sığsın: bant sekmeleri sıkışır, ayar satırı ikiye bölünür */
   .pager .peq-card { min-width: 0; }
   .pager .peq-tabs { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
@@ -362,9 +364,11 @@
   .pager .peq-ctl { flex-wrap: wrap; row-gap: 10px; }
   .pager .peq-types { flex: 1 0 100%; } .pager .peq-types .t-btn { flex: 1; }
   .pager .page-hub .hub-card { min-height: 0; }
-  .pager .page-hub .hub-big { margin-top: 8px; }
-  .pager .page-hub .gain-step { margin-top: 14px; }
-  .pager .page-hub .step-btn { height: 60px; }
+  .pager .page-hub .hub-big { font-size: 84px; margin-top: 30px; }
+  .pager .page-hub .hub-big small { font-size: 28px; }
+  .pager .page-hub .gain-step { margin-top: 30px; }
+  .pager .page-hub .hub-toggle .toggle-desc { display: block; }
+  .pager .page-hub .hub-item { padding: 14px 16px; } .pager .page-hub .hub-v { font-size: 19px; } .pager .page-hub .hub-k { font-size: 14px; }
 </style>
 </head>
 <body>
