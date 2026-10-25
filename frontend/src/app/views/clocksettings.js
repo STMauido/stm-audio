@@ -12,15 +12,28 @@
 
   const style = document.createElement('style');
   style.textContent =
-    '#view-clocksettings .sync-name { font-size: 17px; }' +
-    '#view-clocksettings .sync-desc { font-size: 14px; }' +
-    '#view-clocksettings .clock-date { font-size: 20px; }' +
-    '#view-clocksettings .sync-status { font-size: 14px; }' +
+    '#view-clocksettings .sync-name { font-size: 20px; }' +
+    '#view-clocksettings .sync-desc { font-size: 15px; }' +
     '#view-clocksettings .t-chip { font-size: 16px; padding: 10px 16px; }' +
     '#view-clocksettings .section-name { font-size: 13px; }' +
     '#view-clocksettings { --clock: var(--accent); }' +          /* tasarımda tanımsız: anahtar açıkken gri kalıyordu */
     '#view-clocksettings .tz-list { max-height: none; }' +                       // bölüm kendisi kayar: iç içe kaydırma yok
     '#view-clocksettings .card-title { font-size: 22px; margin-bottom: 16px; }' +
+    // Tarih ve Saat kartı bölümü doldurur; saat ve tarih büyük
+    '#view-clocksettings .time-card { min-height: 100%; }' +
+    '#view-clocksettings .time-card .sync-row { padding: 18px 20px; border-radius: 16px; }' +
+    '#view-clocksettings .time-card .switch { width: 60px; height: 34px; }' +
+    '#view-clocksettings .time-card .switch .thumb { top: 3px; left: 3px; width: 28px; height: 28px; }' +
+    '#view-clocksettings .time-card .switch input:checked ~ .thumb { transform: translateX(26px); }' +
+    '#view-clocksettings .screen.auto-sync .clock-display { flex: 1; justify-content: center; gap: 14px; padding: 0 0 20px; }' +
+    '#view-clocksettings .clock-big { font-size: 128px; line-height: 1; letter-spacing: .01em; }' +
+    '#view-clocksettings .clock-date { font-size: 32px; color: var(--text-2); }' +
+    '#view-clocksettings .sync-status { font-size: 17px; margin-top: 10px; }' +
+    '#view-clocksettings .sync-status .dot { width: 9px; height: 9px; }' +
+    '#view-clocksettings .manual-form { flex: 1; justify-content: center; gap: 22px; }' +
+    '#view-clocksettings .field label { font-size: 15px; }' +
+    '#view-clocksettings .field input { font-size: 30px !important; padding: 16px 18px; }' +
+    '#view-clocksettings .apply-btn { font-size: 20px !important; min-height: 64px !important; }' +
     '#view-clocksettings .tz-list::-webkit-scrollbar { width: 6px; }' +
     '#view-clocksettings .tz-list::-webkit-scrollbar-track { background: transparent; }' +
     '#view-clocksettings .tz-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }' +
