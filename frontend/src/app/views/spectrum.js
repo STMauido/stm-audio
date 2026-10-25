@@ -95,19 +95,27 @@
   fetch('/api/settings/spectrum').then(r => r.json()).then(v => { cfg = v; render(); }).catch(() => {});
   Live.on('settings', s => { if (s.section === 'spectrum') { cfg = s.values; render(); } });
 
-  // ------------------------------------------------------------ sayfalar: 1) temalar  2) zamanlama + tema ayarları
+  // ------------------------------------------------------------ bölümler: soldaki listeden seçilir (Genel Ayarlar ile aynı düzen)
   const pages = Array.from($('pager').querySelectorAll('.page'));
-  const pageDots = Array.from(__VIEW.querySelectorAll('.page-dot'));
+  const sideNav = $('sideNav');
+  const NAV_ICON = {
+    themes: '<rect x="3" y="12" width="3" height="9" rx="1"/><rect x="8.5" y="7" width="3" height="14" rx="1"/><rect x="14" y="3" width="3" height="18" rx="1"/><rect x="19.5" y="9" width="2" height="12" rx="1"/>',
+    timing: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+    theme: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  };
+  sideNav.innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
+  const navBtns = Array.from(sideNav.children);
+  sideNav.addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
   let curPage = 0;
   function goToPage(n) {
     curPage = Math.max(0, Math.min(pages.length - 1, n));
-    pages.forEach((p, i) => { p.style.transform = 'translateX(' + ((i - curPage) * 100) + '%)'; });
-    pageDots.forEach((d, i) => d.classList.toggle('active', i === curPage));
+    pages.forEach((p, i) => p.classList.toggle('on', i === curPage));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === curPage));
+    $('pageSub').textContent = pages[curPage].dataset.title;
   }
-  pageDots.forEach(d => d.addEventListener('click', () => goToPage(parseInt(d.dataset.page, 10))));
-  PageSwipe(__VIEW, { next: () => goToPage(curPage + 1), prev: () => goToPage(curPage - 1),
-                     enabled: () => !gestureDlg.classList.contains('open') });
-  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })      // her girişte temalar sayfası
+  goToPage(0);
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })      // her girişte temalar bölümü
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));

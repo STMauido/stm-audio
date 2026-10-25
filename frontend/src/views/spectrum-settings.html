@@ -55,7 +55,7 @@
   .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.62); z-index: 0; }
 
   .home-btn {
-    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+    width: 54px; height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
     background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
     color: var(--text); display: flex; align-items: center; justify-content: center;
     cursor: pointer; transition: background .15s ease, transform .1s ease; flex: none;
@@ -66,7 +66,8 @@
   .header { position: absolute; top: 24px; left: 24px; z-index: 20; display: flex; align-items: center; gap: 16px; }
   .header-text { display: flex; flex-direction: column; gap: 3px; }
   .eyebrow { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; }
-  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 25px; }
+  .h-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 28px; margin: 0; }
+  .home-btn svg { width: 24px; height: 24px; }
 
   .layout { position: relative; z-index: 1; flex: 1; display: flex; gap: 22px; min-height: 0; margin-top: 92px; }
 
@@ -258,12 +259,23 @@
   .gd-close { margin-top: 14px; height: 58px; border-radius: 14px; border: none; background: var(--text); color: var(--bg); font: 600 19px 'IBM Plex Sans', sans-serif; cursor: pointer; }
 
   /* ---- iki sayfa: 1) temalar (geniş)  2) zamanlama + seçili temanın ayarları ---- */
-  .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 76px; overflow: hidden; }
-  .page { position: absolute; inset: 0; display: flex; gap: 22px; padding-bottom: 24px; transition: transform .38s cubic-bezier(.22,.61,.36,1); }
-  .page-2 { transform: translateX(100%); }
-  .page-dots { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 5; display: flex; justify-content: center; gap: 10px; }
-  .page-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); cursor: pointer; transition: background .2s ease, width .2s ease; }
-  .page-dot.active { background: var(--spectrum); width: 26px; border-radius: 5px; }
+  /* ---- bölüm listesi (solda) + bölümler: Genel Ayarlar ile aynı düzen ---- */
+  .h-sub { font-size: 16px; color: var(--text-3); }
+  .side-nav { position: absolute; z-index: 2; left: 44px; top: 114px; bottom: 24px; width: 214px; display: flex; flex-direction: column; gap: 6px; }
+  .sn-btn { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 16px; border-radius: 14px; border: 1px solid transparent;
+    background: transparent; color: var(--text-2); font: 500 18px 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; flex: none;
+    transition: background .2s ease, color .2s ease, border-color .2s ease; }
+  .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3); transition: color .2s ease; }
+  .sn-btn:active { transform: scale(.98); }
+  .sn-btn.active { background: color-mix(in srgb, var(--spectrum) 12%, transparent); border-color: color-mix(in srgb, var(--spectrum) 35%, transparent); color: var(--text); }
+  .sn-btn.active svg { color: var(--spectrum); }   /* sayfanın kendi rengi (spektrum pembesi) */
+  .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 88px; margin-left: 236px; overflow: hidden; }
+  .page { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 22px 0;
+    opacity: 0; visibility: hidden; transform: translateY(14px);
+    transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s; }
+  .page.on { opacity: 1; visibility: visible; transform: none; transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s; }
+  .page > .card, .page > .right-col > .card { flex: none !important; }
+  .page > .right-col { flex: none !important; overflow: visible !important; }
   .card-title { font-size: 23px; }
   .page-1 .mode-card { flex: 1; padding: 18px 24px 16px; }
   .page-1 .mode-card .card-note { display: none; }
@@ -271,40 +283,40 @@
   .page-1 .enable-row { padding: 14px 18px; margin-bottom: 14px; }
   .page-1 .enable-name { font-size: 19px; }
   .page-1 .enable-desc { font-size: 15px; }
-  .page-1 .mode-grid { grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .page-1 .mode-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
   .page-1 .mode-tile .m-name { font-size: 17px !important; padding-bottom: 2px; }
   .switch { width: 60px; height: 34px; }
   .switch .thumb { top: 3px; left: 3px; width: 28px; height: 28px; }
   .switch input:checked ~ .thumb { transform: translateX(26px); }
-  .page-2 .timing-card { flex: 1; padding: 20px 24px; }
-  .page-2 .timing-card .card-note { display: none; }
-  .page-2 .timing-card .card-title { margin-bottom: 14px; }
-  .page-2 .section-block { margin-bottom: 18px; }
-  .page-2 .section-name { font-size: 16px; }
-  .page-2 .when-list { display: flex; flex-direction: column; gap: 10px; }
-  .page-2 .when-row { padding: 14px 18px; gap: 16px; }
-  .page-2 .when-radio { width: 24px; height: 24px; }
-  .page-2 .when-row.active .when-radio::after { inset: 4px; }
-  .page-2 .when-name { font-size: 18px; }
-  .page-2 .when-desc { font-size: 14.5px; }
-  .page-2 .chip-row { flex-wrap: wrap; gap: 10px; }
-  .page-2 .t-chip { font-size: 17px; padding: 13px 22px; }
-  .page-2 .right-col { flex: 1; overflow: visible; }
-  .page-2 .right-col .card { flex: 1; padding: 20px 24px; }
-  .page-2 .right-col .bar-card { display: flex; flex-direction: column; gap: 14px; }
-  .page-2 .right-col .bar-card .card-title { margin-bottom: 0; }
-  .page-2 .right-col .bar-card .card-note { display: block; margin: -6px 0 0; font-size: 15px; }
-  .page-2 .bar-ctrl-label { font-size: 18px; }
-  .page-2 .bar-ctrl-val { font-size: 18px; }
-  .page-2 input[type="range"] { height: 46px; }
-  .page-2 input[type="range"]::-webkit-slider-runnable-track { height: 8px; }
-  .page-2 input[type="range"]::-webkit-slider-thumb { width: 22px; height: 40px; border-radius: 8px; margin-top: -16px; }
-  .page-2 .right-col .bar-toggle-row { margin-top: auto; padding-top: 14px; border-top: 1px solid #1A1A1D; align-self: stretch; }
-  .page-2 .tt-name { font-size: 18px; }
-  .page-2 .tt-sub { font-size: 14.5px; }
-  .page-2 .right-col .ice-card .chip-row { flex-wrap: wrap; }
-  .page-2 .right-col .ice-card .t-chip { font-size: 16px; padding: 11px 18px; }
-  .page-2 .none-text { font-size: 17px; color: var(--text-3); line-height: 1.5; margin-top: 12px; }
+  .pg-set .timing-card { flex: 1; padding: 20px 24px; }
+  .pg-set .timing-card .card-note { display: none; }
+  .pg-set .timing-card .card-title { margin-bottom: 14px; }
+  .pg-set .section-block { margin-bottom: 18px; }
+  .pg-set .section-name { font-size: 16px; }
+  .pg-set .when-list { display: flex; flex-direction: column; gap: 10px; }
+  .pg-set .when-row { padding: 14px 18px; gap: 16px; }
+  .pg-set .when-radio { width: 24px; height: 24px; }
+  .pg-set .when-row.active .when-radio::after { inset: 4px; }
+  .pg-set .when-name { font-size: 18px; }
+  .pg-set .when-desc { font-size: 14.5px; }
+  .pg-set .chip-row { flex-wrap: wrap; gap: 10px; }
+  .pg-set .t-chip { font-size: 17px; padding: 13px 22px; }
+  .pg-set .right-col { flex: 1; overflow: visible; }
+  .pg-set .right-col .card { flex: 1; padding: 20px 24px; }
+  .pg-set .right-col .bar-card { display: flex; flex-direction: column; gap: 14px; }
+  .pg-set .right-col .bar-card .card-title { margin-bottom: 0; }
+  .pg-set .right-col .bar-card .card-note { display: block; margin: -6px 0 0; font-size: 15px; }
+  .pg-set .bar-ctrl-label { font-size: 18px; }
+  .pg-set .bar-ctrl-val { font-size: 18px; }
+  .pg-set input[type="range"] { height: 46px; }
+  .pg-set input[type="range"]::-webkit-slider-runnable-track { height: 8px; }
+  .pg-set input[type="range"]::-webkit-slider-thumb { width: 22px; height: 40px; border-radius: 8px; margin-top: -16px; }
+  .pg-set .right-col .bar-toggle-row { margin-top: auto; padding-top: 14px; border-top: 1px solid #1A1A1D; align-self: stretch; }
+  .pg-set .tt-name { font-size: 18px; }
+  .pg-set .tt-sub { font-size: 14.5px; }
+  .pg-set .right-col .ice-card .chip-row { flex-wrap: wrap; }
+  .pg-set .right-col .ice-card .t-chip { font-size: 16px; padding: 11px 18px; }
+  .pg-set .none-text { font-size: 17px; color: var(--text-3); line-height: 1.5; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -322,11 +334,14 @@
     </button>
     <div class="header-text">
       <h1 class="h-title">Spektrum</h1>
+      <span class="h-sub" id="pageSub">Temalar</span>
     </div>
   </div>
 
+  <nav class="side-nav" id="sideNav"></nav>
+
   <div class="pager" id="pager">
-  <div class="page page-1">
+  <div class="page page-1" data-page="themes" data-title="Temalar">
 
     <!-- mode card -->
     <div class="card mode-card" id="modeCard">
@@ -495,7 +510,7 @@
     </div>
 
   </div>
-  <div class="page page-2">
+  <div class="page page-2 pg-set" data-page="timing" data-title="Zamanlama">
     <!-- timing card -->
     <div class="card timing-card">
       <div class="card-title">Zamanlama</div>
@@ -540,6 +555,8 @@
       </div>
     </div>
 
+  </div>
+  <div class="page page-3 pg-set" data-page="theme" data-title="Tema Ayarları">
     <div class="right-col">
     <!-- Alev ayarları ("fire" teması seçiliyken görünür) -->
     <div class="card bar-card fire-card" style="display:none">
@@ -635,7 +652,6 @@
     </div>
   </div>
   </div>
-  <div class="page-dots"><span class="page-dot active" data-page="0"></span><span class="page-dot" data-page="1"></span></div>
 </div>
 
 <div class="gesture-dlg" id="gestureDlg">
