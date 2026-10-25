@@ -58,6 +58,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 6. Müzik Çalar
 
+- **Dalgalı ilerleme çubuğu:** çalınan kısmın üstünde müziğe (bas / orta / tiz) göre kabaran dalgalar; renkler çalan şarkının kapağından, kapak yoksa tema renginden. Duraklatınca yatışır.
 - Kaynaklar: SSD, USB bellek, dahili hafıza; takılan bellek kendiliğinden kütüphaneye girer.
 - **Klasörler · Sanatçılar · Albümler** sekmeleri:
   - Sanatçılar: arama kutulu liste → sanatçı sayfası (albümleri kapaklarıyla, albümsüz şarkıları, Tümünü çal).
