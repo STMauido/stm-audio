@@ -52,7 +52,7 @@
   }
 
   // ------------------------------------------------------------ çizim
-  // ---- iki sayfa: 1) Wi-Fi  2) Kablolu bağlantı (kaydır ya da alttaki noktalara dokun)
+  // ---- iki bölüm: 1) Wi-Fi  2) Kablolu bağlantı — soldaki listeden seçilir (Genel Ayarlar ile aynı düzen)
   const layoutEl = __VIEW.querySelector('.layout');
   const wfTrack = document.createElement('div');
   wfTrack.className = 'wf-track';
@@ -73,24 +73,35 @@
       '<div class="ec-row"><span class="k">MAC Adresi</span><span class="v no-i18n" id="ethMac">—</span></div>' +
       '<div class="ec-note" id="ethNote"></div>' +
     '</div></div>';
-  const wfDots = document.createElement('div');
-  wfDots.className = 'wf-dots';
-  wfDots.innerHTML = '<span class="page-dot active"></span><span class="page-dot"></span>';
-  layoutEl.after(wfDots);
+  const WIFI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></svg>';
+  const wfNav = document.createElement('nav');
+  wfNav.className = 'side-nav';
+  wfNav.innerHTML = '<button class="sn-btn" data-i="0">' + WIFI_ICON + '<span class="no-i18n">Wi-Fi</span></button>' +
+    '<button class="sn-btn" data-i="1">' + ETH_ICON + '<span>Kablolu</span></button>';
+  layoutEl.before(wfNav);
+  wfNav.addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goWfPage(+b.dataset.i); });
   const wfSub = document.createElement('span');
   wfSub.className = 'wf-sub';
   (__VIEW.querySelector('.header-text') || __VIEW.querySelector('.header')).appendChild(wfSub);
   const ethStyle = document.createElement('style');
   ethStyle.textContent =
-    '#view-wifi .layout { display: block; overflow: hidden; }' +
-    '#view-wifi .wf-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.22,.61,.36,1); }' +
-    '#view-wifi .wf-page { flex: 0 0 100%; min-width: 0; height: 100%; display: flex; gap: 22px; padding-bottom: 26px; box-sizing: border-box; }' +
-    '#view-wifi .wf-dots { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 3; display: flex; justify-content: center; gap: 10px; }' +
-    '#view-wifi .wf-dots .page-dot { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.25); transition: all .2s ease; }' +
-    '#view-wifi .wf-dots .page-dot.active { width: 28px; background: #3fc5b0; }' +
-    '#view-wifi .wf-sub { font-size: 19px; color: #C9C9CE; }' +
-    '#view-wifi .header-text { display: flex; flex-direction: column; gap: 2px; }' +
-    '#view-wifi .eth-card { flex: 1; display: grid; grid-template-columns: 430px minmax(0, 1fr); column-gap: 44px; padding: 34px 38px; }' +
+    '#view-wifi .layout { display: block; overflow: hidden; margin: 88px 0 0 236px; }' +
+    '#view-wifi .wf-track { position: relative; height: 100%; }' +
+    '#view-wifi .wf-page { position: absolute; inset: 0; min-width: 0; display: flex; gap: 22px; box-sizing: border-box; opacity: 0; visibility: hidden; transform: translateY(14px);' +
+    '  transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s; }' +
+    '#view-wifi .wf-page.on { opacity: 1; visibility: visible; transform: none; transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s; }' +
+    '#view-wifi .side-nav { position: absolute; z-index: 2; left: 44px; top: 114px; bottom: 24px; width: 214px; display: flex; flex-direction: column; gap: 6px; }' +
+    '#view-wifi .sn-btn { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 16px; border-radius: 14px; border: 1px solid transparent; background: transparent;' +
+    '  color: var(--text-2, #C9C9CE); font: 500 18px "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; flex: none; transition: background .2s ease, color .2s ease, border-color .2s ease; }' +
+    '#view-wifi .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3, #8C8C93); }' +
+    '#view-wifi .sn-btn:active { transform: scale(.98); }' +
+    '#view-wifi .sn-btn.active { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.35); color: var(--text, #F5F4F1); }' +
+    '#view-wifi .sn-btn.active svg { color: var(--accent); }' +
+    '#view-wifi .home-btn { width: 54px; height: 54px; border-radius: 14px; } #view-wifi .home-btn svg { width: 24px; height: 24px; }' +
+    '#view-wifi .h-title { font-size: 28px; margin: 0; }' +
+    '#view-wifi .wf-sub { font-size: 16px; color: var(--text-3, #8C8C93); }' +
+    '#view-wifi .header-text { display: flex; flex-direction: column; gap: 3px; }' +
+    '#view-wifi .eth-card { flex: 1; display: grid; grid-template-columns: 370px minmax(0, 1fr); column-gap: 40px; padding: 30px 34px; }' +
     '#view-wifi .ec-left { display: flex; flex-direction: column; gap: 18px; min-width: 0; }' +
     '#view-wifi .ec-head { display: flex; align-items: center; gap: 20px; }' +
     '#view-wifi .ec-icon { width: 84px; height: 84px; border-radius: 22px; flex: none; display: grid; place-items: center; background: #2b2b35; color: #8C8C93; }' +
@@ -112,14 +123,11 @@
   let wfPage = 0;
   function goWfPage(n) {
     wfPage = Math.max(0, Math.min(1, n));
-    wfTrack.style.transform = 'translateX(' + (-wfPage * 100) + '%)';
-    wfDots.querySelectorAll('.page-dot').forEach((d, i) => d.classList.toggle('active', i === wfPage));
+    [wfPage1, wfPage2].forEach((p, i) => p.classList.toggle('on', i === wfPage));
+    wfNav.querySelectorAll('.sn-btn').forEach((b, i) => b.classList.toggle('active', i === wfPage));
     const t = wfPage ? 'Kablolu' : 'Wi-Fi';
     if (wfSub.dataset.k !== t) { wfSub.dataset.k = t; wfSub.textContent = t; }
   }
-  wfDots.addEventListener('click', e => { const d = e.target.closest('.page-dot'); if (d) goWfPage(Array.prototype.indexOf.call(wfDots.children, d)); });
-  PageSwipe(__VIEW, { next: () => goWfPage(wfPage + 1), prev: () => goWfPage(wfPage - 1), ignore: '.wf-swipe',   // kayıtlı ağ satırı: kaydırma "Unut"u açar
-                     enabled: () => !__VIEW.querySelector('.modal-overlay.open, .modal.open') && !(window.OSK && OSK.isOpen()) });
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) goWfPage(0); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   goWfPage(0);
   (function () { const h = __VIEW.querySelector('.h-title'); if (h) h.textContent = 'Ağ Bağlantıları'; })();
