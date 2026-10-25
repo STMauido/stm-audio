@@ -119,6 +119,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 14. Ekran
 
+- **Saat** ayarları Genel Ayarlar düzeninde: Tarih ve Saat (otomatik güncelleme, elle ayar) · Biçim ve Bölge (12/24 saat, tarih biçimi, zaman dilimi).
 - Dokunma / boşta / bekleme parlaklıkları, karartma ve otomatik bekleme süreleri, "hep açık".
 - **Ekran koruyucu:** saat, fotoğraf, logo; yukarı kaydırarak açma (dokunuşta "Açmak için yukarı kaydırın" ipucu).
 - Saat biçimi, tarih biçimi.

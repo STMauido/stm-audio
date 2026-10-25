@@ -19,7 +19,8 @@
     '#view-clocksettings .t-chip { font-size: 16px; padding: 10px 16px; }' +
     '#view-clocksettings .section-name { font-size: 13px; }' +
     '#view-clocksettings { --clock: var(--accent); }' +          /* tasarımda tanımsız: anahtar açıkken gri kalıyordu */
-    '#view-clocksettings .tz-list { max-height: 262px; overflow-y: auto; padding-right: 4px; }' +
+    '#view-clocksettings .tz-list { max-height: none; }' +                       // bölüm kendisi kayar: iç içe kaydırma yok
+    '#view-clocksettings .card-title { font-size: 22px; margin-bottom: 16px; }' +
     '#view-clocksettings .tz-list::-webkit-scrollbar { width: 6px; }' +
     '#view-clocksettings .tz-list::-webkit-scrollbar-track { background: transparent; }' +
     '#view-clocksettings .tz-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }' +
@@ -29,6 +30,24 @@
     '#view-clocksettings .apply-btn { font-size: 17px; min-height: 50px; }' +
     '#view-clocksettings .applied-note.err { color: var(--accent); }';
   document.head.appendChild(style);
+
+  // ---- bölümler: soldaki listeden seçilir (Genel Ayarlar ile aynı düzen)
+  const pages = Array.from($('pager').querySelectorAll('.page'));
+  const NAV_ICON = {
+    time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    format: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  };
+  $('sideNav').innerHTML = pages.map((p, i) => '<button class="sn-btn" data-i="' + i + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
+  const navBtns = Array.from($('sideNav').children);
+  $('sideNav').addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
+  function goToPage(n) {
+    pages.forEach((p, i) => p.classList.toggle('on', i === n));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === n));
+    $('pageSub').textContent = pages[n].dataset.title;
+  }
+  goToPage(0);
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function tick() {
