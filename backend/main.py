@@ -35,6 +35,7 @@ from music import MusicError, MusicPlayer
 from relay import PowerButtonRelay
 from remote import Remote
 from remote_access import COOKIE, pairing
+from tailnet import Tailnet
 from radio import RadioError, load_stations, public_station, radio
 from sleep_timer import SleepTimer
 from screen import Screen
@@ -1676,6 +1677,40 @@ def notifications_delete(nid: str):
     return notifications.delete(nid)
 
 
+tailnet = Tailnet()
+
+
+class TailnetBody(BaseModel):
+    on: bool
+
+
+@app.get("/api/tailnet")
+async def tailnet_status():
+    """İnternetten erişim (Tailscale) durumu: kurulu mu, açık mı, giriş bağlantısı, adres."""
+    return await tailnet.status()
+
+
+@app.post("/api/tailnet")
+async def tailnet_set(body: TailnetBody):
+    try:
+        return await tailnet.set(body.on)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/tailnet/qr")
+async def tailnet_qr():
+    """Tailscale giriş bağlantısının karekodu (telefonla okutup hesapla onaylamak için)."""
+    st = await tailnet.status()
+    url = st.get("auth_url")
+    if not url:
+        raise HTTPException(404, "Giriş bağlantısı yok")
+    try:
+        return Response(Tailnet.qr_svg(url), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+    except ImportError:
+        raise HTTPException(501, "Karekod paketi kurulu değil")
+
+
 @app.get("/api/remote-access")
 def remote_access_info():
     """Telefon kumandasının adresleri (Ayarlar > Sistem > Uzaktan Erişim)."""
@@ -1685,7 +1720,7 @@ def remote_access_info():
         ips = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=2).stdout.split()
     except (OSError, subprocess.SubprocessError):
         ips = []
-    ips = [ip for ip in ips if ":" not in ip]              # IPv6'yı gösterme
+    ips = [ip for ip in ips if ":" not in ip and not ip.startswith("100.")]   # IPv6 ve Tailscale (ayrı kartta) gösterilmez
     urls = [f"http://{socket.gethostname().lower()}.local:8000/m"] + [f"http://{ip}:8000/m" for ip in ips]
     return {"urls": urls, "clients": pairing.list()}
 

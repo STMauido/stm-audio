@@ -155,6 +155,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 - Çalan medya ve kumanda, istasyonlar, müzik, ayarların çoğu (ekran, ses, EQ, spektrum, LED, görüntü ve TV, uyku zamanlayıcı, bildirimler, sistem).
 - İstasyon logosu yükleme, arka plan resmi yükleme.
+- **İnternetten erişim** (Sistem › Telefon): Tailscale ile evden uzaktayken telefondan kumanda; aç / kapa düğmesi, ilk açılışta hesap girişi karekodla. Modemde port açmak gerekmez, cihaz internete açılmaz; telefon yine 4 haneli kodla eşleşir.
 
 ## 20. Bilgi kartları (animasyonlu)
 

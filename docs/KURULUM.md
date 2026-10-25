@@ -157,6 +157,13 @@ sudo bash config/airplay/install.sh                                      # AirPl
 sudo bash config/samba/install.sh                                        # ağ paylaşımı (isteğe bağlı)
 ```
 
+İnternetten erişim (isteğe bağlı; Sistem › Telefon › İnternetten Erişim düğmesi bunu kullanır):
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale set --operator=can          # arayüz şifresiz açıp kapatabilsin
+```
+
 ## 11. İlk açılış
 
 1. Cihazı yeniden başlatın. Logo, ardından arayüz gelir; **kurulum sihirbazı** (dil, Wi-Fi, ses çıkışı) açılır.
