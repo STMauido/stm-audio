@@ -303,23 +303,16 @@
 
     <!-- status card -->
     <div class="card status-card">
-      <div class="status-toprow">
-        <span class="label">Wi-Fi</span>
-        <label class="switch">
-          <input type="checkbox" id="wifiEnable" checked>
-          <span class="track"></span><span class="thumb"></span>
-        </label>
-      </div>
-
       <div class="wifi-orb">
         <div class="core">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><path d="M12 19h.01"/></svg>
         </div>
       </div>
-
+      <div class="st-main">
       <div class="status-name" id="statusName">Ev_Modem_5G</div>
       <div class="status-detail" id="statusDetail">Bağlı · İyi sinyal</div>
-
+      </div>
+      <div class="st-info">
       <div class="info-row">
         <span class="lbl mono">IP ADRESİ</span>
         <div class="ip-line">
@@ -332,8 +325,17 @@
         <span class="lbl mono">BAĞLANTI HIZI</span>
         <span class="val" id="speedVal">866 Mbps</span>
       </div>
-
+      </div>
+      <div class="st-side">
+      <div class="status-toprow">
+        <span class="label">Wi-Fi</span>
+        <label class="switch">
+          <input type="checkbox" id="wifiEnable" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
       <button class="add-network-btn" id="addNetworkBtn">+ Diğer Ağ Ekle</button>
+      </div>
     </div>
 
     <!-- networks card -->
