@@ -17,7 +17,7 @@
     '#view-settingsmenu .bg-system { background: linear-gradient(155deg, #6b7386 0%, #353a47 100%); }' +
     '#view-settingsmenu .bg-spectrum { background: linear-gradient(155deg, #d44a8a 0%, #962a63 100%); }' +
     '#view-settingsmenu .bg-storage { background: linear-gradient(155deg, #5a6bc0 0%, #34417a 100%); }' +
-    '#view-settingsmenu .bg-apps { background: linear-gradient(155deg, #e0653f 0%, #a8330f 100%); }' +
+    '#view-settingsmenu .bg-apps { background: linear-gradient(155deg, #f0bf45 0%, #a87a0e 100%); }' +       // altın sarısı: Kumanda'nın kırmızısıyla karışmasın
     '#view-settingsmenu .bg-remote { background: linear-gradient(155deg, #e06a5c 0%, #992c21 100%); }' +
     '#view-settingsmenu .bg-audio { background: linear-gradient(155deg, #4cc48a 0%, #1f7f55 100%); }' +      // yeşil: Genel Ayarlar'ın turuncusuyla karışmasın
     '#view-settingsmenu .m-title { font-size: 21px; }' +
