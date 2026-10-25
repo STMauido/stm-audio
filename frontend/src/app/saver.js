@@ -107,7 +107,7 @@
   // ---------------------------------------------------------------- gezen logo
   // STM.audio logosu ekranda çapraz gezer, kenarlara çarpınca yön ve renk değiştirir (internet gerekmez; logo sürekli
   // yer değiştirdiği için ekran yanmaz). İstenirse altında küçük saat. Hareket transform ile: Pi'yi yormaz.
-  var LOGO_COLORS = ['#4FE3FF', '#F2A65A', '#A77BF3', '#3FC58A', '#FF5A7A', '#FFD23A', '#6FA8FF', '#F5F4F1'];
+  var LOGO_COLORS = ['#4FE3FF', 'var(--accent)', '#A77BF3', '#3FC58A', '#FF5A7A', '#FFD23A', '#6FA8FF', '#F5F4F1'];
   var logoEl = document.createElement('div');
   logoEl.className = 'sv-logo';
   logoEl.innerHTML = '<div class="sv-logo-art"></div><div class="sv-logo-time"></div>';

@@ -5,7 +5,7 @@
   var home = document.getElementById('view-home');
   if (!home) return;
   var EDGE_W = window.MEDIA_EDGE_W = 70;     // kenardan bu kadar içeride başlayan kaydırmalar
-  var COLORS = { webradio: '91,155,217', music: '242,166,90', btmedia: '96,190,255' };
+  var COLORS = { webradio: '91,155,217', music: 'var(--accent-rgb)', btmedia: '96,190,255' };
 
   var style = document.createElement('style');
   style.textContent =

@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --bg: #0B0B0D;
     --panel: #131316;
     --border: #3A3A42;
@@ -276,8 +275,8 @@
 
   .queue-item { display: flex; align-items: center; gap: 20px; padding: 14px 8px; border-radius: 12px; cursor: pointer; }
   .queue-item:hover { background: #1A1A1D; }
-  .queue-item.playing { background: rgba(242,166,90,.08); }
-  .queue-item.playing:hover { background: rgba(242,166,90,.13); }
+  .queue-item.playing { background: rgba(var(--accent-rgb),.08); }
+  .queue-item.playing:hover { background: rgba(var(--accent-rgb),.13); }
   .queue-item .q-index { width: 28px; flex: none; text-align: right; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; color: var(--text-4); }
   .queue-item.playing .q-index { color: var(--text); }
   .eq-bars { display: none; align-items: flex-end; justify-content: flex-end; gap: 3px; width: 28px; height: 20px; flex: none; margin-left: auto; }
@@ -784,7 +783,7 @@
 
   // favorite station preset strip (bottom of screen, quick-select)
   const favoriteStations = [
-    { name: 'Radyo Eksen', color: '#F2A65A' },
+    { name: 'Radyo Eksen', color: 'var(--accent)' },
     { name: 'Açık Radyo', color: '#5B9BD9' },
     { name: 'Jazz FM', color: '#B98BF0' },
     { name: 'Klasik Türk', color: '#4ECB71' },

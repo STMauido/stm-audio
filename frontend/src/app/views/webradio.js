@@ -170,7 +170,7 @@
     '#view-webradio .ri-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 6px; scrollbar-width: none; }' +
     '#view-webradio .ri-col::-webkit-scrollbar { display: none; }' +
     '#view-webradio .ri-name { font: 600 34px "Space Grotesk", sans-serif; }' +
-    '#view-webradio .ri-desc { font-size: 19px; color: #F2A65A; margin-top: -4px; }' +
+    '#view-webradio .ri-desc { font-size: 19px; color: var(--accent); margin-top: -4px; }' +
     '#view-webradio .ri-text { font-size: 20px; line-height: 1.55; color: #C9C9CE; white-space: pre-line; }' +
     '#view-webradio .ri-src { font-size: 14px; color: #6f6f78; margin-top: auto; padding-top: 8px; }' +
     '#view-webradio #radioInfoBtn { color: var(--text); }';
@@ -232,7 +232,7 @@
     '#view-webradio .rh-list::-webkit-scrollbar { display: none; }' +
     '#view-webradio .rh-day { font: 500 14px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #8C8C93; padding: 8px 4px 2px; }' +
     '#view-webradio .rh-row { display: flex; align-items: center; gap: 18px; padding: 12px 18px; border-radius: 16px; background: #1e1e25; flex: none; }' +
-    '#view-webradio .rh-time { font: 500 19px "IBM Plex Mono", monospace; color: #F2A65A; flex: none; width: 62px; }' +
+    '#view-webradio .rh-time { font: 500 19px "IBM Plex Mono", monospace; color: var(--accent); flex: none; width: 62px; }' +
     '#view-webradio .rh-tx { flex: 1; min-width: 0; }' +
     '#view-webradio .rh-song { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-webradio .rh-artist { font-size: 17px; color: #C9C9CE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
@@ -292,24 +292,24 @@
     '#view-webradio #radioFindCard.open { display: flex; }' +
     '#view-webradio .rf-bar { display: flex; gap: 12px; flex: none; }' +
     '#view-webradio .rf-bar input { flex: 1; min-width: 0; height: 58px; padding: 0 18px; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); background: #0d0d11; color: #F5F4F1; font: 500 20px "IBM Plex Sans", sans-serif; outline: none; }' +
-    '#view-webradio .rf-bar input:focus { border-color: #F2A65A; }' +
+    '#view-webradio .rf-bar input:focus { border-color: var(--accent); }' +
     '#view-webradio .rf-seg { display: flex; flex: none; padding: 4px; border-radius: 16px; background: #0d0d11; }' +
     '#view-webradio .rf-seg button { height: 50px; padding: 0 20px; border: none; border-radius: 12px; background: transparent; color: #8C8C93; font: 600 17px "IBM Plex Sans", sans-serif; }' +
     '#view-webradio .rf-seg button.on { background: #2b2b35; color: #F5F4F1; }' +
     '#view-webradio .rf-tags { display: flex; gap: 8px; flex: none; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }' +
     '#view-webradio .rf-tags::-webkit-scrollbar { display: none; }' +
     '#view-webradio .rf-tags button { flex: none; height: 46px; padding: 0 18px; border: none; border-radius: 999px; background: #23232b; color: #C9C9CE; font: 500 17px "IBM Plex Sans", sans-serif; }' +
-    '#view-webradio .rf-tags button.on { background: #F2A65A; color: #17130d; font-weight: 600; }' +
+    '#view-webradio .rf-tags button.on { background: var(--accent); color: #17130d; font-weight: 600; }' +
     '#view-webradio .rf-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; }' +
     '#view-webradio .rf-list::-webkit-scrollbar { display: none; }' +
     '#view-webradio .rf-row { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border-radius: 16px; background: #1e1e25; flex: none; }' +
-    '#view-webradio .rf-row.playing { box-shadow: inset 0 0 0 2px #F2A65A; }' +
+    '#view-webradio .rf-row.playing { box-shadow: inset 0 0 0 2px var(--accent); }' +
     '#view-webradio .rf-logo { width: 56px; height: 56px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; font: 700 19px "Space Grotesk", sans-serif; color: #fff; background: #333 center/contain no-repeat; }' +
     '#view-webradio .rf-tx { flex: 1; min-width: 0; }' +
     '#view-webradio .rf-name { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-webradio .rf-meta { font-size: 16px; color: #8C8C93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-webradio .rf-btn { height: 52px; padding: 0 20px; flex: none; border: none; border-radius: 14px; background: #2b2b35; color: #F5F4F1; font: 600 17px "IBM Plex Sans", sans-serif; }' +
-    '#view-webradio .rf-btn.main { background: #F2A65A; color: #17130d; }' +
+    '#view-webradio .rf-btn.main { background: var(--accent); color: #17130d; }' +
     '#view-webradio .rf-btn.rm { background: rgba(232,93,117,.16); color: #E85D75; }' +
     '#view-webradio .rf-btn:disabled { opacity: .4; }' +
     '#view-webradio .rf-btn:active { transform: scale(.96); }' +

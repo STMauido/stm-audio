@@ -44,7 +44,7 @@
     const nm = !cfg || !cfg.enabled ? 'Kapalı' : SRC[s.source] || '';
     if ($('srcName').dataset.k !== nm) { $('srcName').dataset.k = nm; $('srcName').textContent = nm; }
     $('srcHex').textContent = (s.color || '').toUpperCase();
-    $('screen').style.setProperty('--led', s.color || '#F2A65A');
+    $('screen').style.setProperty('--led', s.color || 'var(--accent)');
     const d = $('drv'), txt = s.driver ? 'Sürücü hazır' : 'Sürücü yok';
     if (d.dataset.k !== txt) { d.dataset.k = txt; d.textContent = txt; }
     d.classList.toggle('bad', !s.driver);

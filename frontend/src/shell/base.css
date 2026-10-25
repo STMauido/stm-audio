@@ -1,4 +1,6 @@
   * { box-sizing: border-box; }
+  /* tema rengi: varsayılan turuncu; shell/theme.js ayardan değiştirir */
+  :root { --accent: #F2A65A; --accent-rgb: 242,166,90; }
   html, body {
     margin: 0; padding: 0;
     width: 1280px; height: 720px;

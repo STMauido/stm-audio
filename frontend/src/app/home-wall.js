@@ -31,7 +31,7 @@
     '#homeWallPick .hw-grid { max-height: 470px; overflow-y: auto; scrollbar-width: none; padding-right: 2px; }' +
     '#homeWallPick .hw-grid::-webkit-scrollbar { display: none; }' +
     '#homeWallPick .hw-add { font-size: 15px; line-height: 1.45; color: #8C8C93; }' +
-    '#homeWallPick .hw-opt.mine::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #F2A65A; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }' +
+    '#homeWallPick .hw-opt.mine::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px rgba(0,0,0,.4); }' +
     '#homeWallPick .hw-card { width: 1200px; color: #fff; padding: 22px 28px 26px; border-radius: 24px; background: #101014; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 90px rgba(0,0,0,.7); }' +
     '#homeWallPick .hw-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }' +
     '#homeWallPick .hw-title { font: 600 28px "Space Grotesk", sans-serif; }' +

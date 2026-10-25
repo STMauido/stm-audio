@@ -10,7 +10,6 @@
     --text: #F5F4F1;
     --text-3: #6A6A72;
     --text-4: #3A3A40;
-    --accent: #F2A65A;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -38,7 +37,7 @@
 
   .glow {
     position: absolute; inset: 0;
-    background: radial-gradient(circle at 50% 46%, rgba(242,166,90,.07), transparent 48%);
+    background: radial-gradient(circle at 50% 46%, rgba(var(--accent-rgb),.07), transparent 48%);
     pointer-events: none;
   }
 

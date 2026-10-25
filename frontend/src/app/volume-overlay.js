@@ -166,7 +166,7 @@
   overlay.appendChild(stage);
   document.body.appendChild(overlay);
 
-  var cfg = { popup_enabled: true, popup_shape: 'bar', popup_color: '#F2A65A', popup_timeout_ms: 1800 };
+  var cfg = { popup_enabled: true, popup_shape: 'bar', popup_color: 'var(--accent)', popup_timeout_ms: 1800 };
   var hideTimer = null;
 
   function applyCfg(values) {

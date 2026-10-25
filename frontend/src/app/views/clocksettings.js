@@ -27,7 +27,7 @@
     '#view-clocksettings .tz-offset { font-size: 15px; }' +
     '#view-clocksettings .field input { font-size: 20px; }' +
     '#view-clocksettings .apply-btn { font-size: 17px; min-height: 50px; }' +
-    '#view-clocksettings .applied-note.err { color: #F2A65A; }';
+    '#view-clocksettings .applied-note.err { color: var(--accent); }';
   document.head.appendChild(style);
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -48,7 +48,7 @@
       screenEl.classList.toggle('auto-sync', st.ntp);
       statusEl.textContent = st.ntp ? (st.synced ? 'Senkronize' + (st.server ? ' · ' + st.server : '') : 'İnternet saati bekleniyor…')
         : 'Elle ayarlanıyor' + (st.rtc ? ' · kart saati (RTC) korur' : '');
-      if (syncDot) syncDot.style.background = st.ntp && st.synced ? '' : '#F2A65A';
+      if (syncDot) syncDot.style.background = st.ntp && st.synced ? '' : 'var(--accent)';
       tzList.innerHTML = st.zones.map(z => '<div class="tz-row' + (z.tz === st.timezone ? ' active' : '') + '" data-tz="' + z.tz + '">' +
         '<span class="tz-name">' + z.name + '</span><span class="tz-offset">' + z.offset + '</span></div>').join('');
     }

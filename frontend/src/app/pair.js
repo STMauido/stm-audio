@@ -9,10 +9,10 @@
     '#pair-overlay .pr-card { width: 560px; padding: 36px 40px 30px; border-radius: 28px; background: #16161A; border: 1px solid rgba(255,255,255,.1);' +
     '  box-shadow: 0 30px 80px rgba(0,0,0,.6); text-align: center; font-family: "IBM Plex Sans", system-ui, sans-serif; color: #fff; }' +
     '#pair-overlay .pr-icon { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 18px; display: flex; align-items: center; justify-content: center;' +
-    '  background: rgba(242,166,90,.15); color: #F2A65A; }' +
+    '  background: rgba(var(--accent-rgb),.15); color: var(--accent); }' +
     '#pair-overlay .pr-title { font: 600 26px "Space Grotesk", sans-serif; }' +
     '#pair-overlay .pr-name { margin-top: 6px; font-size: 18px; color: rgba(255,255,255,.6); }' +
-    '#pair-overlay .pr-code { margin: 26px 0 8px; font: 700 84px "Space Grotesk", monospace; letter-spacing: 18px; color: #F2A65A; padding-left: 18px; }' +
+    '#pair-overlay .pr-code { margin: 26px 0 8px; font: 700 84px "Space Grotesk", monospace; letter-spacing: 18px; color: var(--accent); padding-left: 18px; }' +
     '#pair-overlay .pr-note { font-size: 16px; color: rgba(255,255,255,.55); }' +
     '#pair-overlay .pr-btn { margin-top: 26px; width: 100%; padding: 16px 0; border-radius: 14px; border: 1px solid rgba(255,255,255,.12);' +
     '  background: #202026; color: #fff; font-size: 18px; }';

@@ -18,7 +18,7 @@
     '.upd-card { width: 760px; max-height: 620px; display: flex; flex-direction: column; background: #16161A; border: 1px solid rgba(255,255,255,.1);' +
     '  border-radius: 26px; box-shadow: 0 30px 80px rgba(0,0,0,.6); font-family: "IBM Plex Sans", system-ui, sans-serif; color: #fff; overflow: hidden; }' +
     '.upd-head { display: flex; align-items: center; gap: 16px; padding: 26px 30px 18px; }' +
-    '.upd-ic { width: 56px; height: 56px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center; background: rgba(242,166,90,.15); color: #F2A65A; }' +
+    '.upd-ic { width: 56px; height: 56px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center; background: rgba(var(--accent-rgb),.15); color: var(--accent); }' +
     '.upd-ic.bad { background: rgba(232,93,117,.15); color: #E85D75; } .upd-ic.good { background: rgba(78,203,113,.15); color: #4ECB71; }' +
     '.upd-t { font: 600 26px "Space Grotesk", sans-serif; } .upd-s { font-size: 16px; color: rgba(255,255,255,.55); margin-top: 2px; }' +
     '.upd-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 30px 10px; font-size: 17px; line-height: 1.55; color: rgba(255,255,255,.82); }' +
@@ -26,13 +26,13 @@
     '.upd-body p { margin: 6px 0; } .upd-body code { font-family: "IBM Plex Mono", monospace; font-size: 15px; background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 5px; }' +
     '.upd-body::-webkit-scrollbar { width: 14px; } .upd-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3); border-radius: 999px; border: 4px solid transparent; background-clip: padding-box; }' +
     '.upd-prog { padding: 8px 30px 0; } .upd-bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }' +
-    '.upd-bar i { display: block; height: 100%; width: 0; background: #F2A65A; border-radius: 6px; transition: width .5s ease; }' +
+    '.upd-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .5s ease; }' +
     '.upd-stage { display: flex; justify-content: space-between; margin-top: 12px; font-size: 18px; } .upd-stage span:last-child { color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }' +
     '.upd-msg { margin-top: 6px; font-size: 15px; color: rgba(255,255,255,.5); min-height: 22px; }' +
     '.upd-warn { margin-top: 14px; font-size: 15px; color: rgba(255,255,255,.55); }' +
     '.upd-foot { display: flex; gap: 12px; padding: 18px 30px 26px; }' +
     '.upd-btn { flex: 1; padding: 17px 0; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); background: #202026; color: #fff; font-size: 18px; font-weight: 600; }' +
-    '.upd-btn.primary { background: #F2A65A; border-color: #F2A65A; color: #1a1208; }' +
+    '.upd-btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1208; }' +
     '.upd-btn.ghost { flex: none; padding: 17px 22px; background: transparent; color: rgba(255,255,255,.7); }' +
     '.upd-btn:disabled { opacity: .45; }' +
     // bildirimler: kontrol panelinde bölüm (cp-ntf) + ekranın üstünde balon (ntf-isl) + okunmamış izi (ntf-line)
@@ -46,8 +46,8 @@
     '#cp-ntf .cn-list::-webkit-scrollbar { display: none; }' +
     '#cp-ntf .ntf-item { flex: none; width: 360px; display: flex; gap: 14px; padding: 14px; border-radius: 18px; background: #26262d; border: 1px solid rgba(255,255,255,.06);' +
     '  text-align: left; color: #fff; font: inherit; cursor: pointer; }' +
-    '#cp-ntf .ntf-item.unread { border-color: rgba(242,166,90,.45); }' +
-    '.ntf-item .ic { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(242,166,90,.14); color: #F2A65A; }' +
+    '#cp-ntf .ntf-item.unread { border-color: rgba(var(--accent-rgb),.45); }' +
+    '.ntf-item .ic { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(var(--accent-rgb),.14); color: var(--accent); }' +
     '.ntf-item.installed .ic { background: rgba(78,203,113,.14); color: #4ECB71; } .ntf-item.error .ic { background: rgba(232,93,117,.14); color: #E85D75; }' +
     '.ntf-item.warning .ic { background: rgba(245,180,60,.16); color: #F5B43C; } .ntf-item.info .ic { background: rgba(91,156,245,.16); color: #5B9CF5; }' +
     '.ntf-item .tx { flex: 1; min-width: 0; } .ntf-item .t { font-size: 17px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }' +
@@ -216,7 +216,7 @@
   // ---------------------------------------------------------------- bildirimler: kontrol paneli bölümü
   // (eskiden ana sayfadaki zil + açılır panel; artık kontrol panelinde. Liste boşken bölüm görünmez.)
   ICONS.warning = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L2.5 20h19L12 3.500z"/><path d="M12 10v4.5M12 17.5v.01"/></svg>';
-  var COLOR = { update: '#F2A65A', installed: '#4ECB71', error: '#E85D75', warning: '#F5B43C', info: '#5B9CF5' };
+  var COLOR = { update: 'var(--accent)', installed: '#4ECB71', error: '#E85D75', warning: '#F5B43C', info: '#5B9CF5' };
   var sec = document.createElement('div');
   sec.id = 'cp-ntf';
   sec.innerHTML = '<div class="cn-head">' + ICONS.bell + '<span>Bildirimler</span><button class="cn-clear">Tümünü temizle</button></div><div class="cn-list"></div>';

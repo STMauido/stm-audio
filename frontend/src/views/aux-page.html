@@ -5,7 +5,6 @@
 <title>AUX Girişi</title>
 <style>
   :root {
-    --accent: #F2A65A;
     --aux: #9AA3B5;
     --good: #3FC58A;
     --clip: #FF4D4F;
@@ -32,7 +31,7 @@
     position: absolute; inset: -80px;
     background:
       radial-gradient(circle at 22% 24%, rgba(154,163,181,.22), transparent 42%),
-      radial-gradient(circle at 80% 78%, rgba(242,166,90,.14), transparent 48%),
+      radial-gradient(circle at 80% 78%, rgba(var(--accent-rgb),.14), transparent 48%),
       linear-gradient(160deg, #16181d 0%, #121216 45%, #0b0a0c 100%);
     filter: blur(90px) saturate(1.2); transform: scale(1.1); z-index: 0;
   }
@@ -87,7 +86,7 @@
   .sig-pill .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--text-4); }
   .sig-pill.on { color: var(--good); background: rgba(63,197,138,.12); border-color: rgba(63,197,138,.3); }
   .sig-pill.on .dot { background: var(--good); box-shadow: 0 0 10px var(--good); }
-  .sig-pill.wait { color: var(--accent); background: rgba(242,166,90,.1); border-color: rgba(242,166,90,.25); }
+  .sig-pill.wait { color: var(--accent); background: rgba(var(--accent-rgb),.1); border-color: rgba(var(--accent-rgb),.25); }
   .sig-pill.wait .dot { background: var(--accent); }
   .edit-btn {
     margin-top: auto; width: 100%; height: 56px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2);
@@ -122,14 +121,14 @@
   }
   .meter .fill {
     position: absolute; inset: 0; width: 0%;
-    background: linear-gradient(90deg, #3FC58A 0%, #3FC58A 62%, #E8D25A 80%, #F2A65A 90%, #FF4D4F 100%);
+    background: linear-gradient(90deg, #3FC58A 0%, #3FC58A 62%, #E8D25A 80%, var(--accent) 90%, #FF4D4F 100%);
     background-size: 100% 100%;
     -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
             mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
   }
   .meter .fill-bg {
     position: absolute; inset: 0; clip-path: inset(0 100% 0 0);
-    background: linear-gradient(90deg, #3FC58A 0%, #3FC58A 62%, #E8D25A 80%, #F2A65A 90%, #FF4D4F 100%);
+    background: linear-gradient(90deg, #3FC58A 0%, #3FC58A 62%, #E8D25A 80%, var(--accent) 90%, #FF4D4F 100%);
     -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
             mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
   }

@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --bg: #0B0B0D;
     --panel: #131316;
     --panel-2: #17171B;
@@ -45,7 +44,7 @@ button { font-family: inherit; }
 .bg-ambient {
     position: absolute; inset: -80px;
     background:
-      radial-gradient(circle at 24% 20%, rgba(242,166,90,.16), transparent 42%),
+      radial-gradient(circle at 24% 20%, rgba(var(--accent-rgb),.16), transparent 42%),
       radial-gradient(circle at 78% 78%, rgba(91,155,217,.14), transparent 48%),
       linear-gradient(160deg, #17151a 0%, #131215 45%, #0b0a0c 100%);
     filter: blur(90px) saturate(1.2);

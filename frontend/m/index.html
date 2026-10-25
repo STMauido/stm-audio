@@ -1013,12 +1013,14 @@
   $('pairOk').addEventListener('click', confirmCode);
   $('pairCode').addEventListener('input', function () { if (this.value.length === 4) confirmCode(); });
 
+  // tema rengi: cihazda seçilen renk (settings general.accent)
+  function setAccent(hex) { if (/^#[0-9a-f]{6}$/i.test(hex || '')) document.documentElement.style.setProperty('--accent', hex); }
   // ------------------------------------------------------------ canlı bağlantı
   var ws = null, wsTimer = null;
   function connect() {
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return; }
     ws.onopen = function () { $('conn').classList.add('on'); $('conn').querySelector('span').textContent = 'Bağlı'; refreshAll();
-      fetch('/api/settings/general').then(function (r) { return r.json(); }).then(function (v) { I18N.set(v.language); }).catch(function () {}); };
+      fetch('/api/settings/general').then(function (r) { return r.json(); }).then(function (v) { I18N.set(v.language); setAccent(v.accent); }).catch(function () {}); };
     ws.onclose = function (e) {
       $('conn').classList.remove('on'); $('conn').querySelector('span').textContent = 'Bağlantı yok';
       if (e.code === 4401) { showPair(); return; }
@@ -1034,7 +1036,7 @@
       else if (m.type === 'update') { S.update = s; renderUpdate(); }
       else if (m.type === 'volume') { if (!S.volTouch) { S.vol.volume = s.volume; S.vol.muted = s.muted; renderVol(); } }
       else if (m.type === 'stations') { if (!dragging) loadStations(); }
-      else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) I18N.set(s.values.language); onLiveSettings(s); }
+      else if (m.type === 'settings') { if (s && s.section === 'general' && s.values) { I18N.set(s.values.language); setAccent(s.values.accent); } onLiveSettings(s); }
       else if (m.type === 'audio') { onLiveAudio(s); }
       else if (m.type === 'music_favorites') { if (s) { S.queue.forEach(function (q) { if (q.file === s.file) q.favorite = s.favorite; }); if (S.music && S.music.song && S.music.song.file === s.file) S.music.favorite = s.favorite; renderQueue(); renderNow(); } }
       else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }

@@ -48,7 +48,7 @@
     '#view-apps .app-btn:disabled { opacity: .4; pointer-events: none; }' +
     '#view-apps .app-status { font-size: 14px; }' +
     '#view-apps .app-row:not(.coming) { cursor: pointer; } #view-apps .app-row:not(.coming):active { background: #2b2b35; }' +
-    '#view-apps .app-tag { flex: none; font-size: 15px; padding: 7px 14px; border-radius: 999px; color: #F2A65A; background: rgba(242,166,90,.12); }' +
+    '#view-apps .app-tag { flex: none; font-size: 15px; padding: 7px 14px; border-radius: 999px; color: var(--accent); background: rgba(var(--accent-rgb),.12); }' +
     '#view-apps .app-tag.off { color: #8C8C93; background: rgba(255,255,255,.06); }' +
     '#view-apps .app-chev { flex: none; color: #8C8C93; }' +
     // ayrıntı kartı: sayfanın üstünde büyük kart
@@ -66,7 +66,7 @@
     '#view-apps .ad-row span { color: #8C8C93; } #view-apps .ad-row b { font-weight: 600; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-apps .ad-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }' +
     '#view-apps .ad-acts .app-btn { font-size: 22px; padding: 24px 10px; border-radius: 16px; }' +
-    '#view-apps .ad-acts .app-btn.primary { background: #F2A65A; border-color: #F2A65A; color: #17130d; font-weight: 600; }';
+    '#view-apps .ad-acts .app-btn.primary { background: var(--accent); border-color: var(--accent); color: #17130d; font-weight: 600; }';
   document.head.appendChild(style);
 
   function size(b) {

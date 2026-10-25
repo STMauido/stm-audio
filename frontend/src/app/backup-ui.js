@@ -32,7 +32,7 @@
     '#view-systeminfo .bk-auto small { display: block; font-size: 14px; color: #8f8f99; margin-top: 2px; }' +
     '#view-systeminfo .bk-tg { position: relative; width: 56px; height: 32px; flex: none; border: 0; border-radius: 16px; background: #3a3a44; cursor: pointer; transition: background .2s ease; }' +
     '#view-systeminfo .bk-tg i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #c9c9ce; transition: transform .2s ease, background .2s ease; }' +
-    '#view-systeminfo .bk-tg.on { background: color-mix(in srgb, #F2A65A 55%, #3a3a44); } #view-systeminfo .bk-tg.on i { transform: translateX(24px); background: #F2A65A; }';
+    '#view-systeminfo .bk-tg.on { background: color-mix(in srgb, var(--accent) 55%, #3a3a44); } #view-systeminfo .bk-tg.on i { transform: translateX(24px); background: var(--accent); }';
   document.head.appendChild(css);
 
   var st = null;

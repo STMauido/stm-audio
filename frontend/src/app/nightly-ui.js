@@ -85,7 +85,7 @@
     bad: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E5484D"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
     skip: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3a3a44"/><path d="M8 12h8" stroke="#a0a0aa" stroke-width="2.6" stroke-linecap="round"/></svg>',
     wait: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a3a44" stroke-width="2.4"/></svg>',
-    run: '<svg viewBox="0 0 24 24" class="spin"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a3a44" stroke-width="2.4"/><path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="#F2A65A" stroke-width="2.6" stroke-linecap="round"/></svg>',
+    run: '<svg viewBox="0 0 24 24" class="spin"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a3a44" stroke-width="2.4"/><path d="M12 2a10 10 0 0 1 10 10" fill="none" style="stroke:var(--accent)" stroke-width="2.6" stroke-linecap="round"/></svg>',
   };
   var mcss = document.createElement('style');
   mcss.textContent =
@@ -101,7 +101,7 @@
     '#nc-modal .ncm-row .tx { flex: 1; min-width: 0; } #nc-modal .ncm-row b { font-size: 18px; font-weight: 500; }' +
     '#nc-modal .ncm-row span { display: block; font-size: 14px; color: #8f8f99; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#nc-modal .ncm-row.wait b { color: #8f8f99; } #nc-modal .ncm-row.bad span { color: #FF8A8D; white-space: normal; }' +
-    '#nc-modal .ncm-foot { padding: 14px 26px 22px; } #nc-modal .ncm-foot button { width: 100%; height: 60px; border: 0; border-radius: 16px; background: #F2A65A; color: #1a1208; font: 600 19px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
+    '#nc-modal .ncm-foot { padding: 14px 26px 22px; } #nc-modal .ncm-foot button { width: 100%; height: 60px; border: 0; border-radius: 16px; background: var(--accent); color: #1a1208; font: 600 19px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
     '#nc-modal .ncm-foot button:disabled { background: #2a2a31; color: #8f8f99; }' +
     '#nc-modal .spin { animation: ncSpin .9s linear infinite; transform-origin: 50% 50%; } @keyframes ncSpin { to { transform: rotate(360deg); } }';
   document.head.appendChild(mcss);

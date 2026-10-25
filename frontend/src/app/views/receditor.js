@@ -6,6 +6,7 @@
   const ov = $('ov'), wv = $('wv'), wvWrap = $('wvWrap');
   const PPS = 20;                                   // tepe değeri / saniye (rec_editor.PEAKS_PER_S)
   const HANDLE_HIT = 36;                            // tutamaca dokunma payı (px)
+  const accRgb = () => getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim() || '242,166,90';   // tema rengi (tuval CSS değişkeni okuyamaz)
   const ICON_WAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
   const ICON_RENAME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
@@ -195,7 +196,7 @@
   const Browser = (() => {
     const st = document.createElement('style');
     st.textContent =
-      '#view-receditor .h-browse { margin-left: auto; height: 50px; padding: 0 20px; border-radius: 14px; border: 1px solid rgba(242,166,90,.45); background: rgba(242,166,90,.1);' +
+      '#view-receditor .h-browse { margin-left: auto; height: 50px; padding: 0 20px; border-radius: 14px; border: 1px solid rgba(var(--accent-rgb),.45); background: rgba(var(--accent-rgb),.1);' +
       '  color: var(--text); font: 500 17px "IBM Plex Sans", sans-serif; display: flex; align-items: center; gap: 10px; cursor: pointer; }' +
       '#view-receditor .h-browse svg { width: 22px; height: 22px; color: var(--accent); }' +
       '#view-receditor .screen.editing .h-browse { display: none; }' +
@@ -444,7 +445,7 @@
     g.clearRect(0, 0, W, H);
     for (let x = 0; x < W; x++) {
       const a = x2t(x, W, 0, d), b = x2t(x + 1, W, 0, d), v = peakAt(a, b), h = Math.max(1, v * (H - 8));
-      g.fillStyle = isRemoved((a + b) / 2) ? 'rgba(229,72,77,.45)' : (a >= sel.s && b <= sel.e ? 'rgba(242,166,90,.8)' : 'rgba(200,200,210,.45)');
+      g.fillStyle = isRemoved((a + b) / 2) ? 'rgba(229,72,77,.45)' : (a >= sel.s && b <= sel.e ? 'rgba(' + accRgb() + ',.8)' : 'rgba(200,200,210,.45)');
       g.fillRect(x, (H - h) / 2, 1, h);
     }
     const wx0 = t2x(t0, W, 0, d), wx1 = t2x(t1, W, 0, d);
@@ -467,11 +468,11 @@
     }
     // seçim alanı
     const sx = t2x(sel.s, W, t0, t1), ex = t2x(sel.e, W, t0, t1);
-    g.fillStyle = 'rgba(242,166,90,.13)'; g.fillRect(sx, top, ex - sx, H - top);
+    g.fillStyle = 'rgba(' + accRgb() + ',.13)'; g.fillRect(sx, top, ex - sx, H - top);
     // dalga
     for (let x = 0; x < W; x += 2) {
       const a = x2t(x, W, t0, t1), b = x2t(x + 2, W, t0, t1), c = (a + b) / 2, v = peakAt(a, b), h = Math.max(1, v * amp);
-      g.fillStyle = isRemoved(c) ? 'rgba(229,72,77,.35)' : (c >= sel.s && c <= sel.e ? '#F2A65A' : 'rgba(215,215,222,.7)');
+      g.fillStyle = isRemoved(c) ? 'rgba(229,72,77,.35)' : (c >= sel.s && c <= sel.e ? 'rgb(' + accRgb() + ')' : 'rgba(215,215,222,.7)');
       g.fillRect(x, mid - h, 1.4, h * 2);
     }
     // kaldırılan bölümler: kırmızı örtü + üstte kırmızı şerit
@@ -484,7 +485,7 @@
     // tutamaçlar
     [sx, ex].forEach(x => {
       if (x < -20 || x > W + 20) return;
-      g.fillStyle = '#F2A65A'; g.fillRect(x - 1.5, top, 3, H - top);
+      g.fillStyle = 'rgb(' + accRgb() + ')'; g.fillRect(x - 1.5, top, 3, H - top);
       g.beginPath(); g.arc(x, H - 22, 15, 0, 6.2832); g.fill();
       g.fillStyle = '#1a1208'; g.fillRect(x - 4, H - 29, 2, 14); g.fillRect(x + 2, H - 29, 2, 14);
     });

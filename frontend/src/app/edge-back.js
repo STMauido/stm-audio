@@ -19,7 +19,7 @@
     '#edge-back .eb-ic { position: absolute; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; display: flex; align-items: center; justify-content: center;' +
     '  color: #fff; opacity: 0; transition: background .15s ease, color .15s ease, transform .15s ease; }' +
     '#edge-back .eb-ic svg { width: 22px; height: 22px; }' +
-    '#edge-back.ready .eb-ic { background: #F2A65A; color: #1a1208; transform: scale(1.12); }' +
+    '#edge-back.ready .eb-ic { background: var(--accent); color: #1a1208; transform: scale(1.12); }' +
     '#edge-back.out { transition: opacity .18s ease; opacity: 0; }';
   document.head.appendChild(style);
 

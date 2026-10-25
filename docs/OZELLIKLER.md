@@ -24,6 +24,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 - Uygulama kartları: Web Radyo, Müzik Çalar, Video, YouTube, YouTube Music, Spotify, SoundCloud, Bluetooth, FM Radyo, AUX 1/2, Ses Düzenleyici.
 - **İki görünüm:** büyük renkli kartlar ya da Android tarzı simgeler; zemine **yansıma** (açılıp kapatılabilir).
+- **Tema rengi** (Genel Ayarlar › Arayüz): turuncu, sarı, yeşil, turkuaz, mavi, mor, pembe, kırmızı; düğmeler, seçili öğeler, kaydırıcılar ve vurgular bu renge geçer, telefon kumandası da aynı rengi alır.
 - Kartlar basılı tutup sürüklenerek **yeniden sıralanır**; AUX kartlarına ad verilebilir (TV, Telefon…).
 - Kart açılırken ekranın sol alt köşesinden büyüyen geçiş animasyonu.
 - Altta **çalan medya paneli** (kapak, başlık, önceki / oynat / sonraki); sağ kenardan kaydırınca çalan sayfası.

@@ -52,9 +52,9 @@
     '  font: 600 20px "Space Grotesk", sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px rgba(0,0,0,.3); }' +
     '#view-screensettings .lang-chip .lang-flag { width: 42px; height: 42px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); }' +
     '#view-screensettings .t-chip.lang-chip:active { transform: scale(.97); }' +
-    '#view-screensettings .t-chip.lang-chip.active { border-color: var(--accent, #F2A65A); color: #F5F4F1;' +
-    '  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #F2A65A) 16%, #26262e) 0%, color-mix(in srgb, var(--accent, #F2A65A) 6%, #1d1d24) 100%); }' +
-    '#view-screensettings .lang-chip.active::after { content: ""; position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent, #F2A65A)' +
+    '#view-screensettings .t-chip.lang-chip.active { border-color: var(--accent, var(--accent)); color: #F5F4F1;' +
+    '  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, var(--accent)) 16%, #26262e) 0%, color-mix(in srgb, var(--accent, var(--accent)) 6%, #1d1d24) 100%); }' +
+    '#view-screensettings .lang-chip.active::after { content: ""; position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent, var(--accent))' +
     '  url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2317130d\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M5 12.5l4.5 4.500L19 7.500\'/%3E%3C/svg%3E") center / 16px no-repeat; }';
   css += '#view-keyboard .toggle-row { border-radius: 14px; padding-left: 14px; padding-right: 14px; margin-bottom: 8px; }';
   var st = document.createElement('style');

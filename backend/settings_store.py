@@ -9,7 +9,8 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 DEFAULTS = {
     # genel: arayüz dili (tr | en) — frontend/src/i18n/<dil>.js
     # setup_done: ilk açılış sihirbazı tamamlandı mı (app/setup-wizard.js); ayar dosyası olan cihazlar kurulmuş sayılır (_migrate)
-    "general": {"language": "tr", "setup_done": False},
+    # accent: tema (vurgu) rengi #RRGGBB — frontend/src/shell/theme.js
+    "general": {"language": "tr", "setup_done": False, "accent": "#F2A65A"},
     # LED halka (WS2812B, backend/leds.py): mode cover (kapak / logo rengi) | fixed (sabit renk); color: sabit renk ve
     # kapakta canlı renk yokken kullanılan renk; offset: 1. LED'in halkadaki yeri; standby: off | dim | breath
     "leds": {"enabled": False, "count": 24, "gpio": 10, "order": "GRB", "brightness": 50, "mode": "cover",

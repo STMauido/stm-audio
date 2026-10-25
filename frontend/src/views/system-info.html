@@ -7,10 +7,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --system: #9AA2B1;
     --good: #4ECB71;
-    --warn: #F2A65A;
+    --warn: var(--accent);
     --bad: #E85D75;
     --bg: #0B0B0D;
     --panel: #131316;
@@ -81,7 +80,7 @@
     transition: background .2s ease, color .2s ease, border-color .2s ease; }
   .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3); transition: color .2s ease; }
   .sn-btn:active { transform: scale(.98); }
-  .sn-btn.active { background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.35); color: var(--text); }
+  .sn-btn.active { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.35); color: var(--text); }
   .sn-btn.active svg { color: var(--accent); }
   .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 88px; margin-left: 236px; overflow: hidden; }
   .page { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 22px 0;

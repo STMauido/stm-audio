@@ -83,7 +83,7 @@
     '  padding: 9px 14px; border-radius: 999px; background: rgba(8,8,11,.55); opacity: 0; transition: opacity .35s ease; pointer-events: none; }' +
     '#viz-overlay .vz-pos.show { opacity: 1; }' +
     '#viz-overlay .vz-pos i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.3); transition: width .2s ease, background .2s ease; }' +
-    '#viz-overlay .vz-pos i.on { width: 22px; border-radius: 4px; background: #F2A65A; }' +
+    '#viz-overlay .vz-pos i.on { width: 22px; border-radius: 4px; background: var(--accent); }' +
     // amfi temaları: kapak ve yazılar (konumlar temanın meters.txt'sinden)
     '#viz-overlay .vz-art { position: absolute; background: #15151a center/cover no-repeat; overflow: hidden; }' +
     '#viz-overlay .vz-art.empty { background: radial-gradient(circle at 50% 40%, #2a2a33, #0d0d11 75%); }' +

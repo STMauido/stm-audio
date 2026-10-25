@@ -19,11 +19,11 @@
     '#cdcopy .cc-title { margin-right: auto; } #cdcopy .cc-title b { display: block; font: 600 24px "Space Grotesk", sans-serif; }' +
     '#cdcopy .cc-title small { font-size: 15px; color: #9a9aa4; }' +
     '#cdcopy .btn { height: 52px; min-width: 130px; padding: 0 20px; border-radius: 14px; border: 1px solid #3A3A42; background: #24242a; color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
-    '#cdcopy .btn.primary { background: #F2A65A; border-color: #F2A65A; color: #1a1208; font-weight: 600; }' +
+    '#cdcopy .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1208; font-weight: 600; }' +
     '#cdcopy .btn:disabled { opacity: .4; pointer-events: none; }' +
     '#cdcopy .cc-lbl { font-size: 13px; color: #8C8C93; letter-spacing: .06em; text-transform: uppercase; margin: 2px 0 -4px 4px; }' +
     '#cdcopy .cc-field { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 14px 0 18px; border-radius: 14px; background: #0f0f12; border: 1.5px solid #3A3A42; }' +
-    '#cdcopy .cc-field:focus-within { border-color: #F2A65A; }' +
+    '#cdcopy .cc-field:focus-within { border-color: var(--accent); }' +
     '#cdcopy .cc-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #F5F4F1; font: 500 20px "IBM Plex Sans", sans-serif; }' +
     '#cdcopy .cc-field span { font: 16px "IBM Plex Mono", monospace; color: #8C8C93; }' +
     '#cdcopy .cc-row { display: flex; gap: 18px; }' +
@@ -36,9 +36,9 @@
     '#cdcopy .cc-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.06); }' +
     '#cdcopy .cc-up { width: 46px; height: 46px; border-radius: 12px; border: 1px solid #3A3A42; background: #1f1f25; color: #F5F4F1; flex: none; cursor: pointer; }' +
     '#cdcopy .cc-up:disabled { opacity: .3; }' +
-    '#cdcopy .cc-crumb { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #F2A65A; }' +
-    '#cdcopy .cc-new { height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(242,166,90,.45); background: rgba(242,166,90,.1); color: #F5F4F1; font: 500 15px "IBM Plex Sans", sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer; flex: none; }' +
-    '#cdcopy .cc-new svg, #cdcopy .cc-dir svg { width: 22px; height: 22px; color: #F2A65A; flex: none; }' +
+    '#cdcopy .cc-crumb { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); }' +
+    '#cdcopy .cc-new { height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb),.45); background: rgba(var(--accent-rgb),.1); color: #F5F4F1; font: 500 15px "IBM Plex Sans", sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer; flex: none; }' +
+    '#cdcopy .cc-new svg, #cdcopy .cc-dir svg { width: 22px; height: 22px; color: var(--accent); flex: none; }' +
     '#cdcopy .cc-mk { display: none; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.06); } #cdcopy .cc-mk.on { display: flex; }' +
     '#cdcopy .cc-mk .cc-field { flex: 1; height: 50px; }' +
     '#cdcopy .cc-list { flex: 1; overflow-y: auto; padding: 6px 8px; }' +
@@ -50,7 +50,7 @@
     '#cdprog { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 944; display: none; align-items: center; gap: 12px; min-width: 420px; max-width: 860px;' +
     '  padding: 12px 18px; border-radius: 16px; background: rgba(20,20,26,.94); border: 1px solid rgba(255,255,255,.1); color: #F5F4F1; font: 500 16px "IBM Plex Sans", sans-serif; box-shadow: 0 14px 40px rgba(0,0,0,.5); }' +
     '#cdprog.on { display: flex; } #cdprog .cp-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
-    '#cdprog .cp-bar { width: 140px; height: 6px; border-radius: 3px; background: #2a2a31; overflow: hidden; flex: none; } #cdprog .cp-bar i { display: block; height: 100%; background: #F2A65A; width: 0; transition: width .4s; }';
+    '#cdprog .cp-bar { width: 140px; height: 6px; border-radius: 3px; background: #2a2a31; overflow: hidden; flex: none; } #cdprog .cp-bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }';
   document.head.appendChild(st);
 
   var el = document.createElement('div');

@@ -88,7 +88,7 @@
   style.textContent =
     '#view-remote .status-name { font-size: 32px; }' +
     '#view-remote .status-detail { font-size: 21px; }' +
-    '#view-remote .status-detail.warn { color: #F2A65A; }' +
+    '#view-remote .status-detail.warn { color: var(--accent); }' +
     '#view-remote .status-position { font-size: 15px; margin-top: -4px; margin-bottom: 8px; }' +
     '#view-remote .fn-display { width: 136px; height: 136px; }' +
     '#view-remote .fn-display .core { transform: scale(.82); }' +
@@ -103,7 +103,7 @@
     '#view-remote .fc-icon svg { width: 18px; height: 18px; }' +
     '#view-remote .fc-icon .num-glyph { font-size: 15px !important; }' +
     '#view-remote .section-name { font-size: 16px; }' +
-    '#view-remote .fn-cell.pressed { outline: 2px solid #F2A65A; outline-offset: 1px; background: rgba(242,166,90,.18); }';
+    '#view-remote .fn-cell.pressed { outline: 2px solid var(--accent); outline-offset: 1px; background: rgba(var(--accent-rgb),.18); }';
   document.head.appendChild(style);
 
   function build() {

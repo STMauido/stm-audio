@@ -248,8 +248,8 @@
       '.loc-row { display: flex; gap: 12px; }' +
       '.loc-row .name-input { flex: 1; min-width: 0; }' +
       '.loc-btn { flex: none; max-width: 52%; height: 58px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 14px;' +
-      '  border: 1px solid rgba(242,166,90,.45); background: rgba(242,166,90,.1); color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
-      '.loc-btn svg { width: 24px; height: 24px; flex: none; color: #F2A65A; }' +
+      '  border: 1px solid rgba(var(--accent-rgb),.45); background: rgba(var(--accent-rgb),.1); color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
+      '.loc-btn svg { width: 24px; height: 24px; flex: none; color: var(--accent); }' +
       '.loc-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
       '#locPick { position: absolute; inset: 0; z-index: 60; display: none; align-items: flex-start; justify-content: center; padding-top: 24px; background: rgba(0,0,0,.66); }' +
       '#locPick.open { display: flex; }' +
@@ -267,7 +267,7 @@
       '#locPick .lp-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }' +
       '#locPick .lp-row { flex: none; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-radius: 14px;' +
       '  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font-size: 19px; cursor: pointer; }' +
-      '#locPick .lp-row svg { width: 26px; height: 26px; color: #F2A65A; flex: none; }' +
+      '#locPick .lp-row svg { width: 26px; height: 26px; color: var(--accent); flex: none; }' +
       '#locPick .lp-row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
       '#locPick .lp-row small { color: #8C8C93; font-size: 15px; }' +
       '#locPick .lp-empty { text-align: center; color: #8C8C93; font-size: 17px; padding: 50px 0; }' +

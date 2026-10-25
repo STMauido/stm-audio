@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --bg: #0B0B0D;
     --panel: #131316;
     --panel-2: #17171B;
@@ -174,7 +173,7 @@
   .folder-select:hover { background: rgba(255,255,255,.12); border-color: var(--text-3); }
   .folder-select .fs-icon {
     width: 26px; height: 26px; border-radius: 8px; flex: none;
-    background: rgba(242,166,90,.15); color: var(--accent);
+    background: rgba(var(--accent-rgb),.15); color: var(--accent);
     display: flex; align-items: center; justify-content: center;
   }
   .folder-select .fs-text { display: flex; flex-direction: column; gap: 1px; }
@@ -220,7 +219,7 @@
     transition: border-color .15s ease, background .15s ease;
   }
   .folder-row:hover { background: #1F1F24; }
-  .folder-row.active { border-color: var(--accent); background: rgba(242,166,90,.08); }
+  .folder-row.active { border-color: var(--accent); background: rgba(var(--accent-rgb),.08); }
   .folder-row .fr-icon { color: var(--text-3); flex: none; }
   .folder-row.active .fr-icon { color: var(--accent); }
   .folder-row .fr-name { flex: 1; font-size: 13px; color: var(--text-2); }
@@ -307,8 +306,8 @@
   .queue-list::-webkit-scrollbar-corner { background: transparent; }
   .queue-item { display: flex; align-items: center; gap: 16px; padding: 12px 4px; border-radius: 10px; cursor: pointer; }
   .queue-item:hover { background: #1A1A1D; }
-  .queue-item.playing { background: rgba(242,166,90,.08); }
-  .queue-item.playing:hover { background: rgba(242,166,90,.13); }
+  .queue-item.playing { background: rgba(var(--accent-rgb),.08); }
+  .queue-item.playing:hover { background: rgba(var(--accent-rgb),.13); }
   .queue-item .q-index { width: 22px; flex: none; text-align: right; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: var(--text-4); }
   .eq-bars { display: none; align-items: flex-end; justify-content: flex-end; gap: 3px; width: 22px; height: 16px; flex: none; margin-left: auto; }
   .queue-item.playing .eq-bars { display: flex; }

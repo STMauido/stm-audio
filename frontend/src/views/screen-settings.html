@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --bg: #0B0B0D;
     --panel: #131316;
     --panel-2: #17171B;
@@ -45,7 +44,7 @@
   .bg-ambient {
     position: absolute; inset: -80px;
     background:
-      radial-gradient(circle at 24% 20%, rgba(242,166,90,.22), transparent 42%),
+      radial-gradient(circle at 24% 20%, rgba(var(--accent-rgb),.22), transparent 42%),
       radial-gradient(circle at 78% 78%, rgba(224,138,85,.16), transparent 48%),
       linear-gradient(160deg, #1c1714 0%, #141210 45%, #0b0a0c 100%);
     filter: blur(90px) saturate(1.2);
@@ -118,7 +117,7 @@
   }
   .bright-preview .fill {
     position: absolute; inset: 0; width: 0%; border-radius: 999px;
-    background: linear-gradient(90deg, #4a3a28 0%, var(--accent) 100%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, #1a1a1d) 0%, var(--accent) 100%);
     transition: width .1s linear;
   }
 
@@ -237,7 +236,7 @@
     cursor: pointer; transition: all .15s ease;
   }
   .theme-chip:hover { border-color: var(--text-4); }
-  .theme-chip.active { border-color: var(--accent); background: rgba(242,166,90,.08); }
+  .theme-chip.active { border-color: var(--accent); background: rgba(var(--accent-rgb),.08); }
   .theme-swatch { width: 64px; height: 44px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); }
   .theme-swatch.saver-clock { background: #050505; position: relative; }
   .theme-swatch.saver-clock::after { content: "14:46"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 8px; color: #8a8a8f; letter-spacing: .04em; }
@@ -270,7 +269,7 @@
     transition: background .2s ease, color .2s ease, border-color .2s ease; }
   .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3); transition: color .2s ease; }
   .sn-btn:active { transform: scale(.98); }
-  .sn-btn.active { background: rgba(242,166,90,.12); border-color: rgba(242,166,90,.35); color: var(--text); }
+  .sn-btn.active { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.35); color: var(--text); }
   .sn-btn.active svg { color: var(--accent); }
   .pager { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: 88px; margin-left: 236px; overflow: hidden; }
   /* her bölüm: kartlar tam genişlikte alt alta, bölüm içinde yukarı / aşağı kayar */
@@ -344,9 +343,9 @@
     90% { transform: translate(calc(-1 * var(--fbx, 560px)), 130px); opacity: 0; } 92% { transform: translate(0,0); opacity: 0; } 96%, 100% { transform: translate(0,0); opacity: 1; } }
   @keyframes fpIt { 0%, 13% { opacity: 0; transform: scale(.3); } 18%, 38% { opacity: 1; transform: scale(1); } 44%, 100% { opacity: 0; transform: scale(.3); } }
   @keyframes fpShade { 0%, 12% { opacity: 0; } 17%, 40% { opacity: 1; } 45%, 100% { opacity: 0; } }
-  @keyframes fpFixed { 0%, 20% { box-shadow: none; } 35% { box-shadow: 0 0 0 4px rgba(242,166,90,.55); } 55%, 100% { box-shadow: none; } }
+  @keyframes fpFixed { 0%, 20% { box-shadow: none; } 35% { box-shadow: 0 0 0 4px rgba(var(--accent-rgb),.55); } 55%, 100% { box-shadow: none; } }
   .dp-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 4px 0 16px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 17px; color: var(--text-2); }
-  .dp-ic { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(242,166,90,.14); color: var(--accent); flex: none; }
+  .dp-ic { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(var(--accent-rgb),.14); color: var(--accent); flex: none; }
   .dp-ic svg { width: 20px; height: 20px; }
   .dp-stat.off .dp-ic { background: rgba(255,255,255,.06); color: var(--text-3); }
   #dpScale .t-chip:disabled { opacity: .3; pointer-events: none; }

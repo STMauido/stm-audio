@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --wifi: #3FC5C0;
     --bg: #0B0B0D;
     --panel: #131316;
@@ -204,7 +203,7 @@
     font-size: 10.5px; padding: 3px 8px; border-radius: 999px; letter-spacing: .03em;
     background: rgba(63,197,192,.14); color: var(--wifi);
   }
-  .method-pill.manual { background: rgba(242,166,90,.15); color: var(--accent); }
+  .method-pill.manual { background: rgba(var(--accent-rgb),.15); color: var(--accent); }
   .ip-edit-btn {
     margin-left: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
     background: transparent; color: var(--text-2); font-size: 12px; font-family: inherit; cursor: pointer;

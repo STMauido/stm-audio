@@ -7,7 +7,7 @@
   :root {
     --accent: #6FB0EE;
     --good: #3FC58A;
-    --warn: #F2A65A;
+    --warn: var(--accent);
     --bad: #FF6B6B;
     --bg: #0B0B0D;
     --panel: #131316;
@@ -126,7 +126,7 @@
     font: 19px 'IBM Plex Sans', sans-serif; padding: 0 16px; outline: none; width: 100%;
   }
   .name-input:focus { border-color: var(--accent); }
-  .warn-box { padding: 14px 16px; border-radius: 14px; background: rgba(242,166,90,.1); border: 1px solid rgba(242,166,90,.3); color: var(--warn); font-size: 15.5px; line-height: 1.45; }
+  .warn-box { padding: 14px 16px; border-radius: 14px; background: rgba(var(--accent-rgb),.1); border: 1px solid rgba(var(--accent-rgb),.3); color: var(--warn); font-size: 15.5px; line-height: 1.45; }
   .warn-box code { font: 15px 'IBM Plex Mono', monospace; color: var(--text); background: rgba(0,0,0,.35); padding: 2px 8px; border-radius: 6px; }
   .actions { display: flex; gap: 12px; margin-top: auto; flex: none; }
   .btn {

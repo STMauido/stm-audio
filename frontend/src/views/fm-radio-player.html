@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --bg: #0B0B0D;
     --panel: #131316;
     --border: #3A3A42;
@@ -42,7 +41,7 @@ button { font-family: inherit; }
 .bg-ambient {
     position: absolute; inset: -80px;
     background:
-      radial-gradient(circle at 30% 24%, rgba(242,166,90,.35), transparent 44%),
+      radial-gradient(circle at 30% 24%, rgba(var(--accent-rgb),.35), transparent 44%),
       radial-gradient(circle at 76% 72%, rgba(200,90,60,.3), transparent 48%),
       linear-gradient(160deg, #241d1a 0%, #191512 45%, #0e0d10 100%);
     filter: blur(90px) saturate(1.2);
@@ -100,7 +99,7 @@ button { font-family: inherit; }
   }
 .needle {
     position: absolute; top: -1px; bottom: 0; width: 2px; background: var(--accent);
-    box-shadow: 0 0 10px rgba(242,166,90,.7);
+    box-shadow: 0 0 10px rgba(var(--accent-rgb),.7);
     transform: translateX(-50%);
     transition: left .25s ease;
   }
@@ -140,7 +139,7 @@ button { font-family: inherit; }
   }
 .preset-chip:hover { background: #1A1A1D; }
 .preset-chip:active { transform: scale(.96); }
-.preset-chip.active { border-color: var(--accent); background: rgba(242,166,90,.1); }
+.preset-chip.active { border-color: var(--accent); background: rgba(var(--accent-rgb),.1); }
 .preset-chip .p-num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10px; color: var(--text-4); letter-spacing: .08em; }
 .preset-chip.active .p-num { color: var(--accent); }
 .preset-chip .p-freq { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px; }

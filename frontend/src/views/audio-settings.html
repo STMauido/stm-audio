@@ -7,7 +7,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #F2A65A;
     --bg: #0B0B0D;
     --panel: #131316;
     --panel-2: #17171B;
@@ -45,7 +44,7 @@
   .bg-ambient {
     position: absolute; inset: -80px;
     background:
-      radial-gradient(circle at 26% 20%, rgba(242,166,90,.22), transparent 42%),
+      radial-gradient(circle at 26% 20%, rgba(var(--accent-rgb),.22), transparent 42%),
       radial-gradient(circle at 78% 78%, rgba(150,90,60,.18), transparent 48%),
       linear-gradient(160deg, #1c1714 0%, #141210 45%, #0b0a0c 100%);
     filter: blur(90px) saturate(1.2);
@@ -122,7 +121,7 @@
   .curve-markers { position: absolute; inset: 0; pointer-events: none; }
   .curve-dot {
     position: absolute; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--text); box-shadow: 0 0 0 3px var(--bg), 0 0 6px rgba(242,166,90,.5);
+    background: var(--text); box-shadow: 0 0 0 3px var(--bg), 0 0 6px rgba(var(--accent-rgb),.5);
     transform: translate(-50%, -50%);
   }
   .curve-val {
@@ -161,7 +160,7 @@
     transform: translate(-50%, -50%); cursor: grab; top: 50%;
     transition: box-shadow .15s ease, transform .1s ease;
   }
-  .eq-band.dragging .eq-thumb { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--accent), 0 0 16px rgba(242,166,90,.6); transform: translate(-50%, -50%) scaleY(1.3); }
+  .eq-band.dragging .eq-thumb { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--accent), 0 0 16px rgba(var(--accent-rgb),.6); transform: translate(-50%, -50%) scaleY(1.3); }
   .eq-thumb:active { cursor: grabbing; }
   .eq-val {
     position: absolute; left: 50%; transform: translateX(-50%);
@@ -189,7 +188,7 @@
     transition: border-color .15s ease, background .15s ease;
   }
   .filter-row:hover { background: #1B1B1F; }
-  .filter-row.active { border-color: var(--accent); background: rgba(242,166,90,.08); }
+  .filter-row.active { border-color: var(--accent); background: rgba(var(--accent-rgb),.08); }
   .filter-radio { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text-4); flex: none; position: relative; }
   .filter-row.active .filter-radio { border-color: var(--accent); }
   .filter-row.active .filter-radio::after { content: ""; position: absolute; inset: 2.5px; border-radius: 50%; background: var(--accent); }
@@ -381,8 +380,8 @@
         <label class="switch"><input type="checkbox" id="hubEqEnable"><span class="track"></span><span class="thumb"></span></label></div>
       <svg class="hub-curve" id="hubCurve" viewBox="0 0 300 150" preserveAspectRatio="none">
         <line x1="0" y1="75" x2="300" y2="75" stroke="rgba(255,255,255,.14)" stroke-width="1"/>
-        <path id="hubCurveFill" fill="rgba(242,166,90,.16)" stroke="none"/>
-        <path id="hubCurvePath" fill="none" stroke="#F2A65A" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path id="hubCurveFill" fill="rgba(var(--accent-rgb),.16)" stroke="none"/>
+        <path id="hubCurvePath" fill="none" style="stroke:var(--accent)" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>
       <div class="hub-foot"><div class="hub-foot-text"><span class="hub-foot-name" id="hubPreset">Düz</span><span class="hub-foot-desc">10 bant · 31 Hz – 16 kHz</span></div><span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>
     </div>
@@ -425,12 +424,12 @@
           <svg id="eqSvg" preserveAspectRatio="none">
             <defs>
               <linearGradient id="eqFillGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#F2A65A" stop-opacity="0.35"/>
-                <stop offset="100%" stop-color="#F2A65A" stop-opacity="0"/>
+                <stop offset="0%" style="stop-color:var(--accent)" stop-opacity="0.35"/>
+                <stop offset="100%" style="stop-color:var(--accent)" stop-opacity="0"/>
               </linearGradient>
             </defs>
             <path id="eqFill" fill="url(#eqFillGrad)" stroke="none"/>
-            <path id="eqCurve" fill="none" stroke="#F2A65A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="eqCurve" fill="none" style="stroke:var(--accent)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <div class="curve-markers" id="curveMarkers"></div>
         </div>

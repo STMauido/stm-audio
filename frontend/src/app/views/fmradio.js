@@ -11,7 +11,7 @@
     '#view-fmradio .fm-none .ic svg { width: 60px; height: 60px; color: #fff; }' +
     '#view-fmradio .fm-none h2 { margin: 6px 0 0; font: 600 30px "Space Grotesk", sans-serif; }' +
     '#view-fmradio .fm-none p { margin: 0; max-width: 640px; font-size: 19px; line-height: 1.5; color: #B8B8BF; }' +
-    '#view-fmradio .fm-none button { margin-top: 10px; height: 60px; padding: 0 30px; border: 0; border-radius: 16px; background: #F2A65A; color: #1a1208;' +
+    '#view-fmradio .fm-none button { margin-top: 10px; height: 60px; padding: 0 30px; border: 0; border-radius: 16px; background: var(--accent); color: #1a1208;' +
     '  font: 600 19px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }' +
     '#view-fmradio .fm-none button:active { transform: scale(.96); }' +
     '#view-fmradio .home-btn { z-index: 20; }';

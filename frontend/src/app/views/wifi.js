@@ -101,7 +101,7 @@
     '#view-wifi .ec-status { align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 999px; background: #2b2b35; color: #C9C9CE; font: 17px "IBM Plex Mono", monospace; }' +
     '#view-wifi .ec-status .dot { width: 9px; height: 9px; border-radius: 50%; background: #6a6a74; }' +
     '#view-wifi .eth-card.on .ec-status { background: rgba(63,197,138,.16); color: #4fd39a; } #view-wifi .eth-card.on .ec-status .dot { background: #4fd39a; }' +
-    '#view-wifi .eth-card.cable .ec-status { background: rgba(242,166,90,.16); color: #F2A65A; } #view-wifi .eth-card.cable .ec-status .dot { background: #F2A65A; }' +
+    '#view-wifi .eth-card.cable .ec-status { background: rgba(var(--accent-rgb),.16); color: var(--accent); } #view-wifi .eth-card.cable .ec-status .dot { background: var(--accent); }' +
     '#view-wifi .ec-big { margin-top: auto; display: flex; align-items: baseline; gap: 12px; }' +
     '#view-wifi .ec-big b { font: 600 64px/1 "Space Grotesk", sans-serif; } #view-wifi .ec-big span { font-size: 22px; color: #8C8C93; }' +
     '#view-wifi .ec-right { display: flex; flex-direction: column; justify-content: center; min-width: 0; }' +

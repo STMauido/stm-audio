@@ -33,7 +33,7 @@
     '#view-video .video-frame.has-video .hill, #view-video .video-frame.has-video .grain { display: none; }' +
     '#view-video .video-title { font-size: 34px; }' +
     '#view-video .video-sub { font-size: 18px; }' +
-    '#view-video .video-sub.warn { color: #F2A65A; }' +
+    '#view-video .video-sub.warn { color: var(--accent); }' +
     '#view-video .scrub { height: 8px; }' +
     '#view-video .scrub-time-row { font-size: 20px; color: var(--text-2); margin-top: 4px; }' +
     '#view-video .icon-btn { width: 60px; height: 60px; }' +
@@ -51,7 +51,7 @@
     '#view-video .video-card .thumb .resume, #view-video .video-card .playing-badge { z-index: 1; }' +
     '#view-video .video-card .thumb .resume { height: 5px; }' +
     '#view-video .video-card .warn-badge { position: absolute; top: 8px; right: 8px; z-index: 1; padding: 3px 8px; border-radius: 6px;' +
-    '  background: rgba(0,0,0,.7); color: #F2A65A; font-size: 13px; }' +
+    '  background: rgba(0,0,0,.7); color: var(--accent); font-size: 13px; }' +
     '#view-video .queue-empty { font-size: 18px; }';
   document.head.appendChild(style);
 

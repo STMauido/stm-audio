@@ -262,7 +262,7 @@
     '  border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); backdrop-filter: blur(6px); color: var(--text-2); cursor: pointer;' +
     '  transition: background .15s ease, border-color .15s ease, color .15s ease; }' +
     '#view-music .folder-shuffle svg { width: 24px; height: 24px; }' +
-    '#view-music .folder-shuffle.active { background: rgba(242,166,90,.18); border-color: rgba(242,166,90,.7); color: #F2A65A; }';
+    '#view-music .folder-shuffle.active { background: rgba(var(--accent-rgb),.18); border-color: rgba(var(--accent-rgb),.7); color: var(--accent); }';
   document.head.appendChild(fsStyle);
   function placeFs() {                                   // klasör seçim düğmesinin hemen soluna, aynı yükseklikte
     const pill = $('folderSelectBtn');
@@ -470,13 +470,13 @@
     '#view-music .qs-btn { height: 52px; padding: 0 20px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16); background: #1d1d22; color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; }' +
     '#view-music .qs-btn.danger { background: #E5484D; border-color: #E5484D; color: #fff; font-weight: 600; }' +
     '#view-music .qs-btn:disabled { opacity: .4; }' +
-    '#view-music .qs-btn.accent { background: #F2A65A; border-color: #F2A65A; color: #17130d; font-weight: 600; }' +
-    '#view-music .queue-panel.selmode .queue-list:not(.grid) .queue-item.sel { box-shadow: inset 0 0 0 2px #F2A65A; background: rgba(242,166,90,.12); }' +
+    '#view-music .qs-btn.accent { background: var(--accent); border-color: var(--accent); color: #17130d; font-weight: 600; }' +
+    '#view-music .queue-panel.selmode .queue-list:not(.grid) .queue-item.sel { box-shadow: inset 0 0 0 2px var(--accent); background: rgba(var(--accent-rgb),.12); }' +
     '#view-music .queue-panel.selmode .queue-list:not(.grid) { padding-bottom: 96px; }' +
     '#view-music .queue-panel.selmode .queue-list.grid .queue-item::before { content: ""; position: absolute; top: 16px; left: 16px; z-index: 3; width: 30px; height: 30px; border-radius: 50%;' +
     '  border: 2px solid rgba(255,255,255,.85); background: rgba(0,0,0,.45); box-sizing: border-box; }' +
-    '#view-music .queue-panel.selmode .queue-list.grid .queue-item.sel::before { background: #F2A65A url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1206%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 12l4 4 8-9%27/%3E%3C/svg%3E") center/20px no-repeat; border-color: #F2A65A; }' +
-    '#view-music .queue-panel.selmode .queue-list.grid .queue-item.sel { box-shadow: inset 0 0 0 2px #F2A65A; background: rgba(242,166,90,.12); }' +
+    '#view-music .queue-panel.selmode .queue-list.grid .queue-item.sel::before { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231a1206%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 12l4 4 8-9%27/%3E%3C/svg%3E") center/20px no-repeat; border-color: var(--accent); }' +
+    '#view-music .queue-panel.selmode .queue-list.grid .queue-item.sel { box-shadow: inset 0 0 0 2px var(--accent); background: rgba(var(--accent-rgb),.12); }' +
     '#view-music .queue-panel.selmode .queue-list.grid .q-dur { display: none !important; }' +   // süre etiketi işaret kutusunun altında kalmasın
     '#view-music .queue-panel.selmode .queue-list.grid { padding-bottom: 96px; }';
   document.head.appendChild(selStyle);
@@ -562,7 +562,7 @@
     '#view-music .folder-row .fr-del svg { width: 18px; height: 18px; } #view-music .folder-row .fr-del > span:not(:only-child) { display: none; }' +
     '#view-music .folder-row .fr-del.sure { background: #E5484D; color: #fff; }' +
     '#view-music .folder-row.pl-off { opacity: .45; }' +
-    '#view-music .folder-row.pl-new-row { border-style: dashed; border-color: rgba(242,166,90,.55); } #view-music .pl-new-row .fr-icon, #view-music .pl-new-row .fr-name { color: var(--accent); }';
+    '#view-music .folder-row.pl-new-row { border-style: dashed; border-color: rgba(var(--accent-rgb),.55); } #view-music .pl-new-row .fr-icon, #view-music .pl-new-row .fr-name { color: var(--accent); }';
   document.head.appendChild(plStyle);
   const plInput = plModal.querySelector('input'), plMake = plModal.querySelector('.pl-make'), plList = plModal.querySelector('.folder-list');
   let plFiles = [], plDone = null;
@@ -708,7 +708,7 @@
     '#view-music .lib-search { display: none; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--border); background: #0f0f12; flex: none; }' +
     '#view-music .lib-search.on { display: flex; } #view-music .lib-search svg { width: 20px; height: 20px; color: var(--text-3); flex: none; }' +
     '#view-music .lib-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 500 18px "IBM Plex Sans", sans-serif; }' +
-    '#view-music .lib-av { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(242,166,90,.14); color: var(--accent);' +
+    '#view-music .lib-av { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(var(--accent-rgb),.14); color: var(--accent);' +
     '  font: 600 18px "Space Grotesk", sans-serif; }' +
     '#view-music .lib-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; padding: 6px 2px 10px; }' +
     '#view-music .lib-album { display: flex; flex-direction: column; gap: 6px; min-width: 0; cursor: pointer; }' +
@@ -850,7 +850,7 @@
     '#view-music .ly-lines { padding: 190px 0; }' +
     '#view-music .ly-lines.plain { padding: 16px 0; }' +
     '#view-music .ly-line { font: 500 25px/1.35 "IBM Plex Sans", sans-serif; color: rgba(245,244,241,.34); padding: 9px 0; transition: color .25s ease, transform .25s ease; transform-origin: left center; }' +
-    '#view-music .ly-line.on { color: #F2A65A; transform: scale(1.06); }' +
+    '#view-music .ly-line.on { color: var(--accent); transform: scale(1.06); }' +
     '#view-music .ly-line.past { color: rgba(245,244,241,.55); }' +
     '#view-music .ly-lines.plain .ly-line { color: #D8D8DC; font-size: 22px; padding: 4px 0; min-height: 14px; }' +
     '#view-music .ly-note { color: #8C8C93; font-size: 20px; text-align: center; padding: 150px 20px 0; line-height: 1.5; }' +
@@ -859,7 +859,7 @@
     '#view-music .la-img { width: 100%; height: 210px; flex: none; border-radius: 14px; background: #1a1a1f center 22% / cover no-repeat; display: none; }' +
     '#view-music .la-img.on { display: block; }' +
     '#view-music .la-name { font: 600 24px "Space Grotesk", sans-serif; }' +
-    '#view-music .la-desc { font-size: 16px; color: #F2A65A; margin-top: -6px; }' +
+    '#view-music .la-desc { font-size: 16px; color: var(--accent); margin-top: -6px; }' +
     '#view-music .la-text { font-size: 17.5px; line-height: 1.55; color: #C9C9CE; white-space: pre-line; }' +
     '#view-music .la-src { font-size: 14px; color: #6f6f78; margin-top: auto; padding-top: 8px; }';
   document.head.appendChild(lyrStyle);
@@ -970,7 +970,7 @@
     '#view-music .cd-mode #cdEjectBtn { display: inline-flex; }' +
     '#view-music #cdEjectBtn:disabled { opacity: .4; }' +
     '#view-music .cd-mode .q-fav-btn:not(.q-dl) { display: none !important; }' +   // CD'de kalp yok, kopyala düğmesi kalır
-    '#view-music .q-dl { width: 56px !important; height: 56px !important; border-radius: 14px; color: #F2A65A; background: rgba(242,166,90,.12) !important; }' +
+    '#view-music .q-dl { width: 56px !important; height: 56px !important; border-radius: 14px; color: var(--accent); background: rgba(var(--accent-rgb),.12) !important; }' +
     '#view-music .q-dl svg { width: 28px !important; height: 28px !important; }' +
     '#view-music .cd-mode #tabFavorites { opacity: .28; pointer-events: none; }' +
     '#view-music .art { z-index: 1; }';

@@ -34,8 +34,8 @@
     '#cp-panel .cp-tile:active { transform: scale(.97); }' +
     '#cp-panel .cp-tile .ic { width: 60px; height: 60px; border-radius: 18px; flex: none; display: flex; align-items: center; justify-content: center; background: #33333d; color: #a0a0aa; }' +
     '#cp-panel .cp-tile .ic svg { width: 30px; height: 30px; }' +
-    '#cp-panel .cp-tile.on { background: rgba(58,44,30,.88); }' +
-    '#cp-panel .cp-tile.on .ic { background: #F2A65A; color: #1a1208; }' +
+    '#cp-panel .cp-tile.on { background: color-mix(in srgb, var(--accent) 20%, rgba(30,30,37,.88)); }' +
+    '#cp-panel .cp-tile.on .ic { background: var(--accent); color: #1a1208; }' +
     '#cp-panel .cp-tile.warn.on { background: rgba(60,28,32,.9); } #cp-panel .cp-tile.warn.on .ic { background: #E85D75; color: #fff; }' +
     '#cp-panel .cp-tile.busy { opacity: .6; pointer-events: none; }' +
     '#cp-panel .cp-tile > div:last-child { min-width: 0; width: 100%; }' +
@@ -45,7 +45,7 @@
     '#cp-panel .cp-block { padding: 20px 22px; border-radius: 24px; background: rgba(30,30,37,.82); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.3); }' +
     '#cp-panel .cp-head { display: flex; align-items: center; gap: 12px; font-size: 19px; color: #D8D8DC; margin-bottom: 16px; }' +
     '#cp-panel .cp-head svg { width: 24px; height: 24px; color: #9a9aa4; }' +
-    '#cp-panel .cp-head .cp-val { margin-left: auto; color: #F2A65A; font-family: "IBM Plex Mono", monospace; font-size: 18px; }' +
+    '#cp-panel .cp-head .cp-val { margin-left: auto; color: var(--accent); font-family: "IBM Plex Mono", monospace; font-size: 18px; }' +
     '#cp-panel .cp-chips { display: flex; gap: 10px; }' +
     '#cp-panel .cp-chip { flex: 1; height: 58px; border-radius: 16px; border: 0; background: #33333d; color: #D8D8DC; box-shadow: inset 0 1px 0 rgba(255,255,255,.07);' +
     '  font: 500 18px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; white-space: nowrap; }' +
@@ -56,10 +56,10 @@
     '#cp-panel .cp-step { width: 58px; height: 52px; border-radius: 14px; border: 0; background: #33333d; color: #F5F4F1; font: 500 26px/1 "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; touch-action: none; }' +
     '#cp-panel .cp-step:active { background: #44444f; }' +
     '#cp-panel .cp-cval { flex: 1; text-align: center; font: 600 22px "IBM Plex Mono", monospace; color: #F5F4F1; }' +
-    '#cp-panel .cp-go { height: 52px; padding: 0 22px; border-radius: 14px; border: 0; background: #F2A65A; color: #1a1208; font: 600 17px "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; }' +
+    '#cp-panel .cp-go { height: 52px; padding: 0 22px; border-radius: 14px; border: 0; background: var(--accent); color: #1a1208; font: 600 17px "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; }' +
     '#cp-panel .cp-bright { display: flex; align-items: center; gap: 14px; height: 58px; }' +
     '#cp-panel .cp-bright svg { width: 28px; height: 28px; color: #9a9aa4; flex: none; }' +
-    '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: #F2A65A; }' +
+    '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: var(--accent); }' +
     // orta alan: kayıt çubuğu, açık Özel süre ve bildirimler birlikte sığmazsa kaydırılır (tutamak hep altta kalır)
     '#cp-panel .cp-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; touch-action: pan-y; margin: 0 -14px; padding: 0 14px 6px; }' +
     '#cp-panel .cp-scroll > * { flex: none; }' +

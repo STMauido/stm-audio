@@ -17,8 +17,8 @@
     '#remote-toast .small { display: block; font-size: 18px; opacity: .7; margin-top: 8px; }' +
     // kumanda odağı
     // çerçeve öğenin İÇİNE çizilir: düğmeyle aynı genişlikte, listede kenarlardan kesilmez
-    '.rm-focus { outline: none !important; box-shadow: inset 0 0 0 3px #F2A65A !important;' +
-    '  background-color: rgba(242,166,90,.12) !important; }';
+    '.rm-focus { outline: none !important; box-shadow: inset 0 0 0 3px var(--accent) !important;' +
+    '  background-color: rgba(var(--accent-rgb),.12) !important; }';
   document.head.appendChild(style);
   var toast = document.createElement('div');
   toast.id = 'remote-toast';

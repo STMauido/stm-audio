@@ -75,7 +75,7 @@
     '#view-home .bg-aux { background: linear-gradient(155deg, #6b6f7a 0%, #3a3d46 100%); }' +
     '#view-home .app-tile[data-aux] { position: relative; }' +
     '#view-home .aux-num { position: absolute; top: 2px; left: calc(50% + 44px); min-width: 34px; height: 34px; padding: 0 8px;' +
-    '  border-radius: 17px; background: #F2A65A; color: #1a1206; font: 700 19px "IBM Plex Mono", monospace;' +
+    '  border-radius: 17px; background: var(--accent); color: #1a1206; font: 700 19px "IBM Plex Mono", monospace;' +
     '  display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,.4); }' +
     '#view-home .app-tile .label { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     // AUX ad değiştirme penceresi
@@ -91,19 +91,19 @@
     '#aux-dlg .ad-mid { display: flex; align-items: center; gap: 16px; }' +
     '#aux-dlg input { flex: 1; min-width: 0; height: 64px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: #0E0E11; color: #fff;' +
     '  font: 22px "IBM Plex Sans", sans-serif; padding: 0 18px; outline: none; }' +
-    '#aux-dlg input:focus { border-color: #F2A65A; }' +
+    '#aux-dlg input:focus { border-color: var(--accent); }' +
     '#aux-dlg .ad-chips { display: flex; gap: 10px; flex-wrap: nowrap; }' +
     '#aux-dlg .ad-icons { display: flex; gap: 12px; flex: none; }' +
     '#aux-dlg .ad-icon { width: 64px; height: 64px; border-radius: 16px; border: 2px solid rgba(255,255,255,.12);' +
     '  background: linear-gradient(155deg, #6b6f7a 0%, #3a3d46 100%); display: flex; align-items: center; justify-content: center; padding: 0; }' +
     '#aux-dlg .ad-icon svg { width: 70%; height: 70%; }' +
-    '#aux-dlg .ad-icon.on { border-color: #F2A65A; box-shadow: 0 0 0 3px rgba(242,166,90,.35); }' +
+    '#aux-dlg .ad-icon.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb),.35); }' +
     '#aux-dlg .ad-chip { padding: 10px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #ddd;' +
     '  font-size: 17px; font-family: inherit; white-space: nowrap; }' +
     '#aux-dlg .ad-btns { display: flex; gap: 12px; flex: none; }' +
     '#aux-dlg .ad-btns button { width: 150px; height: 56px; border-radius: 14px; font: 600 18px "IBM Plex Sans", sans-serif; border: 1px solid rgba(255,255,255,.14);' +
     '  background: #26262c; color: #fff; }' +
-    '#aux-dlg .ad-btns .ad-save { background: #F2A65A; border-color: #F2A65A; color: #1a1206; }' +
+    '#aux-dlg .ad-btns .ad-save { background: var(--accent); border-color: var(--accent); color: #1a1206; }' +
     '#view-home .app-tile { gap: 14px; }' +
     '#view-home .app-tile .icon-badge { width: 140px; height: 140px; border-radius: 34px; color: #fff; }' +
     '#view-home .app-tile .icon-badge svg { width: 74%; height: 74%; }' +
@@ -228,7 +228,7 @@
     '  background: #F5F4F1; color: #111; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.5); }' +
     '#view-home .app-grid.editing .tile-edit { display: flex; }' +
     '#view-home .home-done { position: absolute; top: 26px; right: 30px; z-index: 30; height: 56px; padding: 0 30px; border-radius: 16px; border: none;' +
-    '  background: #F2A65A; color: #1a1206; font: 700 20px "IBM Plex Sans", sans-serif; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.45); }' +
+    '  background: var(--accent); color: #1a1206; font: 700 20px "IBM Plex Sans", sans-serif; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.45); }' +
     '#view-home .home-done.show { display: block; }';
   document.head.appendChild(editStyle);
   const doneBtn = document.createElement('button');

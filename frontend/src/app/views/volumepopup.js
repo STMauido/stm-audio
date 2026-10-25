@@ -3,7 +3,7 @@
   // Seçimler /api/settings/volume'a kaydedilir; ortak gösterge (#vol-overlay) anında uygular.
   const screenEl = $('screen');
   const stage = __VIEW.querySelector('.popup-stage');
-  let cfg = { popup_enabled: true, popup_shape: 'bar', popup_color: '#F2A65A', popup_timeout_ms: 1800, fade_in_ms: 1500, popup_unit: 'percent' };
+  let cfg = { popup_enabled: true, popup_shape: 'bar', popup_color: 'var(--accent)', popup_timeout_ms: 1800, fade_in_ms: 1500, popup_unit: 'percent' };
   let volume = { volume: 20, muted: false };
   let hideTimer = null;
 
