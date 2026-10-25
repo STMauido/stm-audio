@@ -19,7 +19,7 @@
     '#view-settingsmenu .bg-storage { background: linear-gradient(155deg, #5a6bc0 0%, #34417a 100%); }' +
     '#view-settingsmenu .bg-apps { background: linear-gradient(155deg, #e0653f 0%, #a8330f 100%); }' +
     '#view-settingsmenu .bg-remote { background: linear-gradient(155deg, #e06a5c 0%, #992c21 100%); }' +
-    '#view-settingsmenu .bg-audio { background: linear-gradient(155deg, #d99a4f 0%, #b0602a 100%); }' +
+    '#view-settingsmenu .bg-audio { background: linear-gradient(155deg, #4cc48a 0%, #1f7f55 100%); }' +      // yeşil: Genel Ayarlar'ın turuncusuyla karışmasın
     '#view-settingsmenu .m-title { font-size: 21px; }' +
     '#view-settingsmenu .m-sub { font-size: 15px; max-width: 196px; }';
   document.head.appendChild(style);
