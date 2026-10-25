@@ -14,14 +14,25 @@
 
   const style = document.createElement('style');
   style.textContent =
-    // sayfalı yerleşim: her sayfada en fazla 3 kart, alttaki noktalar / kaydırma
-    '#view-storage .layout { overflow: hidden; margin-bottom: 22px; display: block; touch-action: pan-y; }' +
-    '#view-storage .st-track { display: flex; height: 100%; transition: transform .35s cubic-bezier(.22,.61,.36,1); }' +
-    '#view-storage .st-page { flex: 0 0 100%; display: flex; gap: 20px; min-width: 0; height: 100%; }' +
+    // Genel Ayarlar düzeni: solda birim listesi, sağda seçilen birimin kartı (hafifçe belirerek gelir)
+    '#view-storage .layout { position: relative; display: block; margin: 88px 0 24px 236px; }' +
+    '#view-storage .st-page { position: absolute; inset: 0; display: flex; min-width: 0; opacity: 0; visibility: hidden; transform: translateY(14px);' +
+    '  transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s linear .3s; }' +
+    '#view-storage .st-page.on { opacity: 1; visibility: visible; transform: none; transition: opacity .22s ease, transform .3s cubic-bezier(.22,.61,.36,1), visibility 0s; }' +
     '#view-storage .st-page .card { flex: 1; min-width: 0; }' +
-    '#view-storage .header-text .h-sub { font-size: 19px; color: #C9C9CE; }' +
+    '#view-storage .side-nav { position: absolute; z-index: 2; left: 44px; top: 114px; bottom: 24px; width: 214px; display: flex; flex-direction: column; gap: 6px; }' +
+    '#view-storage .sn-btn { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 16px; border-radius: 14px; border: 1px solid transparent;' +
+    '  background: transparent; color: var(--text-2, #C9C9CE); font: 500 18px "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; flex: none;' +
+    '  transition: background .2s ease, color .2s ease, border-color .2s ease; }' +
+    '#view-storage .sn-btn svg { width: 24px; height: 24px; flex: none; color: var(--text-3, #8C8C93); stroke: currentColor; }' +
+    '#view-storage .sn-btn span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-storage .sn-btn.off { opacity: .55; }' +
+    '#view-storage .sn-btn:active { transform: scale(.98); }' +
+    '#view-storage .sn-btn.active { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.35); color: var(--text, #F5F4F1); }' +
+    '#view-storage .sn-btn.active svg { color: var(--accent); }' +
+    '#view-storage .header-text .h-sub { font-size: 16px; color: var(--text-3, #8C8C93); }' +
     // tam sayfa kart: iki sütun + altta düğmeler; büyük, okunaklı yazılar
-    '#view-storage .card.big { display: grid; grid-template-columns: 430px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 44px; row-gap: 18px; padding: 30px 36px 28px; opacity: 1; }' +
+    '#view-storage .card.big { display: grid; grid-template-columns: 370px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 44px; row-gap: 18px; padding: 30px 36px 28px; opacity: 1; }' +
     '#view-storage .card.big .c-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }' +
     '#view-storage .card.big .c-right { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; }' +
     '#view-storage .card.big.unmounted .c-left, #view-storage .card.big.unmounted .c-right { opacity: .6; }' +
@@ -48,9 +59,6 @@
     '#view-storage .card.big .c-btns .eject-btn { flex: 1; min-height: 72px; margin: 0 !important; font-size: 21px; border-radius: 18px; gap: 12px; }' +
     '#view-storage .card.big .c-btns .eject-btn svg { width: 26px; height: 26px; }' +
     '#view-storage .card.big .c-btns .fmt-btn { flex: 0 0 230px; color: #ff9aaa; background: rgba(232,93,117,.14); }' +
-    '#view-storage .st-dots { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; display: flex; justify-content: center; gap: 10px; }' +
-    '#view-storage .st-dots .page-dot { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.25); cursor: pointer; transition: all .2s ease; }' +
-    '#view-storage .st-dots .page-dot.active { width: 28px; background: var(--accent); }' +
     '#view-storage .h-sub { font-size: 16px; color: var(--text-3); }' +
     '#view-storage .dev-type { font-size: 15px; }' +
     '#view-storage .dev-name { font-size: 20px; }' +
@@ -518,6 +526,7 @@
     const el = document.createElement('div');
     el.className = 'card big' + (opts.off ? ' unmounted' : '');
     el.dataset.page = opts.page || opts.type;
+    el.dataset.icon = opts.icon; if (opts.off) el.dataset.off = '1';
     let left = '<div class="dev-head"><div class="dev-icon">' + ICONS[opts.icon] + '</div>' +
       '<div class="dev-text"><span class="dev-type">' + esc(opts.type) + '</span><span class="dev-name">' + esc(opts.name) + '</span></div></div>' +
       '<span class="status-chip' + (opts.off ? ' off' : '') + '"><span class="dot"></span>' + esc(opts.status) + '</span>';
@@ -590,45 +599,30 @@
       empty: !dc ? [!disc || !disc.drive ? 'DVD sürücüsü bağlı değil' : 'Sürücüde disk yok', 'Diskteki müzikleri SSD\'ye ya da USB\'ye kopyala'] : null,
       rows: dc ? [row('Tür', dc.kind === 'audio' ? 'Ses CD\'si' : 'Veri diski')].concat(dc.kind === 'audio' ? [row('Parça', String(dc.tracks.length))] : [row('Dosya', String(dc.files)), row('Boyut', gb(dc.size))]) : [],
       button: { act: 'disc', part: '', label: 'CD / DVD Kopyala' } }));
-    // her kart kendi sayfasında (kaydırarak geçilir); sayfa adı üstte yazar
-    const pages = fixed.concat(removable).map(c => ({ name: c.dataset.page, cards: [c] }));
-    const track = document.createElement('div');
-    track.className = 'st-track';
-    pages.forEach(pg => {
-      const el = document.createElement('div');
-      el.className = 'st-page';
-      pg.cards.forEach(c => el.appendChild(c));
-      track.appendChild(el);
-    });
+    // her birim kendi bölümünde; soldaki listeden seçilir. Birimler değişince seçili olan (adıyla) korunur
+    const cards = fixed.concat(removable);
+    const keep = pageNames[page];
     layout.innerHTML = '';
-    layout.appendChild(track);
-    pageCount = pages.length; pageNames = pages.map(pg => pg.name);
-    dotsEl.innerHTML = pages.map(() => '<span class="page-dot"></span>').join('');
-    goToPage(page, true);
+    cards.forEach(c => { const el = document.createElement('div'); el.className = 'st-page'; el.appendChild(c); layout.appendChild(el); });
+    pageCount = cards.length; pageNames = cards.map(c => c.dataset.page);
+    sideNav.innerHTML = cards.map((c, k) => '<button class="sn-btn' + (c.dataset.off ? ' off' : '') + '" data-i="' + k + '">' +
+      (ICONS[c.dataset.icon] || '') + '<span class="no-i18n">' + esc(T(c.dataset.page)) + '</span></button>').join('');
+    const k = pageNames.indexOf(keep);
+    goToPage(k >= 0 ? k : Math.min(page, pageCount - 1));
   }
-  function goToPage(n, instant) {
+  function goToPage(n) {
     page = Math.max(0, Math.min(pageCount - 1, n));
-    const track = layout.querySelector('.st-track');
-    if (track) {
-      track.style.transition = instant ? 'none' : '';
-      track.style.transform = 'translateX(' + (-page * 100) + '%)';
-    }
-    dotsEl.querySelectorAll('.page-dot').forEach((d, k) => d.classList.toggle('active', k === page));
+    layout.querySelectorAll('.st-page').forEach((el, k) => el.classList.toggle('on', k === page));
+    sideNav.querySelectorAll('.sn-btn').forEach((b, k) => b.classList.toggle('active', k === page));
     subEl.textContent = pageNames[page] || '';
   }
   const subEl = document.createElement('span');
   subEl.className = 'h-sub';
   __VIEW.querySelector('.header-text').appendChild(subEl);
-  const dotsEl = document.createElement('div');
-  dotsEl.className = 'st-dots';
-  layout.after(dotsEl);
-  dotsEl.addEventListener('click', e => {
-    const d = e.target.closest('.page-dot');
-    if (d) goToPage(Array.prototype.indexOf.call(dotsEl.children, d));
-  });
-  // sağa / sola kaydır: sayfa değiştir (düğmelere dokunmak kaydırma sayılmaz)
-  PageSwipe(__VIEW, { next: () => goToPage(page + 1), prev: () => goToPage(page - 1),
-                     enabled: () => !Browser.isOpen() });   // dosya gezgini açıkken değil
+  const sideNav = document.createElement('nav');
+  sideNav.className = 'side-nav';
+  layout.before(sideNav);
+  sideNav.addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
 
   function deviceCard(x) {
     const isSsd = x.kind === 'ssd';

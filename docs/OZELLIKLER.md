@@ -147,6 +147,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 18. Depolama
 
+- Genel Ayarlar düzeninde: solda birimler (SSD, dahili hafıza, USB'ler, CD / DVD), sağda seçilen birimin kartı.
 - USB / SSD otomatik bağlama, güvenle çıkarma, biçimlendirme, disk bilgisi.
 - Dosya yöneticisi (kopyala, taşı, sil, klasör aç, arama).
 - **Ağ paylaşımı (Samba):** disklere bilgisayardan erişim.
