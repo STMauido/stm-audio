@@ -94,6 +94,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 10. Telefondan çalma
 
+- Ayarlar › Ağdan Çalma Genel Ayarlar düzeninde: solda DLNA, AirPlay, Spotify Connect (her birinin durumu satırda), sağda ayarları ve kullanım bilgisi.
 - **Bluetooth alıcı:** telefondan müzik; kapak ve şarkı bilgisi.
 - **AirPlay** (iPhone / Mac), **Spotify Connect**, **DLNA alıcısı** (BubbleUPnP vb.).
 - Hangisi çalarsa ötekiler susar; yayın başlayınca bilgi kartı.

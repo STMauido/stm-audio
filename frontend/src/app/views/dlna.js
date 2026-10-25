@@ -32,12 +32,15 @@
     $('apName').textContent = $('spName').textContent = name;
     hub();
   }
-  // giriş sayfası (üç kutucuk) ve alt sayfalar: DLNA / AirPlay / Spotify Connect
-  const scr = __VIEW.querySelector('.screen') || __VIEW, TITLES = { hub: 'Ağdan Çalma', dlna: 'DLNA', airplay: 'AirPlay', spotify: 'Spotify Connect' };
+  // bölümler: DLNA / AirPlay / Spotify Connect — soldaki listeden seçilir (Genel Ayarlar ile aynı düzen; satırda alıcının durumu)
+  const scr = __VIEW.querySelector('.screen') || __VIEW, TITLES = { dlna: 'DLNA', airplay: 'AirPlay', spotify: 'Spotify Connect' };
   function page(p) {
+    if (!TITLES[p]) p = 'dlna';
     scr.dataset.pg = p;
-    const t = __VIEW.querySelector('.h-title'); t.textContent = p === 'hub' ? T(TITLES.hub) : TITLES[p];
+    $('pageSub').textContent = TITLES[p];
+    $('sideNav').querySelectorAll('.sn-btn').forEach(b => b.classList.toggle('active', b.dataset.go === p));
   }
+  $('sideNav').addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) { typing = false; if (window.OSK) OSK.close(); page(b.dataset.go); } });
   function chip(id, on, text) { const e = $(id); e.textContent = text; e.classList.toggle('on', !!on); }
   function hub() {
     if (st) chip('hubDlna', st.enabled && st.running, stateText());
@@ -96,10 +99,10 @@
       fetch('/api/settings/spconnect', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v }) }).catch(() => {});   // ve Spotify Connect'te
     }
   });
-  $('backBtn').addEventListener('click', () => { typing = false; if (window.OSK) OSK.close(); if (scr.dataset.pg !== 'hub') page('hub'); else showView('settingsmenu'); });
+  $('backBtn').addEventListener('click', () => { typing = false; if (window.OSK) OSK.close(); showView('settingsmenu'); });
   $('homeBtn').addEventListener('click', () => { typing = false; showView('home'); });
   Live.on('dlna', s => { st = s; if (__VIEW.classList.contains('active')) render(); });
-  document.addEventListener('langchange', () => { render(); renderAp(); renderSp(); page(scr.dataset.pg || 'hub'); });     // kullanım bilgisi JS ile yazılıyor: dil değişince yeniden
+  document.addEventListener('langchange', () => { render(); renderAp(); renderSp(); page(scr.dataset.pg); });     // kullanım bilgisi JS ile yazılıyor: dil değişince yeniden
 
-  new MutationObserver(() => { if (__VIEW.classList.contains('active')) { typing = false; page('hub'); load(); } }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (__VIEW.classList.contains('active')) { typing = false; page('dlna'); load(); } }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   load();
