@@ -400,7 +400,36 @@ class Bluetooth:
             "powered": bool(ad.get("Powered")), "discoverable": bool(ad.get("Discoverable")),
             "discovering": bool(ad.get("Discovering")), "alias": ad.get("Alias"), "address": ad.get("Address"),
             "devices": devices, "now": now, "streaming": bool(self.aplay),
+            "speaker_volume": self.speaker_volume(),
         }
+
+    def _speaker_transport(self):
+        """Bağlı hoparlöre / alıcıya giden ses aktarımı (biz kaynağız: UUID 110a) ve onun cihazı; uzaktan ses
+        (AVRCP mutlak ses) destekleniyorsa aktarımda "Volume" (0-127) bulunur."""
+        connected = {p for p, d in self._devices().items() if d.get("Connected") and AUDIO_SINK_UUID in (d.get("UUIDs") or [])}
+        for path, i in self.objects.items():
+            t = i.get(TRANSPORT)
+            if t and str(t.get("UUID", "")).lower() == AUDIO_SOURCE_UUID and "Volume" in t:
+                dev = next((d for d in connected if path.startswith(d + "/")), None)
+                if dev:
+                    return path, dev
+        return None, None
+
+    def speaker_volume(self):
+        """Hoparlörün / alıcı modülün kendi ses düzeyi: {"pct", "name"} ya da None (bağlı değil / desteklemiyor)."""
+        path, dev = self._speaker_transport()
+        if not path:
+            return None
+        d = self._props(dev, DEVICE)
+        return {"pct": round(int(self.objects[path][TRANSPORT]["Volume"]) * 100 / 127),
+                "name": d.get("Alias") or d.get("Name") or d.get("Address")}
+
+    async def set_speaker_volume(self, pct):
+        path, _ = self._speaker_transport()
+        if not path:
+            raise RuntimeError("Uzaktan ses ayarını destekleyen bağlı bir Bluetooth alıcı yok")
+        await self._set(path, TRANSPORT, "Volume", "q", max(0, min(127, round(float(pct) * 127 / 100))))
+        return self.state()
 
     def speaker(self):
         """Bağlı Bluetooth ses alıcısı (hoparlör): {"address", "name"} ya da None."""

@@ -88,8 +88,41 @@
     return e;
   }
 
+  // ---- bağlı hoparlörün / alıcı modülün kendi ses düzeyi (AVRCP mutlak ses; destekleyen alıcıda görünür)
+  const spk = document.createElement('div');
+  spk.className = 'spk-vol';
+  spk.innerHTML = '<div class="spk-head"><span class="spk-t">Alıcı sesi</span><span class="spk-n no-i18n"></span><b class="spk-v no-i18n"></b></div>' +
+    '<input type="range" min="0" max="100" step="1" class="spk-r" aria-label="Alıcı sesi">';
+  const spkR = spk.querySelector('.spk-r');
+  $('nowPlayingLink').after(spk);
+  const spkStyle = document.createElement('style');
+  spkStyle.textContent =
+    '#view-bluetooth .spk-vol { display: none; align-self: stretch; text-align: left; margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; background: var(--panel-2, #17171B); border: 1px solid var(--border, #3A3A42); }' +
+    '#view-bluetooth .spk-vol.on { display: block; }' +
+    '#view-bluetooth .spk-head { display: flex; align-items: baseline; gap: 8px; }' +
+    '#view-bluetooth .spk-t { font-size: 17px; color: var(--text, #F5F4F1); } #view-bluetooth .spk-n { flex: 1; min-width: 0; font-size: 14px; color: var(--text-3, #8C8C93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-bluetooth .spk-v { font: 600 17px "IBM Plex Mono", monospace; color: var(--accent); }' +
+    '#view-bluetooth .spk-r { width: 100%; height: 44px; margin: 4px 0 0; accent-color: var(--accent); }';
+  document.head.appendChild(spkStyle);
+  let spkDrag = false, spkAt = 0, spkTimer = null;
+  function spkSend(final) {
+    clearTimeout(spkTimer);
+    const go = () => { spkAt = Date.now(); api('speaker_volume', { pct: +spkR.value }).catch(() => {}); };
+    if (final || Date.now() - spkAt > 150) go(); else spkTimer = setTimeout(go, 150);       // sürüklerken saniyede birkaç kez
+  }
+  spkR.addEventListener('input', () => { spkDrag = true; spk.querySelector('.spk-v').textContent = spkR.value + '%'; spkSend(false); });
+  spkR.addEventListener('change', () => { spkDrag = false; spkSend(true); });
+  function renderSpk() {
+    const v = bt && bt.powered && bt.speaker_volume;
+    spk.classList.toggle('on', !!v);
+    if (!v) return;
+    spk.querySelector('.spk-n').textContent = v.name || '';
+    if (!spkDrag) { spkR.value = v.pct; spk.querySelector('.spk-v').textContent = v.pct + '%'; }   // modülün kendi düğmesi çevrilince de güncellenir
+  }
+
   function render() {
     if (!bt) return;
+    renderSpk();
     const on = bt.available && bt.powered;
     btEnable.checked = on;
     btEnable.disabled = !bt.available;

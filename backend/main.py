@@ -1913,6 +1913,16 @@ async def bt_device(address: str, action: str):
     return await _bt(bluetooth.device_action(address, action))
 
 
+class PctBody(BaseModel):
+    pct: float
+
+
+@app.post("/api/bt/speaker_volume")
+async def bt_speaker_volume(body: PctBody):
+    """Bağlı Bluetooth hoparlörün / alıcı modülün kendi ses düzeyi (AVRCP mutlak ses), yüzde."""
+    return await _bt(bluetooth.set_speaker_volume(body.pct))
+
+
 @app.post("/api/bt/player/{command}")
 async def bt_player(command: str):
     return await _bt(bluetooth.player(command.capitalize()))

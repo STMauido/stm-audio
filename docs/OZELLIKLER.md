@@ -101,6 +101,7 @@ Sürüm: bu belge v0.13.17 ile güncellendi.
 
 ## 11. Bluetooth hoparlöre çıkış
 
+- **Alıcı sesi:** bağlı hoparlörün / Bluetooth alıcı modülün kendi ses düzeyi Bluetooth sayfasından kaydırıcıyla ayarlanır (uzaktan ses / AVRCP mutlak ses destekleyen alıcılarda, ör. CSR8675); modülün kendi düğmesi çevrilince kaydırıcı da güncellenir.
 - Ses çıkışı DAC (kablolu) ya da Bluetooth hoparlör / amfi. Uygulama sesi de hoparlöre gider; ses seviyesi ve EQ uygulanır.
 - Hoparlör kopunca ses kendiliğinden DAC'a döner (bilgi kartı).
 
