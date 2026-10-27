@@ -1754,6 +1754,9 @@ async def ws(socket: WebSocket):
         await socket.close(code=4401)                   # ağdan eşleşmemiş cihaz
         return
     remote_client = not pairing.is_local(host)
+    # ?only=radio,music,volume: yalnız bu türler gönderilir (ESP32 kumanda gibi küçük istemciler; spektrum seviyeleri
+    # saniyede 40 mesajdır, onlara gitmesin)
+    only = {t for t in (socket.query_params.get("only") or "").split(",") if t}
     await socket.accept()
     queue = hub.subscribe()
 
@@ -1763,6 +1766,8 @@ async def ws(socket: WebSocket):
             if remote_client and not pairing.valid(token):
                 await socket.close(code=4401)           # cihaz ayarlardan kaldırıldı: bağlantıyı kes
                 return
+            if only and msg.get("type") not in only:
+                continue
             await socket.send_json(msg)
 
     send_task = asyncio.create_task(sender())
