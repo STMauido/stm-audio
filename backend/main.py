@@ -794,6 +794,49 @@ async def music_thumb(file: str):
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
 
 
+# ------------------------------------------------------------------ ESP32 kumanda: kapak / logo
+def _rgb565(data, size, fit):
+    """Resim -> tam size x size ham RGB565 (kucuk-endian, LVGL'nin bellekteki bicimi). fit: kare kirp (kapak);
+    degilse kirpmadan ortala, kenarlar koyu zemin (istasyon logosu)."""
+    import io
+    import numpy as np
+    from PIL import Image, ImageOps
+    img = Image.open(io.BytesIO(data)).convert("RGBA")
+    if fit:
+        img = ImageOps.fit(img.convert("RGB"), (size, size), Image.LANCZOS)
+    else:
+        img.thumbnail((size, size), Image.LANCZOS)
+        bg = Image.new("RGB", (size, size), (37, 42, 49))            # EEZ liste zemini 0x252a31
+        bg.paste(img, ((size - img.width) // 2, (size - img.height) // 2), img)
+        img = bg
+    a = np.asarray(img, dtype=np.uint16)
+    px = ((a[..., 0] >> 3) << 11) | ((a[..., 1] >> 2) << 5) | (a[..., 2] >> 3)
+    return px.astype("<u2").tobytes()
+
+
+@app.get("/api/remote/cover")
+async def remote_cover(kind: str, size: int = 104, file: str = "", id: str = ""):
+    """Kumanda (ESP32) icin kapak: kind=music&file=... (sarki kapagi) ya da kind=radio&id=... (istasyon logosu).
+    Yanit: size x size ham RGB565 (kumanda JPEG cozmez); resim yoksa 204."""
+    size = max(16, min(320, size))
+    data, fit = None, kind == "music"
+    if kind == "music" and file:
+        art = await music.cover(file)
+        data = art[1] if art else None
+    elif kind == "radio" and id:
+        st = next((x for x in load_stations() if x["id"] == id), None)
+        if st and st.get("logo") and (LOGOS_DIR / st["logo"]).is_file():
+            data = (LOGOS_DIR / st["logo"]).read_bytes()
+    if not data:
+        return Response(status_code=204)
+    try:
+        raw = await asyncio.to_thread(_rgb565, data, size, fit)
+    except Exception as e:  # noqa: BLE001 - bozuk resim
+        log.info("kumanda kapagi hazirlanamadi: %s", e)
+        return Response(status_code=204)
+    return Response(raw, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
+
+
 # ------------------------------------------------------------------ video
 class VideoIdBody(BaseModel):
     id: str
