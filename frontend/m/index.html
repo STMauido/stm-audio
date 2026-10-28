@@ -799,6 +799,13 @@
     <div id="setSoftware" class="hidden">
       <div class="card set-card" id="swCard"></div>
       <div class="card set-card">
+        <div class="t">Kumanda yazılımı</div>
+        <div class="d">STM.audio kumandası yeni sürümü buradan alır (kumandada Menü › Sistem Güncelleme). Bilgisayarda derlenen <b>firmware.bin</b> dosyasını buradan yükle ya da ağ paylaşımındaki <b>\\cm5Player\Kumanda</b> klasörüne kopyala; klasördeki en yüksek sürüm yayında olur.</div>
+        <div class="hint" id="rfwState" style="margin:0 0 12px"></div>
+        <div class="btns"><button class="btn primary" id="rfwPick">Dosya yükle</button></div>
+        <input type="file" id="rfwFile" accept=".bin" style="display:none">
+      </div>
+      <div class="card set-card">
         <div class="t">GitHub bağlantısı</div>
         <div class="d">Güncellemeler bu depodaki sürümlerden (Releases) indirilir.</div>
         <div class="field"><label for="swRepo">Depo (kullanıcı/depo)</label><input id="swRepo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="STMauido/stm-audio"></div>
@@ -1779,7 +1786,25 @@
     if (inList) out.push('</ul>');
     return out.join('');
   }
-  function loadUpdate() { api('update').then(function (u) { S.update = u; renderUpdate(); }).catch(fail); }
+  function loadUpdate() { api('update').then(function (u) { S.update = u; renderUpdate(); }).catch(fail); loadRemoteFw(); }
+  // kumanda (ESP32) yazılımı: Kumanda klasöründeki en yüksek sürüm yayında
+  function loadRemoteFw() { api('remote/firmware').then(renderRemoteFw).catch(fail); }
+  function renderRemoteFw(d) {
+    var h = d.version ? '<b>' + esc(T('Yayında')) + ': v' + esc(d.version) + '</b> · ' + esc(d.file) + ' · ' + (d.size / 1048576).toFixed(2) + ' MB · ' +
+      new Date(d.date * 1000).toLocaleDateString(I18N.locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+      : esc(T('Yayında kumanda yazılımı yok.'));
+    (d.bad || []).forEach(function (b) { h += '<br><span style="color:var(--bad)">' + esc(b.file) + ': ' + esc(b.error) + '</span>'; });
+    $('rfwState').innerHTML = h;
+  }
+  $('rfwPick').addEventListener('click', function () { $('rfwFile').click(); });
+  $('rfwFile').addEventListener('change', function (e) {
+    var f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    $('rfwPick').disabled = true;
+    api('remote/firmware', { raw: f }).then(function (d) {
+      renderRemoteFw(d); toast(T('Kumanda yazılımı yüklendi') + ': v' + d.uploaded);
+    }).catch(fail).then(function () { $('rfwPick').disabled = false; });
+  });
   var swRepoTouched = false;
   $('swRepo').addEventListener('input', function () { swRepoTouched = true; });
   function renderUpdate() {

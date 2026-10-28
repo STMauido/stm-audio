@@ -816,21 +816,22 @@ def _rgb565(data, size, fit):
 
 
 @app.get("/api/remote/firmware")
-def remote_firmware_info():
-    """Kumanda (ESP32) için yayındaki yazılım: {version, size, md5, date}; yoksa version null."""
-    return remote_fw.info() or {"version": None}
+async def remote_firmware_info():
+    """Kumanda (ESP32) için yayındaki yazılım (Kumanda klasöründeki en yüksek sürüm): {version, size, md5, date, file, bad}."""
+    return await asyncio.to_thread(remote_fw.info)
 
 
 @app.get("/api/remote/firmware.bin")
-def remote_firmware_bin():
-    if not remote_fw.BIN.is_file():
+async def remote_firmware_bin():
+    p = await asyncio.to_thread(remote_fw.path)
+    if not p:
         raise HTTPException(404, "Yayında kumanda yazılımı yok")
-    return FileResponse(remote_fw.BIN, media_type="application/octet-stream")
+    return FileResponse(p, media_type="application/octet-stream")
 
 
 @app.post("/api/remote/firmware")
 async def remote_firmware_upload(request: Request):
-    """Kumanda yazılımını yayınla (gövde: firmware.bin). Bu cihazda derlenince komutla, bilgisayardan web'den."""
+    """Web kumandasından yazılım yükle (gövde: firmware.bin): Kumanda klasörüne kumanda-v<sürüm>.bin olarak yazılır."""
     try:
         out = await asyncio.to_thread(remote_fw.save, await request.body())
     except remote_fw.FirmwareError as e:
