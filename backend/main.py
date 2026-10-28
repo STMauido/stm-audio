@@ -64,6 +64,7 @@ from health import Health
 from room import Room
 from dac_keeper import DacKeeper
 import files as file_ops
+import remote_fw
 from video import VideoLibrary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -812,6 +813,30 @@ def _rgb565(data, size, fit):
     a = np.asarray(img, dtype=np.uint16)
     px = ((a[..., 0] >> 3) << 11) | ((a[..., 1] >> 2) << 5) | (a[..., 2] >> 3)
     return px.astype("<u2").tobytes()
+
+
+@app.get("/api/remote/firmware")
+def remote_firmware_info():
+    """Kumanda (ESP32) için yayındaki yazılım: {version, size, md5, date}; yoksa version null."""
+    return remote_fw.info() or {"version": None}
+
+
+@app.get("/api/remote/firmware.bin")
+def remote_firmware_bin():
+    if not remote_fw.BIN.is_file():
+        raise HTTPException(404, "Yayında kumanda yazılımı yok")
+    return FileResponse(remote_fw.BIN, media_type="application/octet-stream")
+
+
+@app.post("/api/remote/firmware")
+async def remote_firmware_upload(request: Request):
+    """Kumanda yazılımını yayınla (gövde: firmware.bin). Bu cihazda derlenince komutla, bilgisayardan web'den."""
+    try:
+        out = await asyncio.to_thread(remote_fw.save, await request.body())
+    except remote_fw.FirmwareError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    hub.publish("remote_fw", out)
+    return out
 
 
 @app.get("/api/remote/cover")

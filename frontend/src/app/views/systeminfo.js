@@ -234,9 +234,26 @@
       '<button class="rm">Kaldır</button></div>').join('')
       : '<div class="ra-empty">Henüz eşleşmiş cihaz yok.<br>Soldaki adresi telefonda açarak başla.</div>';
   }
+  function renderFirmware(d) {
+    $('raFwVer').textContent = d && d.version ? 'v' + d.version : 'Yayında sürüm yok';
+    $('raFwMeta').textContent = d && d.version ? 'Yayın: ' + dateTr(d.date) + ' · ' + (d.size / 1048576).toFixed(2) + ' MB'
+      : 'firmware.bin yükleyin ya da kumanda klasöründe tools/yayinla.sh çalıştırın';
+  }
   function loadRemote() {
     fetch('/api/remote-access').then(r => r.json()).then(renderRemote).catch(() => {});
+    fetch('/api/remote/firmware').then(r => r.json()).then(renderFirmware).catch(() => {});
   }
+  $('raFwBtn').addEventListener('click', () => $('raFwFile').click());
+  $('raFwFile').addEventListener('change', e => {           // bilgisayarda derlenen firmware.bin
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    fetch('/api/remote/firmware', { method: 'POST', body: f }).then(r => r.json()).then(d => {
+      if (d.error) throw new Error(d.error);
+      renderFirmware(d);
+      if (window.showToast) window.showToast('Kumanda yazılımı v' + d.version + ' yayında');
+    }).catch(err => { if (window.showToast) window.showToast(err.message || 'Yüklenemedi'); });
+  });
   raList.addEventListener('click', e => {
     const b = e.target.closest('.rm');
     if (!b) return;

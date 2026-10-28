@@ -271,6 +271,8 @@
   'Soldaki adresi telefonda açarak başla.': 'Start by opening the address on the left on your phone.',
   'Kod ile eşleşen telefon ve bilgisayarlar. Kaldırılan cihaz hemen bağlantısını kaybeder; yeniden bağlanmak için yeni kod gerekir.': 'Phones and computers paired with a code. A removed device loses its connection immediately; it needs a new code to reconnect.',
   'Kaldırılan cihazın bağlantısı hemen kesilir; yeniden kullanmak için yeni kod gerekir.': 'A removed device is disconnected immediately; it needs a new code to be used again.',
+  'Kumanda Yazılımı': 'Remote Firmware', 'Dosya yükle': 'Upload file', 'Yayında sürüm yok': 'No version published',
+  'STM.audio kumandası yeni sürümü buradan alır (Menü > Sistem Güncelleme).': 'The STM.audio remote gets new versions from here (Menu > System Update).',
   'Cihazlar': 'Devices', 'Bu cihaz': 'This device', 'Bu cihazı çıkar?': 'Remove this device?', '{a} kaldırıldı': '{a} removed',
   'Son bağlantı: {a} · Eşleşme: {b}': 'Last seen: {a} · Paired: {b}', 'Son bağlantı: {a}': 'Last seen: {a}',
   'Bu kodu telefondaki sayfaya yaz · {n} sn': 'Enter this code on the phone page · {n} s', '{a} bağlandı': '{a} connected',
