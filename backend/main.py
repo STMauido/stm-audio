@@ -1814,6 +1814,35 @@ async def volume(body: VolumeBody):
 
 
 # ------------------------------------------------------------------ canlı durum
+# ESP32 kumanda (ağdan, ?only= ile bağlanan küçük istemci) bağlandı / koptu: ekranda "Kumanda aktif / pasif" kartı.
+# Kopma 8 sn beklenir: kumanda yeniden bağlanırken (Wi-Fi titremesi, yeniden deneme) kart çıkmasın.
+_remote_links = {}              # anahtar -> açık bağlantı sayısı
+_remote_drop = {}               # anahtar -> bekleyen "koptu" görevi
+_remote_shown = set()           # ekrana "bağlı" olarak bildirilmiş anahtarlar
+
+
+def _remote_link(token, up):
+    n = _remote_links.get(token, 0) + (1 if up else -1)
+    _remote_links[token] = max(n, 0)
+    if up:
+        t = _remote_drop.pop(token, None)
+        if t: t.cancel()
+        if token not in _remote_shown:
+            _remote_shown.add(token)
+            hub.publish("remote_link", {"connected": True, "name": pairing.name(token) or "Kumanda"})
+        return
+    if n > 0 or token not in _remote_shown:
+        return
+
+    async def drop():
+        await asyncio.sleep(8)
+        if _remote_links.get(token, 0) == 0 and token in _remote_shown:
+            _remote_shown.discard(token)
+            hub.publish("remote_link", {"connected": False, "name": pairing.name(token) or "Kumanda"})
+        _remote_drop.pop(token, None)
+    _remote_drop[token] = asyncio.create_task(drop())
+
+
 @app.websocket("/ws")
 async def ws(socket: WebSocket):
     """Bağlanan ekrana canlı olayları gönderir: radyo durumu, ses seviyesi, encoder/buton."""
@@ -1828,6 +1857,9 @@ async def ws(socket: WebSocket):
     only = {t for t in (socket.query_params.get("only") or "").split(",") if t}
     await socket.accept()
     queue = hub.subscribe()
+    remote_dev = remote_client and bool(only) and pairing.valid(token)     # ESP32 kumanda
+    if remote_dev:
+        _remote_link(token, True)
 
     async def sender():
         while True:
@@ -1860,6 +1892,8 @@ async def ws(socket: WebSocket):
     finally:
         hub.unsubscribe(queue)
         send_task.cancel()
+        if remote_dev:
+            _remote_link(token, False)
 
 
 # ------------------------------------------------------------------ ses ayarları (EQ + DAC)

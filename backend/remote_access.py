@@ -66,6 +66,10 @@ class Pairing:
             self._save(self.clients)
         return True
 
+    def name(self, token):
+        c = self.clients.get(token) if token else None
+        return c["name"] if c else None
+
     def valid(self, token):
         """Canlı bağlantı için hızlı denetim (dosyaya yazmaz)."""
         return bool(token) and token in self.clients

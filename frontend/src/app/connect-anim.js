@@ -2,7 +2,8 @@
 // Görseller: /icons/hdmi-connect.svg, usb-connect.svg, bluetooth-connect.svg (satır içine konur; "connected" sınıfı fişi
 // içeri sokar ve ışıkları yakar, kaldırılınca fiş çıkar). CD / DVD kartıyla (app/disc-anim.js) aynı görünüm.
 // Olaylar: Live 'display_event' (backend/display.py), 'storage' (disk listesi değişimi), 'bt' (adaptör var / yok, cihaz
-// bağlandı / koptu), 'net_event' (backend/netwatch.py: kablo, Wi-Fi, internet), 'airplay' / 'spconnect' / 'dlna' (yayın başladı).
+// bağlandı / koptu), 'net_event' (backend/netwatch.py: kablo, Wi-Fi, internet), 'airplay' / 'spconnect' / 'dlna' (yayın başladı),
+// 'remote_link' (ESP32 kumanda bağlandı / koptu).
 // Açılıştaki ilk durum kart göstermez; yalnız sonradan olan değişiklikler.
 (function () {
   function tr(s, p) { return window.T ? T(s, p) : s; }
@@ -26,8 +27,9 @@
   var box = el.querySelector('.ca-svg'), h3 = el.querySelector('h3'), sub = el.querySelector('p');
   var FILES = { hdmi: 'hdmi-connect.svg', usb: 'usb-connect.svg', bt: 'bluetooth-connect.svg', btdev: 'bluetooth-device.svg',
     eth: 'ethernet-connect.svg', wifi: 'wifi-connect.svg', net: 'internet-status.svg', airplay: 'airplay-status.svg',
-    spconnect: 'spotify-connect-status.svg', dlna: 'dlna-status.svg', fshuffle: 'folder-shuffle.svg' };
-  var CLS = { fshuffle: 'active' };                         // açık hali "connected" yerine bu sınıfla gösterilen görseller
+    spconnect: 'spotify-connect-status.svg', dlna: 'dlna-status.svg', fshuffle: 'folder-shuffle.svg',
+    remote: 'remote-status.svg' };
+  var CLS = { fshuffle: 'active', remote: 'active' };                         // açık hali "connected" yerine bu sınıfla gösterilen görseller
   var SVG = {};
   Object.keys(FILES).forEach(function (k) {
     fetch('/icons/' + FILES[k]).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { SVG[k] = t; }).catch(function () {});
@@ -143,6 +145,12 @@
     function (s) { return [s.client, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
   streamWatch('spconnect', 'spconnect', function (s) { return s.active; }, 'Spotify Connect başladı',
     function (s) { return [s.user, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
+  // ---- ESP32 kumanda bağlandı / koptu (backend: /ws bağlantısı, kopma 8 sn beklenir)
+  Live.on('remote_link', function (e) {
+    if (!e) return;
+    show('remote', e.connected, tr(e.connected ? 'Kumanda bağlandı' : 'Kumanda bağlantısı koptu'),
+      e.connected ? e.name || '' : tr('Kumanda kapalı ya da kapsama dışında'));
+  });
   streamWatch('dlna', 'dlna', function (s) { return s.playing; }, 'DLNA başladı',
     function (s) { return [s.controller, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
 })();

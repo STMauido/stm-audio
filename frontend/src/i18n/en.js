@@ -1073,6 +1073,8 @@
   'ayna': 'mirror',
   'yalnız video': 'video only',
   'TV bağlandı': 'TV connected',
+  'Kumanda bağlandı': 'Remote connected', 'Kumanda bağlantısı koptu': 'Remote disconnected',
+  'Kumanda kapalı ya da kapsama dışında': 'Remote is off or out of range', 'Kumanda aktif': 'Remote active', 'Kumanda pasif': 'Remote inactive',
   'TV bağlantısı kesildi': 'TV disconnected',
   'Dahili ekran bulunamadı': 'Built-in display not found',
   'Ekran bilgisi okunamadı': 'Could not read display info',
