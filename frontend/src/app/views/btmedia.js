@@ -60,18 +60,11 @@
   $('prevBtn').addEventListener('click', () => command('previous'));
   $('nextBtn').addEventListener('click', () => command('next'));
 
-  let wasStreaming = false;
   Live.on('bt', s => {
     const prevPos = bt && bt.now && bt.now.position_ms;
     bt = s;
     if (s.now && s.now.position_ms != null && s.now.position_ms !== prevPos) { posBase = s.now.position_ms; posAt = Date.now(); }
-    render();
-    // telefonda müzik başlayınca: ana sayfa ya da web radyodaysan bu ekrana geç
-    if (s.streaming && !wasStreaming) {
-      const cur = document.body.querySelector('.view.active');   // body.: derleme 'document.' seçicilerini bu sayfayla sınırlar
-      if (cur && (cur.id === 'view-home' || cur.id === 'view-webradio')) showView('btmedia');
-    }
-    wasStreaming = s.streaming;
+    render();     // telefonda müzik başlayınca bu sayfaya geçiş: app/follow-source.js
   });
 
   // ekran açılınca başlık ölçülerini yeniden hesapla (gizliyken ölçülemez)
