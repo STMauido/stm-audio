@@ -86,7 +86,7 @@ DEFAULTS = {
     # saat: 12/24 saat, tarih biçimi (dmy | mdy | ymd) — ekranlardaki saat ve tarih buna göre yazılır
     "clock": {"hour_format": "24", "date_format": "dmy"},
     # bluetooth: adaptör açık/kapalı, keşfedilebilir, görünen ad
-    "bt": {"powered": True, "discoverable": False, "alias": "CM5 Media Hub"},
+    "bt": {"powered": True, "discoverable": False, "alias": "CM5 Media Hub", "speaker": ""},
     # yedekleme (backend/backup.py): auto = haftada bir takılı diske (SSD öncelikli) otomatik yedek
     "backup": {"auto": True},
     # gece kontrolü (backend/nightly_check.py): her gece 04:30'da kendini sınama

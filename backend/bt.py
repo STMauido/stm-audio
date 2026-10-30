@@ -29,6 +29,7 @@ AUDIO_SOURCE_UUID = "0000110a-0000-1000-8000-00805f9b34fb"   # telefon: ses kayn
 AUDIO_SINK_UUID = "0000110b-0000-1000-8000-00805f9b34fb"     # hoparlör / kulaklık / alıcı aparat: ses alıcısı
 DAC_STATUS = "/proc/asound/Pro/pcm0p/sub0/status"
 IDLE_RELEASE_S = 5          # akış bu kadar süre boşta kalırsa DAC bırakılır
+SPEAKER_RETRY_S = (10, 20, 40, 60, 120, 300)   # kopan hoparlöre yeniden bağlanma aralıkları (sonuncusu tekrar eder)
 CODECS = {0x00: "SBC", 0x01: "MP3", 0x02: "AAC", 0xFF: "Vendor"}
 
 
@@ -101,6 +102,10 @@ class Bluetooth:
         self._pub_task = None
         self._taking = False        # _take_dac sürüyor: ikinci kez başlatma (üst üste gelen sinyaller)
         self.error = None
+        self.ready = False          # ilk cihaz listesi okundu: o zamana kadar "hoparlör yok" sayılmaz (ses DAC'a kaçmasın)
+        self.want_speaker = lambda: False   # main.py bağlar: ses çıkışı Bluetooth seçili mi (kopan hoparlöre yeniden bağlan)
+        self._speaker_task = None
+        self._speaker_off = False   # kullanıcı hoparlörün bağlantısını kendisi kesti: yeniden bağlanma
 
     # ---------------------------------------------------------------- D-Bus yardımcıları
     async def _call(self, path, interface, member, signature="", body=None, destination=BLUEZ):
@@ -127,6 +132,8 @@ class Bluetooth:
         except Exception as e:  # noqa: BLE001
             self.error = f"D-Bus bağlantısı yok: {e}"
             log.warning(self.error)
+            self.ready = True
+            self._publish()
             return
         self.bus.add_message_handler(self._on_message)
         await self._call("/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s",
@@ -138,6 +145,9 @@ class Bluetooth:
         except RuntimeError as e:
             log.warning("eşleşme ajanı kaydedilemedi: %s", e)
         await self._setup_adapter()
+        self.ready = True
+        self._watch_speaker()
+        self._publish()
 
     async def _setup_adapter(self):
         """Adaptörü bul ve kayıtlı ayarlarla yapılandır (açılışta ya da adaptör sonradan takılınca)."""
@@ -209,6 +219,7 @@ class Bluetooth:
         else:
             return
         self._check_transports()
+        self._watch_speaker()
         self._publish()
 
     def _trust_later(self, device_path):
@@ -218,6 +229,44 @@ class Bluetooth:
             except RuntimeError as e:
                 log.warning("güvenilir işaretlenemedi: %s", e)
         asyncio.get_running_loop().create_task(trust())
+
+    # ---------------------------------------------------------------- hoparlöre yeniden bağlanma
+    def _watch_speaker(self):
+        """Hoparlör bağlıysa adresini sakla; koptuysa (kapandı, kapsama dışı, arka uç yeniden başladı) ve ses çıkışı
+        Bluetooth seçiliyse arka planda aralıklarla yeniden bağlanmayı dene."""
+        sp = self.speaker()
+        if sp:
+            self._speaker_off = False
+            if settings_store.get("bt").get("speaker") != sp["address"]:
+                settings_store.put("bt", {"speaker": sp["address"]})
+            return
+        if self.ready and not self._speaker_off and (not self._speaker_task or self._speaker_task.done()):
+            try:
+                self._speaker_task = asyncio.get_running_loop().create_task(self._reconnect_speaker())
+            except RuntimeError:
+                pass
+
+    async def _reconnect_speaker(self):
+        for n in range(10 ** 6):
+            await asyncio.sleep(SPEAKER_RETRY_S[min(n, len(SPEAKER_RETRY_S) - 1)])
+            if self.speaker() or self._speaker_off or not self.adapter:
+                return
+            if not self.want_speaker() or not self._props(self.adapter, ADAPTER).get("Powered"):
+                continue
+            addr = settings_store.get("bt").get("speaker")
+            try:
+                path = self._device_path(addr) if addr else None
+            except ValueError:
+                return                              # hoparlör kaldırıldı
+            if not path or not self._props(path, DEVICE).get("Paired"):
+                return
+            try:
+                await self._call(path, DEVICE, "Connect")
+                log.info("Bluetooth hoparlöre yeniden bağlanıldı: %s", addr)
+                return
+            except RuntimeError as e:
+                if n == 0:
+                    log.info("Bluetooth hoparlör bağlanamadı, tekrar denenecek (%s)", str(e)[:80])
 
     # ---------------------------------------------------------------- ses akışı -> DAC
     def _transport_states(self):
@@ -517,6 +566,8 @@ class Bluetooth:
                 self._trust_later(path)
             await self._call(path, DEVICE, "Connect")
         elif action == "disconnect":
+            if self._props(path, DEVICE).get("Address") == (self.speaker() or {}).get("address"):
+                self._speaker_off = True            # kullanıcı kesti: kendiliğinden yeniden bağlanma
             await self._call(path, DEVICE, "Disconnect")
         elif action == "remove":
             await self._call(self.adapter, ADAPTER, "RemoveDevice", "o", [path])

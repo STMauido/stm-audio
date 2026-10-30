@@ -293,7 +293,7 @@ class AudioDSP:
 
     # ---- varsayılan ses çıkışı (uygulamalar): EQ açıkken ekolayzır yolu; Bluetooth seçiliyse Bluetooth ----
     def _bt_route(self):
-        return self.output == "bt" and bool(self.bt and self.bt.speaker())
+        return self.output == "bt"
 
     def _hdmi_route(self):
         """TV hoparlörü seçili ve TV açıksa HDMI ses kartı (vc4hdmi0 / vc4hdmi1), değilse None. display.py bağlar."""
@@ -443,7 +443,10 @@ class AudioDSP:
         """Geçerli çıkış: Bluetooth seçili VE hoparlör bağlıysa "bt", değilse "dac". Seçim (settings audio.output) hiç
         kendiliğinden silinmez: açılışta hoparlör birkaç saniye sonra bağlanır ya da kopar; bağlanınca ses Bluetooth'a döner.
         (Önceden hoparlör o an yoksa seçim "dac"a yazılıyordu: her açılışta / yeniden başlatmada Bluetooth seçimi kayboluyordu.)"""
-        return "bt" if self.preferred == "bt" and self.bt and self.bt.speaker() else "dac"
+        # Bluetooth listesi daha okunmadıysa (arka uç yeni açıldı) hoparlör var sayılır: DAC'a geçip hemen geri dönmek
+        # (MPD çıkışı kapanıp açılıyor) hoparlörün bağlantısını koparıyordu
+        bt = self.bt and (not self.bt.ready or self.bt.speaker())
+        return "bt" if self.preferred == "bt" and bt else "dac"
 
     @property
     def preferred(self):

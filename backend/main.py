@@ -115,6 +115,7 @@ standby.bt = bluetooth
 audio.on_route_change.append(bluetooth.restart_audio)
 audio.bt = bluetooth
 bluetooth.on_change.append(audio.on_bt_change)
+bluetooth.want_speaker = lambda: audio.preferred == "bt"   # kopan hoparlöre yeniden bağlanılsın mı
 radio.volume_listeners.append(audio.on_volume)          # Bluetooth çıkışında uygulama sesi radyo sesini izler
 webapps = WebApps(radio, bluetooth)
 standby.webapps = webapps
