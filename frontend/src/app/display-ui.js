@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- Genel Ayarlar > Görüntü ve TV (backend/display.py)
-// Dahili ekran ölçeği, TV (HDMI) kipi / çözünürlüğü / video sesi. TV takılınca / çıkarılınca ekranda kısa bildirim.
+// Dahili ekran ölçeği ve yönü (ters montaj: 180°), TV (HDMI) kipi / çözünürlüğü / video sesi. TV takılınca / çıkarılınca ekranda kısa bildirim.
 (function () {
   function tr(s, p) { return window.T ? T(s, p) : s; }
   var view = document.getElementById('view-screensettings');
@@ -18,7 +18,7 @@
     var tvTxt = !t ? tr('Bağlı değil') : (((t.make + ' ' + t.model).trim() || t.name) + (t.enabled ? ' · ' + res(t) + (t.refresh ? ' ' + Math.round(t.refresh) + ' Hz' : '') : ' · ' + tr('kapalı')));
     q('dpTv').textContent = tvTxt;
     q('dpTv').parentNode.classList.toggle('off', !t || !t.enabled);
-    [['dpScale', String(c.scale || 'auto')], ['dpMode', c.tv_mode || 'mirror'], ['dpRes', c.tv_res || 'auto'], ['dpAudio', c.tv_audio || 'dac']].forEach(function (x) {
+    [['dpScale', String(c.scale || 'auto')], ['dpRotate', String(c.rotate || '0')], ['dpMode', c.tv_mode || 'mirror'], ['dpRes', c.tv_res || 'auto'], ['dpAudio', c.tv_audio || 'dac']].forEach(function (x) {
       q(x[0]).querySelectorAll('.t-chip').forEach(function (b) { b.classList.toggle('active', b.dataset.val === x[1]); });
     });
     // elle ölçek: ekrana sığmayacak (arayüzü kesecek) değerler seçilemez
@@ -31,7 +31,7 @@
     fetch('/api/settings/display', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(function () {});
   }
   if (page) {
-    [['dpScale', 'scale'], ['dpMode', 'tv_mode'], ['dpRes', 'tv_res'], ['dpAudio', 'tv_audio']].forEach(function (x) {
+    [['dpScale', 'scale'], ['dpRotate', 'rotate'], ['dpMode', 'tv_mode'], ['dpRes', 'tv_res'], ['dpAudio', 'tv_audio']].forEach(function (x) {
       q(x[0]).addEventListener('click', function (e) {
         var b = e.target.closest('.t-chip'); if (!b) return;
         var p = {}; p[x[1]] = b.dataset.val; put(p);

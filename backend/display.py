@@ -129,7 +129,8 @@ class Display:
                 if m:
                     w, h = m["width"], m["height"]
                     lw, lh = max(w, h), min(w, h)                # her zaman yatay
-                    transform = "90" if h > w else "normal"
+                    flip = str(cfg.get("rotate", "0")) == "180"         # ekran ters monte edildi: 180° çevir
+                    transform = ("270" if flip else "90") if h > w else ("180" if flip else "normal")
                     try:
                         scale = float(cfg.get("scale")) if cfg.get("scale") not in (None, "", "auto") else min(lw / DESIGN_W, lh / DESIGN_H)
                     except (TypeError, ValueError):
