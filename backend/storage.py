@@ -204,6 +204,66 @@ def _usage(path):
         return None, None, None
 
 
+# ---------------------------------------------------------------- disk sağlığı (SMART / eMMC ömür tahmini)
+SMART_HELPER = "/usr/local/sbin/mediahub-smart"
+HEALTH_TTL_S = 600                  # okumalar önbellekte: sayfa her açıldığında diske sorulmaz
+
+
+def _attr(attrs, *ids):
+    return next((a for a in attrs if a.get("id") in ids), None)
+
+
+def parse_smart(j):
+    """smartctl JSON çıktısından sayfada gösterilecek özet. Bulunamayan alanlar None."""
+    if j.get("error"):
+        return {"error": j["error"]}
+    attrs = (j.get("ata_smart_attributes") or {}).get("table") or []
+    nvme = j.get("nvme_smart_health_information_log") or {}
+    h = {"passed": (j.get("smart_status") or {}).get("passed"),
+         "hours": (j.get("power_on_time") or {}).get("hours"),
+         "temp": (j.get("temperature") or {}).get("current"),
+         "health": None, "written": None, "realloc": None, "pending": None, "crc": None}
+    if nvme:
+        if nvme.get("percentage_used") is not None:
+            h["health"] = max(0, 100 - int(nvme["percentage_used"]))
+        if nvme.get("data_units_written") is not None:
+            h["written"] = int(nvme["data_units_written"]) * 512000
+        h["realloc"] = nvme.get("media_errors")
+        return h
+    # kalan ömür: üreticiye göre farklı öznitelikler (normalleştirilmiş değer 100 -> 0 iner)
+    #   233 Intel Media_Wearout_Indicator, 231 SSD_Life_Left, 169 / 202 Percent_Lifetime_Remain, 177 Samsung Wear_Leveling_Count
+    a = _attr(attrs, 233, 231, 169, 202, 177)
+    if a and a.get("value") is not None:
+        h["health"] = max(0, min(100, int(a["value"])))
+    for a in attrs:                                   # yazılan veri: birimi öznitelik adında
+        name = a.get("name") or ""
+        raw = (a.get("raw") or {}).get("value")
+        if raw is None or a.get("id") not in (225, 241, 246):
+            continue
+        if "32MiB" in name:
+            h["written"] = int(raw) * 32 * 1024 * 1024
+        elif "GiB" in name:
+            h["written"] = int(raw) * 1024 ** 3
+        elif "LBA" in name:
+            h["written"] = int(raw) * int(j.get("logical_block_size") or 512)
+        if h["written"]:
+            break
+    for key, ids in (("realloc", (5,)), ("pending", (197,)), ("crc", (199,))):
+        a = _attr(attrs, *ids)
+        if a:
+            h[key] = (a.get("raw") or {}).get("value")
+    return h
+
+
+def parse_emmc(j):
+    """eMMC ömür tahmini: 1 = %0-10 kullanıldı ... 10 = %90-100, 11 = ömrü aştı. Sağlık aralığın alt ucu."""
+    if j.get("error"):
+        return {"error": j["error"]}
+    life = max(j.get("life_a") or 0, j.get("life_b") or 0)
+    return {"health": max(0, 100 - life * 10) if 0 < life <= 11 else None,
+            "pre_eol": {1: "normal", 2: "warning", 3: "urgent"}.get(j.get("pre_eol"))}
+
+
 class StorageError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -215,6 +275,7 @@ class Storage:
         self.radio = radio
         self.volumes = {}           # ad -> bilgi (bağlı birimler)
         self.on_change = []         # music.py bağlar: kütüphane değişti
+        self._health = {}           # disk -> (okuma zamanı, özet)
 
     def state(self):
         vols = []
@@ -272,6 +333,33 @@ class Storage:
                     "music_dir": str(MUSIC_DIR)}
         return {"devices": devices, "internal": internal,
                 "ssd_present": any(x["kind"] == "ssd" for x in devices)}
+
+    def health_ready(self):
+        """Yardımcı betik kurulu mu (config/automount/install-smart.sh)."""
+        return os.path.exists(SMART_HELPER) and os.path.exists("/etc/sudoers.d/mediahub-smart")
+
+    async def _disk_health(self, disk):
+        hit = self._health.get(disk)
+        if hit and time.monotonic() - hit[0] < HEALTH_TTL_S:
+            return hit[1]
+        try:
+            code, out, err = await _run("sudo", "-n", SMART_HELPER, disk, timeout=20)
+            j = json.loads(out) if out.strip() else {"error": err or "okunamadı"}
+            h = parse_emmc(j) if disk.startswith("mmcblk") else parse_smart(j)
+        except (OSError, asyncio.TimeoutError, ValueError) as e:
+            h = {"error": str(e)}
+        self._health[disk] = (time.monotonic(), h)
+        return h
+
+    async def health(self):
+        """Takılı SSD / disklerin ve dahili eMMC'nin sağlık özeti: {"ready": bool, "disks": {ad: özet}}."""
+        if not self.health_ready():
+            return {"ready": False, "disks": {}}
+        code, out, _ = await _run("lsblk", "-J", "-d", "-o", "NAME,TYPE")
+        names = [d["name"] for d in (json.loads(out).get("blockdevices", []) if code == 0 else [])
+                 if d.get("type") == "disk" and d["name"].startswith(("sd", "nvme", "mmcblk0"))
+                 and not d["name"].startswith("mmcblk0boot")]
+        return {"ready": True, "disks": {n: await self._disk_health(n) for n in names}}
 
     async def eject(self, part, before=None):
         """Güvenle çıkar: çalma durur, yazılmamış veri diske yazılır, birim ayrılır."""

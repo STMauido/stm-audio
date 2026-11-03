@@ -1060,6 +1060,8 @@
   'Görüntü ve TV': 'Display & TV',
   'Dahili Ekran': 'Built-in Display',
   'Dahili ekran': 'Built-in display',
+  'Sağlık': 'Health', 'Yazılan Veri': 'Data Written', 'Çalışma Süresi': 'Power-on Time', 'Hata Sayaçları': 'Error Counters',
+  'Sorunlu': 'Problem', 'Zayıf': 'Weak', 'İyi': 'Good', 'bozuk alan': 'bad sectors', 'bağlantı': 'link', 'saat': 'hours',
   'Ölçek': 'Scale', 'Yön': 'Orientation', 'Ters (180°)': 'Upside down (180°)',
   'Ekran cihaza ters takıldıysa görüntüyü ve dokunmatiği 180° çevirir.': 'Rotates the picture and touch by 180° if the screen is mounted upside down.',
   'Kip': 'Mode',

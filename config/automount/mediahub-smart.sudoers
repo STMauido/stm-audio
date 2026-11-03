@@ -1,0 +1,2 @@
+# CM5 Media Hub: Depolama > disk sağlığı (backend/storage.py) — yalnız bu betik, şifresiz, salt okuma
+can ALL=(root) NOPASSWD: /usr/local/sbin/mediahub-smart

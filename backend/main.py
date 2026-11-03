@@ -1254,6 +1254,12 @@ class FormatBody(BaseModel):
     label: str = ""
 
 
+@app.get("/api/storage/health")
+async def storage_health():
+    """Disk sağlığı (SMART): sağlık yüzdesi, yazılan veri, çalışma süresi, sıcaklık, hata sayaçları."""
+    return await storage.health()
+
+
 @app.get("/api/storage/format")
 def storage_format_state():
     return {"ready": storage.format_ready(), "job": getattr(storage, "_fmt", None)}

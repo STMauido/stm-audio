@@ -509,6 +509,7 @@
   window.StorageBrowser = Browser;
 
   let counts = {};
+  let health = {};                  // disk adı -> sağlık özeti (/api/storage/health, SMART)
   let disc = null;            // CD / DVD sürücüsü (/api/disc)
   function loadDisc() { return fetch('/api/disc').then(r => r.json()).then(d => { disc = d; }).catch(() => {}); }
   Live.on('disc', d => { disc = d; if (__VIEW.classList.contains('active')) load(); });            // birim adı -> {songs, videos}
@@ -520,6 +521,29 @@
     return g >= 100 ? Math.round(g) + ' GB' : g >= 1 ? g.toFixed(1).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
   }
   function row(k, v) { return '<div class="detail-row"><span class="k">' + k + '</span><span class="v">' + esc(v) + '</span></div>'; }
+
+  // ---- disk sağlığı: SSD'de SMART (kalan ömür, yazılan veri, çalışma süresi, sıcaklık, hata sayaçları), eMMC'de ömür tahmini
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function tb(b) { return b >= 1e12 ? (b / 1e12).toFixed(1).replace('.', ',') + ' TB' : Math.round(b / 1e9) + ' GB'; }
+  function healthRows(h, emmc) {
+    if (!h || h.error) return [];
+    const p = h.health;
+    const bad = h.passed === false || (h.realloc > 0) || (h.pending > 0) || h.pre_eol === 'urgent';
+    const word = bad ? 'Sorunlu' : p == null ? (h.passed ? 'İyi' : '—') : p >= 80 ? 'İyi' : p >= 40 ? 'Orta' : 'Zayıf';
+    const col = bad || (p != null && p < 40) ? '#e85d75' : p != null && p < 80 ? '#f5c451' : '#2ec4b6';
+    const pct = p == null ? '' : emmc ? '%' + p + '–' + Math.min(100, p + 10) + ' · ' : '%' + p + ' · ';
+    const rows = ['<div class="detail-row"><span class="k">Sağlık</span><span class="v" style="color:' + col + ';font-weight:600;">' + esc(pct + T(word)) + '</span></div>'];
+    if (h.written) rows.push(row('Yazılan Veri', tb(h.written)));
+    if (h.hours != null) rows.push(row('Çalışma Süresi', num(h.hours) + ' ' + T('saat')));
+    if (h.temp != null) rows.push(row('Sıcaklık', h.temp + ' °C'));
+    if (h.realloc != null || h.crc != null) {
+      const e = [];
+      if (h.realloc != null) e.push(T('bozuk alan') + ' ' + h.realloc);
+      if (h.crc != null) e.push(T('bağlantı') + ' ' + h.crc);
+      rows.push(row('Hata Sayaçları', e.join(' · ')));
+    }
+    return rows;
+  }
 
   // Her kart tam sayfa: solda aygıt, durum ve doluluk; sağda ayrıntılar; altta yan yana büyük düğmeler.
   function card(opts) {
@@ -585,7 +609,7 @@
     fixed.push(card({ icon: 'internal', type: 'Dahili Hafıza', page: 'Dahili Hafıza', name: 'eMMC ' + gb(i.disk_size), status: 'Sistem Diski',
       total: i.total, used: i.used, free: i.free,
       rows: [row('Boş Alan', gb(i.free)), row('Dosya Sistemi', i.fs_name), row('İçerik', contentText('__internal') || '—'),
-             row('Müzik Klasörü', '~/Music · ~/Videos')],
+             row('Müzik Klasörü', '~/Music · ~/Videos')].concat(healthRows(health.mmcblk0, true)),
       browse: { root: 'internal', title: 'Dahili Hafıza' } }));
     usbs.forEach(x => removable.push(deviceCard(x)));
     if (!usbs.length) {
@@ -641,7 +665,8 @@
     return card({ icon: isSsd ? 'ssd' : 'usb', type, page: pageName, name, status: x.readonly ? 'Bağlı (salt okunur)' : 'Bağlı',
       total: x.total, used: x.used, free: x.free,
       rows: [row('Boş Alan', gb(x.free)), row('Dosya Sistemi', x.fs_name || '—'),
-             row('İçerik', contentText(x.volume) || '…'), row('Bağlama Noktası', x.mountpoint), row('Aygıt', x.dev)],
+             row('İçerik', contentText(x.volume) || '…'), row('Bağlama Noktası', x.mountpoint), row('Aygıt', x.dev)]
+             .concat(healthRows(health[x.disk], false)),
       browse: x.mountpoint ? { root: x.mountpoint, title: x.label || x.model || type } : null,
       button: x.managed ? { act: 'eject', part: x.part, label: 'Güvenle Çıkar' } : null, format: x.disk });
   }
@@ -758,6 +783,8 @@
 
   function load() {
     Promise.all([fetch('/api/storage').then(r => r.json()), loadDisc()]).then(([d]) => render(d)).catch(() => {});
+    // sağlık ayrı ve yavaş (SMART okuması): gelince kartlar yeniden çizilir
+    fetch('/api/storage/health').then(r => r.json()).then(h => { health = h.disks || {}; if (lastInfo) render(lastInfo); }).catch(() => {});
   }
   Live.on('storage', () => { if (__VIEW.classList.contains('active')) loadCounts().then(load); });
 
