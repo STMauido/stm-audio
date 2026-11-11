@@ -1364,7 +1364,7 @@ class SilverSpectrum {
   resize() {
     fitCanvas(this.c);
     const W = this.W = this.c.width, H = this.H = this.c.height; this.S = H / 300;
-    this.x0 = W * 0.08; this.x1 = W * 0.92;
+    this.x0 = W * 0.02; this.x1 = W * 0.98;             // yanlarda dar kenar: çubuklar ekranı enine doldurur
     this.floorY = H * this.o.floor; this.span = H * this.o.maxH;
     this.slot = (this.x1 - this.x0) / this.n; this.bw = Math.max(2, this.slot * this.o.barWidth);
     const g = this.g;
