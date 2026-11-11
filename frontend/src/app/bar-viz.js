@@ -4,9 +4,10 @@
    aralarından sıçrayan yunuslar; kaynak: dolphin-spectrum.html), "meadow" (Çayır: gece çayırı, spektrumla uzayan çimenler, ateş
    böcekleri; meadow-spectrum.html), "ocean" (Okyanus: ufka akan dalga satırları, ay; ocean-spectrum.html) ve "rain-glass"
    (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) ve "drop-peak" (Düşen Peak:
-   üstten inen çubuklar, çubuk geri çekilince ucundaki peak kopup düşer; drop-peak-spectrum.html) temaları (app/viz.js).
+   üstten inen çubuklar, çubuk geri çekilince ucundaki peak kopup düşer; drop-peak-spectrum.html) ve "silver" (Gümüş Çubuk:
+   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
-   BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass' | 'drop-peak', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
+   BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass' | 'drop-peak' | 'silver', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
   const RENDER = { scale: 1 };              // çizim çözünürlüğü çarpanı (create() ayarlar)
   const VIZ = {
@@ -104,6 +105,17 @@
     trail: 0.06,           // düşen peak'in arkasındaki iz uzunluğu
     fadeSpeed: 3,          // ekranın altına yaklaşınca sönme hızı
     maxDrops: 400,
+    },
+    silver: {
+    bars: 24,
+    barWidth: 0.74,        // çubuk genişliği (aralığın oranı)
+    attack: 0.5, decay: 0.12,
+    maxH: 0.78,            // en uzun çubuk (ekran yüksekliğinin oranı)
+    floor: 0.84,           // çubukların oturduğu çizgi (üstten oran)
+    peakHold: 0.45,        // sn — tepe çizgisi inmeden önce bekler
+    peakFall: 0.35,        // tepe çizgisinin iniş hızı (yükseklik / sn)
+    capHeight: 3, capGap: 4,
+    shade: 0.42,           // çubuğun alt kısmındaki koyu gölgenin boyu (çubuk boyunun oranı)
     },
   };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -1339,6 +1351,64 @@ class DropPeakSpectrum {
   }
 }
 
+class SilverSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d');
+    this.o = { ...VIZ.silver, ...opts }; this.n = this.o.bars;
+    this.sm = new Smoother(this.n, this.o.attack, this.o.decay);
+    this.v = new Float32Array(this.n);
+    this.peak = new Float32Array(this.n);
+    this.hold = new Float32Array(this.n);
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height; this.S = H / 300;
+    this.x0 = W * 0.08; this.x1 = W * 0.92;
+    this.floorY = H * this.o.floor; this.span = H * this.o.maxH;
+    this.slot = (this.x1 - this.x0) / this.n; this.bw = Math.max(2, this.slot * this.o.barWidth);
+    const g = this.g;
+    this.bg = g.createRadialGradient(W / 2, H * 0.55, H * 0.1, W / 2, H * 0.55, W * 0.75);
+    this.bg.addColorStop(0, '#0d1118'); this.bg.addColorStop(1, '#010203');
+    // çubuk rengi: üstte buz beyazı, aşağı doğru açık mavi; yükseklikten bağımsız sabit degrade (uzayınca aynı tonlar)
+    this.barG = g.createLinearGradient(0, this.floorY - this.span, 0, this.floorY);
+    this.barG.addColorStop(0, '#f2f8ff'); this.barG.addColorStop(0.35, '#cfe3f8'); this.barG.addColorStop(1, '#8fb6dd');
+  }
+  update(bands, dt) {
+    const o = this.o, n = this.n;
+    const v = this.v = this.sm.step(resample(bands, n), dt);
+    for (let i = 0; i < n; i++) {
+      if (v[i] >= this.peak[i]) { this.peak[i] = v[i]; this.hold[i] = o.peakHold; }
+      else if ((this.hold[i] -= dt) <= 0) this.peak[i] = Math.max(v[i], this.peak[i] - o.peakFall * dt);
+    }
+  }
+  render() {
+    const g = this.g, W = this.W, H = this.H, S = this.S, n = this.n, o = this.o, bw = this.bw, fy = this.floorY;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.shadowBlur = 0;
+    g.fillStyle = this.bg; g.fillRect(0, 0, W, H);
+    const capH = Math.max(2, o.capHeight * S), gap = o.capGap * S;
+    for (let i = 0; i < n; i++) {
+      const x = this.x0 + i * this.slot + (this.slot - bw) / 2;
+      const h = Math.max(2 * S, this.v[i] * this.span), y = fy - h;
+      g.fillStyle = this.barG; g.fillRect(x, y, bw, h);
+      // alt gölge: çubuğun alt kısmı koyulaşarak tabana iner (çubuk uzadıkça gölge de uzar)
+      const sh = h * o.shade;
+      const sg = g.createLinearGradient(0, fy - sh, 0, fy);
+      sg.addColorStop(0, 'rgba(4,8,16,0)'); sg.addColorStop(1, 'rgba(4,8,16,.78)');
+      g.fillStyle = sg; g.fillRect(x, fy - sh, bw, sh);
+      // sol kenarda ince parlaklık: çubuğa hafif hacim
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x, y, Math.max(1, bw * 0.08), h);
+      // tepe çizgisi: çubuğun üstünde süzülür, bekleyip yavaşça iner
+      const py = fy - this.peak[i] * this.span - gap - capH;
+      g.fillStyle = 'rgba(245,250,255,.95)'; g.fillRect(x, py, bw, capH);
+    }
+    // tabanın altında hafif yansıma
+    const rg = g.createLinearGradient(0, fy, 0, fy + H * 0.08);
+    rg.addColorStop(0, 'rgba(160,200,240,.10)'); rg.addColorStop(1, 'rgba(160,200,240,0)');
+    g.fillStyle = rg; g.fillRect(this.x0, fy, this.x1 - this.x0, H * 0.08);
+  }
+}
+
   const SRC_BANDS = 64;
   function create(box, kind, opts) {
     opts = opts || {};
@@ -1347,7 +1417,7 @@ class DropPeakSpectrum {
     const c = document.createElement('canvas');
     c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     box.appendChild(c);
-    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum, 'drop-peak': DropPeakSpectrum };
+    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum, 'drop-peak': DropPeakSpectrum, silver: SilverSpectrum };
     const viz = new (KINDS[kind] || ParticleSpectrum)(c, opts.viz);
     const bands = new Float32Array(SRC_BANDS);
     // sens: gelen seviye çarpanı (önceden 0.85: çubuklar tavana nadiren yaklaşıyordu)

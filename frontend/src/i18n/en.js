@@ -992,7 +992,7 @@
   'Resim bulunamadı': 'Picture not found',
   'Dosya boş': 'The file is empty',
   'Kendi resimlerin': 'Your own pictures',
-  'Düşen Peak': 'Drop Peak',
+  'Düşen Peak': 'Drop Peak', 'Gümüş Çubuk': 'Silver Bars',
   'Ses seviyesine tepki': 'React to volume',
   'Ses açıldıkça çubuklar hafifçe uzar; sessizde söner': 'Bars grow slightly as the volume goes up; fade out when muted',
   'Kapatma': 'Dismiss',
