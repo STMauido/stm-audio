@@ -41,6 +41,14 @@ F_LO, F_HI = 40.0, 16000.0
 DB_FLOOR = -90.0
 ACTIVE_TIMEOUT = 6            # sn: ekran bu süre "açığım" demezse hesaplama durur
 RESYNC_GAP = 0.25             # sn: bu kadar veri gelmezse akış yeniden başlamış sayılır (kare hizası sıfırlanır)
+# Zaman çizelgesi: MPD kopyayı düzenli değil ~250 ms'lik paketlerle gönderebiliyor; en son gelen pencereyi göstermek
+# çubukları saniyede ~4 kez sıçratıyordu. Gelen ses tamponda biriktirilir, gösterilen nokta gerçek zamanlı ve düzgün
+# ilerler; DAC'ın tamponu kadar (o an duyulan ses) geriden gelir. Yazma ucuna yavaşça yaklaşarak sapma düzeltilir.
+DAC_STATUS = Path("/proc/asound/Pro/pcm0p/sub0/status")
+DAC_PARAMS = Path("/proc/asound/Pro/pcm0p/sub0/hw_params")
+LATENCY_DEFAULT = 0.25        # sn: DAC çalmıyorsa (ör. Bluetooth hoparlör) varsayılan gecikme
+STEER = 0.05                  # her karede hedefe yaklaşma oranı (sapmayı yavaşça düzeltir)
+JUMP = 0.5                    # sn: hedeften bu kadar uzaksa doğrudan atla (akış yeniden başladı)
 
 
 def ensure_fifo(path):
@@ -68,6 +76,10 @@ class Levels:
         self.pos = {k: 0 for k in FIFOS}
         self.last_data = {k: 0.0 for k in FIFOS}
         self._partial = {k: b"" for k in FIFOS}
+        self.written = {k: 0 for k in FIFOS}       # şimdiye kadar yazılan kare (zaman çizelgesi için)
+        self.play = {k: None for k in FIFOS}       # gösterilen nokta (kare, yazılan sayısına göre)
+        self.play_t = {k: 0.0 for k in FIFOS}
+        self._lat = (0.0, LATENCY_DEFAULT)         # (okuma zamanı, sn)
         self.fds = {}
         self.app_sink = None          # uygulama kaydı (recorder.py): ham ses (48 kHz, S16, stereo) buraya da verilir
         self.active_until = 0.0
@@ -151,6 +163,7 @@ class Levels:
                 self.app_sink = None
         frames = np.frombuffer(data[:cut], dtype=np.int16).reshape(-1, 2)
         n = len(frames)
+        self.written[kind] += n
         if n >= BUF:
             self.bufs[kind][:] = frames[-BUF:]
             self.pos[kind] = 0
@@ -165,12 +178,45 @@ class Levels:
             self.bufs[kind][:n - first] = frames[first:]
         self.pos[kind] = end % BUF
 
-    def _latest(self, kind, n):
-        p = self.pos[kind]
+    def _latest(self, kind, n, back=0):
+        """Yazma ucunun 'back' kare gerisinde biten n karelik pencere."""
+        p = (self.pos[kind] - back) % BUF
         buf = self.bufs[kind]
         if p >= n:
             return buf[p - n:p]
         return np.concatenate((buf[BUF - (n - p):], buf[:p]))
+
+    def _latency(self):
+        """DAC'ın tamponundaki ses (sn): yazılan ses ancak bu kadar sonra duyulur. Saniyede bir okunur."""
+        now = time.monotonic()
+        if now - self._lat[0] < 1.0:
+            return self._lat[1]
+        sec = LATENCY_DEFAULT
+        try:
+            st = DAC_STATUS.read_text()
+            if "RUNNING" in st:
+                delay = int(st.split("delay")[1].split(":")[1].split()[0])
+                rate = int(DAC_PARAMS.read_text().split("rate:")[1].split()[0])
+                sec = delay / rate
+        except (OSError, IndexError, ValueError):
+            pass
+        self._lat = (now, sec)
+        return sec
+
+    def _back(self, kind, rate):
+        """Gösterilecek noktanın yazma ucuna uzaklığı (kare): düzgün ilerleyen zaman çizelgesi."""
+        now = time.monotonic()
+        target = self.written[kind] - self._latency() * rate
+        play = self.play[kind]
+        if play is None or abs(play - target) > JUMP * rate:
+            play = target
+        else:
+            play += (now - self.play_t[kind]) * rate          # gerçek zamanlı ilerle
+            play += (target - play) * STEER                    # paket düzensizliğini yavaşça düzelt
+        play = min(play, float(self.written[kind]))
+        play = max(play, float(self.written[kind] - (BUF - WINDOW_LO)))
+        self.play[kind], self.play_t[kind] = play, now
+        return int(self.written[kind] - play)
 
     # ---------------------------------------------------------------- hesap
     def source(self):
@@ -185,9 +231,9 @@ class Levels:
         if not src:
             return {"l": DB_FLOOR, "r": DB_FLOOR, "pl": DB_FLOOR, "pr": DB_FLOOR, "bands": [0.0] * N_BANDS,
                 "wave": [0.0] * WAVE_POINTS, "src": None}
-        long_block = self._latest(src, WINDOW_LO).astype(np.float32) / 32768.0
-        block = long_block[-WINDOW:]
         rate = RATES.get(src, RATE)
+        long_block = self._latest(src, WINDOW_LO, self._back(src, rate)).astype(np.float32) / 32768.0
+        block = long_block[-WINDOW:]
         vu = block[-rate // FPS:]                        # son kare süresi (~25 ms)
         rms = np.sqrt(np.mean(vu * vu, axis=0) + 1e-12)
         peak = np.max(np.abs(vu), axis=0) + 1e-12
