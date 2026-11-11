@@ -107,11 +107,11 @@
     maxDrops: 400,
     },
     silver: {
-    bars: 24,
+    bars: 48,
     barWidth: 0.74,        // çubuk genişliği (aralığın oranı)
     attack: 0.5, decay: 0.12,
-    maxH: 0.78,            // en uzun çubuk (ekran yüksekliğinin oranı)
-    floor: 0.84,           // çubukların oturduğu çizgi (üstten oran)
+    maxH: 0.84,            // en uzun çubuk (ekran yüksekliğinin oranı)
+    floor: 0.95,           // çubukların oturduğu çizgi (üstten oran): ekranın altına yakın
     peakHold: 0.45,        // sn — tepe çizgisi inmeden önce bekler
     peakFall: 0.35,        // tepe çizgisinin iniş hızı (yükseklik / sn)
     capHeight: 3, capGap: 4,
