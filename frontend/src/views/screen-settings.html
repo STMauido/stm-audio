@@ -774,6 +774,22 @@
       </div>
     </div>
 
+    <!-- ESP32 kumanda: kontrol aç / kapa, bağlı kumandanın durumu (backend /api/remote/handset, app/handset-ui.js) -->
+    <div class="page" data-page="handset" data-title="Kumanda">
+      <div class="card">
+        <div class="card-title">Kumanda</div>
+        <div class="card-note">Eşleştirilmiş dokunmatik kumanda. Kontrol kapalıyken kumanda bağlı kalır ve durumunu gösterir, ama ses, kaynak değiştirme ve kapatma gibi komutları uygulanmaz; kumandanın ekranında kilitli olduğu yazar.</div>
+        <div class="always-on-row">
+          <div class="always-on-text">
+            <span class="always-on-name">Kumanda Kontrolü</span>
+            <span class="always-on-desc">Kapatınca kumandanın komutları engellenir</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="handsetCtl"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="hs-list" id="handsetList"></div>
+      </div>
+    </div>
+
     <div class="page" data-page="maintenance" data-title="Bakım">
       <div class="card">
         <div class="card-title">Gece Kontrolü</div>

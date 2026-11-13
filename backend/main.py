@@ -187,6 +187,10 @@ async def lan_auth(request, call_next):
         host = request.client.host if request.client else ""
         if not pairing.allowed(host, request.cookies.get(COOKIE)):
             return JSONResponse({"error": "Eşleştirme gerekli", "pair": True}, status_code=401)
+        # kumanda kontrolü kapalı: ESP32 kumandanın komutları reddedilir (okuma ve durum bildirimi serbest)
+        if (request.method != "GET" and not path.startswith(HANDSET_FREE) and request.cookies.get(COOKIE) in _esp_tokens
+                and not settings_store.get("handset")["control"]):
+            return JSONResponse({"error": "Kumanda kontrolü kapalı", "locked": True}, status_code=423)
     return await call_next(request)
 
 
@@ -495,6 +499,8 @@ async def put_settings(section: str, values: dict):
         await playback.apply()
     if section == "apps":
         await webapps.apply_float()
+    if section == "handset":
+        _publish_remote()
     if section == "display":
         await display.apply("ayar")
     return saved
@@ -1828,6 +1834,30 @@ _remote_drop = {}               # anahtar -> bekleyen "koptu" görevi
 _remote_shown = set()           # ekrana "bağlı" olarak bildirilmiş anahtarlar
 
 
+# Kumandanın durumu (pil, Wi-Fi sinyali, sürüm): kumanda POST /api/remote/status ile gönderir, kontrol panelindeki
+# kumanda kartı ve Genel Ayarlar > Kumanda gösterir. Pil %10'a inince ekranda bir kez "Kumanda pili zayıf" kartı.
+HANDSET_FREE = ("/api/remote/status", "/api/pair/")
+_esp_tokens = set()             # ESP32 kumanda olarak bağlanmış anahtarlar (telefondaki web kumanda değil)
+_remote_status = {}             # anahtar -> son durum
+_remote_low = set()             # pil zayıf kartı gösterilmiş anahtarlar
+
+
+def remote_state():
+    remotes = []
+    for token in set(_remote_status) | _remote_shown:
+        if not pairing.valid(token):
+            continue
+        st = _remote_status.get(token, {})
+        remotes.append({"name": pairing.name(token) or "Kumanda", "connected": token in _remote_shown,
+                        "battery": st.get("battery", -1), "charging": st.get("charging", False), "full": st.get("full", False),
+                        "rssi": st.get("rssi"), "fw": st.get("fw", "")})
+    return {"control": settings_store.get("handset")["control"], "remotes": remotes}
+
+
+def _publish_remote():
+    hub.publish("remote_status", remote_state())
+
+
 def _remote_link(token, up):
     n = _remote_links.get(token, 0) + (1 if up else -1)
     _remote_links[token] = max(n, 0)
@@ -1837,6 +1867,7 @@ def _remote_link(token, up):
         if token not in _remote_shown:
             _remote_shown.add(token)
             hub.publish("remote_link", {"connected": True, "name": pairing.name(token) or "Kumanda"})
+            _publish_remote()
         return
     if n > 0 or token not in _remote_shown:
         return
@@ -1846,8 +1877,41 @@ def _remote_link(token, up):
         if _remote_links.get(token, 0) == 0 and token in _remote_shown:
             _remote_shown.discard(token)
             hub.publish("remote_link", {"connected": False, "name": pairing.name(token) or "Kumanda"})
+            _publish_remote()
         _remote_drop.pop(token, None)
     _remote_drop[token] = asyncio.create_task(drop())
+
+
+class RemoteStatusBody(BaseModel):
+    battery: int = -1           # %; -1 = pil yok / ölçülemiyor
+    charging: bool = False
+    full: bool = False
+    rssi: Optional[int] = None  # Wi-Fi sinyali (dBm)
+    fw: str = ""
+
+
+@app.post("/api/remote/status")
+async def remote_status_set(request: Request, body: RemoteStatusBody):
+    """ESP32 kumanda durumunu bildirir (30 sn'de bir ve değişince). Yanıt: kumanda kontrolü açık mı."""
+    token = request.cookies.get(COOKIE)
+    if not token or not pairing.valid(token):
+        return JSONResponse({"error": "Eşleştirme gerekli", "pair": True}, status_code=401)
+    _esp_tokens.add(token)
+    _remote_status[token] = body.model_dump()
+    pct = body.battery
+    if 0 <= pct <= 10 and not body.charging and token not in _remote_low:
+        _remote_low.add(token)
+        hub.publish("remote_battery", {"low": True, "pct": pct, "name": pairing.name(token) or "Kumanda"})
+    elif pct > 15 or body.charging:
+        _remote_low.discard(token)
+    _publish_remote()
+    return {"control": settings_store.get("handset")["control"]}
+
+
+@app.get("/api/remote/handset")
+def remote_handset():
+    """Kumandalar (bağlı / son bilinen durum) ve kumanda kontrolü."""
+    return remote_state()
 
 
 @app.websocket("/ws")
@@ -1866,6 +1930,7 @@ async def ws(socket: WebSocket):
     queue = hub.subscribe()
     remote_dev = remote_client and bool(only) and pairing.valid(token)     # ESP32 kumanda
     if remote_dev:
+        _esp_tokens.add(token)
         _remote_link(token, True)
 
     async def sender():
@@ -1892,6 +1957,7 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "app", "state": webapps.state()})
         queue.put_nowait({"type": "update", "state": updater.state()})
         queue.put_nowait({"type": "notifications", "state": notifications.state()})
+        queue.put_nowait({"type": "remote_status", "state": remote_state()})
         while True:
             await socket.receive_text()   # istemciden gelen mesajları şimdilik yok say
     except WebSocketDisconnect:

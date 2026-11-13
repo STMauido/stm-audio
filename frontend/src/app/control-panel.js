@@ -58,6 +58,17 @@
     '#cp-panel .cp-cval { flex: 1; text-align: center; font: 600 22px "IBM Plex Mono", monospace; color: #F5F4F1; }' +
     '#cp-panel .cp-go { height: 52px; padding: 0 22px; border-radius: 14px; border: 0; background: var(--accent); color: #1a1208; font: 600 17px "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; }' +
     '#cp-panel .cp-bright { display: flex; align-items: center; gap: 14px; height: 58px; }' +
+    // ESP32 kumanda kartı (bağlıyken): pil, Wi-Fi sinyali, sürüm, kumanda kontrolü
+    '#cp-panel .cp-remote { margin-top: 16px; display: flex; align-items: center; gap: 22px; }' +
+    '#cp-panel .cp-remote[hidden] { display: none; }' +
+    '#cp-panel .cp-remote .cp-head { margin: 0; flex: none; min-width: 210px; }' +
+    '#cp-panel .cp-rstats { flex: 1; display: flex; gap: 26px; font-size: 18px; color: #D8D8DC; min-width: 0; }' +
+    '#cp-panel .cp-rstat { display: flex; align-items: center; gap: 8px; white-space: nowrap; }' +
+    '#cp-panel .cp-rstat svg { width: 24px; height: 24px; color: #9a9aa4; }' +
+    '#cp-panel .cp-rstat.low { color: #E85D75; } #cp-panel .cp-rstat.low svg { color: #E85D75; }' +
+    '#cp-panel .cp-rstat.chg svg { color: var(--accent); }' +
+    '#cp-panel .cp-remote .cp-chip { flex: none; padding: 0 22px; }' +
+    '#cp-panel .cp-remote .cp-chip.off { background: rgba(232,93,117,.22); color: #ffb3bf; }' +
     '#cp-panel .cp-bright svg { width: 28px; height: 28px; color: #9a9aa4; flex: none; }' +
     '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: var(--accent); }' +
     // orta alan: kayıt çubuğu, açık Özel süre ve bildirimler birlikte sığmazsa kaydırılır (tutamak hep altta kalır)
@@ -69,6 +80,10 @@
   document.head.appendChild(style);
   ICON.mute = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>';
   ICON.vol = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  ICON.remote = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><path d="M10 12h4M10 15.5h4"/></svg>';
+  ICON.batt = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg>';
+  ICON.bolt = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>';
+  ICON.chip = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>';
   ICON.power = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>';
 
   var backdrop = document.createElement('div');
@@ -94,6 +109,8 @@
     '<div class="cp-block"><div class="cp-head">' + ICON.sunL + 'Ekran Parlaklığı<span class="cp-val" id="cpBrightVal"></span></div>' +
       '<div class="cp-bright">' + ICON.sunS + '<input type="range" id="cpBright" min="10" max="100">' + ICON.sunL + '</div></div>' +
     '</div>' +
+    '<div class="cp-block cp-remote" id="cpRemote" hidden><div class="cp-head">' + ICON.remote + '<span class="no-i18n" id="cpRName">Kumanda</span></div>' +
+      '<div class="cp-rstats" id="cpRStats"></div><button class="cp-chip" id="cpRCtl">…</button></div>' +
     '<div class="cp-fill" id="cpFill"></div></div>' +
     '<div class="cp-handle" id="cpHandle">Kapatmak için yukarı kaydır ya da boş alana dokun</div>';
   document.body.appendChild(backdrop);
@@ -156,6 +173,33 @@
     $p('cpClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     $p('cpDate').textContent = d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
   }
+  // ---- ESP32 kumanda kartı: yalnız bağlı kumanda varken görünür
+  var handset = null;
+  function renderRemote() {
+    var box = $p('cpRemote'), r = handset && (handset.remotes || []).filter(function (x) { return x.connected; })[0];
+    box.hidden = !r;
+    if (!r) return;
+    $p('cpRName').textContent = r.name;
+    var st = [];
+    if (r.battery >= 0) {
+      var t = r.full ? T('Doldu') : r.battery + '%' + (r.charging ? ' · ' + T('şarj oluyor') : '');
+      st.push('<span class="cp-rstat' + (r.charging || r.full ? ' chg' : r.battery <= 10 ? ' low' : '') + '">' + (r.charging ? ICON.bolt : ICON.batt) + '<span class="no-i18n">' + t + '</span></span>');
+    }
+    if (r.rssi) st.push('<span class="cp-rstat">' + ICON.wifi + '<span class="no-i18n">' + r.rssi + ' dBm</span></span>');
+    if (r.fw) st.push('<span class="cp-rstat">' + ICON.chip + '<span class="no-i18n">v' + r.fw + '</span></span>');
+    $p('cpRStats').innerHTML = st.join('');
+    var b = $p('cpRCtl');
+    b.textContent = T(handset.control ? 'Kontrol açık' : 'Kontrol kapalı');
+    b.classList.toggle('off', !handset.control);
+  }
+  $p('cpRCtl').addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!handset) return;
+    handset.control = !handset.control; renderRemote();
+    post('/api/settings/handset', { control: handset.control }, 'PUT').catch(function () {});
+  });
+  Live.on('remote_status', function (s) { handset = s; renderRemote(); });
+  document.addEventListener('langchange', renderRemote);
   Live.on('bt', function (s) { bt = s; renderBt(); });
   Live.on('sleep', function (s) { sleep = s; renderSleep(); });
   Live.on('settings', function (s) { if (s.section === 'screen') { screen = s.values; renderBright(); } });

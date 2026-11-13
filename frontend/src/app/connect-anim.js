@@ -151,6 +151,11 @@
     show('remote', e.connected, tr(e.connected ? 'Kumanda bağlandı' : 'Kumanda bağlantısı koptu'),
       e.connected ? e.name || '' : tr('Kumanda kapalı ya da kapsama dışında'));
   });
+  // ---- kumanda pili %10'a indi (backend: POST /api/remote/status, bir kez)
+  Live.on('remote_battery', function (e) {
+    if (!e || !e.low) return;
+    show('remote', false, tr('Kumanda pili zayıf'), (e.name ? e.name + ' · ' : '') + '%' + e.pct + ' · ' + tr('şarj edin'));
+  });
   streamWatch('dlna', 'dlna', function (s) { return s.playing; }, 'DLNA başladı',
     function (s) { return [s.controller, s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : ''].filter(Boolean).join(' · '); });
 })();
