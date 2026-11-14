@@ -202,9 +202,13 @@ class Remote:
             else:
                 self._nav_step = now
         self._last = (code, now)
+        if not func:
+            # öğretilmemiş kod (TV, amfi gibi başka bir kumanda): ekran uyanmaz, ekran koruyucu kapanmaz;
+            # yalnız Kumanda ayarları sayfası "tanımsız tuş" olarak gösterir
+            hub.publish("remote_unknown", {"code": code, "proto": proto})
+            return
         hub.publish("input", {"event": "remote", "key": func, "code": code})     # ekran uyansın, gösterge açılsın
-        if func:
-            await self.act(func, repeat)
+        await self.act(func, repeat)
 
     # ---------------------------------------------------------------- işlevler
     def _source(self):

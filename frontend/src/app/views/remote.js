@@ -217,6 +217,11 @@
       hexRow.classList.add('show');
     }
   });
+  Live.on('remote_unknown', e => {                  // başka kumandanın / öğretilmemiş tuşun kodu (ekranı uyandırmaz)
+    if (!e || !__VIEW.classList.contains('active') || learning) return;
+    hexRow.textContent = 'Tanımsız tuş: ' + e.code;
+    hexRow.classList.add('show');
+  });
   Live.on('remote_state', s => { if (!learning) { st = s; build(); renderAll(); } });
 
   function load() {
