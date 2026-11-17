@@ -276,6 +276,25 @@ def build():
 VIZ_APP_FILES = ["spectrum-engine.js", "bar-viz.js", "fire-viz.js", "fireplace-viz.js", "ice-viz.js", "viz-volume.js", "viz.js"]
 
 
+# Bildirim durumu -> balon (webapps.py _notify_args ile aynı: ilk gelen durumda yalnız okunmamış izi, sonra yeni gelenler balonla)
+VIZ_NOTIFY_SHIM = r"""
+(function () {
+  if (!window.Live || !window.__mediahubNotify) return;
+  var seen = null;
+  Live.on('notifications', function (s) {
+    var items = (s && s.items) || [], unread = null, fresh = [];
+    items.forEach(function (n) {
+      if (n.read) return;
+      if (!unread) unread = n;
+      if (seen && seen.indexOf(n.id) < 0) fresh.push({ kind: n.kind, title: n.title || '' });
+    });
+    seen = items.map(function (n) { return n.id; });
+    window.__mediahubNotify(unread ? unread.kind : null, fresh);
+  });
+})();
+"""
+
+
 def build_viz():
     shell = SRC / "shell"
     app_js = "".join(f"\n/* ===== app/{n} ===== */\n{(SRC / 'app' / n).read_text(encoding='utf-8')}\n"
@@ -285,7 +304,12 @@ def build_viz():
     vcss, vbody, _ = read_part(SRC / "views" / "volume-popup.html")
     vol_css = transform_css(vcss, "volumepopup")
     vol_html = f'<div class="view" id="view-volumepopup" style="display:none">\n{vbody}\n</div>'
-    app_js += f"\n/* ===== app/volume-overlay.js ===== */\n{(SRC / 'app' / 'volume-overlay.js').read_text(encoding='utf-8')}\n"
+    # Uygulama penceresine iletilen diğer uyarılar da spektrumun üstünde görünsün: uyku geri sayımı, kayıt etiketi, bildirim balonu
+    for n in ("volume-overlay.js", "sleep-warn.js", "rec-status.js"):
+        app_js += f"\n/* ===== app/{n} ===== */\n{(SRC / 'app' / n).read_text(encoding='utf-8')}\n"
+    wa = (ROOT / "backend" / "webapps.py").read_text(encoding="utf-8")
+    notify_js = re.search(r'^NOTIFY_JS = r"""(.*?)^"""', wa, flags=re.S | re.M).group(1)
+    app_js += f"\n/* ===== backend/webapps.py NOTIFY_JS ===== */\n{notify_js}\n" + VIZ_NOTIFY_SHIM
     return f"""<!doctype html>
 <html lang="tr" translate="no">
 <head>
