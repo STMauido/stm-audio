@@ -280,6 +280,12 @@ def build_viz():
     shell = SRC / "shell"
     app_js = "".join(f"\n/* ===== app/{n} ===== */\n{(SRC / 'app' / n).read_text(encoding='utf-8')}\n"
                      for n in VIZ_APP_FILES if (SRC / "app" / n).is_file())
+    # Ses göstergesi spektrum penceresinde de açılsın (yoksa uygulama üstündeki spektrumda ses kartı görünmez):
+    # tasarımın stili + gizli kaynak öğe + volume-overlay.js
+    vcss, vbody, _ = read_part(SRC / "views" / "volume-popup.html")
+    vol_css = transform_css(vcss, "volumepopup")
+    vol_html = f'<div class="view" id="view-volumepopup" style="display:none">\n{vbody}\n</div>'
+    app_js += f"\n/* ===== app/volume-overlay.js ===== */\n{(SRC / 'app' / 'volume-overlay.js').read_text(encoding='utf-8')}\n"
     return f"""<!doctype html>
 <html lang="tr" translate="no">
 <head>
@@ -291,10 +297,12 @@ def build_viz():
 <style>
 {(shell / "fonts.css").read_text(encoding="utf-8")}
 {(shell / "base.css").read_text(encoding="utf-8")}
+{vol_css}
 html, body {{ background: #000; overflow: hidden; }}
 </style>
 </head>
 <body>
+{vol_html}
 <script>
 window.VIZ_APP = new URLSearchParams(location.search).get('app') || 'Uygulama';
 {(shell / "live.js").read_text(encoding="utf-8")}
