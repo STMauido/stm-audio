@@ -1049,9 +1049,50 @@ NAV_JS = r"""
 
 
 # Uygulama sayfalarına eklenen arayüzün (çıkış onayı, klavye, ses göstergesi) çevirileri; dil: settings "general"
+# Uygulamanın açtığı ayrı pencereler (yardım sayfası, giriş penceresi...): yüzen düğme / kumanda ana pencereye bağlı olduğundan
+# buradan çıkılamıyordu. Sağ üstte kapatma düğmesi + sol/sağ kenardan içe kaydırma pencereyi kapatır ("popup:close"),
+# uygulamaya dönülür. Kumandanın Geri tuşu da önce açık pencereyi kapatır (WebApps.key).
+POPUP_JS = r"""
+(() => {
+  if (window.__mediahubPopup || window.top !== window) return;
+  window.__mediahubPopup = true;
+  const send = (m) => { try { window.mediahub(m); } catch (e) {} };
+  const close = () => send('popup:close');
+  const add = () => {
+    if (!document.body) return setTimeout(add, 200);
+    const b = document.createElement('mediahub-btn');
+    b.textContent = '✕';
+    b.title = __T('Kapat');
+    b.style.cssText = 'display:block !important;position:fixed;top:14px;right:14px;z-index:2147483647;width:58px;height:58px;' +
+      'border-radius:16px;background:rgba(20,20,24,.78);border:1px solid rgba(255,255,255,.22);color:#fff;' +
+      'font:600 28px/58px system-ui,sans-serif;text-align:center;user-select:none;touch-action:none;' +
+      'box-shadow:0 6px 18px rgba(0,0,0,.4);opacity:.9;';
+    const fire = (e) => { e.preventDefault(); e.stopPropagation(); b.style.transform = 'scale(.9)'; close(); };
+    b.addEventListener('touchstart', fire, { passive: false, capture: true });
+    b.addEventListener('mousedown', fire, true);
+    document.documentElement.appendChild(b);
+  };
+  add();
+  // kenardan içe kaydırma (ana arayüzdeki kenar-geri hareketi gibi): 28 px kenar bandından başlayıp 90 px içe, çoğunlukla yatay
+  let sx = null, sy = 0;
+  document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0], w = window.innerWidth;
+    sx = (e.touches.length === 1 && (t.clientX < 28 || t.clientX > w - 28)) ? t.clientX : null; sy = t.clientY;
+  }, { capture: true, passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (sx == null) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy), w = window.innerWidth;
+    const inward = sx < 28 ? dx : -dx;
+    if (inward > 90 && dy < inward * 0.7) close();
+    sx = null;
+  }, { capture: true, passive: true });
+})();
+"""
+
+
 WEBAPP_EN = {
     "Uygulamadan çıkılsın mı?": "Exit the app?", "Ana ekrana dönülecek ve çalan müzik duracak.": "You will return to the home screen and the music will stop.",
-    "Vazgeç": "Cancel", "Çık": "Exit", "Ana arayüz": "Home", "boşluk": "space", "Ara": "Search", "Tamam": "Done", "Yazın…": "Type…",
+    "Vazgeç": "Cancel", "Çık": "Exit", "Kapat": "Close", "Ana arayüz": "Home", "boşluk": "space", "Ara": "Search", "Tamam": "Done", "Yazın…": "Type…",
     "Sessiz": "Muted", "Ses": "Volume", "Uygulama": "App", "Çalıyor:": "Playing:", "SESSİZ": "MUTED",
     "Uyku moduna geçiliyor": "Going to sleep", "Ses kısılacak ve cihaz beklemeye geçecek": "The sound will fade out and the device will go to standby",
     "İptal": "Cancel", "15 dk daha": "15 more min",
@@ -1267,6 +1308,7 @@ class WebApps:
         self.typing = False              # uygulama penceresinde klavye açık (kumanda rakamları yazar)
         self.meta = None                 # çalan şarkı (Media Session): {title, artist, album, art}
         self._viz_target = None          # uygulamanın üstünde açık spektrum penceresi (CDP hedef kimliği)
+        self._popups = []                # uygulamanın açtığı ayrı pencereler (CDP hedef kimlikleri, son açılan sonda)
 
     async def cleanup_orphans(self):
         """Backend yeniden başladıysa (güncelleme, çökme) önceki uygulama penceresi hâlâ açıktır: kapatmak yerine sahiplen —
@@ -1414,7 +1456,7 @@ class WebApps:
             *args, env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
             start_new_session=True)
         self.current = app
-        self.meta, self._viz_target = None, None
+        self.meta, self._viz_target, self._popups = None, None, []
         log.info("%s açıldı", cfg["name"])
         asyncio.get_running_loop().create_task(self._watch_process(self.proc))
         self._ws_task = asyncio.get_running_loop().create_task(self._attach())
@@ -1449,7 +1491,7 @@ class WebApps:
         proc, self.proc = self.proc, None
         was = self.current
         self.current = None
-        self.meta, self._viz_target = None, None
+        self.meta, self._viz_target, self._popups = None, None, []
         try:
             if self._ws_task and self._ws_task is not asyncio.current_task():
                 self._ws_task.cancel()
@@ -1477,7 +1519,7 @@ class WebApps:
                 await rc.stop("app")
             self.proc = None
             self.current = None
-            self.meta, self._viz_target = None, None
+            self.meta, self._viz_target, self._popups = None, None, []
             hub.publish("app", self.state())
 
     @staticmethod
@@ -1510,7 +1552,9 @@ class WebApps:
                 host = urllib.parse.urlparse((APPS.get(self.current) or {}).get("url", "")).hostname or ""
                 site = ".".join(host.split(".")[-2:])
                 own = [t for t in pages if (urllib.parse.urlparse(t["url"]).hostname or "").endswith(site)] if site else []
-                main = (own or pages or [None])[0]
+                # aynı sitenin açılır penceresi (support.spotify.com) ana pencere sanılmasın: önce tam adres eşleşmesi
+                exact = [t for t in own if urllib.parse.urlparse(t["url"]).hostname == host]
+                main = (exact or own or pages or [None])[0]
                 ws_url = main and main["webSocketDebuggerUrl"]
                 if ws_url:
                     break
@@ -1606,7 +1650,8 @@ class WebApps:
                 x.cancel()
 
     async def _popup(self, t):
-        js = _i18n_js() + NO_SELECT_JS + _field_keyboard_js()
+        js = _i18n_js() + NO_SELECT_JS + _field_keyboard_js() + POPUP_JS
+        self._popups.append(t["id"])
         try:
             await self._fullscreen(t["id"])
             async with websockets.connect(t["webSocketDebuggerUrl"], max_size=None) as ws:
@@ -1631,12 +1676,31 @@ class WebApps:
                             await cdp("Input.insertText", {"text": p[5:]})
                         elif p.startswith("kb:"):
                             await _send_key(cdp, p[3:])
+                        elif p == "popup:close":
+                            await self.close_popup(t["id"])
                     elif msg.get("method") == "Page.loadEventFired":
                         await cdp("Runtime.evaluate", {"expression": js})
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - pencere kapandı
             log.debug("açılır pencere kapandı: %s", e)
+        finally:
+            if t["id"] in self._popups:
+                self._popups.remove(t["id"])
+
+    async def close_popup(self, target_id=None):
+        """Açılır pencereyi (verilmezse son açılanı) kapat; uygulama penceresine dönülür. Kapatılacak pencere yoksa False."""
+        tid = target_id or (self._popups[-1] if self._popups else None)
+        if not tid:
+            return False
+        if tid in self._popups:
+            self._popups.remove(tid)
+        try:
+            await self._browser("Target.closeTarget", {"targetId": tid})
+            log.info("açılır pencere kapatıldı")
+        except Exception as e:  # noqa: BLE001 - zaten kapanmış
+            log.debug("açılır pencere kapatılamadı: %s", e)
+        return True
 
     @staticmethod
     async def _browser(method, params=None):
@@ -1818,6 +1882,8 @@ class WebApps:
         """Kumanda tuşu gönder (gerçek klavye olayı)."""
         if name not in KEYS or not self._ws:
             return
+        if name == "back" and self._popups and await self.close_popup():
+            return                                          # açık ayrı pencere (yardım sayfası vb.): önce o kapanır
         key, code = KEYS[name]
         for t in ("rawKeyDown", "keyUp"):
             await self._cdp("Input.dispatchKeyEvent", {"type": t, "key": key, "code": key,
