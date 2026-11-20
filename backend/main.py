@@ -2145,7 +2145,7 @@ async def apps_info():
 @app.post("/api/apps/{name}/clear")
 async def apps_clear(name: str, body: ClearBody):
     try:
-        return await webapps.clear(name, "all" if body.mode == "all" else "signout")
+        return await webapps.clear(name, body.mode if body.mode in ("all", "cache") else "signout")
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
 

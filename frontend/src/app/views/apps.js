@@ -126,6 +126,7 @@
         '<div class="ad-row"><span>' + esc(T('Durum')) + '</span><b>' + esc(T(a.open ? 'Açık' : 'Kapalı')) + '</b></div>' +
         '<div class="ad-row"><span>' + esc(T('Adres')) + '</span><b class="no-i18n">' + esc(host(a.url)) + '</b></div>' +
         '<div class="ad-row"><span>' + esc(T('Kapladığı alan')) + '</span><b class="no-i18n">' + esc(size(a.size)) + '</b></div>' +
+        '<div class="ad-row"><span>' + esc(T('Önbellek')) + '</span><b class="no-i18n">' + esc(size(a.cache || 0)) + '</b></div>' +
         '<div class="ad-row"><span>' + esc(T('Hesap verisi')) + '</span><b>' + esc(T(a.has_data ? 'Var (giriş yapılmış olabilir)' : 'Yok')) + '</b></div>' +
         '<div class="ad-row"><span>' + esc(T('Son kullanım')) + '</span><b class="no-i18n">' + esc(ago(a.used)) + '</b></div>' +
       '</div>' +
@@ -133,7 +134,8 @@
         '<button class="app-btn primary" data-act="open">' + esc(T('Aç')) + '</button>' +
         '<button class="app-btn' + (a.hidden ? '' : ' on') + '" data-act="toggle">' + esc(T(a.hidden ? 'Ana ekranda gizli' : 'Ana ekranda')) + '</button>' +
         '<button class="app-btn" data-act="signout"' + (a.has_data ? '' : ' disabled') + '>' + esc(T('Çıkış yap')) + '</button>' +
-        '<button class="app-btn danger" data-act="all"' + (a.has_data ? '' : ' disabled') + '>' + esc(T('Verileri sil')) + '</button>' +
+        '<button class="app-btn" data-act="cache"' + (a.cache > 0 ? '' : ' disabled') + '>' + esc(T('Önbelleği temizle')) + '</button>' +
+        '<button class="app-btn danger" data-act="all"' + (a.has_data ? '' : ' disabled') + '>' + esc(T('Kullanıcı bilgilerini sil')) + '</button>' +
       '</div></div>';
     det.classList.add('open');
   }
@@ -168,18 +170,18 @@
       det.querySelectorAll('.app-btn.confirm').forEach(x => { x.classList.remove('confirm'); x.textContent = x.__label; });
       b.__label = b.textContent;
       b.classList.add('confirm');
-      b.textContent = act === 'all' ? 'Emin misin? Sil' : 'Emin misin? Çık';
+      b.textContent = T(act === 'all' ? 'Emin misin? Sil' : act === 'cache' ? 'Emin misin? Temizle' : 'Emin misin? Çık');
       clearTimeout(b.__t);
       b.__t = setTimeout(() => { if (b.isConnected) { b.classList.remove('confirm'); b.textContent = b.__label; } }, 4000);
       return;
     }
     b.disabled = true;
-    b.textContent = act === 'all' ? 'Siliniyor…' : 'Çıkılıyor…';
+    b.textContent = T(act === 'all' ? 'Siliniyor…' : act === 'cache' ? 'Temizleniyor…' : 'Çıkılıyor…');
     fetch('/api/apps/' + id + '/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: act }) })
       .then(r => r.json()).then(d => {
         render(d);
-        if (window.showToast) window.showToast(app.name + (act === 'all' ? ': tüm veriler silindi' : ': hesaptan çıkıldı'));
+        if (window.showToast) window.showToast(app.name + ': ' + T(act === 'all' ? 'kullanıcı bilgileri silindi' : act === 'cache' ? 'önbellek temizlendi' : 'hesaptan çıkıldı'));
       }).catch(load);
   });
 

@@ -62,6 +62,12 @@ SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/
                  "Default/Local Storage", "Default/Session Storage", "Default/IndexedDB", "Default/Service Worker",
                  "Default/Login Data", "Default/Login Data-journal", "Default/Web Data", "Default/Web Data-journal"]
 
+# Önbellek (Ayarlar > Uygulamalar > "Önbelleği temizle"): tarayıcının sakladığı şarkı parçaları, resimler, sayfa kodu.
+# Silinince oturum açık kalır; uygulama ilk açılışta biraz daha yavaş yüklenir.
+CACHE_PATHS = ["Default/Cache", "Default/Code Cache", "Default/GPUCache", "Default/Service Worker/CacheStorage",
+               "Default/Service Worker/ScriptCache", "GrShaderCache", "GraphiteDawnCache", "ShaderCache", "component_crx_cache"]
+CACHE_MAX = 300 * 1024 * 1024        # tarayıcı önbelleği sınırı (--disk-cache-size): dolunca en eskiler kendiliğinden silinir
+
 # Spotify / YouTube Music: kumanda medya tuşları sayfanın kendi oynatıcı düğmelerine basar (bulunamazsa sesi duraklat/sürdür)
 MEDIA_JS = r"""
 ((cmd, sel) => {
@@ -1365,6 +1371,7 @@ class WebApps:
         for key, cfg in APPS.items():
             profile = DATA / key
             size = await asyncio.to_thread(self._du, profile) if profile.exists() else 0
+            cache = sum([await asyncio.to_thread(self._du, profile / rel) for rel in CACHE_PATHS if (profile / rel).exists()])
             used = None                       # son kullanım: tarayıcı profilinin ayar dosyası her oturumda yazılır
             for f in (profile / "Default" / "Preferences", profile):
                 try:
@@ -1373,12 +1380,13 @@ class WebApps:
                 except OSError:
                     pass
             apps.append({"id": key, "name": cfg["name"], "available": not cfg.get("coming"),
-                         "open": self.current == key, "size": size, "has_data": size > 0,
+                         "open": self.current == key, "size": size, "cache": cache, "has_data": size > 0,
                          "hidden": key in hidden, "url": cfg.get("url", ""), "used": used if size > 0 else None})
         return {"apps": apps, "total": sum(a["size"] for a in apps)}
 
     async def clear(self, app, mode):
-        """mode "signout": oturum bilgileri silinir (hesaptan çıkış); "all": uygulamanın tüm verisi silinir."""
+        """mode "signout": oturum bilgileri silinir (hesaptan çıkış); "all": uygulamanın tüm verisi silinir;
+        "cache": yalnız önbellek silinir (oturum açık kalır)."""
         if app not in APPS:
             raise ValueError("Bilinmeyen uygulama")
         if self.current == app:
@@ -1388,13 +1396,13 @@ class WebApps:
             if mode == "all":
                 await asyncio.to_thread(shutil.rmtree, profile, True)
             else:
-                for rel in SESSION_PATHS:
+                for rel in (CACHE_PATHS if mode == "cache" else SESSION_PATHS):
                     p = profile / rel
                     if p.is_dir():
                         await asyncio.to_thread(shutil.rmtree, p, True)
                     elif p.exists():
                         p.unlink(missing_ok=True)
-        log.info("%s: %s", APPS[app]["name"], "tüm veriler silindi" if mode == "all" else "hesaptan çıkıldı")
+        log.info("%s: %s", APPS[app]["name"], {"all": "tüm veriler silindi", "cache": "önbellek temizlendi"}.get(mode, "hesaptan çıkıldı"))
         return await self.info()
 
     def set_hidden(self, app, hidden):
@@ -1438,7 +1446,7 @@ class WebApps:
         env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0")
         args = ["chromium", "--ozone-platform=wayland", f"--user-data-dir={profile}", "--kiosk",
                 "--noerrdialogs", "--no-first-run", "--password-store=basic", "--lang=tr", "--accept-lang=tr-TR,tr",
-                "--disable-pinch", "--overscroll-history-navigation=0",
+                "--disable-pinch", "--overscroll-history-navigation=0", f"--disk-cache-size={CACHE_MAX}",
                 "--disable-features=Translate,TouchpadOverscrollHistoryNavigation",
                 "--autoplay-policy=no-user-gesture-required", "--check-for-update-interval=31536000",
                 "--remote-debugging-address=127.0.0.1", f"--remote-debugging-port={CDP_PORT}"]
