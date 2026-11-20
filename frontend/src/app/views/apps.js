@@ -54,7 +54,7 @@
     // ayrıntı kartı: sayfanın üstünde büyük kart
     '#view-apps .app-det { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(5,5,8,.7); }' +
     '#view-apps .app-det.open { display: flex; }' +
-    '#view-apps .ad-card { width: 1192px; height: 640px; padding: 36px 40px 38px; border-radius: 26px; background: #16161b; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);' +
+    '#view-apps .ad-card { width: 100%; height: 100%; padding: 32px 40px 34px; border-radius: 0; background: #16161b; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);' +
     '  display: flex; flex-direction: column; gap: 26px; }' +
     '#view-apps .ad-head { display: flex; align-items: center; gap: 20px; }' +
     '#view-apps .ad-icon { width: 100px; height: 100px; border-radius: 26px; }' +
@@ -64,8 +64,8 @@
     '#view-apps .ad-rows { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 14px 24px; align-content: stretch; }' +
     '#view-apps .ad-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 24px; border-radius: 16px; background: #1f1f26; font-size: 22px; }' +
     '#view-apps .ad-row span { color: #8C8C93; } #view-apps .ad-row b { font-weight: 600; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
-    '#view-apps .ad-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }' +
-    '#view-apps .ad-acts .app-btn { font-size: 22px; padding: 24px 10px; border-radius: 16px; }' +
+    '#view-apps .ad-acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }' +
+    '#view-apps .ad-acts .app-btn { font-size: 20px; padding: 24px 8px; border-radius: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-apps .ad-acts .app-btn.primary { background: var(--accent); border-color: var(--accent); color: #17130d; font-weight: 600; }';
   document.head.appendChild(style);
 
