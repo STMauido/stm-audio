@@ -29,7 +29,7 @@
     '#view-home .screen.tiles-reflect:not(.tiles-icons) .app-tile { -webkit-box-reflect: below 10px linear-gradient(transparent 58%, rgba(255,255,255,.26)); }' +
     '#view-home .screen.tiles-reflect:not(.tiles-icons) .app-grid { padding-bottom: 170px; margin-bottom: -148px; }' +
     '#view-home .screen.tiles-reflect.tiles-icons .app-tile .icon-badge { -webkit-box-reflect: below 6px linear-gradient(transparent 66%, rgba(255,255,255,.30)); }' +
-    '#view-home .screen.tiles-reflect.tiles-icons .app-tile .label { margin-top: 18px; }' +
+    '#view-home .screen.tiles-reflect.tiles-icons .app-tile .label { margin-top: 6px; }' +
     '#view-home .screen.tiles-reflect.tiles-icons .app-grid { row-gap: 18px; }' +
     '#view-home .screen.tiles-reflect #home-drag, #view-home .screen.tiles-reflect .app-tile.drag-ghost { -webkit-box-reflect: none; }';
   document.head.appendChild(style);
