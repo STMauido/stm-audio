@@ -71,6 +71,13 @@
     '#cp-panel .cp-remote .cp-chip.off { background: rgba(232,93,117,.22); color: #ffb3bf; }' +
     '#cp-panel .cp-bright svg { width: 28px; height: 28px; color: #9a9aa4; flex: none; }' +
     '#cp-panel .cp-bright input { flex: 1; height: 44px; accent-color: var(--accent); }' +
+    // kendi çizdiğimiz kaydırıcı (hazır olanın yuvarlağı büyütülemiyor): dolu kısım tema renginde, tutamaç dikeyde hafif uzun
+    '#cp-panel .cp-bright input { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; --p: 50%; }' +
+    '#cp-panel .cp-bright input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;' +
+    '  background: linear-gradient(to right, var(--accent) var(--p), rgba(255,255,255,.18) var(--p)); }' +
+    '#cp-panel .cp-bright input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 26px; margin-top: -9px; border-radius: 10px;' +
+    '  background: var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,.4); }' +
+    '#cp-panel .cp-bright input:active::-webkit-slider-thumb { transform: scale(1.08); }' +
     // orta alan: kayıt çubuğu, açık Özel süre ve bildirimler birlikte sığmazsa kaydırılır (tutamak hep altta kalır)
     '#cp-panel .cp-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; touch-action: pan-y; margin: 0 -14px; padding: 0 14px 6px; }' +
     '#cp-panel .cp-scroll > * { flex: none; }' +
@@ -154,6 +161,11 @@
     if (!screen) return;
     if (document.activeElement !== $p('cpBright')) $p('cpBright').value = screen.touch_brightness;
     $p('cpBrightVal').textContent = $p('cpBright').value + '%';
+    brightFill();
+  }
+  function brightFill() {                       // kaydırıcının dolu kısmı (tutamacın ortasına kadar)
+    var b = $p('cpBright'), t = (b.value - b.min) / (b.max - b.min);
+    b.style.setProperty('--p', 'calc(' + (t * 100) + '% + ' + (10 - t * 20) + 'px)');
   }
   function refresh() {
     fetch('/api/wifi/summary').then(function (r) { return r.json(); }).then(function (d) { wifi = d; renderWifi(); }).catch(function () {});
@@ -249,6 +261,7 @@
   var bright = $p('cpBright'), prevAt = 0;
   bright.addEventListener('input', function () {
     $p('cpBrightVal').textContent = bright.value + '%';
+    brightFill();
     if (Date.now() - prevAt > 80) { prevAt = Date.now(); post('/api/screen/preview', { pct: +bright.value }).catch(function () {}); }
   });
   bright.addEventListener('change', function () {
