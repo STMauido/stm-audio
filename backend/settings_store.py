@@ -76,6 +76,8 @@ DEFAULTS = {
               "folder_shuffle": False},      # çalar düzeni: classic | side (solda büyük kapak) — app/player-layout.js
     # volume_follow: spektrum ses seviyesine hafif tepki verir, sessizde söner (app/viz-volume.js)
     "spectrum": {"enabled": True, "mode": "gold", "when": "idle", "delay_s": 30, "volume_follow": True,
+                 # ana sayfadayken kendiliğinden açılsın mı (False: yalnız çalar sayfalarında)
+                 "home_auto": True,
                  "bars": 48, "segments": 22, "fall_speed": 4, "side_meters": True,
                  # Buz Kristali modları (app/ice-viz.js): renk paleti, hassasiyet (0.5–2.5), 20 sn'de bir mod değiştir
                  "ice_palette": "ice", "ice_sens": 1.2, "ice_auto": False,

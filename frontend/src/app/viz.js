@@ -633,6 +633,7 @@
   var AUTO_VIEWS = ['view-home', 'view-webradio', 'view-music', 'view-btmedia'];
   function blockedView() {
     var v = document.querySelector('.view.active');
+    if (v && v.id === 'view-home' && cfg.home_auto === false) return true;   // Ayarlar > Spektrum > Zamanlama: "Ana sayfada açılsın" kapalı
     return !v || AUTO_VIEWS.indexOf(v.id) < 0;
   }
   var lastView = null;

@@ -45,6 +45,19 @@
   var css = document.createElement('style');
   css.textContent = '#view-spectrum .timing-card .vf-row { margin-top: 18px; }';
   document.head.appendChild(css);
+  // "Ana sayfada açılsın": kapalıyken spektrum ana sayfada kendiliğinden açılmaz (çalar sayfalarında açılmaya devam eder)
+  var hrow = document.createElement('div');
+  hrow.className = 'bar-toggle-row vf-row';
+  hrow.innerHTML = '<div class="bar-toggle-text"><span class="tt-name">Ana sayfada açılsın</span><span class="tt-sub">Kapalıyken yalnız radyo / müzik sayfalarında açılır</span></div>' +
+    '<label class="switch"><input type="checkbox" id="homeAutoSwitch" checked><span class="track"></span><span class="thumb"></span></label>';
+  card.appendChild(hrow);
+  var hinput = hrow.querySelector('input');
+  function hsync(v) { hinput.checked = !v || v.home_auto !== false; }
+  fetch('/api/settings/spectrum').then(function (r) { return r.json(); }).then(hsync).catch(function () {});
+  Live.on('settings', function (s) { if (s.section === 'spectrum') hsync(s.values); });
+  hinput.addEventListener('change', function () {
+    fetch('/api/settings/spectrum', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ home_auto: hinput.checked }) }).catch(function () {});
+  });
   var input = row.querySelector('input');
   function sync(v) { input.checked = !v || v.volume_follow !== false; }
   fetch('/api/settings/spectrum').then(function (r) { return r.json(); }).then(sync).catch(function () {});
