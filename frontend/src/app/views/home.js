@@ -58,7 +58,7 @@
   })();
   const TILE_ICONS = {
     tileWebRadio: 'STM.audio_Web_Radio.svg', tileMp3: 'icons8_Music.svg', tileVideo: 'icons8_video_file.svg',
-    tileFmRadio: 'icons8_radio.svg', tileYoutube: 'icons8_youtube.svg', tileYtMusic: 'icons8_YouTube_Music.svg',
+    tileFmRadio: 'icons8_radio.svg', tileYoutube: 'icons8_youtube.svg', tileYtMusic: 'youtube_music.svg',
     tileSpotify: 'icons8_spotify.svg', tileSoundcloud: 'soundcloud.svg', tileBluetooth: 'icons8_bluetooth_2.svg', tileRecs: 'icons8_recordings.svg',
   };
   Object.keys(TILE_ICONS).forEach(id => {
