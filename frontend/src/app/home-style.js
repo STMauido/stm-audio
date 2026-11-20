@@ -18,8 +18,8 @@
     '  background: linear-gradient(165deg, var(--c1, #555) 0%, var(--c2, #222) 100%) !important; display: flex; align-items: center; justify-content: center;' +
     '  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 0 rgba(0,0,0,.18), 0 10px 22px rgba(0,0,0,.42); }' +
     S + '.app-tile .icon-badge svg { width: 62%; height: 62%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }' +
-    S + '.app-tile .label { order: 1; margin: 0; max-width: 160px; font: 500 19px "IBM Plex Sans", system-ui, sans-serif; color: #fff;' +
-    '  text-shadow: 0 1px 4px rgba(0,0,0,.65); transition: none; }' +
+    S + '.app-tile .label { order: 1; margin: 0; max-width: 160px; font: 600 21px "IBM Plex Sans", system-ui, sans-serif; color: #fff;' +
+    '  text-shadow: 0 1px 3px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.5); white-space: nowrap; transition: color .5s ease, text-shadow .5s ease; }' +
     S + '.app-tile:active { transform: scale(.93); }' +
     S + '.aux-num { top: -6px; right: 8px; left: auto; }' +
     S + '.tile-edit { top: -8px; left: calc(50% - 74px); }' +

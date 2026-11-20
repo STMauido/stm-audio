@@ -135,7 +135,7 @@
     });
   }
   css.textContent += '#view-home .app-tile .label { transition: color .5s ease, text-shadow .5s ease; }' +
-    '#view-home .app-tile .label.on-light { color: #15161a !important; text-shadow: 0 1px 3px rgba(255,255,255,.55) !important; }';
+    '#view-home .app-tile .label.on-light { color: #0c0d10 !important; text-shadow: 0 0 2px rgba(255,255,255,.7), 0 0 10px rgba(255,255,255,.6) !important; }';
   setInterval(tintLabels, 1500);                // kutucuk sırası / resim / bulanıklık değişince de yakalansın (12 küçük bölge, ucuz)
 
   function next() {
