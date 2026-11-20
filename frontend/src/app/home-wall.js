@@ -129,9 +129,9 @@
         sum += .2126 * lin(R) + .7152 * lin(G) + .0722 * lin(B); n++;
       }
       var Y = n ? sum / n : 0, on = l.classList.contains('on-light');
-      // beyaz ve koyu yazının karşıtlığı ~0.18 parlaklıkta eşit; titreşmesin diye iki eşik
-      if (!on && Y > .24) l.classList.add('on-light');
-      else if (on && Y < .16) l.classList.remove('on-light');
+      // beyaz yazı orta-açık zeminde zor okunuyor: erkenden koyulaşsın; titreşmesin diye iki eşik
+      if (!on && Y > .15) l.classList.add('on-light');
+      else if (on && Y < .10) l.classList.remove('on-light');
     });
   }
   css.textContent += '#view-home .app-tile .label { transition: color .5s ease, text-shadow .5s ease; }' +
