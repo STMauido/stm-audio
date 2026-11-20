@@ -79,7 +79,7 @@
       paint(layer);
       holder.appendChild(layer);
       screen.classList.add('has-wall');
-      requestAnimationFrame(function () { requestAnimationFrame(function () { layer.classList.add('on'); }); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { layer.classList.add('on'); tintLabels(); }); });
       setTimeout(function () { old.forEach(function (c) { c.remove(); }); }, 1100);
     };
     img.src = it.url;
@@ -94,6 +94,50 @@
     g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);          // kenarlar saydamlaşmasın diye resim tuvalden biraz taşar
     g.filter = 'none';
   }
+  // ---- yazı rengi zemine uysun (telefonlardaki gibi): her kutucuk yazısının altındaki duvar kağıdı bölgesinin parlaklığı ölçülür
+  // (bulanık tuvalden, üstteki koyu perde hesaba katılarak); açık zeminde yazı koyulaşır, koyu zeminde beyaz kalır.
+  var SCRIM = [[0, .62], [.26, .22], [.72, .22], [1, .55]];    // .bg-scrim geçişiyle aynı (yukarıdaki stil)
+  function scrimAt(y) {
+    for (var i = 1; i < SCRIM.length; i++) if (y <= SCRIM[i][0]) {
+      var a = SCRIM[i - 1], b = SCRIM[i], t = (y - a[0]) / (b[0] - a[0]);
+      return a[1] + (b[1] - a[1]) * t;
+    }
+    return SCRIM[SCRIM.length - 1][1];
+  }
+  function lin(c) { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }
+  function tintLabels() {
+    var labels = view.querySelectorAll('.app-tile .label');
+    var cv = screen.classList.contains('has-wall') && holder.lastElementChild;
+    if (!cv || !cv.getContext || !view.classList.contains('active')) {
+      if (!cv) Array.prototype.forEach.call(labels, function (l) { l.classList.remove('on-light'); });
+      return;
+    }
+    var g = cv.getContext('2d', { willReadFrequently: true }), sr = screen.getBoundingClientRect();
+    if (!sr.width) return;
+    var kx = cv.width / sr.width, ky = cv.height / sr.height;
+    Array.prototype.forEach.call(labels, function (l) {
+      var r = l.getBoundingClientRect();
+      if (!r.width) return;
+      var x = Math.max(0, Math.round((r.left - sr.left) * kx)), y = Math.max(0, Math.round((r.top - sr.top) * ky));
+      var w = Math.min(cv.width - x, Math.round(r.width * kx)), h = Math.min(cv.height - y, Math.round(r.height * ky));
+      if (w < 2 || h < 2) return;
+      var d;
+      try { d = g.getImageData(x, y, w, h).data; } catch (e) { return; }
+      var sum = 0, n = 0, a = scrimAt((r.top + r.height / 2 - sr.top) / sr.height);
+      for (var i = 0; i < d.length; i += 16) {                 // her 4. piksel yeter
+        var R = d[i] * (1 - a) + 8 * a, G = d[i + 1] * (1 - a) + 9 * a, B = d[i + 2] * (1 - a) + 12 * a;
+        sum += .2126 * lin(R) + .7152 * lin(G) + .0722 * lin(B); n++;
+      }
+      var Y = n ? sum / n : 0, on = l.classList.contains('on-light');
+      // beyaz ve koyu yazının karşıtlığı ~0.18 parlaklıkta eşit; titreşmesin diye iki eşik
+      if (!on && Y > .24) l.classList.add('on-light');
+      else if (on && Y < .16) l.classList.remove('on-light');
+    });
+  }
+  css.textContent += '#view-home .app-tile .label { transition: color .5s ease, text-shadow .5s ease; }' +
+    '#view-home .app-tile .label.on-light { color: #15161a !important; text-shadow: 0 1px 3px rgba(255,255,255,.55) !important; }';
+  setInterval(tintLabels, 1500);                // kutucuk sırası / resim / bulanıklık değişince de yakalansın (12 küçük bölge, ucuz)
+
   function next() {
     if (!items.length) return;
     var i = items.indexOf(byId(shown)), n;
