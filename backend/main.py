@@ -34,6 +34,7 @@ from levels import Levels
 from music import MusicError, MusicPlayer
 from relay import PowerButtonRelay
 from remote import Remote
+from cec import Cec
 from remote_access import COOKIE, pairing
 from tailnet import Tailnet
 from radio import RadioError, load_stations, public_station, radio
@@ -87,7 +88,8 @@ async def lifespan(_app):
              asyncio.create_task(spconnect.run()), asyncio.create_task(playback.run()), asyncio.create_task(hw_health.run()),
              asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run()),
              asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
-             asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run())]
+             asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run()),
+             asyncio.create_task(cec.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -168,6 +170,7 @@ recorder.levels = levels            # uygulama kaydı: uygulama sesi spektrum ka
 remote = Remote(radio, standby)
 remote.music, remote.bt, remote.webapps = music, bluetooth, webapps
 remote.sleep_timer = sleep_timer
+cec = Cec(remote)                     # HDMI-CEC: TV kumandasıyla kontrol (backend/cec.py)
 bluetooth.levels = levels
 screen.levels = levels
 videos.bt = bluetooth
