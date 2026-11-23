@@ -992,7 +992,7 @@
   'Resim bulunamadı': 'Picture not found',
   'Dosya boş': 'The file is empty',
   'Kendi resimlerin': 'Your own pictures',
-  'Düşen Peak': 'Drop Peak', 'Gümüş Çubuk': 'Silver Bars',
+  'Düşen Peak': 'Drop Peak', 'Gümüş Çubuk': 'Silver Bars', 'Yeşil Dağlar': 'Green Terrain', 'Nokta Matris': 'Dot Matrix', 'Derin Su': 'Abyss',
   'Ses seviyesine tepki': 'React to volume',
   'Ana sayfada açılsın': 'Open on the home screen', 'Kapalıyken yalnız radyo / müzik sayfalarında açılır': 'When off, opens only on the radio / music pages',
   'Ses açıldıkça çubuklar hafifçe uzar; sessizde söner': 'Bars grow slightly as the volume goes up; fade out when muted',

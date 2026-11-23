@@ -5,7 +5,7 @@
    böcekleri; meadow-spectrum.html), "ocean" (Okyanus: ufka akan dalga satırları, ay; ocean-spectrum.html) ve "rain-glass"
    (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) ve "drop-peak" (Düşen Peak:
    üstten inen çubuklar, çubuk geri çekilince ucundaki peak kopup düşer; drop-peak-spectrum.html) ve "silver" (Gümüş Çubuk:
-   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri) temaları (app/viz.js).
+   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri), "terrain" (Yeşil Dağlar), "dotmatrix" (Nokta Matris) ve "abyss" (Derin Su) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
    BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass' | 'drop-peak' | 'silver', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
@@ -116,6 +116,28 @@
     peakFall: 0.35,        // tepe çizgisinin iniş hızı (yükseklik / sn)
     capHeight: 3, capGap: 4,
     shade: 0.42,           // çubuğun alt kısmındaki koyu gölgenin boyu (çubuk boyunun oranı)
+    },
+    terrain: {
+    bands: 72, rows: 22,   // yatay çözünürlük / derinlik satırı (Pi'de kasarsa 14)
+    rowEvery: 3,           // kaç karede bir geçmiş arkaya kayar (büyük = yavaş akış)
+    height: 0.78, smooth: 3, sharp: 1.35,
+    attack: 0.5, decay: 0.09,
+    hue: 88, stars: 160, sparks: 140,
+    },
+    dotmatrix: {
+    cols: 44, rows: 14,
+    fMin: 20, fMax: 20000,
+    attack: 0.6, decay: 0.10,
+    peakHold: 26, peakFall: 0.004,
+    ghost: 0.07, glow: 10,
+    colors: [[0, [214, 80, 230], [110, 80, 255]], [.45, [150, 90, 255], [90, 110, 255]], [.62, [120, 200, 240], [90, 170, 255]], [1, [80, 225, 225], [120, 230, 240]]],
+    },
+    abyss: {
+    bars: 112, areaH: 0.62, barW: 0.42,
+    attack: 0.55, decay: 0.12,
+    peakHold: 22, peakFall: 0.0045,
+    sparks: 380, bubbles: 70,
+    logoW: 0.66, logoY: 0.42, bassGlow: 1,   // yazı genişliği (ekran oranı), dikey konum, basta parlama
     },
   };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -1409,15 +1431,311 @@ class SilverSpectrum {
   }
 }
 
+// ---- STM.audio yazısı (çizim): Derin Su temasının logosu için bir kez yüklenir, renkleri tema boyar
+let wordmarkP = null;
+function loadWordmark() {
+  if (wordmarkP) return wordmarkP;
+  wordmarkP = fetch('/icons/brand/stm-audio-wordmark.svg').then(r => r.text()).then(t => new Promise((ok, no) => {
+    const m = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(t), a = m ? m[1] / m[2] : 8.36, h = 240;
+    const svg = t.replace(/var\(--wm-audio, currentColor\)|currentColor/g, '#fff').replace('<svg ', `<svg width="${Math.round(h * a)}" height="${h}" `);
+    const img = new Image(); img.onload = () => ok(img); img.onerror = no;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }));
+  return wordmarkP;
+}
+function layer(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
+
+// Yeşil Dağlar (kaynak: terrain-spectrum.html): spektrum geçmişi arkaya akan yeşil dağ silsilesi + yıldız tozu.
+// Pi için: satır renkleri ve arka plan önbellekte; pahalı gölge yerine sırtta geniş, soluk ikinci çizgi.
+class TerrainSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
+    const o = this.o = { ...VIZ.terrain, ...opts }, n = this.n = o.bands;
+    this.sm = new Smoother(n, o.attack, o.decay);
+    this.front = new Float32Array(n); this.tmp = new Float32Array(n);
+    this.hist = []; for (let r = 0; r < o.rows; r++) this.hist.push(new Float32Array(n));
+    this.acc = 0; this.t = 0;
+    const rnd = mulberry32(21);
+    this.stars = []; for (let i = 0; i < o.stars; i++) this.stars.push({ x: rnd(), y: rnd(), s: rnd(), p: rnd() * 6.28, v: (rnd() - .5) * .0072 });
+    this.sp = []; for (let i = 0; i < o.sparks; i++) this.sp.push({ a: 0, x: 0, y: 0, vx: 0, vy: 0, d: 0, s: 1 });
+    this.spI = 0;
+    this.resize();
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height, o = this.o, g = this.g; this.D = H / 720;
+    const b = this.bg = layer(W, H), bx = b.getContext('2d'), rg = bx.createRadialGradient(W * .45, H * .55, 0, W * .45, H * .55, W * .7);
+    rg.addColorStop(0, '#0b140a'); rg.addColorStop(1, '#020302'); bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
+    this.baseF = H * .95;
+    const horizon = H * .30, cx = W * .5;
+    this.rowsG = [];
+    for (let r = 0; r < o.rows; r++) {
+      const z = r / (o.rows - 1), sc = 1 - z * .38, yb = this.baseF + (horizon + H * .22 - this.baseF) * z;
+      const hh = H * o.height * sc, fade = 1 - z * .7, f = g.createLinearGradient(0, yb - hh, 0, yb);
+      f.addColorStop(0, `hsl(${o.hue - 8},95%,${62 * fade + 8}%)`); f.addColorStop(.45, `hsl(${o.hue},85%,${42 * fade + 5}%)`); f.addColorStop(1, `hsl(${o.hue + 10},80%,${10 * fade + 3}%)`);
+      this.rowsG.push({ yb, hh, xs: cx - W * .46 * sc, xe: cx + W * .46 * sc, f,
+        line: `hsla(${o.hue - 15},100%,${80 * fade + 10}%,${r === 0 ? .95 : .12 + .18 * fade})`, glow: `hsla(${o.hue},100%,60%,${r === 0 ? .28 : .14})` });
+    }
+  }
+  shape(a) {
+    const o = this.o, n = this.n, k = o.smooth, out = this.front;
+    for (let i = 0; i < n; i++) {
+      let s = 0, w = 0;
+      for (let j = -k; j <= k; j++) { const q = i + j; if (q < 0 || q >= n) continue; const ww = k + 1 - Math.abs(j); s += a[q] * ww; w += ww; }
+      out[i] = Math.pow(s / w, o.sharp) * Math.sin(Math.PI * Math.min(1, Math.min(i, n - 1 - i) / (n * .12)) / 2);     // kenarlarda sıfıra in
+    }
+  }
+  update(bands, dt) {
+    const o = this.o, n = this.n, k = dt * 60, D = this.D; this.t += dt;
+    this.shape(this.sm.step(resample(bands, n), dt));
+    this.acc += k;
+    if (this.acc >= o.rowEvery) { this.acc %= o.rowEvery; const old = this.hist.pop(); old.set(this.front); this.hist.unshift(old); }
+    else this.hist[0].set(this.front);
+    for (const s of this.stars) { s.x += s.v * dt; if (s.x < 0) s.x += 1; if (s.x > 1) s.x -= 1; }
+    const R0 = this.rowsG[0], f = this.front;
+    for (let i = 1; i < n - 1; i++) {
+      const v = f[i];
+      if (v > f[i - 1] && v >= f[i + 1] && v > .3 && Math.random() < v * .25 * k) {
+        const p = this.sp[this.spI]; this.spI = (this.spI + 1) % this.sp.length;
+        p.x = R0.xs + (R0.xe - R0.xs) * i / (n - 1); p.y = this.baseF - v * R0.hh; p.vx = (Math.random() - .5) * 1.2 * D; p.vy = -(.3 + Math.random() * 1.4 * v) * D;
+        p.a = 1; p.d = .006 + Math.random() * .01; p.s = (1 + Math.random() * 1.6) * D;
+      }
+    }
+    for (const p of this.sp) { if (p.a <= 0) continue; p.x += p.vx * k; p.y += p.vy * k; p.vy *= .99; p.a -= p.d * k; }
+  }
+  trace(row, G) {
+    const g = this.g, n = this.n, dx = (G.xe - G.xs) / (n - 1), Y = i => G.yb - row[i] * G.hh - 2 * this.D;
+    g.moveTo(G.xs, Y(0));
+    for (let i = 1; i < n - 1; i++) { const x = G.xs + dx * i; g.quadraticCurveTo(x, Y(i), x + dx / 2, (Y(i) + Y(i + 1)) / 2); }
+    g.lineTo(G.xe, Y(n - 1));
+  }
+  render() {
+    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(this.bg, 0, 0);
+    for (const s of this.stars) {
+      g.globalAlpha = (.35 + .65 * Math.abs(Math.sin(this.t * (.6 + s.s) + s.p))) * (.25 + s.s * .6);
+      g.fillStyle = s.s > .8 ? '#e9ffb0' : '#fff7d0'; const r = (.6 + s.s * 1.3) * D; g.fillRect(s.x * W, s.y * H, r, r);
+    }
+    g.globalAlpha = 1;
+    for (let r = o.rows - 1; r >= 0; r--) {
+      const G = this.rowsG[r], row = this.hist[r];
+      g.beginPath(); g.moveTo(G.xs, G.yb); g.lineTo(G.xs, G.yb - row[0] * G.hh); this.trace(row, G);
+      if (r === 0) g.lineTo(G.xe, G.yb);
+      else {                                   // arka satırlar yalnız öndeki sırta kadar boyanır: üst üste dolgu Pi'de en pahalı iş
+        const F = this.rowsG[r - 1], fr = this.hist[r - 1], dx = (F.xe - F.xs) / (this.n - 1);
+        g.lineTo(G.xe, G.yb); g.lineTo(F.xe, F.yb);
+        for (let i = this.n - 1; i >= 0; i--) g.lineTo(F.xs + dx * i, F.yb - fr[i] * F.hh + 9 * D);     // vadilerde boşluk kalmasın
+        g.lineTo(F.xs, F.yb); g.lineTo(G.xs, G.yb);
+      }
+      g.closePath(); g.fillStyle = G.f; g.fill();
+      g.beginPath(); this.trace(row, G);
+      if (r < 3) { g.strokeStyle = G.glow; g.lineWidth = 7 * D; g.stroke(); }
+      g.strokeStyle = G.line; g.lineWidth = (r === 0 ? 2.2 : 1.2) * D; g.stroke();
+    }
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#efffc0';
+    for (const p of this.sp) { if (p.a <= 0) continue; g.globalAlpha = p.a; g.fillRect(p.x, p.y, p.s, p.s); }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+}
+
+// Nokta Matris (kaynak: dotmatrix-spectrum.html): frekans etiketli nokta sütunları, beyaz peak.
+// Pi için: sönük noktalar + etiketler + çizgi tek katmanda; yanan noktalar önceden çizilmiş parlak kareden basılır.
+class DotMatrixSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
+    const o = this.o = { ...VIZ.dotmatrix, ...opts }, n = this.n = o.cols;
+    this.sm = new Smoother(n, o.attack, o.decay); this.v = new Float32Array(n);
+    this.pk = new Float32Array(n); this.pkV = new Float32Array(n); this.pkT = new Float32Array(n);
+    this.freqs = []; for (let i = 0; i < n; i++) this.freqs.push(o.fMin * Math.pow(o.fMax / o.fMin, i / (n - 1)));
+    this.resize();
+    if (document.fonts && document.fonts.load) document.fonts.load("500 12px 'IBM Plex Mono'").then(() => this.bake()).catch(() => {});
+  }
+  colorAt(fr, rowT) {
+    const C = this.o.colors, L = (a, b, t) => a + (b - a) * t; let k = 0; while (k < C.length - 2 && fr > C[k + 1][0]) k++;
+    const t = (fr - C[k][0]) / (C[k + 1][0] - C[k][0]);
+    const lo = C[k][1].map((v, j) => L(v, C[k + 1][1][j], t)), hi = C[k][2].map((v, j) => L(v, C[k + 1][2][j], t));
+    return lo.map((v, j) => Math.round(L(v, hi[j], rowT)));
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height, o = this.o; this.D = H / 720;
+    this.x0 = W * .06; this.x1 = W * .97; this.step = (this.x1 - this.x0) / this.n;
+    this.base = H * .84; this.top = H * .07; this.rowH = (this.base - this.top) / (o.rows + 2.2);
+    this.rad = Math.min(this.step, this.rowH) * .36;
+    this.bake();
+  }
+  bake() {
+    const W = this.W, H = this.H, o = this.o, n = this.n, R = o.rows, D = this.D, rad = this.rad, base = this.base, rowH = this.rowH, step = this.step, x0 = this.x0, x1 = this.x1;
+    const b = this.bg = layer(W, H), g = b.getContext('2d');
+    g.fillStyle = '#050508'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = o.ghost;
+    for (let i = 0; i < n; i++) for (let j = 0; j < R; j++) {
+      const c = this.colorAt(i / (n - 1), j / (R - 1)); g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+      g.beginPath(); g.arc(x0 + step * (i + .5), base - rowH * (j + .5), rad * .55, 0, 6.283); g.fill();
+    }
+    g.globalAlpha = 1;
+    const fmt = f => f >= 1000 ? (f >= 9950 ? Math.round(f / 1000) : (f / 1000).toFixed(1).replace('.0', '')) + 'k' : Math.round(f);
+    g.font = `500 ${Math.max(7, Math.round(Math.min(step * .34, H * .028)))}px 'IBM Plex Mono', monospace`;
+    g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = 'rgba(200,200,215,.75)';
+    for (let i = 0; i < n; i++) g.fillText(fmt(this.freqs[i]), x0 + step * (i + .5), base + rowH * .35);
+    const ly = base + rowH * 1.55, lg = g.createLinearGradient(x0, 0, x1, 0);
+    lg.addColorStop(0, '#c040e0'); lg.addColorStop(.45, '#f2eaff'); lg.addColorStop(.6, '#ffffff'); lg.addColorStop(1, '#40d8c8');
+    g.shadowColor = 'rgba(220,200,255,.7)'; g.shadowBlur = 8 * D; g.fillStyle = lg; g.fillRect(x0, ly, x1 - x0, 2 * D); g.shadowBlur = 0;
+    // yanan nokta kareleri: sütun x satır
+    const cell = this.cell = Math.ceil(rad * 2 + o.glow * D * 2 + 2), at = this.atlas = layer(cell * n, cell * R), a = at.getContext('2d');
+    for (let i = 0; i < n; i++) for (let j = 0; j < R; j++) {
+      const c = this.colorAt(i / (n - 1), j / (R - 1)), cx = cell * (i + .5), cy = cell * (j + .5);
+      const q = a.createRadialGradient(cx - rad * .3, cy - rad * .3, rad * .1, cx, cy, rad);
+      q.addColorStop(0, `rgb(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 40)})`); q.addColorStop(1, `rgb(${c[0]},${c[1]},${c[2]})`);
+      a.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},.8)`; a.shadowBlur = o.glow * D; a.fillStyle = q; a.beginPath(); a.arc(cx, cy, rad, 0, 6.283); a.fill();
+    }
+    const ps = this.peakCell = Math.ceil(rad * 2 + 14 * D), p = this.peakS = layer(ps, ps), px = p.getContext('2d');
+    px.fillStyle = '#fff'; px.shadowColor = 'rgba(255,255,255,.8)'; px.shadowBlur = 6 * D; px.beginPath(); px.arc(ps / 2, ps / 2, rad * .42, 0, 6.283); px.fill();
+  }
+  update(bands, dt) {
+    const o = this.o, n = this.n, k = dt * 60;
+    this.v = this.sm.step(resample(bands, n), dt);
+    for (let i = 0; i < n; i++) {
+      const v = this.v[i];
+      if (v >= this.pk[i]) { this.pk[i] = v; this.pkV[i] = 0; this.pkT[i] = o.peakHold; }
+      else if (this.pkT[i] > 0) this.pkT[i] -= k;
+      else { this.pkV[i] += o.peakFall * k; this.pk[i] = Math.max(v, this.pk[i] - this.pkV[i] * k); }
+    }
+  }
+  render() {
+    const g = this.g, o = this.o, n = this.n, R = o.rows, cell = this.cell, base = this.base, rowH = this.rowH, step = this.step, x0 = this.x0, ps = this.peakCell, rad = this.rad;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(this.bg, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const cx = x0 + step * (i + .5), lit = this.v[i] * R, top = Math.min(R, Math.ceil(lit));
+      for (let j = 0; j < top; j++) {
+        const on = Math.min(1, lit - j); if (on <= .02) continue;
+        g.globalAlpha = .25 + .75 * on;
+        g.drawImage(this.atlas, i * cell, j * cell, cell, cell, cx - cell / 2, base - rowH * (j + .5) - cell / 2, cell, cell);
+      }
+      if (this.pk[i] > .02) {
+        const py = base - rowH * (this.pk[i] * R + .9);
+        g.globalAlpha = .95; g.drawImage(this.peakS, cx - ps / 2, py - ps / 2);
+        if (this.pkT[i] > 0) { const q = ps * .76; g.globalAlpha = .55; g.drawImage(this.peakS, cx - q / 2, py - rad * 1.15 - q / 2, q, q); }
+      }
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+// Derin Su (kaynak: abyss-spectrum.html): turkuaz su altı, 3B STM.audio yazısı, ince çubuklar, kabarcıklar.
+// Yazı marka çiziminden (icons/brand/stm-audio-wordmark.svg) bir kez üretilir; parlamalar hazır katmandan basılır.
+class AbyssSpectrum {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
+    const o = this.o = { ...VIZ.abyss, ...opts }, n = this.n = o.bars;
+    this.sm = new Smoother(n, o.attack, o.decay); this.v = new Float32Array(n);
+    this.pk = new Float32Array(n); this.pkV = new Float32Array(n); this.pkT = new Float32Array(n);
+    this.bass = 0; this.t = 0; this.logo = null; this.glowL = null;
+    const rnd = mulberry32(13);
+    this.bub = []; for (let i = 0; i < o.bubbles; i++) this.bub.push({ x: rnd(), y: rnd(), r: .5 + rnd() * 2.4, v: .015 + rnd() * .048, w: rnd() * 6.28, a: .15 + rnd() * .45 });
+    this.sp = []; for (let i = 0; i < o.sparks; i++) this.sp.push({ a: 0, x: 0, y: 0, vx: 0, vy: 0, d: 0, s: 1 });
+    this.spI = 0;
+    this.resize();
+    loadWordmark().then(img => { this.mark = img; this.buildLogo(); }).catch(() => {});
+  }
+  resize() {
+    fitCanvas(this.c);
+    const W = this.W = this.c.width, H = this.H = this.c.height, o = this.o; this.D = H / 720;
+    const b = this.bg = layer(W, H), g = b.getContext('2d');
+    let q = g.createLinearGradient(0, 0, 0, H);
+    q.addColorStop(0, '#0d5560'); q.addColorStop(.35, '#0a3d47'); q.addColorStop(.75, '#05232b'); q.addColorStop(1, '#02161b'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    q = g.createRadialGradient(W * .55, -H * .15, 0, W * .55, -H * .15, H * 1.2);
+    q.addColorStop(0, 'rgba(120,230,225,.35)'); q.addColorStop(.5, 'rgba(40,150,160,.10)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    q = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .65);
+    q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,8,12,.65)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    const ctx = this.g;
+    this.base = H * .965; this.area = H * o.areaH; this.x0 = W * .055; this.x1 = W * .945;
+    this.step = (this.x1 - this.x0) / this.n; this.bw = Math.max(1, this.step * o.barW);
+    this.barG = ctx.createLinearGradient(0, this.base - this.area, 0, this.base);
+    this.barG.addColorStop(0, '#d8fff6'); this.barG.addColorStop(.35, '#8ff0dc'); this.barG.addColorStop(1, '#2fb7a6');
+    this.ray = ctx.createLinearGradient(0, 0, 0, H * .85); this.ray.addColorStop(0, 'rgb(150,240,235)'); this.ray.addColorStop(1, 'rgba(150,240,235,0)');
+    this.floorG = ctx.createLinearGradient(this.x0, 0, this.x1, 0);
+    this.floorG.addColorStop(0, 'rgba(120,240,220,0)'); this.floorG.addColorStop(.5, 'rgba(160,255,235,.35)'); this.floorG.addColorStop(1, 'rgba(120,240,220,0)');
+    if (this.mark) this.buildLogo();
+  }
+  buildLogo() {
+    const W = this.W, H = this.H, D = this.D, o = this.o, m = this.mark, tw = Math.round(W * o.logoW), th = Math.round(tw * m.height / m.width);
+    const depth = Math.max(3, Math.round(th * .1)), pad = Math.round(34 * D), tint = (col) => {
+      const c = layer(tw, th), x = c.getContext('2d'); x.drawImage(m, 0, 0, tw, th); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, tw, th); return c;
+    };
+    const fg = layer(tw, th).getContext('2d').createLinearGradient(0, 0, 0, th);
+    fg.addColorStop(0, '#9ff0ea'); fg.addColorStop(.45, '#4fbfc0'); fg.addColorStop(1, '#1d6f78');
+    const face = tint(fg), hi = face.getContext('2d'), hg = hi.createLinearGradient(0, 0, 0, th * .42);
+    hi.globalCompositeOperation = 'source-atop'; hg.addColorStop(0, 'rgba(255,255,255,.55)'); hg.addColorStop(1, 'rgba(255,255,255,0)'); hi.fillStyle = hg; hi.fillRect(0, 0, tw, th);
+    const L = this.logo = layer(tw + pad * 2 + depth, th + pad * 2 + depth), g = L.getContext('2d');
+    for (let i = depth; i > 0; i--) { const t = i / depth; g.drawImage(tint(`rgb(${Math.round(4 + 10 * (1 - t))},${Math.round(45 + 40 * (1 - t))},${Math.round(55 + 40 * (1 - t))})`), pad + i * .55, pad + i); }
+    g.drawImage(face, pad, pad);
+    const G = this.glowL = layer(L.width, L.height), x = G.getContext('2d');
+    x.filter = `blur(${Math.max(4, 16 * D)}px)`; x.drawImage(tint('rgb(110,240,230)'), pad, pad); x.filter = 'none';
+  }
+  update(bands, dt) {
+    const o = this.o, n = this.n, k = dt * 60, D = this.D; this.t += dt;
+    this.v = this.sm.step(resample(bands, n), dt);
+    let bass = 0; const bn = Math.ceil(n * .1);
+    for (let i = 0; i < n; i++) {
+      const v = this.v[i];
+      if (v >= this.pk[i]) { this.pk[i] = v; this.pkV[i] = 0; this.pkT[i] = o.peakHold; }
+      else if (this.pkT[i] > 0) this.pkT[i] -= k;
+      else { this.pkV[i] += o.peakFall * k; this.pk[i] = Math.max(v, this.pk[i] - this.pkV[i] * k); }
+      if (i < bn) bass += v;
+      if (v > .12 && Math.random() < v * .35 * k) {
+        const p = this.sp[this.spI]; this.spI = (this.spI + 1) % this.sp.length;
+        p.x = this.x0 + (i + .5) * this.step + (Math.random() - .5) * 6 * D; p.y = this.base - v * this.area;
+        p.vx = (Math.random() - .5) * .9 * D; p.vy = -(.6 + Math.random() * 2.4 * v) * D; p.a = .6 + Math.random() * .4; p.s = (.8 + Math.random() * 1.8) * D; p.d = .003 + Math.random() * .007;
+      }
+    }
+    this.bass += (bass / bn - this.bass) * Math.min(1, .2 * k);
+    for (const b of this.bub) { b.y -= b.v * dt * (1 + this.bass * 2); if (b.y < -.02) { b.y = 1.02; b.x = Math.random(); } }
+    for (const p of this.sp) { if (p.a <= 0) continue; p.x += p.vx * k; p.y += p.vy * k; p.vy *= .995; p.vx += Math.sin(this.t * 2 + p.y * .01) * .01 * D * k; p.a -= p.d * k; }
+  }
+  render() {
+    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o, n = this.n, t = this.t, E = this.bass, base = this.base, area = this.area, step = this.step, bw = this.bw, x0 = this.x0;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(this.bg, 0, 0);
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = this.ray;
+    for (let r = 0; r < 5; r++) {
+      const cx = W * (.2 + r * .17 + .04 * Math.sin(t * .13 + r * 2)), sw = W * (.04 + .02 * Math.sin(t * .2 + r));
+      g.globalAlpha = Math.max(0, .035 + .03 * Math.sin(t * .35 + r * 1.7) + E * .03);
+      g.beginPath(); g.moveTo(cx - sw * .4, 0); g.lineTo(cx + sw * .4, 0); g.lineTo(cx + sw * 1.8 + W * .05, H * .85); g.lineTo(cx - sw * .2 + W * .05, H * .85); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#bff';
+    for (const b of this.bub) { g.globalAlpha = b.a * .6; g.beginPath(); g.arc((b.x + Math.sin(t * .8 + b.w) * .006) * W, b.y * H, b.r * D, 0, 6.283); g.fill(); }
+    if (this.logo) {
+      const s = 1 + E * .015 * o.bassGlow, lw = this.logo.width * s, lh = this.logo.height * s, lx = (W - lw) / 2, ly = H * o.logoY - lh / 2;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, .22 + E * .6 * o.bassGlow); g.drawImage(this.glowL, lx, ly, lw, lh);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(this.logo, lx, ly, lw, lh);
+    }
+    g.globalAlpha = .16; g.fillStyle = 'rgb(120,255,225)';
+    for (let i = 0; i < n; i++) { const h = Math.max(1.5 * D, this.v[i] * area) + 3 * D, x = x0 + i * step + (step - bw) / 2; g.fillRect(x - bw * .55, base - h, bw * 2.1, h); }
+    g.globalAlpha = 1; g.fillStyle = this.barG;
+    for (let i = 0; i < n; i++) { const h = Math.max(1.5 * D, this.v[i] * area), x = x0 + i * step + (step - bw) / 2; g.fillRect(x, base - h, bw, h); }
+    g.fillStyle = '#e9fff9'; g.strokeStyle = 'rgba(220,255,248,.55)'; g.lineWidth = Math.max(1, D * .8); g.beginPath();
+    for (let i = 0; i < n; i++) {
+      if (this.pk[i] < .03) continue;
+      const x = x0 + i * step + (step - bw) / 2, yb = base - this.v[i] * area, yp = base - this.pk[i] * area, cw = Math.max(bw * 1.9, 3 * D);
+      g.fillRect(x + bw / 2 - cw / 2, yp - 2 * D, cw, 2 * D);
+      if (yb - yp > 4 * D) { g.moveTo(x + bw / 2, yp); g.lineTo(x + bw / 2, yb); }
+    }
+    g.stroke();
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#c9fff2';
+    for (const p of this.sp) { if (p.a <= 0) continue; g.globalAlpha = Math.max(0, p.a); g.fillRect(p.x, p.y, p.s, p.s); }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = this.floorG; g.fillRect(x0, base + D, this.x1 - x0, 1.2 * D);
+  }
+}
+
   const SRC_BANDS = 64;
   function create(box, kind, opts) {
     opts = opts || {};
     // Pi'de akıcı kalsın diye 0,75 çözünürlükte çizilir, CSS ile ekrana yayılır (ölçüm: Yeşil Damla tam çözünürlükte ~38, 0,75'te ~53 kare/sn)
-    RENDER.scale = opts.scale || (kind === 'dolphin' ? 1 : 0.75);       // Yunus tam çözünürlükte de 60 kare/sn (ince çubuklar net kalsın)
+    RENDER.scale = opts.scale || (kind === 'dolphin' || kind === 'dotmatrix' ? 1 : 0.75);       // Yunus tam çözünürlükte de 60 kare/sn (ince çubuklar net kalsın)
     const c = document.createElement('canvas');
     c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     box.appendChild(c);
-    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum, 'drop-peak': DropPeakSpectrum, silver: SilverSpectrum };
+    const KINDS = { green: ParticleSpectrum, blue: NeonGridSpectrum, dolphin: DolphinSpectrum, meadow: MeadowSpectrum, ocean: OceanSpectrum, 'rain-glass': RainGlassSpectrum, 'drop-peak': DropPeakSpectrum, silver: SilverSpectrum, terrain: TerrainSpectrum, dotmatrix: DotMatrixSpectrum, abyss: AbyssSpectrum };
     const viz = new (KINDS[kind] || ParticleSpectrum)(c, opts.viz);
     const bands = new Float32Array(SRC_BANDS);
     // sens: gelen seviye çarpanı (önceden 0.85: çubuklar tavana nadiren yaklaşıyordu)
