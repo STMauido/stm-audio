@@ -29,11 +29,25 @@ RATES = {"mpd": 44100, "bt": 44100, "app": 48000}
 RATE = 44100
 FPS = 40
 WINDOW = 1024                 # FFT penceresi (~23 ms: kısa pencere = sese daha yakın)
-# Kalın sesler için uzun pencere: 1024'lük FFT'nin kutuları 43 Hz aralıklı, 500 Hz altındaki ~27 bant yalnızca ~11 kutuya
-# düşüyordu — komşu çubuklar aynı kutuyu gösterip hep birlikte oynuyordu. 4096'lık pencerede kutular 10,8 Hz aralıklı.
-WINDOW_LO = 4096              # ~93 ms; LO_SPLIT altındaki bantlar bundan okunur
-LO_SPLIT = 450.0              # Hz
-LO_GAIN_DB = 3.0              # uzun pencere geniş bantlı sesi kutu başına daha düşük gösterir: dengele
+# Üç çözünürlük: her ses kendi hızında görünsün. Bas için uzun pencere (ayrıntı), tiz için kısa pencere (hi-hat gibi kısa vuruşlar).
+WINDOW_LO = 2048              # ~46 ms; LO_SPLIT altındaki bantlar
+LO_SPLIT = 300.0              # Hz
+WINDOW_HI = 512               # ~12 ms; HI_SPLIT üstündeki bantlar
+HI_SPLIT = 3000.0             # Hz
+WIN_GAIN_DB = (1.5, 0.0, -1.5)   # pencere boyu geniş bantlı sesi kutu başına farklı gösterir: dengele
+DISPLAY_LEAD = (0.0, 0.020, 0.020)   # sn (bas, orta, tiz): ekrana giden yol (iletim + yumuşatma) için pencereler önden okunur; uzun bas penceresi vuruşu zaten erken görür
+# Bant başına dinamik: her çubuk son birkaç saniyedeki kendi ortalamasına ve oynama genişliğine göre ölçeklenir. Böylece güçlü bas tizi
+# bastırmaz, her bant kendi ritmiyle oynar. Tüm bantların birlikte yükselmesi azaltılır, komşu çubuklar birbirinden ayrılır.
+DYN_ALPHA = 0.010             # kare başına ortalama güncellemesi (~2,5 sn)
+DYN_MIN_STD = 3.0             # dB: sabit seste gürültü büyütülmesin
+DYN_COMMON = 0.30             # bantların ortak hareketinden çıkarılan oran (bas / orta / tiz ayrışır)
+DYN_CONTRAST = 0.80           # komşu bantlara göre keskinleştirme
+DYN_REST, DYN_SWING = 0.32, 0.42   # ortalama seste çubuk yüksekliği / bir standart sapmanın karşılığı
+DYN_GAMMA = 1.05              # >1: küçük hareketleri bastırır, vuruşları öne çıkarır
+ATTACK_GAIN = 0.012           # vuruş vurgusu (dB artış başına)
+DYN_FLOOR_DB = -75.0          # bunun altı sessizlik sayılır: boşluklar bandın ortalamasını aşağı çekmesin
+DYN_ABSOLUTE = 0.30           # gerçek seviyenin payı: sürekli çalan güçlü ses de yüksek görünsün
+SILENCE = 0.03                # mutlak seviye bunun altındaysa çubuk sıfır
 TOP_MIN = 44                  # çubuklar en az bu banda (~4 kHz) kadar yayılır (yalnız bas çalan bir an ekranı germesin)
 BUF = 48000                   # kanal başına saklanan örnek (~1 sn)
 N_BANDS = 64
@@ -89,6 +103,11 @@ class Levels:
         self.active_until = 0.0
         self.window = np.hanning(WINDOW).astype(np.float32)
         self.window_lo = np.hanning(WINDOW_LO).astype(np.float32)
+        self.window_hi = np.hanning(WINDOW_HI).astype(np.float32)
+        self.dyn_mean = None                       # bant başına ortalama (dB), varyans, kısa ortalama
+        self.dyn_var = None
+        self.dyn_prev = None
+        self.dyn_t = 0.0
         edges = np.geomspace(F_LO, F_HI, N_BANDS + 1)
         centres = np.sqrt(edges[:-1] * edges[1:])
         self.tilt = 3.0 * np.log2(centres / 1000.0)
@@ -100,16 +119,16 @@ class Levels:
         for rate in set(RATES.values()):
             bm = []
             for i in range(N_BANDS):
-                lo = centres[i] < LO_SPLIT
-                n = WINDOW_LO if lo else WINDOW
+                w = 0 if centres[i] < LO_SPLIT else 2 if centres[i] >= HI_SPLIT else 1     # 0: bas, 1: orta, 2: tiz penceresi
+                n = (WINDOW_LO, WINDOW, WINDOW_HI)[w]
                 freqs = np.fft.rfftfreq(n, 1 / rate)
                 idx = np.where((freqs >= edges[i]) & (freqs < edges[i + 1]))[0]
                 pos = centres[i] / (rate / n)
                 k = int(min(len(freqs) - 2, max(1, np.floor(pos))))
-                bm.append((lo, idx if len(idx) else None, k, float(min(1.0, max(0.0, pos - k)))))
+                bm.append((w, idx if len(idx) else None, k, float(min(1.0, max(0.0, pos - k)))))
             self.band_maps[rate] = bm
         self.band_map = self.band_maps[RATE]
-        self.band_gain = np.array([LO_GAIN_DB if m[0] else 0.0 for m in self.band_map])
+        self.band_gain = np.array([WIN_GAIN_DB[m[0]] for m in self.band_map])
         # Kaynağın en ince sesi nerede bitiyorsa çubuklar oraya kadar yayılır: web radyoları (sıkıştırılmış yayın) ~13 kHz
         # üstünü hiç göndermez, o yüzden en sağdaki çubuklar hiç oynamıyordu. Her bandın son ~15 sn'deki tepesi izlenir.
         self.band_peak = np.zeros(N_BANDS)
@@ -235,24 +254,30 @@ class Levels:
             return {"l": DB_FLOOR, "r": DB_FLOOR, "pl": DB_FLOOR, "pr": DB_FLOOR, "bands": [0.0] * N_BANDS,
                 "wave": [0.0] * WAVE_POINTS, "src": None}
         rate = RATES.get(src, RATE)
-        long_block = self._latest(src, WINDOW_LO, self._back(src, rate)).astype(np.float32) / 32768.0
-        block = long_block[-WINDOW:]
+        back = self._back(src, rate)
+        block = self._latest(src, WINDOW, back).astype(np.float32) / 32768.0
         vu = block[-rate // FPS:]                        # son kare süresi (~25 ms)
         rms = np.sqrt(np.mean(vu * vu, axis=0) + 1e-12)
         peak = np.max(np.abs(vu), axis=0) + 1e-12
         raw = block.mean(axis=1)
         wave = raw[::WINDOW // WAVE_POINTS][:WAVE_POINTS]
         mono = raw * self.window
-        mag = np.abs(np.fft.rfft(mono)) / (WINDOW / 4)
-        mag_lo = np.abs(np.fft.rfft(long_block.mean(axis=1) * self.window_lo)) / (WINDOW_LO / 4)
+        # her pencere o anın ORTASINA hizalanır (DAC tamponu sayesinde gelecek ses elimizde): bas tizden geç kalmaz
+        def spectrum(n, win, lead):
+            x = self._latest(src, n, max(0, back - n // 2 - int(lead * rate))).astype(np.float32) / 32768.0
+            return np.abs(np.fft.rfft(x.mean(axis=1) * win)) / (n / 4)
+        mags = (spectrum(WINDOW_LO, self.window_lo, DISPLAY_LEAD[0]), spectrum(WINDOW, self.window, DISPLAY_LEAD[1]),
+                spectrum(WINDOW_HI, self.window_hi, DISPLAY_LEAD[2]))
         vals = np.empty(N_BANDS)
-        for i, (lo, idx, k, frac) in enumerate(self.band_maps[rate]):
-            m = mag_lo if lo else mag
+        for i, (w, idx, k, frac) in enumerate(self.band_maps[rate]):
+            m = mags[w]
             vals[i] = m[idx].max() if idx is not None else m[k] * (1 - frac) + m[k + 1] * frac
         db = 20 * np.log10(vals + 1e-9) + self.band_gain
         # müzikte kalın sesler baskındır: oktav başına +3 dB eğim (1 kHz'e göre) çubukları dengeler
-        bands = np.clip((db + self.tilt + 65) / 55, 0, 1)
-        self.band_peak = np.maximum(self.band_peak * 0.995, bands)
+        level = db + self.tilt
+        absolute = np.clip((level + 65) / 55, 0, 1)
+        self.band_peak = np.maximum(self.band_peak * 0.995, absolute)
+        bands = self._dynamics(level, absolute)
         live = np.where(self.band_peak > 0.05)[0]
         want = float(max(TOP_MIN, live[-1])) if len(live) else float(N_BANDS - 1)
         self.top += (want - self.top) * (0.2 if want > self.top else 0.02)      # yukarı hızlı (ince ses geldi), aşağı yavaş
@@ -264,6 +289,31 @@ class Levels:
             "bands": [round(float(b), 3) for b in bands], "wave": [round(float(x), 3) for x in wave],
             "src": src, "t": round(time.time(), 3),
         }
+
+    def _dynamics(self, level, absolute):
+        """Her bandı kendi ortalamasına göre ölçekler, ortak hareketi azaltır, vuruşu vurgular; sessizlikte çubuk çıkmaz."""
+        now = time.monotonic()
+        if self.dyn_mean is None or now - self.dyn_t > 1.0:        # ilk kare ya da gösterge yeniden açıldı
+            self.dyn_mean = np.maximum(level, DYN_FLOOR_DB)
+            self.dyn_var = np.full(N_BANDS, 36.0)
+            self.dyn_prev = self.dyn_mean.copy()
+        self.dyn_t = now
+        floored = np.maximum(level, DYN_FLOOR_DB)
+        delta = floored - self.dyn_mean
+        self.dyn_mean += delta * DYN_ALPHA
+        self.dyn_var += (delta * delta - self.dyn_var) * DYN_ALPHA
+        z = delta / np.maximum(np.sqrt(self.dyn_var), DYN_MIN_STD)
+        z = z - DYN_COMMON * z.mean()
+        blur = np.convolve(np.pad(z, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+        z = z + DYN_CONTRAST * (z - blur)
+        rel = np.clip(DYN_REST + DYN_SWING * z, 0, 1) ** DYN_GAMMA
+        attack = np.clip(floored - self.dyn_prev, 0, 18) * ATTACK_GAIN
+        self.dyn_prev += (floored - self.dyn_prev) * 0.35            # kısa ortalama: artış buna göre ölçülür
+        # kısık ya da boş bantlar alçak kalsın (ses seviyesi ve sessizlik görünsün)
+        ceiling = 0.30 + 0.70 * np.clip(self.band_peak / 0.6, 0, 1)
+        out = np.clip(((1 - DYN_ABSOLUTE) * rel + DYN_ABSOLUTE * absolute + attack) * ceiling, 0, 1)
+        out[absolute < SILENCE] = 0.0
+        return out
 
     def keepalive(self):
         """Ekran göstergeyi açtı / hâlâ açık."""
