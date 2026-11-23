@@ -4,6 +4,10 @@
 // Ayar dosyası olan (önceden kurulmuş) cihazlarda kendiliğinden açılmaz (backend/settings_store._migrate);
 // Genel Ayarlar > Arayüz > "Kurulum sihirbazını aç" ile yeniden açılır (window.SetupWizard.open()).
 (function () {
+  fetch('/icons/brand/stm-audio-wordmark.svg').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {   // STM.audio yazısı (çizim)
+    if (!t) return; window.__suWordmark = t.replace(/<title>[^<]*<\/title>/, '');
+    document.querySelectorAll('#setup .su-brand').forEach(function (e) { e.innerHTML = window.__suWordmark; });
+  }).catch(function () {});
   if (window.REMOTE) return;
   function tr(s, p) { return window.T ? T(s, p) : s; }
   function api(path, body, method) {
@@ -19,7 +23,8 @@
     '  background: radial-gradient(ellipse at 20% 0%, rgba(var(--accent-rgb),.16), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(90,120,200,.14), transparent 50%), #0b0b0d; }' +
     '#setup.on { display: flex; }' +
     '#setup .su-top { display: flex; align-items: center; justify-content: space-between; padding: 30px 56px 0; }' +
-    '#setup .su-brand { font: 600 22px "Space Grotesk", sans-serif; color: var(--accent); letter-spacing: .02em; }' +
+    '#setup .su-brand { font: 600 22px "Space Grotesk", sans-serif; color: #F5F4F1; --wm-audio: var(--accent); line-height: 0; }' +
+    '#setup .su-brand svg { display: block; height: 24px; width: auto; }' +
     '#setup .su-dots { display: flex; gap: 8px; } #setup .su-dots i { width: 10px; height: 10px; border-radius: 5px; background: #3a3a44; transition: all .25s ease; }' +
     '#setup .su-dots i.on { width: 30px; background: var(--accent); } #setup .su-dots i.done { background: #8a6a45; }' +
     '#setup .su-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 80px; text-align: center; gap: 14px; }' +
@@ -102,7 +107,7 @@
         '<div class="su-tip">' + ICON.edge + '<b>' + tr('Geri') + '</b><span>' + tr('Herhangi bir sayfada ekranın sol ya da sağ kenarından içeri çekin.') + '</span></div>' +
         '<div class="su-tip">' + ICON.menu + '<b>' + tr('Ayarlar') + '</b><span>' + tr('Ana ekranın sağ üstündeki dişliden; Genel Ayarlar\'dan alttan kaydırarak açmayı da seçebilirsiniz.') + '</span></div></div>';
     }
-    box.innerHTML = '<div class="su-top"><span class="su-brand no-i18n">STM.audio</span><div class="su-dots">' +
+    box.innerHTML = '<div class="su-top"><span class="su-brand no-i18n">' + (window.__suWordmark || 'STM.audio') + '</span><div class="su-dots">' +
       STEPS.map(function (_, i) { return '<i class="' + (i === step ? 'on' : i < step ? 'done' : '') + '"></i>'; }).join('') + '</div></div>' +
       '<div class="su-body">' + h + '</div>' +
       '<div class="su-nav"><button class="su-back' + (step === 0 ? ' hide' : '') + '">' + tr('Geri') + '</button>' +
