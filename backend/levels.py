@@ -14,6 +14,7 @@ import logging
 import os
 import stat
 import time
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -49,6 +50,7 @@ DAC_PARAMS = Path("/proc/asound/Pro/pcm0p/sub0/hw_params")
 LATENCY_DEFAULT = 0.25        # sn: DAC çalmıyorsa (ör. Bluetooth hoparlör) varsayılan gecikme
 STEER = 0.05                  # her karede hedefe yaklaşma oranı (sapmayı yavaşça düzeltir)
 JUMP = 0.5                    # sn: hedeften bu kadar uzaksa doğrudan atla (akış yeniden başladı)
+LAT_HISTORY = 48              # kare (~1,2 sn): DAC gecikmesi paketlerle testere gibi oynar, kaymanın ortancası kullanılır
 
 
 def ensure_fifo(path):
@@ -79,7 +81,9 @@ class Levels:
         self.written = {k: 0 for k in FIFOS}       # şimdiye kadar yazılan kare (zaman çizelgesi için)
         self.play = {k: None for k in FIFOS}       # gösterilen nokta (kare, yazılan sayısına göre)
         self.play_t = {k: 0.0 for k in FIFOS}
-        self._lat = (0.0, LATENCY_DEFAULT)         # (okuma zamanı, sn)
+        self._lat_rate = (0.0, 0)                  # (okuma zamanı, DAC örnekleme hızı)
+        self.offsets = {k: deque(maxlen=LAT_HISTORY) for k in FIFOS}   # gösterilen noktanın gerçek saate göre kayması (kare)
+        self.offset = {k: 0.0 for k in FIFOS}
         self.fds = {}
         self.app_sink = None          # uygulama kaydı (recorder.py): ham ses (48 kHz, S16, stereo) buraya da verilir
         self.active_until = 0.0
@@ -187,32 +191,31 @@ class Levels:
         return np.concatenate((buf[BUF - (n - p):], buf[:p]))
 
     def _latency(self):
-        """DAC'ın tamponundaki ses (sn): yazılan ses ancak bu kadar sonra duyulur. Saniyede bir okunur."""
-        now = time.monotonic()
-        if now - self._lat[0] < 1.0:
-            return self._lat[1]
-        sec = LATENCY_DEFAULT
+        """DAC'ın tamponundaki ses (sn): yazılan ses ancak bu kadar sonra duyulur. Paketlerle sürekli değiştiği için her karede okunur."""
         try:
             st = DAC_STATUS.read_text()
-            if "RUNNING" in st:
-                delay = int(st.split("delay")[1].split(":")[1].split()[0])
-                rate = int(DAC_PARAMS.read_text().split("rate:")[1].split()[0])
-                sec = delay / rate
-        except (OSError, IndexError, ValueError):
-            pass
-        self._lat = (now, sec)
-        return sec
+            if "RUNNING" not in st:
+                return LATENCY_DEFAULT
+            delay = int(st.split("delay")[1].split(":")[1].split()[0])
+            now = time.monotonic()
+            if not self._lat_rate[1] or now - self._lat_rate[0] > 1.0:     # örnekleme hızı nadiren değişir
+                self._lat_rate = (now, int(DAC_PARAMS.read_text().split("rate:")[1].split()[0]))
+            return delay / self._lat_rate[1]
+        except (OSError, IndexError, ValueError, ZeroDivisionError):
+            return LATENCY_DEFAULT
 
     def _back(self, kind, rate):
-        """Gösterilecek noktanın yazma ucuna uzaklığı (kare): düzgün ilerleyen zaman çizelgesi."""
+        """Gösterilecek noktanın yazma ucuna uzaklığı (kare). Nokta gerçek saatle düzgün ilerler; saate göre kayması son ~1 sn'deki
+        ölçümlerin ortancasıdır: DAC ve spektrum kopyası ayrı paketlerle geldiğinden tek ölçüm ±100 ms oynayabilir."""
         now = time.monotonic()
-        target = self.written[kind] - self._latency() * rate
-        play = self.play[kind]
-        if play is None or abs(play - target) > JUMP * rate:
-            play = target
-        else:
-            play += (now - self.play_t[kind]) * rate          # gerçek zamanlı ilerle
-            play += (target - play) * STEER                    # paket düzensizliğini yavaşça düzelt
+        raw = self.written[kind] - self._latency() * rate - now * rate
+        hist = self.offsets[kind]
+        if self.play[kind] is None or now - self.play_t[kind] > JUMP or abs(raw - self.offset[kind]) > JUMP * rate:
+            hist.clear()                                       # başlangıç, ekran yeniden açıldı ya da akış yeniden başladı
+            self.offset[kind] = raw
+        hist.append(raw)
+        self.offset[kind] += (float(np.median(hist)) - self.offset[kind]) * STEER
+        play = now * rate + self.offset[kind]
         play = min(play, float(self.written[kind]))
         play = max(play, float(self.written[kind] - (BUF - WINDOW_LO)))
         self.play[kind], self.play_t[kind] = play, now
