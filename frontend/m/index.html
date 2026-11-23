@@ -730,6 +730,18 @@
     #tab-now .now .fav { width: auto; } #tab-now .now .fav i { width: 72px; height: 72px; border-radius: 18px; }
     #tab-now .home-side { margin: 0; }
   }
+  /* favoriler kendi bölümünde (üstte çizgi); 5 x 3 = ilk 15 radyo alanı eşit doldurur, fazlası kayar (satır yüksekliği: favori çubuğu kodu) */
+  #tab-now .now #hFavSec { padding-top: 10px; border-top: 1px solid var(--border); }
+  #tab-now .now .fav { justify-content: center; }
+  #tab-now .now .fav-empty { grid-column: 1 / -1; }
+  @media (max-width: 719px) and (orientation: portrait) and (min-height: 720px) {
+    #tab-now .now .favs { gap: 4px 5px; align-content: start; } #tab-now .now .fav i { width: 58px; height: 58px; }
+  }
+  @media (min-width: 1100px) and (min-height: 640px) {
+    #tab-now .now #hFavSec { padding-top: 16px; }
+    #tab-now .now .favs { flex: none; height: 50vh; max-height: none; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 8px; }
+  }
+
   /* ================= beyaz-gri sayfa rengi (html[data-theme=light]) ================= */
   html[data-theme="light"] { color-scheme: light; --bg: #F2F3F5; --panel: #FFFFFF; --panel-2: #E8EAEE; --border: rgba(20,22,28,.09);
     --text: #1B1D22; --text-2: #4F545E; --text-3: #676C76; --accent: #3C4048; --accent-ink: #fff; --good: #178548; --bad: #C92F41; --fav: #D99A12;
@@ -2803,7 +2815,13 @@
     var box = $('hFavs'), sec = $('hFavSec'), rail = document.createElement('div'), thumb = document.createElement('i'), th = 0, grab = 0;
     rail.className = 'fav-sb'; rail.appendChild(thumb); sec.appendChild(rail);
     function draw() {
-      var ch = box.clientHeight, sh = box.scrollHeight, over = sh - ch > 2 && getComputedStyle(box).display === 'grid';
+      var cs = getComputedStyle(box), grid = cs.display === 'grid', ch = box.clientHeight;
+      if (grid && ch) {                          // 3 satır alanı tam doldursun: ilk 15 radyo kaymadan görünür
+        var icon = box.querySelector('.fav i'), min = (icon ? icon.offsetHeight : 58) + 26,
+          row = Math.max(min, Math.floor((ch - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2 * parseFloat(cs.rowGap)) / 3)) + 'px';
+        if (box.style.gridAutoRows !== row) box.style.gridAutoRows = row;
+      } else if (box.style.gridAutoRows) box.style.gridAutoRows = '';
+      var sh = box.scrollHeight, over = grid && sh - ch > 2;
       sec.classList.toggle('has-sb', over);
       if (!over) return;
       th = Math.max(36, ch * ch / sh);
