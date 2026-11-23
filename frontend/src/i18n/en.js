@@ -1012,6 +1012,7 @@
   'Ana ekranda gizli': 'Hidden on home',
   'Çıkış yap': 'Sign out',
   'Verileri sil': 'Delete data',
+  'Sayfa rengi': 'Page color', 'Bu tarayıcıda geçerli': 'For this browser', 'Koyu': 'Dark',
   'Önbellek': 'Cache', 'Önbelleği temizle': 'Clear cache', 'Kullanıcı bilgilerini sil': 'Delete user data',
   'Emin misin? Temizle': 'Sure? Clear', 'Temizleniyor…': 'Clearing…', 'önbellek temizlendi': 'cache cleared', 'kullanıcı bilgileri silindi': 'user data deleted',
   'hesaptan çıkıldı': 'signed out',
