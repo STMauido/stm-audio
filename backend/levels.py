@@ -98,6 +98,8 @@ class Levels:
         self._lat_rate = (0.0, 0)                  # (okuma zamanı, DAC örnekleme hızı)
         self.offsets = {k: deque(maxlen=LAT_HISTORY) for k in FIFOS}   # gösterilen noktanın gerçek saate göre kayması (kare)
         self.offset = {k: 0.0 for k in FIFOS}
+        self.sync = {k: None for k in FIFOS}       # spektrum kopyası <-> DAC örnek eşlemesi (bkz. _back)
+        self.resync = {k: True for k in FIFOS}
         self.fds = {}
         self.app_sink = None          # uygulama kaydı (recorder.py): ham ses (48 kHz, S16, stereo) buraya da verilir
         self.active_until = 0.0
@@ -174,6 +176,7 @@ class Levels:
             # başlatır. Eski yarım karenin artığı başa eklenirse tüm örnekler 1-3 bayt kayar ve spektrum
             # müzikle ilgisiz, "takılı" görünür (ses yerine gürültü ölçülür).
             self._partial[kind] = b""
+            self.resync[kind] = True                    # yeni akış: DAC ile eşleme yeniden kurulur
         self.last_data[kind] = now
         data = self._partial[kind] + data
         cut = len(data) - len(data) % 4
@@ -209,25 +212,52 @@ class Levels:
             return buf[p - n:p]
         return np.concatenate((buf[BUF - (n - p):], buf[:p]))
 
-    def _latency(self):
-        """DAC'ın tamponundaki ses (sn): yazılan ses ancak bu kadar sonra duyulur. Paketlerle sürekli değiştiği için her karede okunur."""
+    def _dac(self):
+        """DAC'ın durumu: (çalıyor mu, tampondaki kare, çalınan kare sayacı, örnekleme hızı, başlama anı). Her karede okunur."""
         try:
-            st = DAC_STATUS.read_text()
-            if "RUNNING" not in st:
-                return LATENCY_DEFAULT
-            delay = int(st.split("delay")[1].split(":")[1].split()[0])
+            d = {}
+            for line in DAC_STATUS.read_text().splitlines():
+                k, _, v = line.partition(":")
+                d[k.strip()] = v.strip()
+            if d.get("state") != "RUNNING":
+                return None
             now = time.monotonic()
             if not self._lat_rate[1] or now - self._lat_rate[0] > 1.0:     # örnekleme hızı nadiren değişir
                 self._lat_rate = (now, int(DAC_PARAMS.read_text().split("rate:")[1].split()[0]))
-            return delay / self._lat_rate[1]
-        except (OSError, IndexError, ValueError, ZeroDivisionError):
-            return LATENCY_DEFAULT
+            return int(d["delay"]), int(d["hw_ptr"]) if "hw_ptr" in d else None, self._lat_rate[1], d.get("trigger_time", "")
+        except (OSError, IndexError, ValueError, KeyError):
+            return None
 
     def _back(self, kind, rate):
         """Gösterilecek noktanın yazma ucuna uzaklığı (kare). Nokta gerçek saatle düzgün ilerler; saate göre kayması son ~1 sn'deki
-        ölçümlerin ortancasıdır: DAC ve spektrum kopyası ayrı paketlerle geldiğinden tek ölçüm ±100 ms oynayabilir."""
+        ölçümlerin ortancasıdır.
+        MPD spektrum kopyasını kendi saatiyle, DAC'ı ise DAC'ın kristaliyle besler: aradaki milyonda birlik fark saatlerce çalınca
+        birikip çubukları ritimden çıkarıyordu (yeniden başlatınca düzeliyordu). Bu yüzden DAC doğrudan bu akışı çalıyorsa duyulan
+        nokta DAC'ın çaldığı kare sayacından (hw_ptr) alınır: iki akış aynı örnekleri taşır, aradaki fark (eşleme) akış başında
+        bir kez ölçülür ve sabit kalır."""
         now = time.monotonic()
-        raw = self.written[kind] - self._latency() * rate - now * rate
+        dac = self._dac()
+        delay = dac[0] / dac[2] if dac else LATENCY_DEFAULT
+        est = self.written[kind] - delay * rate                # yazma zamanına göre tahmin (paketlerle oynar, saat farkıyla kayar)
+        raw = est
+        if dac and dac[1] is not None and dac[2] == rate and kind == "mpd":
+            hw, trig = dac[1], dac[3]
+            s = self.sync[kind]
+            if self.resync[kind] or s is None or s["trig"] != trig or hw < s["hw"]:
+                s = self.sync[kind] = {"trig": trig, "base": deque(maxlen=LAT_HISTORY), "map": None, "hw": hw}
+                self.resync[kind] = False
+            s["hw"] = hw
+            if s["map"] is None:                                # akış başı: eşleme ilk ~1 sn'nin ortancası
+                s["base"].append(hw - est)
+                if len(s["base"]) == LAT_HISTORY:
+                    s["map"] = float(np.median(s["base"]))
+                raw = hw - float(np.median(s["base"]))
+            else:
+                raw = hw - s["map"]
+                if now - s.get("logged", 0) > 600:              # tanı: iki saat arasındaki birikmiş fark (eski yöntemin hatası)
+                    s["logged"] = now
+                    log.info("spektrum: kopya ile DAC arasındaki kayma %+.0f ms (düzeltildi)", (est - raw) / rate * 1000)
+        raw -= now * rate
         hist = self.offsets[kind]
         if self.play[kind] is None or now - self.play_t[kind] > JUMP or abs(raw - self.offset[kind]) > JUMP * rate:
             hist.clear()                                       # başlangıç, ekran yeniden açıldı ya da akış yeniden başladı
