@@ -125,7 +125,7 @@
     hue: 88, stars: 160, sparks: 140,
     },
     dotmatrix: {
-    cols: 44, rows: 14,
+    cols: 44, rows: 22,    // sütun / sütun başına nokta (dikeyde sık: ekranı doldurur)
     fMin: 20, fMax: 20000,
     attack: 0.6, decay: 0.10,
     peakHold: 26, peakFall: 0.004,
@@ -1560,7 +1560,8 @@ class DotMatrixSpectrum {
     fitCanvas(this.c);
     const W = this.W = this.c.width, H = this.H = this.c.height, o = this.o; this.D = H / 720;
     this.x0 = W * .06; this.x1 = W * .97; this.step = (this.x1 - this.x0) / this.n;
-    this.base = H * .84; this.top = H * .07; this.rowH = (this.base - this.top) / (o.rows + 2.2);
+    // üstte başlık payı; alt çizgi ekranın altına yakın
+    this.base = H * .90; this.top = H * .09; this.rowH = (this.base - this.top) / (o.rows + 2.2);
     this.rad = Math.min(this.step, this.rowH) * .36;
     this.bake();
   }
