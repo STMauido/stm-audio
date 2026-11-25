@@ -49,13 +49,16 @@ DYN_FLOOR_DB = -75.0          # bunun altı sessizlik sayılır: boşluklar band
 DYN_ABSOLUTE = 0.30           # gerçek seviyenin payı: sürekli çalan güçlü ses de yüksek görünsün
 SILENCE = 0.03                # mutlak seviye bunun altındaysa çubuk sıfır
 TOP_MIN = 44                  # çubuklar en az bu banda (~4 kHz) kadar yayılır (yalnız bas çalan bir an ekranı germesin)
-BUF = 48000                   # kanal başına saklanan örnek (~1 sn)
+# kanal başına saklanan örnek (~30 sn): MPD spektrum kopyasını kendi saatiyle, DAC'ı kristaliyle besler; kopya saatlerce çalınca
+# DAC'ın önüne geçer (ölçülen: ~5 ms/dk, 3 saatte >1 sn). Duyulan anın sesi elde kalsın diye tampon MPD'nin tamponundan büyük tutulur.
+BUF = 48000 * 30
 N_BANDS = 64
 WAVE_POINTS = 128             # dalga biçimi noktası (WINDOW'u tam bölmeli)
 F_LO, F_HI = 40.0, 16000.0
 DB_FLOOR = -90.0
 ACTIVE_TIMEOUT = 6            # sn: ekran bu süre "açığım" demezse hesaplama durur
 RESYNC_GAP = 0.25             # sn: bu kadar veri gelmezse akış yeniden başlamış sayılır (kare hizası sıfırlanır)
+REMAP_GAP = 3.0               # sn: bu kadar uzun kesintide DAC eşlemesi yeniden kurulur (MPD paketleri arası 0,4 sn'ye varabilir)
 # Zaman çizelgesi: MPD kopyayı düzenli değil ~250 ms'lik paketlerle gönderebiliyor; en son gelen pencereyi göstermek
 # çubukları saniyede ~4 kez sıçratıyordu. Gelen ses tamponda biriktirilir, gösterilen nokta gerçek zamanlı ve düzgün
 # ilerler; DAC'ın tamponu kadar (o an duyulan ses) geriden gelir. Yazma ucuna yavaşça yaklaşarak sapma düzeltilir.
@@ -176,7 +179,8 @@ class Levels:
             # başlatır. Eski yarım karenin artığı başa eklenirse tüm örnekler 1-3 bayt kayar ve spektrum
             # müzikle ilgisiz, "takılı" görünür (ses yerine gürültü ölçülür).
             self._partial[kind] = b""
-            self.resync[kind] = True                    # yeni akış: DAC ile eşleme yeniden kurulur
+            if now - self.last_data[kind] > REMAP_GAP:
+                self.resync[kind] = True                # gerçekten yeni akış: DAC ile eşleme yeniden kurulur
         self.last_data[kind] = now
         data = self._partial[kind] + data
         cut = len(data) - len(data) % 4
@@ -251,6 +255,8 @@ class Levels:
                 s["base"].append(hw - est)
                 if len(s["base"]) == LAT_HISTORY:
                     s["map"] = float(np.median(s["base"]))
+                    s["logged"] = now                       # ilk kayma kaydı 10 dk sonra
+                    log.info("spektrum: DAC eşlemesi kuruldu")
                 raw = hw - float(np.median(s["base"]))
             else:
                 raw = hw - s["map"]
