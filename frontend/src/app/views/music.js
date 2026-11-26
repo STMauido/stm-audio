@@ -23,7 +23,7 @@
     const css = document.createElement('style');
     css.textContent =
       '#view-music .progress-top.has-aq::before, #view-music .progress-top.has-aq > span { display: none !important; }' +
-      '#view-music .aq { display: flex; align-items: center; gap: 18px; padding: 8px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }' +
+      '#view-music .aq { width: var(--aq-w, auto); justify-content: space-between; display: flex; align-items: center; gap: 18px; padding: 8px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }' +
       '#view-music .aq-kind { display: flex; flex-direction: column; align-items: center; line-height: 1.05; font: 700 15px "IBM Plex Sans", sans-serif; letter-spacing: .02em; }' +
       '#view-music .aq-kind b { color: rgba(255,255,255,.18); font-weight: 700; } #view-music .aq-kind b.on { color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb),.65); }' +
       '#view-music .aq-lamp { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; color: rgba(255,255,255,.35); font: 500 16px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
@@ -38,6 +38,15 @@
       '#view-music .aq-kind b { white-space: nowrap; }';
     document.head.appendChild(css);
   })();
+  // plaka genişliği: alttaki düğme satırının son düğmesine (liste) kadar
+  function aqFit() {
+    const qb = $('queueBtn');                         // liste düğmesi (satırın görünen en sağ ucu)
+    if (!qb || !qb.offsetParent || !aq.offsetParent) return;
+    const w = qb.getBoundingClientRect().right - aq.getBoundingClientRect().left;
+    if (w > 200) aq.style.setProperty('--aq-w', Math.round(w) + 'px');
+  }
+  if (window.ResizeObserver) new ResizeObserver(aqFit).observe(__VIEW);
+  new MutationObserver(aqFit).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   function aqRender(song) {
     const dsd = song && (song.format === 'DSF' || song.format === 'DFF');
     const hires = !dsd && st && ((st.samplerate || 0) > 48000 || /^(24|32|f)/.test(String(st.bits || '')));
