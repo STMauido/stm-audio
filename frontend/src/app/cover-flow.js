@@ -3,19 +3,19 @@
    parmağın üstünde o satırın baş harfi görünür. Veri listenin kendi satırlarından (.queue-item) okunur: dokunuş o satıra
    iletilir, yani çalma / seçme mantığı listeyle aynı kalır. Görünürde yalnız ortadakinin iki yanındaki ~6 kapak çizilir. */
 (function () {
-  var SPAN = 6;                                   // ortadakinin her yanında çizilen kapak
+  var SPAN = 8;                                   // ortadakinin her yanında çizilen kapak
   var css =
     '.llf { position: relative; flex: 1; min-height: 0; display: none; flex-direction: column; overflow: hidden; user-select: none; -webkit-user-select: none; }' +
     '.queue-panel.llf-on:not(.sorting):not(.selmode) .llf { display: flex; }' +
     '.queue-panel.llf-on:not(.sorting):not(.selmode) #queueList { display: none !important; }' +
-    '.llf-stage { position: relative; flex: 1; min-height: 0; perspective: 1100px; touch-action: none; }' +
+    '.llf-stage { position: relative; flex: 1; min-height: 0; perspective: 900px; perspective-origin: 50% 40%; touch-action: none; }' +
     '.llf-card { position: absolute; left: 50%; top: 0; border-radius: 10px; background: #18181d center / cover no-repeat;' +
     '  transition: transform .38s cubic-bezier(.2,.75,.25,1), filter .38s; will-change: transform;' +
     '  -webkit-box-reflect: below 3px linear-gradient(transparent 64%, rgba(255,255,255,.26));' +
     '  box-shadow: 0 16px 36px rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center;' +
     '  color: #fff; font: 700 54px "IBM Plex Sans", sans-serif; overflow: hidden; }' +
     '.llf.drag .llf-card { transition: none; }' +
-    '.llf-card.side { filter: brightness(.62); }' +
+    '.llf-card.side { filter: brightness(.55); }' +
     '.llf-card .llf-play { position: absolute; right: 12px; bottom: 12px; width: 56px; height: 56px; border-radius: 50%; background: rgba(0,0,0,.62);' +
     '  display: none; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }' +
     '.llf-card.center .llf-play { display: flex; }' +
@@ -82,8 +82,10 @@
       box.querySelectorAll('.llf-nav').forEach(function (b) { b.style.top = (top + S / 2 - 32) + 'px'; });
     }
     function place(el, p) {
+      // klasik kapak akışı: ortadaki düz ve önde; yandakiler ~72° dönmüş, birbirine yakın dizili. Ortadan yana geçerken
+      // kapak dönerek (sayfa çevirir gibi) yer değiştirir: konum ve açı p ile sürekli değişir.
       var a = Math.min(Math.abs(p), 1), s = p < 0 ? -1 : 1, far = Math.max(0, Math.abs(p) - 1);
-      var tx = s * (a * S * 0.66 + far * S * 0.21), ry = -s * a * 52, tz = -a * 150 - far * 28;
+      var tx = s * (a * S * 0.60 + far * S * 0.17), ry = -s * a * 72, tz = S * 0.10 * (1 - a) - a * S * 0.35 - far * 6;
       el.style.transform = 'translateX(' + tx.toFixed(1) + 'px) translateZ(' + tz.toFixed(1) + 'px) rotateY(' + ry.toFixed(1) + 'deg)';
       el.style.zIndex = String(100 - Math.round(Math.abs(p) * 10));
       el.classList.toggle('center', Math.abs(p) < 0.5);
