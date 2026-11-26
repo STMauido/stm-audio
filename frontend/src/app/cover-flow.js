@@ -39,6 +39,18 @@
     '  box-shadow: 0 8px 22px rgba(0,0,0,.5); pointer-events: none; z-index: 300; }' +
     '.llf-bubble span { transform: rotate(45deg); font: 700 34px "IBM Plex Sans", sans-serif; }' +
     '.llf.scrub .llf-bubble { display: flex; }' +
+    // dokunuş geri bildirimi: basılıyken kapak içeri çöker, bırakınca yaylanır ve tema renginde parlar (scale: konumu bozmaz)
+    '.llf-card { transition: transform .38s cubic-bezier(.2,.75,.25,1), filter .38s, scale .12s ease; }' +
+    '.llf-card.press { scale: .93; }' +
+    '.llf-card.tap { animation: llfTap .55s cubic-bezier(.3,1.5,.5,1); }' +
+    '@keyframes llfTap { 0% { scale: .93; } 45% { scale: 1.05; } 100% { scale: 1; } }' +
+    // parlama kapağın içinde (3B katmanda dışa çizilen gölge görünmüyor): tema renginde halka + kısa beyaz ışık
+    '.llf-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;' +
+    '  box-shadow: inset 0 0 0 5px var(--llf-accent), inset 0 0 40px color-mix(in srgb, var(--llf-accent) 70%, transparent); background: rgba(255,255,255,.28); }' +
+    '.llf-card.tap::after { animation: llfFlash .6s ease-out; }' +
+    '@keyframes llfFlash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }' +
+    '.llf-card.tap .llf-play { animation: llfPlay .55s ease; background: var(--llf-accent); }' +
+    '@keyframes llfPlay { 40% { transform: scale(1.35); } }' +
     '.llf-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8C8C93; font-size: 19px; }';
   var st = document.createElement('style');
   st.textContent = css;
@@ -164,6 +176,8 @@
     stage.addEventListener('pointerdown', function (e) {
       if (e.target.closest('.llf-nav') || !items.length) return;
       drag = { id: e.pointerId, x: e.clientX, moved: false, t: performance.now() };
+      var pc = e.target.closest('.llf-card');
+      if (pc && +pc.dataset.i === cur) { pc.classList.add('press'); drag.card = pc; }
       busy++;
       try { stage.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
     });
@@ -172,6 +186,7 @@
       var dx = e.clientX - drag.x;
       if (!drag.moved && Math.abs(dx) < 10) return;
       drag.moved = true;
+      if (drag.card) drag.card.classList.remove('press');
       box.classList.add('drag');
       frac = Math.max(-cur, Math.min(items.length - 1 - cur, -dx / (S * 0.5)));
       render();
@@ -179,6 +194,7 @@
     function end(e) {
       if (!drag || (e && e.pointerId !== drag.id)) return;
       var d = drag; drag = null; busy = Math.max(0, busy - 1);
+      if (d.card) d.card.classList.remove('press');
       box.classList.remove('drag');
       if (d.moved) {
         var v = frac / Math.max(1, (performance.now() - d.t) / 1000);      // hızlı fiske biraz daha ileri götürür
@@ -188,11 +204,15 @@
       var c = e && document.elementFromPoint(e.clientX, e.clientY), cd = c && c.closest('.llf-card');
       if (!cd) return;
       var i = +cd.dataset.i;
-      if (i === cur && items[i]) items[i].el.click();                       // listenin kendi dokunuşu: çal
+      if (i === cur && items[i]) {                                           // listenin kendi dokunuşu: çal
+        cd.classList.remove('tap'); void cd.offsetWidth; cd.classList.add('tap');
+        setTimeout(function () { cd.classList.remove('tap'); }, 600);
+        items[i].el.click();
+      }
       else go(i);
     }
     stage.addEventListener('pointerup', end);
-    stage.addEventListener('pointercancel', function () { if (drag) { drag = null; busy = Math.max(0, busy - 1); box.classList.remove('drag'); frac = 0; render(); } });
+    stage.addEventListener('pointercancel', function () { if (drag) { if (drag.card) drag.card.classList.remove('press'); drag = null; busy = Math.max(0, busy - 1); box.classList.remove('drag'); frac = 0; render(); } });
 
     // kaydırıcı: tutarken baş harf balonu parmağın üstünde
     function bubbleAt() {
