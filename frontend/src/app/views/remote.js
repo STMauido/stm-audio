@@ -84,6 +84,13 @@
   const statusPosition = $('statusPosition'), hexRow = $('hexRow'), protocolValue = $('protocolValue');
   const learnBtn = $('learnBtn'), progressFill = $('progressFill'), progressCount = $('progressCount'), fnGrid = $('fnGrid');
 
+  (function () {                                   // sol kartın sağ sütunu: ad, durum, kod, öğret düğmesi
+    const info = document.createElement('div');
+    info.className = 'teach-info';
+    const lb = $('learnBtn');
+    lb.parentNode.insertBefore(info, lb);
+    ['statusName', 'statusDetail', 'hexRow', 'learnBtn'].forEach(id => info.appendChild($(id)));
+  })();
   const style = document.createElement('style');
   style.textContent =
     '#view-remote .status-name { font-size: 32px; }' +
@@ -103,7 +110,28 @@
     '#view-remote .fc-icon svg { width: 18px; height: 18px; }' +
     '#view-remote .fc-icon .num-glyph { font-size: 15px !important; }' +
     '#view-remote .section-name { font-size: 16px; }' +
-    '#view-remote .fn-cell.pressed { outline: 2px solid var(--accent); outline-offset: 1px; background: rgba(var(--accent-rgb),.18); }';
+    '#view-remote .fn-cell.pressed { outline: 2px solid var(--accent); outline-offset: 1px; background: rgba(var(--accent-rgb),.18); }' +
+    // ---- düzen: sol öğretme kartı geniş ve iki sütunlu, sağda dar tuş listesi
+    '#view-remote .teach-card { flex: 1; width: auto; display: grid; grid-template-columns: 300px 1fr; grid-template-rows: auto 1fr auto auto;' +
+    '  grid-template-areas: "proto proto" "show info" "prog prog" "reset reset"; column-gap: 26px; row-gap: 14px; align-items: center; text-align: left; }' +
+    '#view-remote .teach-card .protocol-row { grid-area: proto; }' +
+    '#view-remote .teach-card .carousel-row { grid-area: show; justify-content: center; align-self: center; }' +
+    '#view-remote .teach-card .status-position { grid-area: show; align-self: end; justify-self: center; margin: 0 0 -6px; }' +
+    '#view-remote .teach-info { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }' +
+    '#view-remote .teach-info .status-name { font-size: 40px; line-height: 1.1; }' +
+    '#view-remote .teach-info .status-detail { font-size: 19px; }' +
+    '#view-remote .teach-info .hex-row { margin: 0; }' +
+    '#view-remote .teach-info .learn-btn { width: 100%; margin-top: 6px; }' +
+    '#view-remote .teach-card .progress-row { grid-area: prog; margin: 0; padding-top: 12px; }' +
+    '#view-remote .teach-card .reset-btn { grid-area: reset; margin: 0; }' +
+    '#view-remote .teach-card .fn-display { width: 176px; height: 176px; } #view-remote .teach-card .fn-display .core { transform: none; }' +
+    '#view-remote .functions-card { flex: none; width: 430px; }' +
+    '#view-remote .fn-grid { grid-template-columns: 1fr; gap: 6px; }' +
+    '#view-remote .fn-cell { flex-direction: row; align-items: center; gap: 12px; padding: 9px 12px; min-height: 52px; text-align: left; }' +
+    '#view-remote .fn-cell .fc-icon { flex: none; }' +
+    '#view-remote .fn-cell .fc-label { flex: 1; min-width: 0; font-size: 17px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-remote .fn-cell .fc-code { flex: none; font: 500 13px "IBM Plex Mono", monospace; color: var(--text-3); }' +
+    '#view-remote .fn-cell .fc-dot { flex: none; }';
   document.head.appendChild(style);
 
   function build() {
@@ -153,7 +181,8 @@
     fnGrid.innerHTML = functions.map((fn, i) =>
       '<button class="fn-cell' + (fn.learned ? ' learned' : '') + (i === currentIndex ? ' current' : '') + '" data-i="' + i + '" data-id="' + fn.id + '"' +
       ' title="' + fn.name + (fn.learned ? ' — ' + fn.hexCode : '') + '">' +
-      '<div class="fc-icon">' + iconFor(fn, 'small') + '</div><span class="fc-label">' + fn.name + '</span><span class="fc-dot"></span></button>').join('');
+      '<div class="fc-icon">' + iconFor(fn, 'small') + '</div><span class="fc-label">' + fn.name + '</span>' +
+      '<span class="fc-code no-i18n">' + (fn.learned ? fn.hexCode : '') + '</span><span class="fc-dot"></span></button>').join('');
   }
   function renderAll() { updateProgress(); renderDisplay(); renderGrid(); }
 
