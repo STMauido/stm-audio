@@ -100,6 +100,17 @@
     nav.append(pv, nx);
     $('progressFill').closest('.progress-row').before(nav);
   })();
+  // Bluetooth / USB kumanda (backend/hid_remote.py): tuş listesinin başlığında bağlı olanın adı
+  const hidChip = document.createElement('span');
+  hidChip.className = 'hid-chip';
+  __VIEW.querySelector('.functions-card .section-head').appendChild(hidChip);
+  function hidRender(s) {
+    const d = (s && s.devices) || [];
+    hidChip.classList.toggle('on', !!d.length);
+    hidChip.textContent = d.length ? '● ' + d.map(x => x.name).join(', ') : T('BT / USB kumanda yok');
+    hidChip.title = T('Bluetooth ya da USB kumanda / klavye takılınca öğretmeden çalışır');
+  }
+  if (window.Live) Live.on('hid_remote', hidRender);
   const style = document.createElement('style');
   style.textContent =
     '#view-remote .status-name { font-size: 32px; }' +
@@ -155,7 +166,10 @@
     '#view-remote .fn-cell .fc-icon { flex: none; }' +
     '#view-remote .fn-cell .fc-label { flex: 1; min-width: 0; font-size: 17px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-remote .fn-cell .fc-code { flex: none; font: 500 13px "IBM Plex Mono", monospace; color: var(--text-3); }' +
-    '#view-remote .fn-cell .fc-dot { flex: none; }';
+    '#view-remote .fn-cell .fc-dot { flex: none; }' +
+    '#view-remote .functions-card .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }' +
+    '#view-remote .hid-chip { min-width: 0; font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-remote .hid-chip.on { color: var(--good); }';
   document.head.appendChild(style);
 
   function build() {

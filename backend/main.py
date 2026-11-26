@@ -36,6 +36,7 @@ from music import MusicError, MusicPlayer
 from relay import PowerButtonRelay
 from remote import Remote
 from cec import Cec
+from hid_remote import HidRemote
 from remote_access import COOKIE, pairing
 from tailnet import Tailnet
 from radio import RadioError, load_stations, public_station, radio
@@ -90,7 +91,7 @@ async def lifespan(_app):
              asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run()),
              asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
              asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run()),
-             asyncio.create_task(cec.run())]
+             asyncio.create_task(cec.run()), asyncio.create_task(hid_remote.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -172,6 +173,7 @@ remote = Remote(radio, standby)
 remote.music, remote.bt, remote.webapps = music, bluetooth, webapps
 remote.sleep_timer = sleep_timer
 cec = Cec(remote)                     # HDMI-CEC: TV kumandasıyla kontrol (backend/cec.py)
+hid_remote = HidRemote(remote)        # Bluetooth / USB kumandalar ve klavyeler (backend/hid_remote.py)
 bluetooth.levels = levels
 screen.levels = levels
 videos.bt = bluetooth
@@ -663,6 +665,12 @@ async def music_artists():
 async def music_albums():
     """Albümler (en az 2 şarkılı): ad, sanatçı, yıl, kapak dosyası."""
     return await music.albums()
+
+
+@app.get("/api/remote/hid")
+def remote_hid():
+    """Bağlı Bluetooth / USB kumandalar ve klavyeler."""
+    return hid_remote.state()
 
 
 @app.get("/api/services")
@@ -2009,6 +2017,7 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "update", "state": updater.state()})
         queue.put_nowait({"type": "notifications", "state": notifications.state()})
         queue.put_nowait({"type": "remote_status", "state": remote_state()})
+        queue.put_nowait({"type": "hid_remote", "state": hid_remote.state()})
         while True:
             await socket.receive_text()   # istemciden gelen mesajları şimdilik yok say
     except WebSocketDisconnect:

@@ -1035,6 +1035,8 @@
   "Kapak arama (Deezer)": "Cover search (Deezer)",
   "Kayıt düzenleyicide kapak ve şarkı bilgisi": "Cover and song info in the recording editor",
   "Resim, istasyon, söz ve kapak adresleri": "Photo, station, lyrics and cover addresses",
+  'BT / USB kumanda yok': 'No BT / USB remote',
+  'Bluetooth ya da USB kumanda / klavye takılınca öğretmeden çalışır': 'A Bluetooth or USB remote / keyboard works without teaching once connected',
   'Önbellek': 'Cache', 'Önbelleği temizle': 'Clear cache', 'Kullanıcı bilgilerini sil': 'Delete user data',
   'Emin misin? Temizle': 'Sure? Clear', 'Temizleniyor…': 'Clearing…', 'önbellek temizlendi': 'cache cleared', 'kullanıcı bilgileri silindi': 'user data deleted',
   'hesaptan çıkıldı': 'signed out',
