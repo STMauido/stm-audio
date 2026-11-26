@@ -664,6 +664,33 @@ async def music_albums():
     return await music.albums()
 
 
+@app.get("/api/music/library/genres")
+async def music_genres():
+    """Türler: ad, şarkı sayısı, kapak dosyası."""
+    return await music.genres()
+
+
+@app.get("/api/music/library/years")
+async def music_years():
+    """Yıllar (yeniden eskiye): yıl, on yıl, şarkı sayısı."""
+    return await music.years()
+
+
+@app.get("/api/music/library/recent")
+async def music_recent():
+    """Yeni eklenen albümler."""
+    return await music.recent()
+
+
+@app.get("/api/music/library/set")
+async def music_lib_set(key: str):
+    """Tür / yıl sayfası: şarkılar."""
+    try:
+        return await music.set_detail(key)
+    except MusicError as e:
+        raise HTTPException(e.status, str(e))
+
+
 @app.get("/api/music/library/artist")
 async def music_lib_artist(name: str):
     """Sanatçı sayfası: albümleri ve tek şarkıları (single). (/api/music/artist = sanatçı bilgisi, lyrics.py)"""

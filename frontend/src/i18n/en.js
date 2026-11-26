@@ -1015,6 +1015,7 @@
   'Sayfa rengi': 'Page color', 'Bu tarayıcıda geçerli': 'For this browser', 'Koyu': 'Dark',
   'Cihaza bağlan': 'Connect to device',
   'Liste boş': 'List is empty', 'Kapak akışı': 'Cover flow',
+  'Türler': 'Genres', 'Yıllar': 'Years', 'Yeni': 'New', 'Tür ara': 'Search genre', 'Yıl ara': 'Search year', 'Eşleşen tür yok': 'No matching genre', 'Şarkılarda tür bilgisi yok (tür etiketi)': 'No genre info in songs (genre tag)', 'Eşleşen yıl yok': 'No matching year', 'Şarkılarda yıl bilgisi yok (tarih etiketi)': 'No year info in songs (date tag)', "{n}'ler": "{n}s", 'Henüz albüm yok': 'No albums yet',
   'Önbellek': 'Cache', 'Önbelleği temizle': 'Clear cache', 'Kullanıcı bilgilerini sil': 'Delete user data',
   'Emin misin? Temizle': 'Sure? Clear', 'Temizleniyor…': 'Clearing…', 'önbellek temizlendi': 'cache cleared', 'kullanıcı bilgileri silindi': 'user data deleted',
   'hesaptan çıkıldı': 'signed out',

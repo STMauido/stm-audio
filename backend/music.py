@@ -79,10 +79,11 @@ def _is_pl(folder):
 
 # Sanatçı / albüm görünümü: self.folder "artist:<ad>" ya da "album:<albüm sanatçısı>\x1f<albüm>"
 ART_PREFIX, ALB_PREFIX, ALB_SEP = "artist:", "album:", "\x1f"
+GEN_PREFIX, YR_PREFIX = "genre:", "year:"          # tür / yıl görünümü: "genre:<tür>", "year:<yyyy>"
 
 
 def _is_set(folder):
-    return isinstance(folder, str) and (folder.startswith(ART_PREFIX) or folder.startswith(ALB_PREFIX))
+    return isinstance(folder, str) and folder.startswith((ART_PREFIX, ALB_PREFIX, GEN_PREFIX, YR_PREFIX))
 
 
 def _tag(v):
@@ -211,6 +212,10 @@ class MusicPlayer:
         if path.startswith(ALB_PREFIX):
             artist, _, album = path[len(ALB_PREFIX):].partition(ALB_SEP)
             return "Albüm · " + album + (" — " + artist if artist else "")
+        if path.startswith(GEN_PREFIX):
+            return "Tür · " + path[len(GEN_PREFIX):]
+        if path.startswith(YR_PREFIX):
+            return "Yıl · " + path[len(YR_PREFIX):]
         path = path.replace("_", " ")
         if path == "":
             return "Tüm Müzikler"
@@ -585,8 +590,14 @@ class MusicPlayer:
             if not f or os.path.splitext(f)[1].lower() in VIDEO_EXT:
                 continue
             songs.append(s)
-        artists, albums = {}, {}
+        artists, albums, genres, years = {}, {}, {}, {}
         for s in songs:
+            for g in {x.strip() for x in (s.get("genre") if isinstance(s.get("genre"), list) else [s.get("genre") or ""])
+                      for x in str(x).replace(";", "/").split("/") if x.strip()}:
+                genres.setdefault(g.strip().title() if g.islower() or g.isupper() else g.strip(), []).append(s)
+            y = _tag(s.get("date"))[:4]
+            if y.isdigit() and 1900 < int(y) < 2100:
+                years.setdefault(y, []).append(s)
             artist = _tag(s.get("artist")) or "Bilinmeyen sanatçı"
             album = _tag(s.get("album"))
             aa = _tag(s.get("albumartist")) or _tag(s.get("artist"))
@@ -594,15 +605,19 @@ class MusicPlayer:
             a["files"].append(s)
             if album:
                 a["albums"].add((aa, album))
-                al = albums.setdefault((aa, album), {"artist": aa, "name": album, "files": [], "year": ""})
+                al = albums.setdefault((aa, album), {"artist": aa, "name": album, "files": [], "year": "", "added": ""})
                 al["files"].append(s)
                 al["year"] = al["year"] or _tag(s.get("date"))[:4]
+                al["added"] = max(al["added"], s.get("last-modified") or "")
         order = lambda s: (_num(s.get("disc")), _num(s.get("track")), s.get("file", ""))
         for al in albums.values():
             al["files"].sort(key=order)
         for a in artists.values():
             a["files"].sort(key=lambda s: (_tag(s.get("album")).casefold(), *order(s)))
-        self._lib = {"stamp": stamp, "artists": artists, "albums": albums}
+        by_album = lambda s: (_tag(s.get("albumartist") or s.get("artist")).casefold(), _tag(s.get("album")).casefold(), *order(s))
+        for lst in list(genres.values()) + list(years.values()):
+            lst.sort(key=by_album)
+        self._lib = {"stamp": stamp, "artists": artists, "albums": albums, "genres": genres, "years": years}
         return self._lib
 
     @staticmethod
@@ -638,8 +653,43 @@ class MusicPlayer:
         return {"key": ART_PREFIX + name, "name": name, "songs": len(a["files"]), "albums": albs,
                 "singles": singles[:200], "cover": a["files"][0]["file"]}
 
+    async def genres(self):
+        """Türler (şarkı etiketlerindeki "genre"; "Pop/Rock" gibi çoklu türler ayrılır): ad, şarkı sayısı, kapak."""
+        lib = await self._index()
+        out = [{"key": GEN_PREFIX + g, "name": g, "songs": len(f), "cover": f[0]["file"]} for g, f in lib["genres"].items()]
+        out.sort(key=lambda x: self._sortkey(x["name"]))
+        return {"items": out}
+
+    async def years(self):
+        """Yıllar (yeniden eskiye); arayüz on yıllara göre gruplar."""
+        lib = await self._index()
+        out = [{"key": YR_PREFIX + y, "name": y, "decade": y[:3] + "0", "songs": len(f), "cover": f[0]["file"]}
+               for y, f in lib["years"].items()]
+        out.sort(key=lambda x: x["name"], reverse=True)
+        return {"items": out}
+
+    async def recent(self, limit=40):
+        """Yeni eklenenler: dosyası en son eklenen albümler (tek şarkılık olanlar da)."""
+        lib = await self._index()
+        als = sorted(lib["albums"].items(), key=lambda kv: kv[1]["added"], reverse=True)[:limit]
+        return {"items": [self._album_out(k, al) for k, al in als]}
+
+    async def set_detail(self, key):
+        """Tür / yıl sayfası: şarkıları (albüm sırasıyla)."""
+        if not key.startswith((GEN_PREFIX, YR_PREFIX)):
+            raise MusicError("Bilinmeyen görünüm", 400)
+        files = await self._set_songs(key)
+        if not files:
+            raise MusicError("Şarkı bulunamadı", 404)
+        name = key.split(":", 1)[1]
+        return {"key": key, "name": name, "songs": len(files), "items": [_song(s) for s in files[:400]], "cover": files[0]["file"]}
+
     async def _set_songs(self, folder):
         lib = await self._index()
+        if folder.startswith(GEN_PREFIX):
+            return lib.get("genres", {}).get(folder[len(GEN_PREFIX):], [])
+        if folder.startswith(YR_PREFIX):
+            return lib.get("years", {}).get(folder[len(YR_PREFIX):], [])
         if folder.startswith(ART_PREFIX):
             a = lib["artists"].get(folder[len(ART_PREFIX):])
             return a["files"] if a else []

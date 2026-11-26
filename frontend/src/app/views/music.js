@@ -692,7 +692,10 @@
   // albümsüz şarkıları), albüm ızgarası (en az 2 şarkılı albümler). Çalma klasörle aynı yoldan (POST /api/music/folder,
   // path = "artist:..." / "album:..."): karışık, tekrar, kaldığı yer, klasörleri karışık çal aynen çalışır.
   var libTab = 'folders', libArtist = null, libQ = '';
-  const libData = { artists: null, albums: null };
+  const libData = { artists: null, albums: null, genres: null, years: null, recent: null };
+  const TAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
+  const CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+  const NEW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
   const ART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
   const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   try { libTab = localStorage.getItem('mh_lib_tab') || 'folders'; } catch (e) { /* yok */ }
@@ -722,7 +725,13 @@
     '#view-music .lib-head .lh-t { flex: 1; min-width: 0; } #view-music .lib-head b { display: block; font: 600 22px "Space Grotesk", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-music .lib-head small { font-size: 15px; color: var(--text-3); }' +
     '#view-music .lib-play { height: 50px; padding: 0 20px; border-radius: 14px; border: 0; background: var(--accent); color: #1a1208; font: 600 17px "IBM Plex Sans", sans-serif; cursor: pointer; flex: none; }' +
-    '#view-music .lib-empty { padding: 30px 6px; color: var(--text-3); font-size: 17px; }';
+    '#view-music .lib-empty { padding: 30px 6px; color: var(--text-3); font-size: 17px; }' +
+    '#view-music .lib-tabs { flex-wrap: nowrap; } #view-music .lib-tabs button { padding: 0 16px; }' +
+    '#view-music .lib-years { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 2px 2px 8px; }' +
+    '#view-music .lib-year { height: 64px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); display: flex; flex-direction: column;' +
+    '  align-items: center; justify-content: center; gap: 2px; cursor: pointer; }' +
+    '#view-music .lib-year b { font: 600 20px "Space Grotesk", sans-serif; } #view-music .lib-year small { font-size: 13px; color: var(--text-3); }' +
+    '#view-music .lib-year.active { border-color: var(--accent); color: var(--accent); }';
   document.head.appendChild(libStyle);
   const libTabsEl = document.createElement('div');
   libTabsEl.className = 'lib-tabs';
@@ -733,10 +742,11 @@
   folderListEl.parentNode.insertBefore(libSearch, folderListEl);
   const libInput = libSearch.querySelector('input');
   function renderLibTabs() {
-    libTabsEl.innerHTML = [['folders', 'Klasörler', FOLDER_ICON], ['artists', 'Sanatçılar', ART_ICON], ['albums', 'Albümler', NOTE_ICON]].map(t =>
+    libTabsEl.innerHTML = [['folders', 'Klasörler', FOLDER_ICON], ['artists', 'Sanatçılar', ART_ICON], ['albums', 'Albümler', NOTE_ICON],
+      ['genres', 'Türler', TAG_ICON], ['years', 'Yıllar', CAL_ICON], ['recent', 'Yeni', NEW_ICON]].map(t =>
       '<button class="' + (libTab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[2].replace(/class="[^"]*"/, '') + '<span>' + esc(T(t[1])) + '</span></button>').join('');
     libSearch.classList.toggle('on', libTab !== 'folders' && !libArtist);
-    libInput.placeholder = T(libTab === 'albums' ? 'Albüm ya da sanatçı ara' : 'Sanatçı ara');
+    libInput.placeholder = T({ albums: 'Albüm ya da sanatçı ara', recent: 'Albüm ya da sanatçı ara', genres: 'Tür ara', years: 'Yıl ara' }[libTab] || 'Sanatçı ara');
   }
   libTabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
@@ -766,10 +776,23 @@
         '<div class="folder-row' + (st && st.folder === a.key ? ' active' : '') + '" data-artist="' + esc(a.name) + '"><span class="lib-av no-i18n">' + esc((a.name.trim()[0] || '?').toLocaleUpperCase('tr')) + '</span>' +
         '<span class="fr-name no-i18n">' + esc(a.name) + '</span><span class="fr-count">' + esc(T('{n} şarkı', { n: a.songs })) + (a.albums ? ' · ' + esc(T('{n} albüm', { n: a.albums })) : '') + '</span></div>').join('')
         : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen sanatçı yok' : 'Sanatçı bilgisi olan şarkı yok')) + '</div>';
+    } else if (libTab === 'genres') {
+      const list = items.filter(a => !q || a.name.toLocaleLowerCase('tr').includes(q));
+      folderListEl.innerHTML = list.length ? list.map(a =>
+        '<div class="folder-row' + (st && st.folder === a.key ? ' active' : '') + '" data-set="' + esc(a.key) + '" data-name="' + esc(a.name) + '"><span class="lib-av">' + TAG_ICON.replace('<svg ', '<svg width="20" height="20" ') + '</span>' +
+        '<span class="fr-name no-i18n">' + esc(a.name) + '</span><span class="fr-count">' + esc(T('{n} şarkı', { n: a.songs })) + '</span></div>').join('')
+        : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen tür yok' : 'Şarkılarda tür bilgisi yok (tür etiketi)')) + '</div>';
+    } else if (libTab === 'years') {
+      const list = items.filter(a => !q || a.name.includes(q)), groups = [];
+      list.forEach(a => { const g = groups[groups.length - 1]; if (g && g.d === a.decade) g.items.push(a); else groups.push({ d: a.decade, items: [a] }); });
+      folderListEl.innerHTML = groups.length ? groups.map(g => '<div class="folder-source-label">' + esc(decadeName(g.d)) + '</div><div class="lib-years">' +
+        g.items.map(a => '<div class="lib-year' + (st && st.folder === a.key ? ' active' : '') + '" data-set="' + esc(a.key) + '" data-name="' + esc(a.name) + '"><b class="no-i18n">' + esc(a.name) +
+          '</b><small>' + esc(T('{n} şarkı', { n: a.songs })) + '</small></div>').join('') + '</div>').join('')
+        : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen yıl yok' : 'Şarkılarda yıl bilgisi yok (tarih etiketi)')) + '</div>';
     } else {
       const list = items.filter(a => !q || (a.name + ' ' + a.artist).toLocaleLowerCase('tr').includes(q));
       folderListEl.innerHTML = list.length ? '<div class="lib-grid">' + list.map(albumCard).join('') + '</div>'
-        : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen albüm yok' : 'En az iki şarkılı albüm bulunamadı (albüm etiketleri)')) + '</div>';
+        : '<div class="lib-empty">' + esc(T(q ? 'Eşleşen albüm yok' : libTab === 'recent' ? 'Henüz albüm yok' : 'En az iki şarkılı albüm bulunamadı (albüm etiketleri)')) + '</div>';
     }
   }
   function renderArtist() {
@@ -781,7 +804,7 @@
     if (a.albums.length) h += '<div class="folder-source-label">' + esc(T('Albümler')) + '</div><div class="lib-grid">' + a.albums.map(albumCard).join('') + '</div>';
     if (a.singles.length) h += '<div class="folder-source-label">' + esc(T('Şarkılar')) + '</div>' + a.singles.map(sg =>
       '<div class="folder-row' + (st && st.song && st.song.file === sg.file ? ' active' : '') + '" data-single="' + esc(sg.file) + '">' + NOTE_ICON.replace('<svg ', '<svg class="fr-icon" ') +
-      '<span class="fr-name no-i18n">' + esc(sg.title) + '</span><span class="fr-count">' + fmt(sg.duration) + '</span></div>').join('');
+      '<span class="fr-name no-i18n">' + esc(sg.title + (a.set && sg.artist ? ' — ' + sg.artist : '')) + '</span><span class="fr-count">' + fmt(sg.duration) + '</span></div>').join('');
     folderListEl.innerHTML = h;
   }
   function openArtist(name) {
@@ -792,6 +815,18 @@
       libArtist = Object.assign({ loaded: true, albums: [], singles: [] }, d); renderArtist();
     }).catch(() => {});
   }
+  function decadeName(d) {                           // 1990'lar, 2000'ler, 2010'lar (Türkçe ünlü uyumu: onlar basamağının okunuşuna göre)
+    if (window.I18N && I18N.lang === 'en') return d + 's';
+    return d + (['1', '3', '4', '6', '9'].indexOf(d.charAt(2)) >= 0 ? "'lar" : "'ler");
+  }
+  function openSet(key, name) {                      // tür / yıl sayfası: şarkılar, "Tümünü çal"
+    libArtist = { name: name, key: key, set: true, loaded: false };
+    renderLibTabs(); renderArtist(); folderListEl.scrollTop = 0;
+    fetch('/api/music/library/set?key=' + encodeURIComponent(key)).then(r => r.json()).then(d => {
+      if (!libArtist || libArtist.key !== key) return;
+      libArtist = { name: name, key: key, set: true, loaded: true, songs: d.songs || 0, albums: [], singles: d.items || [] }; renderArtist();
+    }).catch(() => {});
+  }
   function playSet(key, file) {
     folderModal.classList.remove('open');
     run(api('folder', file ? { path: key, file: file } : { path: key })).then(() => loadQueue());
@@ -800,11 +835,12 @@
   folderListEl.addEventListener('click', e => {
     if (libTab === 'folders') return;
     const art = e.target.closest('[data-artist]'), alb = e.target.closest('.lib-album'), back = e.target.closest('.lib-back'),
-      play = e.target.closest('[data-play]'), single = e.target.closest('[data-single]');
-    if (!(art || alb || back || play || single)) return;
+      play = e.target.closest('[data-play]'), single = e.target.closest('[data-single]'), set = e.target.closest('[data-set]');
+    if (!(art || alb || back || play || single || set)) return;
     e.stopImmediatePropagation();
     if (back) { libArtist = null; renderLibTabs(); renderLib(); return; }
     if (art) { openArtist(art.dataset.artist); return; }
+    if (set) { openSet(set.dataset.set, set.dataset.name); return; }
     if (alb) { playSet(alb.dataset.key); return; }
     if (play) { playSet(play.dataset.play); return; }
     if (single) playSet(libArtist.key, single.dataset.single);
