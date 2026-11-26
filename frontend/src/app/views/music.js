@@ -701,7 +701,13 @@
   try { libTab = localStorage.getItem('mh_lib_tab') || 'folders'; } catch (e) { /* yok */ }
   const libStyle = document.createElement('style');
   libStyle.textContent =
-    '#view-music #folderModal .modal-card { width: 980px; height: 640px; max-height: 640px; }' +
+    // kütüphane penceresi tam ekran (liste paneli gibi): ızgaralar geniş ekrana göre
+    '#view-music #folderModal { align-items: stretch; justify-content: stretch; backdrop-filter: none; }' +
+    '#view-music #folderModal .modal-card { width: 100%; height: 100%; max-height: none; border-radius: 20px 20px 0 0; border-width: 1px 0 0; padding: 26px 40px 20px;' +
+    '  background: #101012; transform: translateY(24px); transition: transform .26s cubic-bezier(.4,0,.2,1); }' +
+    '#view-music #folderModal.open .modal-card { transform: none; }' +
+    '#view-music #folderModal .lib-grid { grid-template-columns: repeat(6, 1fr); gap: 18px; }' +
+    '#view-music #folderModal .lib-years { grid-template-columns: repeat(8, 1fr); }' +
     '#view-music #folderModal .modal-title { display: none; }' +
     '#view-music .lib-tabs { display: flex; gap: 8px; }' +
     '#view-music .lib-tabs button { height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-2);' +
