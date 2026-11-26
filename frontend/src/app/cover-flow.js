@@ -20,9 +20,12 @@
     '  display: none; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }' +
     '.llf-card.center .llf-play { display: flex; }' +
     '.llf-card.playing.center .llf-play { background: var(--llf-accent); }' +
-    '.llf-nav { position: absolute; top: 0; width: 76px; height: 200px; border-radius: 38px; border: none; background: rgba(255,255,255,.09);' +
+    // buzlu cam: arkadaki kapaklar bulanık görünür, ince açık kenar çizgisi
+    '.llf-nav { position: absolute; top: 0; width: 76px; height: 200px; border-radius: 38px; border: 1.5px solid rgba(255,255,255,.32);' +
+    '  background: rgba(255,255,255,.12); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);' +
+    '  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 8px 22px rgba(0,0,0,.35);' +
     '  color: var(--llf-accent); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 0; }' +
-    '.llf-nav:active { background: rgba(255,255,255,.18); }' +
+    '.llf-nav:active { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.5); }' +
     '.llf-nav.prev { left: 4px; } .llf-nav.next { right: 4px; } .llf-nav svg { width: 40px; height: 40px; }' +
     '.llf-meta { flex: none; text-align: center; padding: 6px 70px 0; min-height: 62px; }' +
     '.llf-title { font: 700 23px "IBM Plex Sans", sans-serif; color: #F5F4F1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
