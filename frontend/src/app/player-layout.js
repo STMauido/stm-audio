@@ -30,15 +30,15 @@
     M + ' .progress-top::before { content: ""; width: 34px; height: 34px; flex: none; border-radius: 50%; background: #F5F4F1 center / 62% no-repeat' +
     ' url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%230B0B0D\' stroke-width=\'2.4\' stroke-linecap=\'round\'%3E%3Cpath d=\'M2 12h3l2-7 4 14 3-10 2 6h6\'/%3E%3C/svg%3E"); }' +
     M + ' .progress-top > span { font-size: 30px !important; color: var(--text) !important; font-family: "IBM Plex Sans", sans-serif; font-weight: 500; }' +
-    M + ' .controls-row { grid-column: 2 / -1; grid-row: 3; width: auto; display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin: 0; }' +
+    M + ' .controls-row { grid-column: 2 / -1; grid-row: 4; width: auto; display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin: 0; }' +
     M + ' .transport-center { order: -1; gap: 18px; margin-right: 10px; }' +
     M + ' .transport-center .icon-btn { width: 68px; height: 68px; } ' + M + ' .transport-center .icon-btn svg { width: 46px; height: 46px; }' +
     M + ' .play-big { width: 88px; height: 88px; } ' + M + ' .play-big svg { width: 42px; height: 42px; }' +
     M + ' .side-controls { width: auto; gap: 4px; } ' + M + ' .side-controls.end { gap: 4px; }' +
     M + ' .side-controls .icon-btn { width: 56px; height: 56px; }' +
     M + ' .toggle-btn::after, ' + M + ' #queueBtn::after { display: none; }' +          // düğme altı yazılar bu düzende yok
-    M + ' #timeElapsed { grid-column: 2; grid-row: 4; padding-right: 16px; } ' + M + ' #timeTotal { grid-column: 4; grid-row: 4; padding-left: 16px; }' +
-    M + ' .track { grid-column: 3; grid-row: 4; }' +
+    M + ' #timeElapsed { grid-column: 2; grid-row: 3; padding-right: 16px; } ' + M + ' #timeTotal { grid-column: 4; grid-row: 3; padding-left: 16px; }' +   // süre çubuğu düğmelerin üstünde
+    M + ' .track { grid-column: 3; grid-row: 3; }' +
     // ---- Web Radyo
     R + ' .panel { width: 1160px; display: grid; grid-template-columns: 452px 1fr; grid-template-rows: 1fr auto; gap: 0; row-gap: 18px; align-items: center; }' +
     R + ' .top-row { display: contents; }' +
