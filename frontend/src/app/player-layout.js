@@ -39,6 +39,7 @@
     M + ' .toggle-btn::after, ' + M + ' #queueBtn::after { display: none; }' +          // düğme altı yazılar bu düzende yok
     M + ' #timeElapsed { grid-column: 2; grid-row: 3; padding-right: 16px; } ' + M + ' #timeTotal { grid-column: 4; grid-row: 3; padding-left: 16px; }' +   // süre çubuğu düğmelerin üstünde
     M + ' .track { grid-column: 3; grid-row: 3; }' +
+    M + ' #timeElapsed, ' + M + ' #timeTotal, ' + M + ' .track { margin-top: 18px; }' +   // plakadan biraz aşağıda
     // ---- Web Radyo
     R + ' .panel { width: 1160px; display: grid; grid-template-columns: 452px 1fr; grid-template-rows: 1fr auto; gap: 0; row-gap: 18px; align-items: center; }' +
     R + ' .top-row { display: contents; }' +
