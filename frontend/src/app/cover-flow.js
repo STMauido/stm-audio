@@ -20,10 +20,10 @@
     '  display: none; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }' +
     '.llf-card.center .llf-play { display: flex; }' +
     '.llf-card.playing.center .llf-play { background: var(--llf-accent); }' +
-    '.llf-nav { position: absolute; top: 0; width: 64px; height: 64px; border-radius: 50%; border: none; background: rgba(255,255,255,.08);' +
+    '.llf-nav { position: absolute; top: 0; width: 76px; height: 200px; border-radius: 38px; border: none; background: rgba(255,255,255,.09);' +
     '  color: var(--llf-accent); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 0; }' +
     '.llf-nav:active { background: rgba(255,255,255,.18); }' +
-    '.llf-nav.prev { left: 6px; } .llf-nav.next { right: 6px; }' +
+    '.llf-nav.prev { left: 4px; } .llf-nav.next { right: 4px; } .llf-nav svg { width: 40px; height: 40px; }' +
     '.llf-meta { flex: none; text-align: center; padding: 6px 70px 0; min-height: 62px; }' +
     '.llf-title { font: 700 23px "IBM Plex Sans", sans-serif; color: #F5F4F1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '.llf-sub { font-size: 17px; color: #9A9AA2; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
@@ -91,7 +91,8 @@
       var w = stage.clientWidth, h = stage.clientHeight;
       S = Math.max(80, Math.min(h * 0.66, w * 0.30));
       top = Math.max(4, (h - S * 1.22) / 2);
-      box.querySelectorAll('.llf-nav').forEach(function (b) { b.style.top = (top + S / 2 - 32) + 'px'; });
+      var nh = Math.round(S * 0.72);                   // oklar dikey: kapağın yaklaşık dörtte üçü boyunda, ortasına hizalı
+      box.querySelectorAll('.llf-nav').forEach(function (b) { b.style.height = nh + 'px'; b.style.top = (top + S / 2 - nh / 2) + 'px'; });
     }
     function place(el, p) {
       // klasik kapak akışı: ortadaki düz ve önde; yandakiler ~72° dönmüş, birbirine yakın dizili. Ortadan yana geçerken
