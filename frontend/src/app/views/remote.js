@@ -123,14 +123,14 @@
     // ---- düzen: sol öğretme kartı geniş ve iki sütunlu, sağda dar tuş listesi
     '#view-remote .teach-card { flex: 1; width: auto; display: grid; grid-template-columns: 300px 1fr; grid-template-rows: auto 1fr auto auto;' +
     '  grid-template-areas: "proto proto" "show info" "nav nav" "prog prog" "reset reset"; grid-template-rows: auto 1fr auto auto auto; column-gap: 26px; row-gap: 8px; align-items: center; text-align: left; }' +
-    '#view-remote .teach-nav { grid-area: nav; display: flex; gap: 12px; }' +
+    '#view-remote .teach-nav { grid-area: nav; display: flex; gap: 12px; margin-top: 22px; }' +
     '#view-remote .teach-nav .nav-arrow { flex: 1; width: auto; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;' +
     '  font: 600 21px "IBM Plex Sans", sans-serif; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); }' +
     '#view-remote .teach-nav .nav-arrow svg { width: 28px; height: 28px; flex: none; }' +
     '#view-remote .teach-nav .nav-arrow:active { transform: scale(.97); background: rgba(255,255,255,.08); }' +
     '#view-remote .teach-card .protocol-row { grid-area: proto; }' +
     '#view-remote .teach-card .carousel-row { grid-area: show; justify-content: center; align-self: center; }' +
-    '#view-remote .teach-card .status-position { grid-area: show; align-self: end; justify-self: center; margin: 0 0 -6px; }' +
+    '#view-remote .teach-card .status-position { grid-area: show; align-self: end; justify-self: center; margin: 0; }' +
     '#view-remote .teach-info { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }' +
     '#view-remote .teach-info .status-name { font-size: 46px; line-height: 1.1; }' +
     '#view-remote .teach-card .protocol-row { display: flex; align-items: center; gap: 12px; }' +
