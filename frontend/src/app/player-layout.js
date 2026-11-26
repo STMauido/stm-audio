@@ -29,7 +29,7 @@
     M + ' .progress-top:has(span:empty) { visibility: hidden; }' +
     M + ' .progress-top::before { content: ""; width: 34px; height: 34px; flex: none; border-radius: 50%; background: #F5F4F1 center / 62% no-repeat' +
     ' url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%230B0B0D\' stroke-width=\'2.4\' stroke-linecap=\'round\'%3E%3Cpath d=\'M2 12h3l2-7 4 14 3-10 2 6h6\'/%3E%3C/svg%3E"); }' +
-    M + ' .progress-top span { font-size: 30px !important; color: var(--text) !important; font-family: "IBM Plex Sans", sans-serif; font-weight: 500; }' +
+    M + ' .progress-top > span { font-size: 30px !important; color: var(--text) !important; font-family: "IBM Plex Sans", sans-serif; font-weight: 500; }' +
     M + ' .controls-row { grid-column: 2 / -1; grid-row: 3; width: auto; display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin: 0; }' +
     M + ' .transport-center { order: -1; gap: 18px; margin-right: 10px; }' +
     M + ' .transport-center .icon-btn { width: 68px; height: 68px; } ' + M + ' .transport-center .icon-btn svg { width: 46px; height: 46px; }' +
@@ -59,7 +59,7 @@
     MT + ' .info { grid-column: 1; grid-row: 1 / span 3; gap: 12px; min-width: 0; }' +
     MT + ' .title { font-size: 68px; line-height: 1.06; } ' + MT + ' .album { font-size: 34px; } ' + MT + ' .artist { font-size: 28px; }' +
     MT + ' .progress-top { grid-column: 1; grid-row: 4; justify-content: flex-start; }' +
-    MT + ' .progress-top span { font-size: 26px !important; color: var(--text-2) !important; }' +
+    MT + ' .progress-top > span { font-size: 26px !important; color: var(--text-2) !important; }' +
     MT + ' .lay-vol, ' + RT + ' .lay-vol { display: block; grid-column: 2; grid-row: 1; text-align: right; font: 700 104px/1 "Space Grotesk", sans-serif; letter-spacing: -.02em; white-space: nowrap; }' +
     '.lay-vol small { font: 500 30px "IBM Plex Sans", sans-serif; color: var(--text-2); margin-left: 8px; letter-spacing: 0; }' +
     MT + ' .time-row { grid-column: 2; grid-row: 2; justify-content: flex-end; gap: 12px; font-size: 40px; color: var(--text); }' +

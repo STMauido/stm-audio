@@ -9,6 +9,53 @@
   const eyebrowEl = __VIEW.querySelector('.info .eyebrow');
   const fmtRow = __VIEW.querySelector('.info .fmt-row');
   const pcmEl = __VIEW.querySelector('.progress-top span');
+  // ---- ses kalitesi plakası (Osmium benzeri): Hi-Res / PCM / DSD, BitPerfect ve ReplayGain lambaları, örnekleme · bit.
+  // BitPerfect yalnız ses DAC'a hiç değiştirilmeden gidiyorsa yanar (backend/music.py _audio_path); dokununca nedeni söyler.
+  const aq = document.createElement('div');
+  aq.className = 'aq';
+  aq.innerHTML = '<div class="aq-kind"><b data-k="hires">Hi-Res</b><b data-k="pcm">PCM</b><b data-k="dsd">DSD</b></div>' +
+    '<button class="aq-lamp" data-l="bp"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0"/></svg></i><span>BitPerfect</span></button>' +
+    '<button class="aq-lamp" data-l="rg"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18v-3M10 18v-6M14 18v-9M18 18v-12"/></svg></i><span>ReplayGain</span></button>' +
+    '<span class="aq-rate mono no-i18n"></span>';
+  pcmEl.parentNode.classList.add('has-aq');
+  pcmEl.parentNode.appendChild(aq);
+  (function () {
+    const css = document.createElement('style');
+    css.textContent =
+      '#view-music .progress-top.has-aq::before, #view-music .progress-top.has-aq > span { display: none !important; }' +
+      '#view-music .aq { display: flex; align-items: center; gap: 18px; padding: 8px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }' +
+      '#view-music .aq-kind { display: flex; flex-direction: column; align-items: center; line-height: 1.05; font: 700 15px "IBM Plex Sans", sans-serif; letter-spacing: .02em; }' +
+      '#view-music .aq-kind b { color: rgba(255,255,255,.18); font-weight: 700; } #view-music .aq-kind b.on { color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb),.65); }' +
+      '#view-music .aq-lamp { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; color: rgba(255,255,255,.35); font: 500 16px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
+      '#view-music .aq-lamp i { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }' +
+      '#view-music .aq-lamp svg { width: 22px; height: 22px; }' +
+      '#view-music .aq-lamp.on { color: var(--text); } #view-music .aq-lamp.on i { color: var(--accent); background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.5); box-shadow: 0 0 14px rgba(var(--accent-rgb),.35); }' +
+      '#view-music .aq-rate { font-size: 17px; color: var(--text-2); white-space: nowrap; }' +
+      // çalar düzeni (app/player-layout.js) .progress-top içindeki yazıları büyütüyor: plakanın kendi boyutları geçerli olsun
+      '#view-music .progress-top .aq span, #view-music .progress-top .aq b { font-family: "IBM Plex Sans", sans-serif !important; }' +
+      '#view-music .progress-top .aq-lamp span { font-size: 16px !important; font-weight: 500 !important; color: inherit !important; }' +
+      '#view-music .progress-top .aq-rate { font: 500 17px "IBM Plex Mono", monospace !important; color: var(--text-2) !important; }' +
+      '#view-music .aq-kind b { white-space: nowrap; }';
+    document.head.appendChild(css);
+  })();
+  function aqRender(song) {
+    const dsd = song && (song.format === 'DSF' || song.format === 'DFF');
+    const hires = !dsd && st && ((st.samplerate || 0) > 48000 || /^(24|32|f)/.test(String(st.bits || '')));
+    aq.querySelector('[data-k="hires"]').classList.toggle('on', !!hires);
+    aq.querySelector('[data-k="pcm"]').classList.toggle('on', !dsd && !!(st && st.samplerate));
+    aq.querySelector('[data-k="dsd"]').classList.toggle('on', !!dsd);
+    aq.querySelector('[data-l="bp"]').classList.toggle('on', !!(st && st.bitperfect));
+    aq.querySelector('[data-l="rg"]').classList.toggle('on', !!(st && st.replaygain));
+    const rate = st && st.samplerate ? (st.samplerate / 1000).toLocaleString(window.I18N ? I18N.locale() : 'tr-TR', { maximumFractionDigits: 1 }) + ' kHz' : '';
+    aq.querySelector('.aq-rate').textContent = [rate, st && /^\d+$/.test(String(st.bits || '')) ? st.bits + ' bit' : ''].filter(Boolean).join(' · ');
+  }
+  aq.addEventListener('click', e => {
+    const l = e.target.closest('.aq-lamp'); if (!l || !st) return;
+    const msg = l.dataset.l === 'bp'
+      ? (st.bitperfect ? T('BitPerfect: ses DAC\'a hiç değiştirilmeden gidiyor') : T('BitPerfect değil') + (st.bitperfect_reason ? ': ' + T(st.bitperfect_reason) : ''))
+      : T(st.replaygain ? 'ReplayGain açık: şarkılar arası ses düzeyi eşitleniyor (Ayarlar > Müzik Çalma)' : 'ReplayGain kapalı (Ayarlar > Müzik Çalma > Ses düzeyi eşitleme)');
+    if (window.showToast) showToast(msg, 3500);
+  });
   const fill = $('progressFill');
   const track = $('progressTrack');
   const timeElapsed = $('timeElapsed');
@@ -62,7 +109,7 @@
     '#view-music .queue-item .q-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }' +
     // yazılar büyük: süreler, bilgi etiketleri, klasör düğmesi, sıradakiler listesi
     '#view-music .time-row { font-size: 20px; color: var(--text-2); margin-top: 4px; }' +
-    '#view-music .progress-top span { font-size: 20px !important; color: var(--text-2) !important; }' +
+    '#view-music .progress-top > span { font-size: 20px !important; color: var(--text-2) !important; }' +
     '#view-music .track { height: 8px; }' +
     '#view-music .album { font-size: 24px; }' +
     '#view-music .artist { font-size: 20px; }' +
@@ -204,6 +251,7 @@
       fmtRow.innerHTML = chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('');
       pcmEl.textContent = st.samplerate ? (song.format === 'DSF' || song.format === 'DFF' ? 'DSD' : 'PCM') + ' · ' +
         (st.samplerate / 1000).toLocaleString(window.I18N ? I18N.locale() : 'tr-TR', { maximumFractionDigits: 1 }) + ' kHz' : '';
+      aqRender(song);
     }
     playIcon.innerHTML = playing ? PAUSE : PLAY;
     playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');

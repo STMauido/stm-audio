@@ -262,8 +262,50 @@ class MusicPlayer:
             "channels": int(channels) if channels.isdigit() else None,
         }
 
+    async def _audio_path(self, snap):
+        """Ses yolu: BitPerfect (ses DAC'a hiç değiştirilmeden gidiyor mu) ve ReplayGain göstergeleri için. MPD çıkışları ~3 sn önbellekte."""
+        now = time.monotonic()
+        cache = getattr(self, "_path_cache", None)
+        if not cache or now - cache[0] > 3:
+            out = None
+            try:
+                outs = {o["outputname"]: o.get("outputenabled") == "1" for o in await self._mpd("outputs")}
+                out = next((n for n in ("DAC Pro", "DAC Pro + EQ", "Bluetooth", "Bluetooth + EQ") if outs.get(n)), None)
+            except Exception:  # noqa: BLE001
+                pass
+            rate = None
+            try:
+                hw = open("/proc/asound/Pro/pcm0p/sub0/hw_params").read()
+                if "rate:" in hw:
+                    rate = int(hw.split("rate:")[1].split()[0])
+            except (OSError, ValueError, IndexError):
+                pass
+            cache = self._path_cache = (now, out, rate)
+        _t, out, rate = cache
+        rg = bool(settings_store.get("playback").get("normalize"))
+        reason = None
+        if not snap.get("active") or not snap.get("song"):
+            reason = "Çalmıyor"
+        elif snap["song"].get("format") in ("DSF", "DFF"):
+            reason = "DSD, PCM'e çevriliyor"
+        elif out in ("Bluetooth", "Bluetooth + EQ"):
+            reason = "Bluetooth hoparlöre sıkıştırılarak gidiyor"
+        elif out == "DAC Pro + EQ":
+            reason = "Ekolayzır / oda düzeltmesi açık"
+        elif out != "DAC Pro":
+            reason = "Ses yolu bilinmiyor"
+        elif rate and snap.get("samplerate") and rate != snap["samplerate"]:
+            reason = "Örnekleme hızı dönüştürülüyor (%s → %s Hz)" % (snap["samplerate"], rate)
+        elif rg:
+            reason = "Ses düzeyi eşitleme (ReplayGain) sesi değiştiriyor"
+        snap.update({"bitperfect": reason is None, "bitperfect_reason": reason, "replaygain": rg, "output": out, "dac_rate": rate})
+
     async def _on_mpd(self, status, song):
         snap = self.snapshot(status, song)
+        try:
+            await self._audio_path(snap)
+        except Exception as e:  # noqa: BLE001 — gösterge bilgisi çalmayı engellemesin
+            log.debug("ses yolu okunamadı: %s", e)
         prev = self.last
         # klasörleri karışık çal: klasör kendiliğinden bitti (çalarken durdu ve şarkı sonuna gelmişti) -> sıradaki klasör.
         # Kullanıcının durdurması, radyoya / videoya geçme, bekleme şarkının ortasında olduğu için tetiklemez.
