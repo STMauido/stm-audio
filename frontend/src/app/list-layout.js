@@ -38,6 +38,9 @@
       (p.view === 'view-music' ? '' : g + ' .queue-item.playing .eq-bars { display: flex !important; position: absolute; left: 18px; bottom: 74px; height: 22px;' +
       '  padding: 4px 6px; border-radius: 7px; background: rgba(0,0,0,.6); }');
   });
+  // arama kutusu başlığın altında kendi satırında (üst satır sıkışmasın)
+  css += '#view-webradio .queue-header, #view-music .queue-header { flex-wrap: wrap; row-gap: 14px; }' +
+    '#view-webradio .queue-header .queue-search, #view-music .queue-header .queue-search { order: 10; flex: 1 1 100%; max-width: none; }';
   // kapağı olmayan şarkı: STM.audio logosu (liste ve ızgara; kapak resmi yüklenirse üstünü örter)
   css += '#view-music .queue-item .q-thumb { background: #030616 url("icons/brand/stm-audio-cover.svg") center/cover no-repeat; }';
   var style = document.createElement('style');
