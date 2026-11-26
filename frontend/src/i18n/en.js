@@ -1014,6 +1014,7 @@
   'Verileri sil': 'Delete data',
   'Sayfa rengi': 'Page color', 'Bu tarayıcıda geçerli': 'For this browser', 'Koyu': 'Dark',
   'Cihaza bağlan': 'Connect to device',
+  'Liste boş': 'List is empty', 'Kapak akışı': 'Cover flow',
   'Önbellek': 'Cache', 'Önbelleği temizle': 'Clear cache', 'Kullanıcı bilgilerini sil': 'Delete user data',
   'Emin misin? Temizle': 'Sure? Clear', 'Temizleniyor…': 'Clearing…', 'önbellek temizlendi': 'cache cleared', 'kullanıcı bilgileri silindi': 'user data deleted',
   'hesaptan çıkıldı': 'signed out',

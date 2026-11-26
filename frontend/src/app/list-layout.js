@@ -1,4 +1,4 @@
-/* Web Radyo ve Müzik Çalar listesi: dizilim seçimi (liste | ızgara). Izgara, Video listesindeki gibi kartlar:
+/* Web Radyo ve Müzik Çalar listesi: dizilim seçimi (liste | ızgara | kapak akışı). Izgara, Video listesindeki gibi kartlar:
    büyük kapak / logo, altında ad ve sanatçı / tür. Seçim bu ekranda saklanır (localStorage, sayfa başına).
    Web Radyo'da "Sırala" açıkken liste dizilimine döner (sürükleme satırla yapılır); Müzik'te ızgarada kaydırıp silme kapalı. */
 (function () {
@@ -8,6 +8,7 @@
   ];
   var LIST_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg>';
   var GRID_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>';
+  var FLOW_SVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="4" width="8" height="14" rx="1.5"/><path d="M5.5 6.5L3 7.5v8l2.5 1M18.5 6.5l2.5 1v8l-2.5 1"/><path d="M9 21h6" stroke-linecap="round"/></svg>';
 
   var css = '.ll-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; border: 1px solid #3A3A42; flex: none; }' +
     '.ll-seg button { width: 50px; height: 40px; border: none; border-radius: 9px; background: transparent; color: #8C8C93;' +
@@ -49,14 +50,18 @@
     var count = view && view.querySelector('#queueCount');
     if (!list || !count) return;
     var mode = 'list';
-    try { mode = localStorage.getItem(p.key) === 'grid' ? 'grid' : 'list'; } catch (e) { /* yok */ }
+    try { mode = localStorage.getItem(p.key) || 'list'; } catch (e) { /* yok */ }
+    if (['list', 'grid', 'flow'].indexOf(mode) < 0) mode = 'list';
     var seg = document.createElement('div');
     seg.className = 'll-seg';
-    seg.innerHTML = '<button data-m="list" aria-label="Liste">' + LIST_SVG + '</button><button data-m="grid" aria-label="Izgara">' + GRID_SVG + '</button>';
+    seg.innerHTML = '<button data-m="list" aria-label="Liste">' + LIST_SVG + '</button><button data-m="grid" aria-label="Izgara">' + GRID_SVG + '</button>' +
+      '<button data-m="flow" aria-label="Kapak akışı">' + FLOW_SVG + '</button>';
     count.before(seg);
+    var flow = window.CoverFlow ? CoverFlow.attach(view, list, p) : null;
     function apply(m) {
       mode = m;
       list.classList.toggle('grid', m === 'grid');
+      if (flow) flow.setOn(m === 'flow');
       seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === m); });
       try { localStorage.setItem(p.key, m); } catch (e) { /* yok */ }
     }
