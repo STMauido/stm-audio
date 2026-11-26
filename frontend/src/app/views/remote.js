@@ -89,7 +89,8 @@
     info.className = 'teach-info';
     const lb = $('learnBtn');
     lb.parentNode.insertBefore(info, lb);
-    ['statusName', 'statusDetail', 'hexRow', 'learnBtn'].forEach(id => info.appendChild($(id)));
+    ['statusName', 'hexRow', 'learnBtn'].forEach(id => info.appendChild($(id)));
+    $('protocolValue').closest('.protocol-row').appendChild($('statusDetail'));   // durum yazısı üstteki tür kutusunda
     // önceki / sonraki tuş: kartın üstünde, iki geniş düğme
     const nav = document.createElement('div');
     nav.className = 'teach-nav';
@@ -132,7 +133,11 @@
     '#view-remote .teach-card .status-position { grid-area: show; align-self: end; justify-self: center; margin: 0 0 -6px; }' +
     '#view-remote .teach-info { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }' +
     '#view-remote .teach-info .status-name { font-size: 46px; line-height: 1.1; }' +
-    '#view-remote .teach-info .status-detail { font-size: 22px; }' +
+    '#view-remote .teach-card .protocol-row { display: flex; align-items: center; gap: 12px; }' +
+    '#view-remote .teach-card .protocol-row .protocol-value { order: 2; }' +
+    '#view-remote .teach-card .protocol-row .protocol-label { order: 1; }' +
+    '#view-remote .teach-card .protocol-row .status-detail { order: 3; margin: 0 0 0 auto; font-size: 20px; text-align: right; min-width: 0;' +
+    '  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-remote .teach-info .hex-row { font-size: 22px; }' +
     '#view-remote .teach-card .protocol-label, #view-remote .teach-card .protocol-value { font-size: 22px; }' +
     '#view-remote .teach-card .status-position { font-size: 18px; }' +
