@@ -90,6 +90,14 @@
     const lb = $('learnBtn');
     lb.parentNode.insertBefore(info, lb);
     ['statusName', 'statusDetail', 'hexRow', 'learnBtn'].forEach(id => info.appendChild($(id)));
+    // önceki / sonraki tuş: kartın üstünde, iki geniş düğme
+    const nav = document.createElement('div');
+    nav.className = 'teach-nav';
+    const pv = $('prevFnBtn'), nx = $('nextFnBtn');
+    pv.insertAdjacentHTML('beforeend', '<span>' + T('Önceki tuş') + '</span>');
+    nx.insertAdjacentHTML('afterbegin', '<span>' + T('Sonraki tuş') + '</span>');
+    nav.append(pv, nx);
+    $('protocolValue').closest('.protocol-row').after(nav);
   })();
   const style = document.createElement('style');
   style.textContent =
@@ -113,7 +121,12 @@
     '#view-remote .fn-cell.pressed { outline: 2px solid var(--accent); outline-offset: 1px; background: rgba(var(--accent-rgb),.18); }' +
     // ---- düzen: sol öğretme kartı geniş ve iki sütunlu, sağda dar tuş listesi
     '#view-remote .teach-card { flex: 1; width: auto; display: grid; grid-template-columns: 300px 1fr; grid-template-rows: auto 1fr auto auto;' +
-    '  grid-template-areas: "proto proto" "show info" "prog prog" "reset reset"; column-gap: 26px; row-gap: 14px; align-items: center; text-align: left; }' +
+    '  grid-template-areas: "proto proto" "nav nav" "show info" "prog prog" "reset reset"; grid-template-rows: auto auto 1fr auto auto; column-gap: 26px; row-gap: 14px; align-items: center; text-align: left; }' +
+    '#view-remote .teach-nav { grid-area: nav; display: flex; gap: 12px; }' +
+    '#view-remote .teach-nav .nav-arrow { flex: 1; width: auto; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;' +
+    '  font: 600 19px "IBM Plex Sans", sans-serif; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); }' +
+    '#view-remote .teach-nav .nav-arrow svg { width: 28px; height: 28px; flex: none; }' +
+    '#view-remote .teach-nav .nav-arrow:active { transform: scale(.97); background: rgba(255,255,255,.08); }' +
     '#view-remote .teach-card .protocol-row { grid-area: proto; }' +
     '#view-remote .teach-card .carousel-row { grid-area: show; justify-content: center; align-self: center; }' +
     '#view-remote .teach-card .status-position { grid-area: show; align-self: end; justify-self: center; margin: 0 0 -6px; }' +
