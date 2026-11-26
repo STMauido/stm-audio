@@ -803,6 +803,8 @@
   .themesw .seg { display: flex; flex: none; gap: 3px; padding: 3px; border-radius: 11px; background: var(--panel-2); }
   .themesw .seg button { height: 34px; padding: 0 13px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 700; }
   .themesw .seg button.on { background: var(--grad); color: #fff; }
+  .svc-row { display: flex; gap: 6px; } .svc-row input { flex: 1; min-width: 0; } .svc-row .btn { flex: none; height: 48px; padding: 0 12px; }
+  .svc-res { display: block; min-height: 18px; margin-top: 5px; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -2251,6 +2253,15 @@
       }
       h += card('Yedekleme', b);
     }
+    // Dış servisler (backend/services.py): bir servis kapanır ya da adresi değişirse buradan düzeltilir
+    var sv = SETX.services;
+    if (sv) h += card('Dış servisler', '<div class="l" style="padding-bottom:6px"><small class="muted">' + esc(T('İnternetten bilgi alınan adresler. Bir servis çalışmazsa adresi buradan değiştirip "Dene" ile sınayın; boş bırakılan alan varsayılana döner.')) + '</small></div>' +
+      sv.items.map(function (x) {
+        return '<div class="field svc" data-id="' + esc(x.id) + '"><label>' + esc(T(x.name)) + '</label><small class="muted" style="display:block;margin:-2px 0 6px">' + esc(T(x.desc)) + '</small>' +
+          '<div class="svc-row"><input class="svcv no-i18n" data-id="' + esc(x.id) + '" autocomplete="off" spellcheck="false" value="' + esc(x.value) + '" placeholder="' + esc(x.default) + '">' +
+          '<button class="btn" data-svctest="' + esc(x.id) + '">' + esc(T('Dene')) + '</button><button class="btn" data-svcdef="' + esc(x.id) + '">' + esc(T('Varsayılan')) + '</button></div>' +
+          '<small class="svc-res no-i18n" id="svcres-' + esc(x.id) + '"></small></div>';
+      }).join('') + '<div class="btns"><button class="btn primary" id="svcSave">' + esc(T('Kaydet')) + '</button></div>');
     h += card('Güç', '<div class="l" style="padding-bottom:4px"><small class="muted">' + esc(T('Çalan müzik durur; cihaz yaklaşık yarım dakikada yeniden açılır.')) + '</small></div>' +
       '<div class="btns"><button class="btn danger" data-power="reboot">' + esc(T('Yeniden başlat')) + '</button><button class="btn danger" data-power="poweroff">' + esc(T('Kapat')) + '</button></div>');
     $('setSystem').innerHTML = h;
@@ -2280,6 +2291,27 @@
       Promise.all(['dlna', 'airplay', 'spconnect'].map(function (x) { return putSet(x, { name: nm }); })).then(function () {
         toast(T('Kaydedildi')); return api('dlna').then(function (v) { SETX.dlna = v; renderSystem(); });
       }).catch(fail);
+      return;
+    }
+    var svt = e.target.closest('[data-svctest]'), svd = e.target.closest('[data-svcdef]');
+    if (svt || svd) {
+      var sid = (svt || svd).dataset[svt ? 'svctest' : 'svcdef'], inp = document.querySelector('#setSystem .svcv[data-id="' + sid + '"]'), res = document.getElementById('svcres-' + sid);
+      var it = SETX.services.items.find(function (x) { return x.id === sid; });
+      if (svd) { inp.value = it.default; res.textContent = T('Varsayılan yazıldı; kaydetmeyi unutmayın'); res.style.color = ''; return; }
+      res.textContent = T('Deneniyor…'); res.style.color = '';
+      api('services/test', { body: { id: sid, value: inp.value.trim() } }).then(function (r) {
+        res.textContent = r.ok ? '✓ ' + T('Çalışıyor') + ' · ' + r.ms + ' ms' : '✕ ' + T('Ulaşılamadı') + (r.error ? ' · ' + r.error : '');
+        res.style.color = r.ok ? 'var(--good)' : 'var(--bad)';
+      }).catch(function () { res.textContent = '✕ ' + T('Ulaşılamadı'); res.style.color = 'var(--bad)'; });
+      return;
+    }
+    if (e.target.id === 'svcSave') {
+      var vals = {};
+      document.querySelectorAll('#setSystem .svcv').forEach(function (i) {
+        var x = SETX.services.items.find(function (y) { return y.id === i.dataset.id; }), v = i.value.trim();
+        vals[i.dataset.id] = v === x.default ? '' : v;
+      });
+      putSet('services', vals).then(function () { toast(T('Kaydedildi')); return api('services'); }).then(function (v) { if (v) { SETX.services = v; renderSystem(); } }).catch(fail);
       return;
     }
     if (e.target.id === 'ntfClear') { api('notifications', { method: 'DELETE' }).then(function (st) { SETX.ntf = st; ntfSeen = []; renderSystem(); }).catch(fail); return; }
@@ -2612,6 +2644,7 @@
       api('notifications').then(function (v) { SETX.ntf = v; renderSystem(); }).catch(function () {});
       api('system').then(function (v) { SETX.system = v; renderSystem(); }).catch(function () {});
       api('storage').then(function (v) { SETX.storage = v; renderSystem(); }).catch(function () {});
+      api('services').then(function (v) { SETX.services = v; renderSystem(); }).catch(function () {});
       api('sleep').then(function (v) { SETX.sleep = v; renderSystem(); }).catch(function () {});
       api('backup').then(function (v) { SETX.backup = v; renderSystem(); }).catch(function () {});
     } }
@@ -2706,6 +2739,7 @@
     'Bildirimler': ['#F5B43C', 'Güncelleme ve donanım uyarıları', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
     'Müzik Çalma': ['#3DAA6A', 'Yumuşak geçiş · ses düzeyi eşitleme', '<path d="M3 17c5 0 6-10 11-10h7"/><path d="M3 7c5 0 6 10 11 10h7"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/>'],
     'Yedekleme': ['#2FA59B', 'Ayarları ve listeleri yedekle, geri yükle', '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3M4 12v5c0 1.7 3.6 3 8 3"/><path d="M18 14v6M15 17l3 3 3-3"/>'],
+    'Dış servisler': ['#3FA7D6', 'Resim, istasyon, söz ve kapak adresleri', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
     'Güç': ['#FF5D5D', 'Yeniden başlat · kapat', '<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
   };
   // kartın Türkçe başlığı (data-ct): ekrandaki yazı İngilizce'ye çevrilmiş olabilir, simge / açıklama Türkçe başlıkla bulunur

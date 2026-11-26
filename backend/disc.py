@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 import hub
+import services
 from storage import MUSIC_DIR, _unescape, mounted
 
 log = logging.getLogger("disc")
@@ -272,7 +273,7 @@ class DiscManager:
             return self._mb_cache[toc]
 
         def fetch():
-            url = "https://musicbrainz.org/ws/2/discid/-?fmt=json&inc=recordings+artist-credits&toc=" + toc
+            url = services.get("musicbrainz").rstrip("/") + "/discid/-?fmt=json&inc=recordings+artist-credits&toc=" + toc
             req = urllib.request.Request(url, headers={"User-Agent": "STM.audio/1.0 (CM5 media player)"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 return json.loads(r.read())

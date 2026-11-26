@@ -11,6 +11,8 @@ DEFAULTS = {
     # setup_done: ilk açılış sihirbazı tamamlandı mı (app/setup-wizard.js); ayar dosyası olan cihazlar kurulmuş sayılır (_migrate)
     # accent: tema (vurgu) rengi #RRGGBB — frontend/src/shell/theme.js
     "general": {"language": "tr", "setup_done": False, "accent": "#F2A65A"},
+    # dış servis adresleri (backend/services.py; boş = varsayılan)
+    "services": {"saver_photo": "", "radio_dir": "", "lyrics": "", "wiki": "", "musicbrainz": "", "itunes": "", "deezer": ""},
     # LED halka (WS2812B, backend/leds.py): mode cover (kapak / logo rengi) | fixed (sabit renk); color: sabit renk ve
     # kapakta canlı renk yokken kullanılan renk; offset: 1. LED'in halkadaki yeri; standby: off | dim | breath
     "leds": {"enabled": False, "count": 24, "gpio": 10, "order": "GRB", "brightness": 50, "mode": "cover",

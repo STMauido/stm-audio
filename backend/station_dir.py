@@ -12,6 +12,7 @@ import time
 import urllib.parse
 import urllib.request
 
+import services
 from radio import RadioError, load_stations
 
 log = logging.getLogger("station_dir")
@@ -45,7 +46,10 @@ def _servers():
             pass
         _hosts = (time.monotonic(), found)
     out = []
-    for h in ([_good] if _good else []) + _hosts[1] + FALLBACK:
+    custom = services.hosts("radio_dir")                # Ayarlar > Dış servisler: elle yazılan sunucu önce denenir
+    if custom == [POOL]:
+        custom = []
+    for h in custom + ([_good] if _good else []) + _hosts[1] + FALLBACK:
         if h and h not in out:
             out.append(h)
     return out

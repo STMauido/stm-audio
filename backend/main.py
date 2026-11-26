@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 import clock
 import hub
+import services
 import settings_store
 import system_info
 import wifi
@@ -662,6 +663,26 @@ async def music_artists():
 async def music_albums():
     """Albümler (en az 2 şarkılı): ad, sanatçı, yıl, kapak dosyası."""
     return await music.albums()
+
+
+@app.get("/api/services")
+def services_list():
+    """Dış servis adresleri (Ayarlar > Sistem > Dış servisler): ad, açıklama, şu anki ve varsayılan adres."""
+    return services.listing()
+
+
+class ServiceTestBody(BaseModel):
+    id: str
+    value: str = ""
+
+
+@app.post("/api/services/test")
+async def services_test(body: ServiceTestBody):
+    """Adrese küçük bir istek atar: çalışıyor mu, kaç ms sürdü."""
+    try:
+        return await asyncio.to_thread(services.test, body.id, body.value)
+    except KeyError:
+        raise HTTPException(404, "Bilinmeyen servis")
 
 
 @app.get("/api/music/library/genres")

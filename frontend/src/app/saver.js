@@ -166,8 +166,13 @@
       clearInterval(retryTimer); retryTimer = null;
     }
   }
+  // resim adresi: web sayfası Ayarlar > Sistem > Dış servisler (boş = varsayılan picsum)
+  var PHOTO_DEFAULT = 'https://picsum.photos/1280/720', photoBase = PHOTO_DEFAULT;
+  function photoCfg(v) { photoBase = (v && (v.saver_photo || '').trim()) || PHOTO_DEFAULT; }
+  fetch('/api/settings/services').then(function (r) { return r.json(); }).then(photoCfg).catch(function () {});
+  if (window.Live) Live.on('settings', function (s) { if (s.section === 'services') photoCfg(s.values); });
   function nextPhoto() {
-    var url = 'https://picsum.photos/1280/720?random=' + Date.now() + '-' + (photoSeq++);
+    var url = photoBase + (photoBase.indexOf('?') >= 0 ? '&' : '?') + 'random=' + Date.now() + '-' + (photoSeq++);
     var img = new Image(), done = false;
     var fail = function () { if (done) return; done = true; if (open && style_() === 'photo') setFallback(true); };
     var timer = setTimeout(fail, 10000);                    // bağlantı takılı kalırsa da logoya geç

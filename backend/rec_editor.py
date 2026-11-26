@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 import hub
+import services
 from recorder import FOLDER, targets
 from storage import MUSIC_DIR
 
@@ -280,7 +281,7 @@ class RecEditor:
                 return json.loads(r.read().decode())
         out, seen = [], set()
         try:
-            d = await asyncio.to_thread(fetch, "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+            d = await asyncio.to_thread(fetch, services.get("itunes").rstrip("?") + "?" + urllib.parse.urlencode(
                 {"term": q, "entity": "song", "limit": 10, "country": "TR"}))
             for r in d.get("results", []):
                 a = r.get("artworkUrl100") or ""
@@ -292,7 +293,7 @@ class RecEditor:
         except Exception as e:  # noqa: BLE001
             log.info("iTunes kapak araması: %s", e)
         try:
-            d = await asyncio.to_thread(fetch, "https://api.deezer.com/search?" + urllib.parse.urlencode({"q": q, "limit": 10}))
+            d = await asyncio.to_thread(fetch, services.get("deezer").rstrip("/") + "/search?" + urllib.parse.urlencode({"q": q, "limit": 10}))
             for r in d.get("data", []):
                 al = r.get("album") or {}
                 a = al.get("cover_big") or ""
@@ -319,7 +320,7 @@ class RecEditor:
                 return json.loads(r.read().decode())
         out, seen = [], set()
         try:
-            d = await asyncio.to_thread(fetch, "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+            d = await asyncio.to_thread(fetch, services.get("itunes").rstrip("?") + "?" + urllib.parse.urlencode(
                 {"term": q, "entity": "album", "limit": 12, "country": "TR"}))
             for r in d.get("results", []):
                 a = r.get("artworkUrl100") or ""
@@ -330,7 +331,7 @@ class RecEditor:
         except Exception as e:  # noqa: BLE001
             log.info("iTunes albüm araması: %s", e)
         try:
-            d = await asyncio.to_thread(fetch, "https://api.deezer.com/search/album?" + urllib.parse.urlencode({"q": q, "limit": 12}))
+            d = await asyncio.to_thread(fetch, services.get("deezer").rstrip("/") + "/search/album?" + urllib.parse.urlencode({"q": q, "limit": 12}))
             for r in d.get("data", []):
                 a = r.get("cover_big") or ""
                 if a and a not in seen:

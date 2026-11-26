@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import services
+
 log = logging.getLogger("lyrics")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -152,7 +154,7 @@ def _first_artist(artist):
 def _online(title, artist, duration):
     """LRCLIB'de ara. Etiketler sık sık hatalı (şarkı adı ile sanatçı yer değiştirmiş, sanatçı şarkı adının içinde...):
     birkaç biçimde denenir; yalnız adı şarkı adıyla örtüşen sonuçlar kabul edilir (yanlış şarkının sözü gelmesin)."""
-    search = "https://lrclib.net/api/search?"
+    search = services.get("lyrics").rstrip("?") + "?"
     tries = []
     if artist:
         tries.append(({"track_name": title, "artist_name": _first_artist(artist)}, title, artist))
@@ -229,7 +231,7 @@ MUSIC_WORDS = ("şarkıcı", "müzisyen", "rapçi", "rap ", "sanatçı", "bestec
 def _wiki(lang, name):
     """Vikipedi'de sanatçı sayfası. Yalnız adı birebir tutan (parantezli ek hariç) ve müzikle ilgili sayfa kabul edilir:
     şarkı adı ya da "… diskografisi" gibi sayfalar sanatçı diye gösterilmesin."""
-    api = "https://%s.wikipedia.org/w/api.php?" % lang
+    api = services.get("wiki").replace("{lang}", lang).rstrip("?") + "?"
     hint = {"tr": " şarkıcı", "en": " singer"}[lang]
     want = _fold(name)
     ids = []
