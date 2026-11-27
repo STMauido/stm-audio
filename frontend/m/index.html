@@ -811,8 +811,9 @@
   .themesw .seg { display: flex; flex: none; gap: 3px; padding: 3px; border-radius: 11px; background: var(--panel-2); }
   .themesw .seg button { height: 34px; padding: 0 13px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 700; }
   .themesw .seg button.on { background: var(--grad); color: #fff; }
-  .svc-row { display: flex; gap: 6px; } .svc-row input { flex: 1; min-width: 0; } .svc-row .btn { flex: none; height: 48px; padding: 0 12px; }
-  .svc-res { display: block; min-height: 18px; margin-top: 5px; font-size: 12.5px; }
+  .svc-row { display: flex; align-items: stretch; gap: 6px; } .svc-row input { flex: 1; min-width: 0; }
+  .svc-row .btn { flex: none; height: auto; min-height: 0; padding: 0 12px; font-size: 13.5px; border-radius: 10px; }   /* yazı kutusuyla aynı yükseklik */
+  .svc-res { display: block; margin-top: 5px; font-size: 12.5px; } .svc-res:empty { display: none; } .field.svc { margin-bottom: 14px; }
   .source { min-width: 0; } .source.busy { opacity: .55; pointer-events: none; }
   #tab-now .source { flex-direction: column; font-size: 12.5px; gap: 4px; padding: 8px 2px; white-space: nowrap; }
   @media (min-width: 1100px) and (min-height: 640px) { #tab-now .source { flex-direction: row; font-size: 15px; gap: 8px; } }
