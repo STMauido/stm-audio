@@ -1048,6 +1048,7 @@
   "ReplayGain kapalı (Ayarlar > Müzik Çalma > Ses düzeyi eşitleme)": "ReplayGain off (Settings > Music Playback > Volume levelling)",
   "Çalmıyor": "Not playing",
   'Ekrandaki uygulamada çalıyor': 'Playing in the app on the screen',
+  'Spotify ekranda açılıyor; çalmak için ▶': 'Spotify is opening on the screen; press ▶ to play',
   'Önbellek': 'Cache', 'Önbelleği temizle': 'Clear cache', 'Kullanıcı bilgilerini sil': 'Delete user data',
   'Emin misin? Temizle': 'Sure? Clear', 'Temizleniyor…': 'Clearing…', 'önbellek temizlendi': 'cache cleared', 'kullanıcı bilgileri silindi': 'user data deleted',
   'hesaptan çıkıldı': 'signed out',
