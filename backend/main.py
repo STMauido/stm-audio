@@ -2205,6 +2205,21 @@ async def apps_open(name: str):
         return JSONResponse({"error": str(e)}, status_code=400)
 
 
+class AppMediaBody(BaseModel):
+    cmd: str
+
+
+@app.post("/api/apps/media")
+async def apps_media(body: AppMediaBody):
+    """Açık uygulamada (Spotify, YouTube Music...) oynat / duraklat (toggle), sonraki (next), önceki (prev): web sayfası Çalıyor kartı."""
+    if body.cmd not in ("toggle", "next", "prev"):
+        raise HTTPException(400, "Bilinmeyen komut")
+    if not webapps.current:
+        raise HTTPException(409, "Açık uygulama yok")
+    await webapps.media(body.cmd)
+    return webapps.state()
+
+
 @app.post("/api/apps/close")
 async def apps_close():
     return await webapps.close()

@@ -1210,6 +1210,7 @@
       else if (m.type === 'sleep') { SETX.sleep = s; renderQuick(); if (curTab === 'settings' && sseg === 'system') SETPAGES.system.render(); }
       else if (m.type === 'clients') { if (curTab === 'settings' && sseg === 'devices') loadDevices(); }
       else if (m.type === 'spconnect') { S.sp = s; renderNow(); netLive(); }
+      else if (m.type === 'app') { S.app = s; renderNow(); }
       else if (m.type === 'airplay') { S.ap = s; renderNow(); netLive(); }
       else if (m.type === 'dlna') { SETX.dlna = s; netLive(); }
       else if (m.type === 'wallpapers') { if (curTab === 'settings' && sseg === 'screen') wallReload(); }
@@ -1244,6 +1245,7 @@
   // ------------------------------------------------------------ çalan kaynak
   function source() {
     var b = S.bt, m = S.music, r = S.radio, sp = S.sp, ap = S.ap;
+    if (S.app && S.app.active) return 'app';               // ekranda açık uygulama (Spotify, YouTube Music... backend/webapps.py)
     if (sp && sp.playing) return 'spotify';                 // Spotify Connect (backend/spconnect.py)
     if (ap && ap.playing) return 'airplay';                 // AirPlay (backend/airplay.py)
     if (b && b.streaming) return 'bt';
@@ -1256,6 +1258,7 @@
   }
   function isPlaying() {
     var src = source(), b = S.bt, m = S.music, r = S.radio;
+    if (src === 'app') return !!(S.app.meta && S.app.meta.playing !== false);     // eski sürüm durum göndermiyor: çalıyor say
     if (src === 'spotify') return !!(S.sp && S.sp.playing);
     if (src === 'airplay') return true;
     if (src === 'bt') return !!(b && b.streaming && (!b.now || b.now.status !== 'paused'));
@@ -1264,6 +1267,8 @@
   }
   function nowInfo() {
     var src = source(), b = S.bt, m = S.music, r = S.radio;
+    if (src === 'app') { var am = S.app.meta || {}; return { src: S.app.name || 'Uygulama', title: am.title || S.app.name || 'Uygulama', sub: am.artist || (am.title ? '' : T('Ekrandaki uygulamada çalıyor')),
+      fmt: am.album || '', art: am.art || null, artName: am.title || S.app.name || 'App' }; }
     if (src === 'spotify') { var sp = S.sp; return { src: 'Spotify', title: sp.title || 'Spotify', sub: sp.artist || '', fmt: sp.album || '', art: sp.art || null, artName: sp.title || 'Spotify' }; }
     if (src === 'airplay') { var ap = S.ap; return { src: 'AirPlay', title: ap.title || 'AirPlay', sub: ap.artist || ap.client || '', fmt: [ap.album, ap.title ? ap.client : ''].filter(Boolean).join(' · '),
       art: ap.art || null, artName: ap.title || 'AirPlay' }; }
@@ -1342,14 +1347,18 @@
 
   function toggle() {
     var src = source();
+    if (src === 'app') return api('apps/media', { body: { cmd: 'toggle' } }).then(appSoon).catch(fail);
     if (src === 'spotify') return api('spconnect/toggle', { body: {} }).catch(fail);
     if (src === 'airplay') return toast(T('AirPlay, gönderen cihazdan yönetilir'));
     if (src === 'bt') return api('bt/player/' + (isPlaying() ? 'Pause' : 'Play'), { body: {} }).catch(fail);
     if (src === 'music') return api('music/toggle', { body: {} }).catch(fail);
     return api(S.radio && S.radio.desired ? 'radio/stop' : 'radio/play', { body: {} }).catch(fail);
   }
+  // uygulama: komuttan sonra sayfanın bildirdiği durum ~2 sn'de bir okunur; hemen tazelensin
+  function appSoon() { setTimeout(function () { api('apps').then(function (v) { S.app = v; renderNow(); }).catch(function () {}); }, 900); }
   function step(d) {
     var src = source();
+    if (src === 'app') return api('apps/media', { body: { cmd: d > 0 ? 'next' : 'prev' } }).then(appSoon).catch(fail);
     if (src === 'spotify') return api('spconnect/' + (d > 0 ? 'next' : 'prev'), { body: {} }).catch(fail);
     if (src === 'airplay') return toast(T('AirPlay, gönderen cihazdan yönetilir'));
     if (src === 'bt') return api('bt/player/' + (d > 0 ? 'Next' : 'Previous'), { body: {} }).catch(fail);
@@ -2290,6 +2299,7 @@
   // ağ alıcıları (DLNA / AirPlay / Spotify Connect): durum değişince Sistem > Ağdan Çalma kartı tazelenir
   function netLive() { if (curTab === 'settings' && sseg === 'system' && !setBusy && document.activeElement && document.activeElement.id !== 'netName') renderSystem(); }
   api('spconnect').then(function (v) { S.sp = v; renderNow(); }).catch(function () {});
+  api('apps').then(function (v) { S.app = v; renderNow(); }).catch(function () {});
   api('airplay').then(function (v) { S.ap = v; renderNow(); }).catch(function () {});
   $('setSystem').addEventListener('click', function (e) {
     if (e.target.id === 'spInstall') { e.target.disabled = true; api('spconnect/install', { body: {} }).catch(fail); return; }

@@ -205,13 +205,21 @@ def _notify_args(state, seen):
 # uygulama penceresindeki spektrum (viz.html) bunu gösterir.
 META_JS = r"""
 (() => {
-  if (window.__mediahubMeta || window.top !== window) return;
-  window.__mediahubMeta = true;
+  if (window.__mediahubMeta3 || window.top !== window) return;      // 3: çalma durumunu da gönderen sürüm
+  window.__mediahubMeta3 = true;
   let last = '';
   setInterval(() => {
     const m = navigator.mediaSession && navigator.mediaSession.metadata;
     const a = m && m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : null;
-    const v = m ? JSON.stringify({ title: m.title || '', artist: m.artist || '', album: m.album || '', art: a }) : '';
+    // çalıyor mu: sayfanın bildirdiği durum; bildirmiyorsa sayfadaki ses / video öğesi
+    // Spotify ve YouTube Music bunu bildirmiyor: oynat / duraklat düğmesinin yazısına (Duraklat / Pause) ya da sınıfına bakılır
+    const ps = navigator.mediaSession && navigator.mediaSession.playbackState;
+    const pb = document.querySelector('[data-testid="control-button-playpause"], #play-pause-button, .playControls__play');
+    const lb = pb ? (pb.getAttribute('aria-label') || pb.getAttribute('title') || '') : '';
+    const playing = ps === 'playing' ? true : ps === 'paused' ? false
+      : pb && pb.classList.contains('playing') ? true : lb ? /duraklat|pause/i.test(lb)
+      : [...document.querySelectorAll('audio, video')].some(e => !e.paused && !e.ended);
+    const v = m ? JSON.stringify({ title: m.title || '', artist: m.artist || '', album: m.album || '', art: a, playing }) : '';
     if (v !== last) { last = v; try { window.mediahub('meta:' + v); } catch (e) {} }
   }, 2000);
 })();

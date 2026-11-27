@@ -1047,6 +1047,7 @@
   "ReplayGain açık: şarkılar arası ses düzeyi eşitleniyor (Ayarlar > Müzik Çalma)": "ReplayGain on: volume is levelled between songs (Settings > Music Playback)",
   "ReplayGain kapalı (Ayarlar > Müzik Çalma > Ses düzeyi eşitleme)": "ReplayGain off (Settings > Music Playback > Volume levelling)",
   "Çalmıyor": "Not playing",
+  'Ekrandaki uygulamada çalıyor': 'Playing in the app on the screen',
   'Önbellek': 'Cache', 'Önbelleği temizle': 'Clear cache', 'Kullanıcı bilgilerini sil': 'Delete user data',
   'Emin misin? Temizle': 'Sure? Clear', 'Temizleniyor…': 'Clearing…', 'önbellek temizlendi': 'cache cleared', 'kullanıcı bilgileri silindi': 'user data deleted',
   'hesaptan çıkıldı': 'signed out',
