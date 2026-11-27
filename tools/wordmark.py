@@ -31,6 +31,37 @@ def run(f, text, s, x, y, track=0):
     return pen.getCommands(), b.bounds
 
 
+def glyphs(f, text, s, x, y, track=0):
+    """Harf harf ayrı yollar: [(yol, sol)] (web başlığındaki harf harf belirme animasyonu için)."""
+    gs, cm, hm = f.getGlyphSet(), f.getBestCmap(), f["hmtx"]
+    out = []
+    for ch in text:
+        g = cm[ord(ch)]
+        pen = SVGPathPen(gs, ntos=lambda v: ("%.2f" % v).rstrip("0").rstrip("."))
+        gs[g].draw(TransformPen(pen, (s, 0, 0, -s, x, y)))
+        out.append(pen.getCommands())
+        x += hm[g][0] * s + track
+    return out
+
+
+def animated_svg():
+    """Web sayfası başlığı: her harf ayrı <path>; STM ve .audio ayrı sınıflı (renk), --i sırası animasyon gecikmesi için."""
+    k = 1.0
+    _p1, _p2, l, r, t, b = paths(100)
+    sx, sy = 100 / top(FE, "M"), 100 / top(FM, "d")
+    _a, b1 = run(FE, "STM", sx, 0, 0, 2 * k)
+    g1 = glyphs(FE, "STM", sx, 0, 0, 2 * k)
+    g2 = glyphs(FM, ".audio", sy, b1[2] + 7 * k, 0)
+    parts, i = [], 0
+    for cls, gl in (("wm-stm", g1), ("wm-audio", g2)):
+        for d in gl:
+            if d:
+                parts.append(f'<path class="{cls} wg" style="--i:{i}" fill="{"currentColor" if cls == "wm-stm" else "var(--wm-audio, currentColor)"}" d="{d}"/>')
+                i += 1
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{l:.1f} {t:.1f} {r - l:.1f} {b - t:.1f}" role="img" aria-label="STM.audio">'
+            + "".join(parts) + "</svg>")
+
+
 def paths(cap, x=0, y=0):
     """(STM yolu, .audio yolu, sol, sağ, üst, alt) — cap: harf yüksekliği, x: sol, y: taban çizgisi"""
     k = cap / 100
