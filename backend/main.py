@@ -736,6 +736,7 @@ async def music_queue():
 
 @app.post("/api/music/folder")
 async def music_folder(body: FolderBody):
+    await _close_app_for_playback()
     r = await music.play_folder(body.path, body.file)
     hub.publish("play_request", {"src": "music", "t": time.time()})     # ekran Müzik Çalar'a geçsin (app/follow-source.js)
     return r
@@ -743,6 +744,7 @@ async def music_folder(body: FolderBody):
 
 @app.post("/api/music/play")
 async def music_play(body: MusicPlayBody):
+    await _close_app_for_playback()
     r = await music.play(body.pos)
     hub.publish("play_request", {"src": "music", "t": time.time()})
     return r
@@ -755,16 +757,20 @@ async def music_pause():
 
 @app.post("/api/music/toggle")
 async def music_toggle():
+    if music.last and music.last.get("state") != "play":     # devam ettiriliyor (duraklatma değil)
+        await _close_app_for_playback()
     return await music.toggle()
 
 
 @app.post("/api/music/next")
 async def music_next():
+    await _close_app_for_playback()
     return await music.step(1)
 
 
 @app.post("/api/music/prev")
 async def music_prev():
+    await _close_app_for_playback()
     return await music.step(-1)
 
 
@@ -1388,8 +1394,16 @@ async def radio_all():
     return {"stations": [public_station(s) for s in load_stations()], "state": await radio.snapshot()}
 
 
+async def _close_app_for_playback():
+    """Radyo / müzik çalmaya başlarken açık uygulama (Spotify, YouTube Music...) kapanır: ikisi birden çalmasın ve ekran
+    oynatıcı sayfasını gösterebilsin (uygulama penceresi ekranı kaplıyor)."""
+    if webapps.current:
+        await webapps.close()
+
+
 @app.post("/api/radio/play")
 async def radio_play(body: PlayBody):
+    await _close_app_for_playback()
     r = await radio.play(body.id)
     hub.publish("play_request", {"src": "radio", "t": time.time()})     # ekran Web Radyo'ya geçsin (app/follow-source.js)
     return r
@@ -1403,11 +1417,13 @@ async def radio_stop():
 
 @app.post("/api/radio/next")
 async def radio_next():
+    await _close_app_for_playback()
     return await radio.step(1)
 
 
 @app.post("/api/radio/prev")
 async def radio_prev():
+    await _close_app_for_playback()
     return await radio.step(-1)
 
 
