@@ -736,12 +736,16 @@ async def music_queue():
 
 @app.post("/api/music/folder")
 async def music_folder(body: FolderBody):
-    return await music.play_folder(body.path, body.file)
+    r = await music.play_folder(body.path, body.file)
+    hub.publish("play_request", {"src": "music", "t": time.time()})     # ekran Müzik Çalar'a geçsin (app/follow-source.js)
+    return r
 
 
 @app.post("/api/music/play")
 async def music_play(body: MusicPlayBody):
-    return await music.play(body.pos)
+    r = await music.play(body.pos)
+    hub.publish("play_request", {"src": "music", "t": time.time()})
+    return r
 
 
 @app.post("/api/music/pause")
@@ -1386,7 +1390,9 @@ async def radio_all():
 
 @app.post("/api/radio/play")
 async def radio_play(body: PlayBody):
-    return await radio.play(body.id)
+    r = await radio.play(body.id)
+    hub.publish("play_request", {"src": "radio", "t": time.time()})     # ekran Web Radyo'ya geçsin (app/follow-source.js)
+    return r
 
 
 @app.post("/api/radio/stop")

@@ -34,4 +34,16 @@
   // radyo: kullanıcının isteği (desired); akış kopup yeniden bağlanırken (state play/stop gidip gelir) geçiş olmasın
   Live.on('radio', function (s) { update('radio', !!(s && s.desired)); });
   Live.on('bt', function (s) { update('bt', !!(s && s.streaming)); });
+  // biri açıkça çalmayı seçti (web sayfası, kumanda, ekran): kaynak aynı olsa da o oynatıcıya geç (yeni klasör / şarkı / istasyon).
+  // Kendiliğinden sonraki şarkıya geçiş bu olayı göndermez. Ana sayfa ve oynatıcı sayfaları dışında (ayarlar, video...) araya girilmez.
+  var seenReq = 0;
+  Live.on('play_request', function (e) {
+    if (!e || !e.t || e.t <= seenReq) return;
+    var first = !seenReq; seenReq = e.t;
+    if (first && Date.now() / 1000 - e.t > 3) return;   // sayfa açılırken gelen eski olay
+    last = e.src;
+    var cur = current(), target = PAGE[e.src];
+    if (!target || cur === target) return;
+    if ((cur === 'home' || PLAYERS.indexOf(cur) >= 0) && window.showView) showView(target);
+  });
 })();
