@@ -216,9 +216,10 @@ def _notify_args(state, seen):
 # uygulama penceresindeki spektrum (viz.html) bunu gösterir.
 META_JS = r"""
 (() => {
-  if (window.__mediahubMeta3 || window.top !== window) return;      // 3: çalma durumunu da gönderen sürüm
-  window.__mediahubMeta3 = true;
+  if (window.__mediahubMeta4 || window.top !== window) { if (window.__mediahubMetaResend) window.__mediahubMetaResend(); return; }
+  window.__mediahubMeta4 = true;                                   // 4: yeniden bağlanınca bilgiyi baştan gönderir
   let last = '';
+  window.__mediahubMetaResend = () => { last = '#'; };
   setInterval(() => {
     const m = navigator.mediaSession && navigator.mediaSession.metadata;
     const a = m && m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : null;
@@ -1876,6 +1877,45 @@ class WebApps:
             for _ in range(max(1, min(4, steps))):
                 await self.key(parts[1])
                 await asyncio.sleep(0.09)
+
+    @staticmethod
+    def _share_target(url):
+        """Paylaşılan bağlantı -> (uygulama, açılacak adres). Tanınmayan bağlantıda ValueError."""
+        u = urllib.parse.urlparse((url or "").strip())
+        host = (u.hostname or "").lower().removeprefix("www.").removeprefix("m.")
+        q = urllib.parse.parse_qs(u.query)
+        if host == "music.youtube.com":
+            return "ytmusic", u.geturl()
+        vid = None
+        if host == "youtu.be":
+            vid = u.path.strip("/").split("/")[0]
+        elif host == "youtube.com":
+            if u.path == "/watch":
+                vid = (q.get("v") or [None])[0]
+            elif u.path.startswith(("/shorts/", "/live/", "/embed/")):
+                vid = u.path.split("/")[2] if len(u.path.split("/")) > 2 else None
+        if vid:                                           # YouTube TV görünümü videoyu "#/watch?v=" ile açar
+            return "youtube", APPS["youtube"]["url"] + "#/watch?v=" + urllib.parse.quote(vid)
+        if host == "open.spotify.com":
+            return "spotify", u.geturl()
+        if host in ("soundcloud.com", "on.soundcloud.com"):
+            return "soundcloud", u.geturl()
+        raise ValueError("Bu bağlantı açılamıyor (YouTube, YouTube Music, Spotify ya da SoundCloud bağlantısı olmalı)")
+
+    async def open_url(self, url):
+        """Telefondan paylaşılan bağlantıyı ilgili uygulamada aç: uygulama kapalıysa açılır, sayfa bağlantıya gider."""
+        app, target = self._share_target(url)
+        if self.current != app:
+            await self.open(app)
+        for _ in range(60):                               # pencere hazır olsun (en çok ~15 sn)
+            if self._ws:
+                break
+            await asyncio.sleep(0.25)
+        if not self._ws:
+            raise ValueError("Uygulama penceresi açılamadı")
+        await self._cdp("Page.navigate", {"url": target})
+        log.info("paylaşılan bağlantı açıldı (%s): %s", APPS[app]["name"], urllib.parse.urlparse(target).path)
+        return self.state()
 
     async def media(self, cmd):
         """Kumanda: çalan uygulamada oynat/duraklat (toggle), sonraki (next), önceki (prev)."""

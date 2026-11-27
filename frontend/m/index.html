@@ -1343,6 +1343,23 @@
     $('miniPlay').innerHTML = (playing ? (src === 'radio' ? ICON.stop : ICON.pause) : ICON.play).replace(/32|30/g, '26');
     renderVol(); tickProgress();
   }
+  // Android uygulaması (Capacitor) köprüsü: uygulama içinde açılınca çalan bilgisi yerel tarafa verilir (kilit ekranı,
+  // bildirim, widget). Tarayıcıda window.Capacitor yoktur: hiçbir şey yapmaz. Sözleşme: docs/ANDROID_UYGULAMA.md
+  var bridgeLast = '';
+  function nativeBridge(n, src, playing) {
+    var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StmBridge;
+    if (!P || !P.nowPlaying) return;
+    var art = n.art || n.logo || null;
+    if (art && art.charAt(0) === '/') art = location.origin + art;
+    var d = { source: src, sourceName: n.src, title: n.title || '', subtitle: n.sub || '', art: art, playing: !!playing,
+      volume: S.vol ? S.vol.volume : null, muted: !!(S.vol && S.vol.muted) };
+    var k = JSON.stringify(d);
+    if (k === bridgeLast) return;
+    bridgeLast = k;
+    try { P.nowPlaying(d); } catch (e) { /* eski uygulama sürümü */ }
+  }
+  // yerel taraf (bildirim / kilit ekranı düğmeleri) web sayfasının kendi işlevlerini çağırabilsin
+  window.STM = { toggle: function () { return toggle(); }, next: function () { return step(1); }, prev: function () { return step(-1); } };
   function tickProgress() {
     var m = S.music;
     if (source() !== 'music' || !m || !m.song) return;
@@ -1438,6 +1455,7 @@
     $('vVal').textContent = S.vol.muted ? '—' : S.volUnit === 'db' ? (+$('vSlider').value - 100) + ' dB' : $('vSlider').value;
     var v = $('vSlider').value;
     $('vWedge').style.setProperty('--v', v); $('vWedge').classList.toggle('muted', !!S.vol.muted);
+    nativeBridge(nowInfo(), source(), isPlaying());      // ses değişince de yerel tarafa (renderNow da buradan geçer)
   }
   $('vSlider').addEventListener('input', function () {
     S.volTouch = true; renderVol();

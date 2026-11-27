@@ -6,6 +6,7 @@ Canlı durum (çalan şarkı, ses seviyesi) /ws WebSocket'inden anında gönderi
 import asyncio
 import logging
 import os
+import socket
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -188,7 +189,8 @@ async def lan_auth(request, call_next):
     """Ağdaki cihazlar (telefon / bilgisayar) API'yi ancak eşleştikten sonra kullanır. Cihazın kendisi serbest."""
     path = request.url.path
     # arayüz dili herkese açık: eşleşme ekranı da seçili dilde görünsün
-    public = path.startswith("/api/pair/") or (path == "/api/settings/general" and request.method == "GET")
+    public = (path.startswith("/api/pair/") or path == "/api/hello"
+              or (path == "/api/settings/general" and request.method == "GET"))
     if path.startswith("/api/") and not public:
         host = request.client.host if request.client else ""
         if not pairing.allowed(host, request.cookies.get(COOKIE)):
@@ -671,6 +673,84 @@ async def music_albums():
 def remote_hid():
     """Bağlı Bluetooth / USB kumandalar ve klavyeler."""
     return hid_remote.state()
+
+
+class ShareBody(BaseModel):
+    url: str
+
+
+@app.post("/api/share")
+async def share(body: ShareBody):
+    """Telefonun "Paylaş" menüsünden gelen bağlantı: YouTube / YouTube Music / Spotify / SoundCloud bağlantısı ekranda
+    ilgili uygulamada açılır (Android uygulaması). Radyo / müzik çalıyorsa durur."""
+    try:
+        return await webapps.open_url(body.url)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+UPLOAD_MAX = 1024 * 1024 * 1024          # tek dosya en çok 1 GB
+UPLOAD_EXT = {".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma", ".alac", ".dsf", ".dff"}
+
+
+@app.post("/api/music/upload")
+async def music_upload(request: Request, name: str):
+    """Telefondan şarkı yükleme (Android uygulaması): gövde dosyanın kendisi. "Telefondan" klasörüne yazılır: önce SSD,
+    yoksa USB bellek, yoksa dahili hafıza. Bitince kütüphane taranır; aynı adda dosya varsa "ad (2).uzantı" olur."""
+    base = os.path.basename(name or "").strip()
+    if not base or base.startswith(".") or os.path.splitext(base)[1].lower() not in UPLOAD_EXT:
+        raise HTTPException(400, "Desteklenmeyen dosya türü")
+    roots = [r for r in file_ops.roots() if r.get("writable")]
+    if not roots:
+        raise HTTPException(507, "Yazılabilir disk yok")
+    root = roots[0]
+    if root["id"] == "internal":
+        folder, mpd_path = Path.home() / "Music" / "Telefondan", "Telefondan"
+    else:
+        folder, mpd_path = Path(root["id"]) / "Telefondan", root["name"] + "/Telefondan"
+    folder.mkdir(parents=True, exist_ok=True)
+    stem, ext = os.path.splitext(base)
+    target, n = folder / base, 2
+    while target.exists():
+        target, n = folder / f"{stem} ({n}){ext}", n + 1
+    tmp, size = target.with_name("." + target.name + ".part"), 0
+    try:
+        with open(tmp, "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > UPLOAD_MAX:
+                    raise HTTPException(413, "Dosya çok büyük (en çok 1 GB)")
+                f.write(chunk)
+        if not size:
+            raise HTTPException(400, "Boş dosya")
+        tmp.replace(target)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    await storage._update_db(mpd_path)
+    return {"ok": True, "file": mpd_path + "/" + target.name, "disk": root["name"], "size": size}
+
+
+class CallBody(BaseModel):
+    active: bool
+
+
+_call_volume = None
+
+
+@app.post("/api/call")
+async def phone_call(body: CallBody):
+    """Telefonda arama başladı / bitti (Android uygulaması): ses kısılır (en çok %8), bitince eski seviyeye döner."""
+    global _call_volume
+    cur = radio.volume_state()
+    if body.active:
+        if _call_volume is None and not cur.get("muted") and (cur.get("volume") or 0) > 8:
+            _call_volume = cur["volume"]
+            await radio.set_volume(8, source="mobile")
+    elif _call_volume is not None:
+        v, _call_volume = _call_volume, None
+        await radio.set_volume(v, source="mobile")
+    return {"active": body.active, "restore": _call_volume}
 
 
 @app.get("/api/services")
@@ -1721,6 +1801,14 @@ class PairRequestBody(BaseModel):
 
 class PairConfirmBody(BaseModel):
     code: str
+
+
+@app.get("/api/hello")
+def hello():
+    """Tanışma (eşleşme istemez): ağ taramasında / Android uygulamasında cihazı tanımak için. Gizli bilgi içermez."""
+    import updater as _u
+    return {"app": "STM.audio", "name": settings_store.get("dlna").get("name") or "STM.audio",
+            "host": socket.gethostname().lower(), "version": _u.current_version(), "port": 8000}
 
 
 @app.get("/api/pair/status")

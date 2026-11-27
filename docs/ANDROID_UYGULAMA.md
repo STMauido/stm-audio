@@ -4,7 +4,7 @@ Bu belge, STM.audio cihazını (Raspberry Pi CM5 üzerinde çalışan müzik ça
 kişi ya da yapay zekâ oturumu için yazıldı. Uygulama **geliştiricinin kendi bilgisayarında** derlenir; cihaza (CM5) hiçbir
 Android aracı kurulmaz. Cihaz tarafı zaten çalışıyor ve aşağıdaki arayüzü sunuyor.
 
-Belgenin dayandığı sürüm: **v0.14.18** (2026-11-27). Kaynak kod: `https://github.com/STMauido/stm-audio`
+Belgenin dayandığı sürüm: **v0.14.20** (2026-11-27). Kaynak kod: `https://github.com/STMauido/stm-audio`
 (cihaz tarafı `backend/`, telefon web sayfası `frontend/m/index.html`).
 
 ---
@@ -47,13 +47,14 @@ Cihaz kendine özel bir mDNS servisi **yayınlamıyor**; yalnız ana bilgisayar 
 
 1. **Önce `cm5player.local`** çözülmeye çalışılır. Android'in sistem DNS'i `.local` adlarını her telefonda çözmeyebilir.
    Bu yüzden `NsdManager` ya da bir mDNS kitaplığıyla (ör. JmDNS) A kaydı sorgulanır.
-2. **Olmazsa yerel ağ taranır:** telefonun alt ağında (ör. 192.168.1.1–254) `GET http://<ip>:8000/api/pair/status`
-   denenir. Bu uç eşleşme istemez ve JSON döner: `{"paired": false, "local": false}`. Yanıt verip `paired` alanı olan
-   adres STM.audio'dur.
+2. **Olmazsa yerel ağ taranır:** telefonun alt ağında (ör. 192.168.1.1–254) **`GET http://<ip>:8000/api/hello`** denenir
+   (kısa zaman aşımı, ör. 400 ms, paralel). Bu uç eşleşme istemez:
+   `{"app": "STM.audio", "name": "STM.audio", "host": "cm5player", "version": "0.14.20", "port": 8000}`.
+   `app == "STM.audio"` olan adres cihazdır. Birden çok cihaz varsa `name` ile listelenir.
 3. Bulunan adres uygulamada saklanır. Sonraki açılışta önce o denenir, olmazsa yeniden aranır.
 
-> İstenirse cihaz `_stm-audio._tcp` adlı bir mDNS servisi de yayınlayabilir (Avahi zaten kurulu). Gerekirse cihaz
-> tarafındaki oturuma iste; NSD ile bulmak daha hızlı ve kesin olur.
+> Cihaz şu an kendi mDNS servisini (`_stm-audio._tcp`) yayınlamıyor; bunun için cihaza ek bir Python paketi kurmak gerekir.
+> `cm5player.local` + `/api/hello` taraması yeterli değilse cihaz tarafındaki oturuma iste.
 
 ---
 
@@ -142,6 +143,10 @@ Gövde JSON, başlık `Content-Type: application/json`, çerez `mh_token`.
 | Spotify Connect | `POST /api/spconnect/toggle` / `next` / `prev` |
 | Bekleme | `GET /api/standby` · `POST /api/standby` |
 | Anlık durum (WebSocket'siz) | `GET /api/radio`, `GET /api/music`, `GET /api/bt`, `GET /api/apps` |
+| **Paylaşılan bağlantıyı aç** | `POST /api/share {"url": "<bağlantı>"}` → YouTube / YouTube Music / Spotify / SoundCloud bağlantısı ekranda ilgili uygulamada açılır. Tanınmayan bağlantıda 400 + Türkçe hata |
+| **Telefondan şarkı yükle** | `POST /api/music/upload?name=<dosya adı>`, gövde dosyanın kendisi (ham bayt, `Content-Type: application/octet-stream`). En çok 1 GB; mp3, flac, m4a, aac, ogg, opus, wav, aiff, wma, alac, dsf, dff. Önce SSD'ye, yoksa USB'ye, yoksa dahili hafızaya "Telefondan" klasörüne yazılır, kütüphane taranır. Yanıt: `{"ok", "file", "disk", "size"}` |
+| **Arama başladı / bitti** | `POST /api/call {"active": true}` → ses en çok %8'e kısılır; `{"active": false}` → eski seviyeye döner. Android'de `TelephonyCallback` / `PhoneStateListener` ile (izin: `READ_PHONE_STATE`) |
+| **Tanışma** | `GET /api/hello` (eşleşme istemez, §3) |
 
 **Medya bildirimindeki düğmeler** "şu an ne çalıyor" kuralına göre doğru uca gitmeli. Web sayfasındaki
 `toggle()` / `step()` işlevleri birebir örnektir.
@@ -165,8 +170,19 @@ Gövde JSON, başlık `Content-Type: application/json`, çerez `mh_token`.
 - `MediaSessionCompat`'a başlık, sanatçı, kapak ve çalma durumu verir.
 - Bildirimdeki düğmeler §6'daki uçlara gider.
 
-**WebView ile köprü (isteğe bağlı):** Web sayfası `window.Capacitor` varsa durumu doğrudan yerel eklentiye iletebilir; o
-zaman ikinci bir WebSocket gerekmez. Bunun için web sayfasında küçük bir ekleme gerekir; cihazdaki oturumdan istenir.
+**WebView köprüsü (hazır):** Web sayfası (`/m/`) uygulama içinde açılınca, Capacitor'da **`StmBridge`** adlı bir
+eklenti varsa çalan bilgisini ona verir; ikinci bir WebSocket gerekmez. Sözleşme:
+
+- **Sayfa → yerel:** Değişiklik oldukça `Capacitor.Plugins.StmBridge.nowPlaying(d)` çağrılır (aynı veri tekrar gönderilmez):
+  ```json
+  {"source": "radio|music|bt|app|spotify|airplay", "sourceName": "Web Radyo", "title": "...", "subtitle": "...",
+   "art": "http://<cihaz>:8000/logos/…jpg | https://… | null", "playing": true, "volume": 34, "muted": false}
+  ```
+  Uygulama bu veriyle MediaSession'ı, bildirimi ve widget'ı günceller.
+- **Yerel → sayfa:** Bildirim ya da kilit ekranı düğmeleri `window.STM.toggle()`, `window.STM.next()`, `window.STM.prev()`
+  çağırır (WebView'de `evaluateJavascript`). Bu işlevler o an çalan kaynağa göre doğru ucu seçer.
+- WebView arka plandayken JavaScript yavaşlayabilir. Uygulama kapalıyken de çalışması gereken bildirim için §7'deki yerel
+  WebSocket servisi kullanılır, köprü yalnız uygulama açıkken hızlı güncelleme içindir.
 
 **Ekran açıkken kapanmasın / tam ekran:** Gerekmez; web sayfası telefon düzeni için hazır (`/m/`, 390 px genişlikte
 test edildi).
@@ -197,3 +213,26 @@ WebSocket için ör. `websocat -H 'Cookie: mh_token=...' 'ws://cm5player.local:8
 - API Türkçe hata metinleri döner (`{"error": "..."}`); kullanıcıya doğrudan gösterilebilir.
 - Cihaz tarafı sık güncelleniyor. Bir uç değişirse bu belge cihazdaki oturumda güncellenir; uygulama tarafı önce bu
   belgeye bakmalı.
+
+---
+
+## 10. Yol haritası
+
+Cihaz tarafı aşağıdakilerin hepsi için hazır (uçlar yukarıda). Sıra önerisi:
+
+| Aşama | Özellik | Cihaz ucu |
+|---|---|---|
+| 1 | Cihazı bulma, eşleştirme, web sayfasını açma | `/api/hello`, `/api/pair/*`, `/m/` |
+| 1 | Telefon ses tuşlarıyla cihaz sesi (arka planda da) | `POST /api/volume {delta}`, `volume` mesajı |
+| 1 | Kilit ekranı / bildirim: şarkı, kapak, çal-duraklat-ileri-geri | `/ws?only=…` ya da `StmBridge` + `window.STM` |
+| 2 | Cihaz bildirimleri telefona (güncelleme, disk, kayıt bitti, uyku) | `notifications` mesajı |
+| 2 | Ana ekran widget'ı (çalan + favori radyolar) | `GET /api/radio` (istasyon, `favorite`), komut uçları |
+| 2 | Hızlı ayar kutucuğu (çal / duraklat) | komut uçları |
+| 3 | Arama gelince sesi kıs, bitince geri aç | `POST /api/call` |
+| 3 | Paylaş menüsü: "STM.audio'da aç" | `POST /api/share` |
+| 4 | Telefondaki şarkıyı cihaza yükle | `POST /api/music/upload` |
+| 4 | Sesli komut (Google Asistan: "Kral FM'i aç") | `POST /api/radio/play {id}`, istasyon adları `GET /api/radio` |
+| 4 | Akıllı saat (Wear OS): çal / duraklat, ses | komut uçları |
+
+Bir özellik için cihazda **yeni bir uç gerekiyorsa** (ör. kamera ile istasyon logosu yükleme, eve gelince otomatik çalma
+kuralı), cihazdaki oturuma iste; uç eklenince bu tablo güncellenir.
