@@ -816,6 +816,14 @@
   .source { min-width: 0; } .source.busy { opacity: .55; pointer-events: none; }
   #tab-now .source { flex-direction: column; font-size: 12.5px; gap: 4px; padding: 8px 2px; white-space: nowrap; }
   @media (min-width: 1100px) and (min-height: 640px) { #tab-now .source { flex-direction: row; font-size: 15px; gap: 8px; } }
+  #appPick { position: fixed; inset: 0; z-index: 60; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+  #appPick.open { display: flex; }
+  #appPick .ap-card { width: 100%; max-width: 520px; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px 14px calc(16px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; }
+  #appPick .ap-t { font-weight: 700; font-size: 17px; padding: 2px 4px 6px; }
+  #appPick .ap-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 54px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 600; }
+  #appPick .ap-row small { color: var(--text-3); font-weight: 500; font-size: 13px; }
+  #appPick .ap-row.on { background: var(--tint); } #appPick .ap-row.on small { color: var(--accent); }
+  #appPick .ap-close { justify-content: center; color: var(--bad); }
 </style>
 </head>
 <body>
@@ -878,7 +886,7 @@
       <button class="source" data-src="radio"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M8.5 7.5a5 5 0 0 0 0 7M15.5 7.5a5 5 0 0 1 0 7M5.6 4.6a9 9 0 0 0 0 12.8M18.4 4.6a9 9 0 0 1 0 12.8M12 13v8"/></svg>Web Radyo</button>
       <button class="source" data-src="music"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Müzik</button>
       <button class="source" data-src="bt"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>Bluetooth</button>
-      <button class="source" data-src="app" data-app="spotify"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.6c2.8-.8 5.6-.5 8 .8M8.2 15.5c2.2-.6 4.3-.4 6.2.6"/></svg>Spotify</button>
+<button class="source" data-src="app" id="appSrc"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span id="appSrcT">Uygulamalar</span></button>
     </div>
     <div class="hsec" id="hFavSec"><div class="hsec-t"><span id="hFavT">Favori radyolar</span><button class="hlink" id="hFavAll">Tümü</button></div><div class="favs" id="hFavs"></div></div>
       </div>
@@ -1324,7 +1332,8 @@
     if (src === 'music' && S.music) { $('nRandom').classList.toggle('on', !!S.music.random); $('nRepeat').classList.toggle('on', !!S.music.repeat); }
     $('nFav').classList.toggle('on', !!n.fav); $('nFav').innerHTML = n.fav ? ICON.starOn.replace('22', '26').replace('22', '26') : ICON.star.replace('22', '26').replace('22', '26');
     document.querySelectorAll('.source').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.app ? !!(S.app && S.app.active === b.dataset.app) : b.dataset.src === src && playing); });
+      b.classList.toggle('on', b.dataset.src === 'app' ? !!(S.app && S.app.active) : b.dataset.src === src && playing); });
+    $('appSrcT').textContent = S.app && S.app.active ? S.app.name : T('Uygulamalar');
     // mini çalar
     $('miniT').textContent = n.title; $('miniS').textContent = n.src + (n.sub ? ' · ' + n.sub : '');
     var ml = $('miniLogo');
@@ -1359,6 +1368,28 @@
     if (src === 'music') return api('music/toggle', { body: {} }).catch(fail);
     return api(S.radio && S.radio.desired ? 'radio/stop' : 'radio/play', { body: {} }).catch(fail);
   }
+  // Uygulamalar: Spotify / YouTube Music / SoundCloud / YouTube — seçilen ekranda açılır (çalmaz); açık olan işaretli, kapatılabilir
+  var APP_ORDER = ['spotify', 'ytmusic', 'soundcloud', 'youtube'];
+  function appPick() {
+    var apps = (S.app && S.app.apps) || {}, cur = S.app && S.app.active;
+    var box = document.getElementById('appPick');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'appPick'; document.body.appendChild(box);
+      box.addEventListener('click', function (e) {
+        if (e.target === box) { box.classList.remove('open'); return; }
+        var b = e.target.closest('[data-open]'), c = e.target.closest('[data-closeapp]');
+        if (c) { box.classList.remove('open'); api('apps/close', { body: {} }).then(function (v) { S.app = v; renderNow(); }).catch(fail); return; }
+        if (!b) return;
+        box.classList.remove('open');
+        if (S.app && S.app.active === b.dataset.open) { showTab('now'); return; }
+        api('apps/' + b.dataset.open + '/open', { body: {} }).then(function (v) { S.app = v; renderNow(); toast(T('{a} ekranda açılıyor; çalmak için ▶', { a: v.name || '' })); }).catch(fail);
+      });
+    }
+    box.innerHTML = '<div class="ap-card"><div class="ap-t">' + esc(T('Uygulamalar')) + '</div>' + APP_ORDER.filter(function (k) { return apps[k]; }).map(function (k) {
+      return '<button class="ap-row' + (cur === k ? ' on' : '') + '" data-open="' + k + '"><span class="no-i18n">' + esc(apps[k]) + '</span><small>' + esc(T(cur === k ? 'Açık' : 'Ekranda aç')) + '</small></button>';
+    }).join('') + (cur ? '<button class="ap-row ap-close" data-closeapp="1">' + esc(T('Uygulamayı kapat')) + '</button>' : '') + '</div>';
+    box.classList.add('open');
+  }
   // uygulama: komuttan sonra sayfanın bildirdiği durum ~2 sn'de bir okunur; hemen tazelensin
   function appSoon() { setTimeout(function () { api('apps').then(function (v) { S.app = v; renderNow(); }).catch(function () {}); }, 900); }
   function step(d) {
@@ -1384,13 +1415,7 @@
   document.querySelectorAll('.source').forEach(function (b) {
     b.addEventListener('click', function () {
       var s = b.dataset.src;
-      if (s === 'app') {                         // Spotify: yalnız ekranda açılır; çalmak için Çalıyor kartındaki oynat düğmesi
-        if (S.app && S.app.active === b.dataset.app) { showTab('now'); return; }
-        b.classList.add('busy');
-        api('apps/' + b.dataset.app + '/open', { body: {} }).then(function (v) { S.app = v; renderNow(); toast(T('Spotify ekranda açılıyor; çalmak için ▶')); })
-          .catch(fail).then(function () { b.classList.remove('busy'); });
-        return;
-      }
+      if (s === 'app') { appPick(); return; }     // uygulama seç: ekranda açılır, çalmak için Çalıyor kartındaki ▶
       if (s === 'radio') api('radio/play', { body: {} }).catch(fail);
       else if (s === 'music') { if (S.music && S.music.song) api('music/play', { body: {} }).catch(fail); else { showTab('music'); setMseg('folders'); } }
       else {

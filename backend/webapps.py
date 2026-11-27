@@ -93,6 +93,17 @@ MEDIA_SELECTORS = {
                 "prev": ["ytmusic-player-bar .previous-button", ".previous-button"]},
 }
 
+# Uygulama boş açıldığında (çalarda şarkı yok) oynat komutu sayfadaki ilk listeyi / şarkıyı başlatır: web sayfasındaki ▶ bir şey çalsın.
+# (Spotify son şarkıyı hatırlıyor; YouTube Music ve SoundCloud giriş yapılmadan hatırlamıyor.)
+LOADED_SELECTORS = {          # çalarda şarkı hazır mı (duraklatılmışken sayfa şarkı bilgisi bildirmiyor; çubuğa bakılır)
+    "ytmusic": "#play-pause-button",
+    "soundcloud": ".playbackSoundBadge__titleLink",
+}
+START_SELECTORS = {
+    "ytmusic": ["ytmusic-two-row-item-renderer ytmusic-play-button-renderer", "ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer"],
+    "soundcloud": [".playableTile__playButton", "main .sc-button-play:not(.playControls__play)"],
+}
+
 KEYS = {
     "up": ("ArrowUp", 38), "down": ("ArrowDown", 40), "left": ("ArrowLeft", 37), "right": ("ArrowRight", 39),
     "enter": ("Enter", 13), "back": ("Escape", 27),
@@ -1869,6 +1880,15 @@ class WebApps:
     async def media(self, cmd):
         """Kumanda: çalan uygulamada oynat/duraklat (toggle), sonraki (next), önceki (prev)."""
         if not self._ws or not self.current:
+            return
+        if cmd == "toggle" and self.current in START_SELECTORS and not (self.meta and self.meta.get("title")):
+            sel = json.dumps(", ".join(START_SELECTORS[self.current]))
+            loaded = json.dumps(LOADED_SELECTORS.get(self.current, ""))
+            play = f"{MEDIA_JS}({json.dumps(cmd)}, {json.dumps(MEDIA_SELECTORS[self.current])})"
+            # çalarda şarkı varsa normal oynat; boşsa sayfadaki ilk listeyi / şarkıyı başlat
+            expr = (f"(() => {{ if ({loaded} && document.querySelector({loaded})) return ({play}); "
+                    f"const b = document.querySelector({sel}); if (b) b.click(); return !!b; }})()")
+            await self._cdp("Runtime.evaluate", {"expression": expr, "userGesture": True})
             return
         if self.current in MEDIA_SELECTORS:
             expr = f"{MEDIA_JS}({json.dumps(cmd)}, {json.dumps(MEDIA_SELECTORS[self.current])})"
