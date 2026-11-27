@@ -23,7 +23,7 @@
     const css = document.createElement('style');
     css.textContent =
       '#view-music .progress-top.has-aq::before, #view-music .progress-top.has-aq > span { display: none !important; }' +
-      '#view-music .aq { width: var(--aq-w, auto); justify-content: space-between; display: flex; align-items: center; gap: 18px; padding: 8px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }' +
+      '#view-music .aq { min-width: max-content; width: var(--aq-w, auto); justify-content: space-between; display: flex; align-items: center; gap: 18px; padding: 8px 16px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }' +
       '#view-music .aq-kind { display: flex; flex-direction: column; align-items: center; line-height: 1.05; font: 700 15px "IBM Plex Sans", sans-serif; letter-spacing: .02em; }' +
       '#view-music .aq-kind b { color: rgba(255,255,255,.18); font-weight: 700; } #view-music .aq-kind b.on { color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb),.65); }' +
       '#view-music .aq-lamp { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; color: rgba(255,255,255,.35); font: 500 16px "IBM Plex Sans", sans-serif; cursor: pointer; }' +
@@ -48,6 +48,7 @@
   if (window.ResizeObserver) new ResizeObserver(aqFit).observe(__VIEW);
   new MutationObserver(aqFit).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   function aqRender(song) {
+    requestAnimationFrame(aqFit);                 // genişlik: içerik ve düğme satırı çizildikten sonra ölç
     const dsd = song && (song.format === 'DSF' || song.format === 'DFF');
     const hires = !dsd && st && ((st.samplerate || 0) > 48000 || /^(24|32|f)/.test(String(st.bits || '')));
     aq.querySelector('[data-k="hires"]').classList.toggle('on', !!hires);
@@ -253,7 +254,7 @@
       setLine(albumEl, song.album || '');
       setLine(artistEl, song.artist || '');
       const chips = [];
-      if (song.format) chips.push(song.format);
+      if (song.format && st.active) chips.push(song.format);       // kaldığı yer (çalmıyor): etiket gösterilmez
       if (st.channels) chips.push(st.channels === 2 ? 'STEREO' : st.channels === 1 ? 'MONO' : st.channels + ' CH');
       if (st.bitrate) chips.push(st.bitrate + ' kbps');
       if (st.bits && /^\d+$/.test(st.bits)) chips.push(st.bits + ' bit');
