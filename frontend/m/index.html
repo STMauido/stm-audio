@@ -5,13 +5,13 @@
 <!-- Telefonda sayfa 0,85 ölçekle çizilir: aynı ekrana daha çok şey sığar, her şey daha küçük ve ince görünür
      (başlangıç ölçeği < 1 olunca tarayıcı sayfayı daha geniş bir alana yerleştirip küçültür). Bilgisayarı etkilemez. -->
 <meta name="viewport" content="width=device-width, initial-scale=0.85, minimum-scale=0.85, maximum-scale=0.85, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#090A1A">
+<meta name="theme-color" content="#0d0d10">
 <script>
   // sayfa rengi: "light" (beyaz-gri, varsayılan) | "dark"; her tarayıcı kendi seçimini saklar (Ayarlar > Sayfa rengi)
   (function () {
     var t = 'light'; try { t = localStorage.getItem('mh_theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
     document.documentElement.dataset.theme = t;
-    document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F2F3F5' : '#090A1A';
+    document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F2F3F5' : '#0d0d10';
   })();
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -772,6 +772,24 @@
   @media (prefers-reduced-motion: reduce) { .brand .wg { animation: none; opacity: 1; } .brand::after { display: none; } }
   .pair-wm svg { display: block; height: 28px; width: auto; margin: 0 auto 6px; }
   @media (orientation: landscape) and (max-height: 430px) { .brand svg { height: 15px; } }
+  /* ================= koyu sayfa rengi: lacivert-mor yerine koyu gri + mavi (html[data-theme=dark]) ================= */
+  html[data-theme="dark"] { --bg: #0d0d10; --panel: #18181c; --panel-2: #222228; --border: rgba(255,255,255,.07);
+    --text: #F2F2F4; --text-2: #B4B4BC; --text-3: #85858F; --accent: #5B9BD9; --accent-ink: #fff;
+    --grad: linear-gradient(135deg, #4A8BD0 0%, #3A6FA8 100%); --tint: rgba(91,155,217,.18); background: #0d0d10; }
+  html[data-theme="dark"] body { background: radial-gradient(70% 300px at 8% 0%, rgba(91,155,217,.10), transparent 70%), #0d0d10; background-repeat: no-repeat; }
+  html[data-theme="dark"] .tabs { background: rgba(16,16,19,.96); }
+  html[data-theme="dark"] .mini .in, html[data-theme="dark"] .pl-bar { background: #1c1c21; }
+  html[data-theme="dark"] .transport .big, html[data-theme="dark"] #tab-now .now .transport .big { box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+  html[data-theme="dark"] #tab-now .now { background: linear-gradient(160deg, #202026, #16161a 60%, #121215); box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  html[data-theme="dark"] #tab-now .now::before { opacity: .22; }
+  html[data-theme="dark"] #tab-now .now::after { background: linear-gradient(170deg, rgba(34,34,40,.62), rgba(20,20,24,.86) 55%, rgba(14,14,17,.94)); }
+  html[data-theme="dark"] .field input:focus, html[data-theme="dark"] .pair input:focus { box-shadow: 0 0 0 2px rgba(91,155,217,.55); }
+  html[data-theme="dark"] .sort-note, html[data-theme="dark"] .theme.on, html[data-theme="dark"] .qbtn.on, html[data-theme="dark"] .pair .ic { background: var(--tint); }
+  html[data-theme="dark"] .sw input:checked + i { background: rgba(91,155,217,.45); }
+  html[data-theme="dark"] .wopt.on { box-shadow: 0 0 0 2px rgba(91,155,217,.4); }
+  html[data-theme="dark"] .eqx.inline .gx-band .gh { box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px rgba(255,255,255,.16); }
+  html[data-theme="dark"] .gx-band.drag .gh { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--accent), 0 0 14px rgba(91,155,217,.6); }
+  html[data-theme="dark"] img.qc { background: #141418; }
   /* ================= beyaz-gri sayfa rengi (html[data-theme=light]) ================= */
   html[data-theme="light"] { color-scheme: light; --bg: #F2F3F5; --panel: #FFFFFF; --panel-2: #E8EAEE; --border: rgba(20,22,28,.09);
     --text: #1B1D22; --text-2: #4F545E; --text-3: #676C76; --accent: #3C4048; --accent-ink: #fff; --good: #178548; --bad: #C92F41; --fav: #D99A12;
@@ -1189,7 +1207,7 @@
   function setTheme(t) {
     t = t === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = t;
-    document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F2F3F5' : '#090A1A';
+    document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F2F3F5' : '#0d0d10';
     try { localStorage.setItem('mh_theme', t); } catch (e) {}
     document.querySelectorAll('#themeSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.themeSet === t); });
     paintAccent();
