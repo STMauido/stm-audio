@@ -825,6 +825,15 @@
   html[data-theme="dark"] #tab-now .now { background: linear-gradient(160deg, #1f1f25, #17171b); box-shadow: 0 12px 30px rgba(0,0,0,.4); }
   html[data-theme="dark"] #tab-now .now::before { opacity: .2; }
   html[data-theme="dark"] #tab-now .now::after { background: linear-gradient(170deg, rgba(31,31,37,.88), rgba(23,23,27,.94)); }
+  /* ================= Favoriler bölümü: başlığa dokununca gizlenir / açılır ================= */
+  #hFavSec .hsec-t { cursor: pointer; }
+  #hFavSec .hsec-t #hFavAll { margin-left: auto; }
+  #hFavSec .fav-tog { display: flex; align-items: center; padding: 2px 2px 2px 6px !important; color: var(--text-3) !important; }
+  #hFavSec .fav-tog svg { transition: transform .2s; }
+  #hFavSec.fav-closed .fav-tog svg { transform: rotate(-90deg); }
+  #hFavSec.fav-closed .favs, #hFavSec.fav-closed .fav-sb { display: none !important; }
+  #hFavSec.fav-closed { flex: none !important; }
+  #hFavSec.fav-closed .hsec-t { margin-bottom: 0 !important; }
   /* Ayarlar > Sayfa rengi */
   .srow.themesw { cursor: default; } .srow.themesw > span { flex: 1; min-width: 0; }
   .themesw .seg { display: flex; flex: none; gap: 3px; padding: 3px; border-radius: 11px; background: var(--panel-2); }
@@ -2960,6 +2969,27 @@
     else api('radio/play', { body: { id: b.dataset.id } }).catch(fail);
   });
   $('hFavAll').addEventListener('click', function () { showTab($('hFavSec').dataset.kind === 'music' ? 'music' : 'radio'); });
+  // Favoriler bölümü: başlığa dokununca gizlenir / açılır, seçim hatırlanır (localStorage mh_favs_closed)
+  (function () {
+    var sec = document.getElementById('hFavSec');
+    if (!sec || document.getElementById('hFavTog')) return;
+    var head = sec.querySelector('.hsec-t');
+    var b = document.createElement('button');
+    b.id = 'hFavTog'; b.className = 'hlink fav-tog'; b.setAttribute('aria-label', 'Favorileri gizle / göster');
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    head.appendChild(b);
+    function set(closed) {
+      sec.classList.toggle('fav-closed', closed);
+      try { localStorage.setItem('mh_favs_closed', closed ? '1' : '0'); } catch (e) {}
+    }
+    var closed = false;
+    try { closed = localStorage.getItem('mh_favs_closed') === '1'; } catch (e) {}
+    set(closed);
+    head.addEventListener('click', function (e) {
+      if (e.target.closest('#hFavAll')) return;
+      set(!sec.classList.contains('fav-closed'));
+    });
+  })();
   // favori kaydırma çubuğu: liste alana sığmayınca görünür, sürüklenince liste kayar
   (function () {
     var box = $('hFavs'), sec = $('hFavSec'), rail = document.createElement('div'), thumb = document.createElement('i'), th = 0, grab = 0;
