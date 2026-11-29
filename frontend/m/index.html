@@ -178,6 +178,18 @@
   .wdel { position: absolute; top: 5px; right: 5px; min-width: 26px; height: 26px; padding: 0 7px; border: 0; border-radius: 13px; background: rgba(0,0,0,.6); color: #fff; font-size: 16px; line-height: 1; }
   .wdel.sure { background: var(--bad); font-size: 12px; font-weight: 700; }
   .dir-btn { flex: none; height: 38px; padding: 0 16px; font-size: 14px; border-radius: 10px; }
+  /* Dünya Radyoları: ülke düğmesi, ülke listesi, çalan satır */
+  .dcty { display: flex; align-items: center; gap: 12px; width: 100%; height: 54px; padding: 0 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 14px;
+    background: var(--panel); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
+  .dcty > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dcty small { font-weight: 500; color: var(--text-3); font-size: 13px; margin-left: 6px; }
+  .dcty > svg { flex: none; color: var(--text-3); }
+  .cflag { flex: none; width: 36px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1;
+    background: var(--panel-2); color: var(--text-2); font-family: inherit; }
+  .cflag.code { font-size: 12px; font-weight: 700; letter-spacing: .4px; }
+  #cList .row { cursor: pointer; } #cList .row.on { box-shadow: inset 0 0 0 2px var(--accent); }
+  #cList .sep { height: 1px; background: var(--border); margin: 6px 2px; }
+  #dirList .row { cursor: pointer; } #dirList .row.playing { box-shadow: inset 0 0 0 2px var(--accent); }
   #dirList { grid-template-columns: 1fr !important; }
   .sheet .page { max-width: 680px; margin: 0 auto; padding: 0 16px; }
   .sheet .ptop { display: flex; align-items: center; gap: 6px; height: 56px; margin-left: -8px; }
@@ -946,6 +958,7 @@
     <h2>Web Radyo</h2>
     <div class="toolbar">
       <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rSearch" placeholder="İstasyon ara" type="search"></div>
+      <button class="icon-btn" id="rWorld" aria-label="Dünya Radyoları"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></button>
       <button class="icon-btn" id="rHist" aria-label="Çalan şarkılar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
     </div>
     <div class="toolbar">
@@ -1055,14 +1068,22 @@
 
 <!-- istasyon ekle / düzenle (tam sayfa) -->
 <div class="sheet" id="dSheet"><div class="page">
-  <div class="ptop"><button class="back" id="dBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>İstasyonlar</button></div>
-  <h3>İstasyon bul</h3>
+  <div class="ptop"><button class="back" id="dBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span id="dBackT">İstasyonlar</span></button></div>
+  <h3>Dünya Radyoları</h3>
+  <button class="dcty no-i18n" id="dCty"></button>
   <div class="field"><input id="dQ" type="search" maxlength="60" placeholder="İstasyon adı yaz (ör. Kral, Jazz, BBC)" autocomplete="off" enterkeyhint="search"></div>
-  <div class="seg" id="dCountry"><button class="on" data-c="TR">Türkiye</button><button data-c="">Tüm dünya</button></div>
+  <div class="d" style="margin:-4px 0 10px;font-size:12.5px;color:var(--text-3)">İstasyona dokununca listene eklemeden çalar; beğenirsen <b>Ekle</b>.</div>
   <div class="chips tight" id="dTags" style="margin-bottom:14px"></div>
   <div class="list" id="dirList"></div>
   <button class="btn hidden" id="dMore" style="width:100%;margin-top:10px">Daha fazla göster</button>
   <div class="d" style="margin:16px 0 0;font-size:12px;color:var(--text-3);text-align:center">Kaynak: radio-browser.info açık istasyon dizini</div>
+</div></div>
+<!-- Dünya Radyoları > ülke seç -->
+<div class="sheet" id="cSheet"><div class="page">
+  <div class="ptop"><button class="back" id="cBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Dünya Radyoları</button></div>
+  <h3>Ülke seç</h3>
+  <div class="field"><input id="cQ" type="search" maxlength="40" placeholder="Ülke adı yaz" autocomplete="off" enterkeyhint="search"></div>
+  <div class="list no-i18n" id="cList"></div>
 </div></div>
 <div class="sheet" id="hSheet"><div class="page">
   <div class="ptop"><button class="back" id="hBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Web Radyo</button><span style="flex:1"></span><button class="btn" id="hClear" style="height:38px;padding:0 14px;font-size:14px">Temizle</button></div>
@@ -1552,6 +1573,7 @@
   function renderRadioPlaying() {
     var cur = S.radio && S.radio.desired && S.radio.station && S.radio.station.id;
     document.querySelectorAll('#rList .row').forEach(function (r) { r.classList.toggle('playing', r.dataset.id === cur); });
+    if ($('dSheet').classList.contains('open')) dirMarkPlaying();
   }
   function stationById(id) { return S.stations.find(function (s) { return s.id === id; }); }
   function setFavorite(id, on) {
@@ -1755,7 +1777,81 @@
   });
 
   // ---- istasyon dizini (backend/station_dir.py, radio-browser.info): ara, türe / ülkeye göre süz, tek dokunuşla ekle
-  var DIR = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, busy: false, changed: false };
+  var DIR = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, busy: false, changed: false, countries: null };
+  try { var dc = localStorage.getItem('mh_dir_country'); if (dc !== null && /^([A-Z]{2})?$/.test(dc)) DIR.country = dc; } catch (e) {}
+  // ülke: telefonlarda bayrak emojisi (bölge harfleri). Bayrak çizemeyen sistemlerde (Windows, emoji yazı tipi olmayan
+  // bilgisayar) boş kutu yerine iki harf görünür: bir bayrak küçük bir tuvale çizilip renkli nokta var mı diye bakılır.
+  var WIN = (function () {
+    try {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 24;
+      var cx = cv.getContext('2d'); cx.textBaseline = 'top'; cx.font = '20px sans-serif';
+      cx.fillText(String.fromCodePoint(0x1F1F9, 0x1F1F7), 0, 0);
+      var d = cx.getImageData(0, 0, 24, 24).data;
+      for (var i = 0; i < d.length; i += 4) if (d[i + 3] && (Math.abs(d[i] - d[i + 1]) > 40 || Math.abs(d[i] - d[i + 2]) > 40)) return false;
+      return true;
+    } catch (e) { return true; }
+  })();
+  function cName(code, fb) {
+    if (!code) return T('Tüm dünya');
+    try { return new Intl.DisplayNames([I18N.locale()], { type: 'region' }).of(code) || fb || code; } catch (e) { return fb || code; }
+  }
+  function cFlag(code) {
+    if (!code) return '<i class="cflag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></i>';
+    if (WIN) return '<i class="cflag code">' + esc(code) + '</i>';
+    return '<i class="cflag">' + String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65, 0x1F1E6 + code.charCodeAt(1) - 65) + '</i>';
+  }
+  function dCtyBtn() {
+    $('dCty').innerHTML = cFlag(DIR.country) + '<span>' + esc(cName(DIR.country)) + '<small>' + esc(T('ülke değiştir')) + '</small></span>' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  }
+  dCtyBtn();
+  function cRender() {
+    var q = $('cQ').value.trim().toLocaleLowerCase(), list = DIR.countries || [];
+    var nm = function (c) { return cName(c.code, c.name); };
+    var row = function (code, label, n) {
+      return '<div class="row' + (code === DIR.country ? ' on' : '') + '" data-c="' + code + '">' + cFlag(code) +
+        '<div class="info"><div class="name">' + esc(label) + '</div>' + (n ? '<div class="meta">' + esc(T('{n} istasyon', { n: n })) + '</div>' : '') + '</div></div>';
+    };
+    var h = '';
+    if (!q) {                                    // üstte: Türkiye, tüm dünya, en çok istasyonu olan 10 ülke
+      var tr = list.find(function (c) { return c.code === 'TR'; });
+      h += row('TR', cName('TR'), tr && tr.count) + row('', T('Tüm dünya'), 0);
+      list.filter(function (c) { return c.code !== 'TR'; }).slice(0, 10).forEach(function (c) { h += row(c.code, nm(c), c.count); });
+      h += '<div class="sep"></div>';
+    }
+    list.filter(function (c) { return !q || nm(c).toLocaleLowerCase().indexOf(q) >= 0 || c.name.toLowerCase().indexOf(q) >= 0 || c.code.toLowerCase() === q; })
+      .slice().sort(function (a, b) { return nm(a).localeCompare(nm(b), I18N.locale()); })
+      .forEach(function (c) { h += row(c.code, nm(c), c.count); });
+    $('cList').innerHTML = h || '<div class="empty">' + esc(T('Eşleşen ülke yok')) + '</div>';
+  }
+  $('dCty').addEventListener('click', function () {
+    $('cQ').value = ''; $('cSheet').scrollTop = 0; $('cSheet').classList.add('open');
+    if (DIR.countries) { cRender(); return; }
+    $('cList').innerHTML = '<div class="empty">' + esc(T('Yükleniyor…')) + '</div>';
+    api('radio/directory/countries').then(function (d) { DIR.countries = d.items || []; cRender(); })
+      .catch(function (e) { $('cList').innerHTML = '<div class="empty">' + esc(T(e.message)) + '</div>'; });
+  });
+  $('cBack').addEventListener('click', function () { $('cSheet').classList.remove('open'); });
+  var cT = null;
+  $('cQ').addEventListener('input', function () { clearTimeout(cT); cT = setTimeout(cRender, 200); });
+  $('cQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
+  $('cList').addEventListener('click', function (e) {
+    var r = e.target.closest('.row[data-c]'); if (!r) return;
+    $('cSheet').classList.remove('open');
+    if (r.dataset.c === DIR.country) return;
+    DIR.country = r.dataset.c;
+    try { localStorage.setItem('mh_dir_country', DIR.country); } catch (err) {}
+    dCtyBtn(); dirLoad();
+  });
+  // çalan istasyon (listeye eklenmeden çalınan ya da listedeki) satırda işaretli
+  function dirMarkPlaying() {
+    var st = S.radio && S.radio.desired && S.radio.station, u = st && (st.uuid || st.url);
+    Array.prototype.forEach.call($('dirList').querySelectorAll('.row[data-i]'), function (row) {
+      var it = DIR.items[+row.dataset.i];
+      row.classList.toggle('playing', !!(it && st && (st.uuid ? st.uuid === it.uuid : (st.url || '').replace(/\/$/, '').toLowerCase() === (it.url || '').replace(/\/$/, '').toLowerCase())));
+    });
+    return u;
+  }
   // tür düğmeleri: Türk istasyonlarında etiketler dağınık (İngilizce + Türkçe), bu yüzden bir tür birkaç etiketi birlikte arar
   var DTAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz|caz', 'Caz'], ['classical|klasik', 'Klasik'], ['news|haber|talk', 'Haber'], ['folk|türkü|halk', 'Türkü'], ['arabesk|damar', 'Arabesk'],
     ['slow|love|romantik', 'Slow'], ['dance|house|electronic|club', 'Dans'], ['oldies|80s|90s|nostalji', 'Nostalji'], ['chillout|lounge|ambient', 'Dinlendirici']];
@@ -1779,6 +1875,7 @@
       im.src = it.favicon;
     });
     $('dMore').classList.toggle('hidden', !DIR.more);
+    dirMarkPlaying();
   }
   function dirLoad(more) {
     var seq = ++DIR.seq, off = more ? DIR.offset : 0;
@@ -1791,22 +1888,21 @@
     }).catch(function (e) { if (seq === DIR.seq) { if (more) fail(e); else dirRender(e.message); } })
       .then(function () { $('dMore').disabled = false; });
   }
-  $('eFind').addEventListener('click', function () {
+  function dirOpen(from) {
+    $('dBackT').textContent = T(from);
     DIR.changed = false; $('dSheet').scrollTop = 0; $('sheetBg').classList.add('open'); $('dSheet').classList.add('open');
     if (!DIR.items.length) dirLoad();
-  });
+  }
+  $('eFind').addEventListener('click', function () { dirOpen('İstasyonlar'); });
+  $('rWorld').addEventListener('click', function () { dirOpen('Web Radyo'); });
   $('dBack').addEventListener('click', function () {
+    $('cSheet').classList.remove('open');
     $('sheetBg').classList.remove('open'); $('dSheet').classList.remove('open');
     if (DIR.changed) loadStations();
   });
   var dirT = null;
   $('dQ').addEventListener('input', function () { var v = this.value.trim(); clearTimeout(dirT); dirT = setTimeout(function () { if (v !== DIR.q) { DIR.q = v; dirLoad(); } }, 450); });
   $('dQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
-  $('dCountry').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b || b.classList.contains('on')) return;
-    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
-    DIR.country = b.dataset.c; dirLoad();
-  });
   $('dTags').addEventListener('click', function (e) {
     var b = e.target.closest('.chip'); if (!b || b.classList.contains('on')) return;
     Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
@@ -1814,7 +1910,15 @@
   });
   $('dMore').addEventListener('click', function () { dirLoad(true); });
   $('dirList').addEventListener('click', function (e) {
-    var a = e.target.closest('[data-add]'), pl = e.target.closest('[data-play]'), b = a || pl; if (!b) return;
+    var a = e.target.closest('[data-add]'), pl = e.target.closest('[data-play]'), b = a || pl;
+    if (!b) {                                       // satırın kendisine dokunmak: listeye eklemeden çal (listedeyse listedeki çalar)
+      var row = e.target.closest('.row[data-i]'), x = row && DIR.items[+row.dataset.i]; if (!x) return;
+      api('radio/directory/play', { body: { uuid: x.uuid } }).then(function (rs) {
+        if (rs && 'desired' in rs) { S.radio = rs; renderNow(); }
+        dirMarkPlaying(); toast(T('Çalınıyor: {a}', { a: x.name }));
+      }).catch(fail);
+      return;
+    }
     var it = DIR.items[+(a ? a.dataset.add : pl.dataset.play)]; if (!it) return;
     b.disabled = true;
     api('radio/directory/add', { body: { uuid: it.uuid, play: !!pl } }).then(function (st) {
