@@ -751,7 +751,8 @@
     '#view-webradio .favorites-strip::-webkit-scrollbar { display: none; }' +
     // ekranda tam 6 favori: şerit sağdaki "Dünya Radyoları" düğmesi ve ok boşluğundan önce biter (yarım kutucuk kalmaz),
     // kaydırma hep bir kutucuğun başında durur
-    '#view-webradio .favorites-strip { gap: 10px; margin-right: 192px; scroll-snap-type: x mandatory; }' +
+    // solda da okun durduğu boşluk: kaydırınca sol ok favorilerin üstüne binmez (sağdaki gibi ayırıcı gibi durur)
+    '#view-webradio .favorites-strip { gap: 10px; margin-left: 38px; margin-right: 192px; scroll-snap-type: x mandatory; }' +
     '#view-webradio .favorites-strip .fav-preset { flex: none; width: calc((100% - 50px) / 6); padding: 13px 8px 12px; gap: 8px; border-radius: 16px; scroll-snap-align: start; }' +
     '#view-webradio .favorites-strip .fav-logo { width: 62px; height: 62px; font-size: 20px; }' +
     '#view-webradio .favorites-strip .fav-name { font-size: 15.5px; }' +
@@ -761,7 +762,7 @@
     '#view-webradio .fav-arrow { position: absolute; top: 12px; bottom: 2px; width: 30px; border: none; border-radius: 12px;' +
     '  display: flex; align-items: center; justify-content: center; color: #F5F4F1; cursor: pointer; z-index: 2;' +
     '  background: rgba(12,12,16,.78); box-shadow: 0 0 18px 6px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }' +
-    '#view-webradio .fav-arrow.left { left: 0; }' +
+    '#view-webradio .fav-arrow.left { left: 0; background: rgba(255,255,255,.06); box-shadow: none; }' +
     '#view-webradio .fav-arrow.right { right: 154px; background: rgba(255,255,255,.06); box-shadow: none; }' +
     '#view-webradio .fav-add { position: absolute; right: 0; top: 12px; bottom: 2px; width: 144px; z-index: 3; padding: 13px 8px 12px; gap: 8px; border-radius: 16px;' +
     '  background: #1b1b21; border-color: rgba(255,255,255,.14); -webkit-backdrop-filter: none; backdrop-filter: none; }' +
