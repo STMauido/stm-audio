@@ -13,7 +13,7 @@ import services
 
 log = logging.getLogger("android_app")
 
-TTL_S = 30 * 60                  # GitHub'a en çok yarım saatte bir sorulur (anahtarsız sınır: saatte 60 istek)
+TTL_S = 5 * 60                   # GitHub'a en çok 5 dakikada bir sorulur (anahtarsız sınır: saatte 60 istek)
 FAIL_TTL_S = 2 * 60              # yanıt alınamadıysa kısa süre sonra yeniden denenir
 
 _cache = {"repo": None, "at": 0.0, "ok": False, "info": None}

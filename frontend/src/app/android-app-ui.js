@@ -56,7 +56,7 @@
       .catch(function () {})
       .then(function () { busy = false; });
   }
-  // sayfa her görününce (sunucu yanıtı yarım saat saklar, GitHub'a sık sorulmaz)
+  // sayfa her görününce (sunucu yanıtı 5 dakika saklar, GitHub'a sık sorulmaz)
   if (window.IntersectionObserver) {
     new IntersectionObserver(function (en) { if (en.some(function (e) { return e.isIntersecting; })) load(); }).observe(card);
   } else load();

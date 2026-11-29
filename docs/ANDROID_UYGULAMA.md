@@ -219,7 +219,7 @@ WebSocket için ör. `websocat -H 'Cookie: mh_token=...' 'ws://cm5player.local:8
 ## 9a. Dağıtım: APK nereden iner
 
 - APK, herkese açık **`STMauido/stm-audio-app`** deposunun **Releases** bölümüne `.apk` eki olarak konur (ör. `v0.1.0` → `STM.audio-0.1.0.apk`). Yeni sürüm = yeni release + yeni `.apk` eki; dosya adı serbest.
-- Cihaz APK'yı indirmez. `GET /api/android-app` (eşleşme ister) GitHub'a son sürümü sorar, yarım saat saklar:
+- Cihaz APK'yı indirmez. `GET /api/android-app` (eşleşme ister) GitHub'a son sürümü sorar, 5 dakika saklar:
   `{ok, repo, version, name, size, url, page, date}`; `url` doğrudan indirme adresidir.
 - `GET /api/android-app/qr` bu adresin karekodudur (SVG). Görüldüğü yerler: kiosk **Sistem › Telefon › Android Uygulaması**, web sayfası **Ayarlar › Yazılım › Android uygulaması** (Android'de "APK'yı indir" düğmesi, bilgisayar / iPhone'da karekod).
 - Depo adı değişirse: web sayfası **Ayarlar › Sistem › Dış servisler › Android uygulaması** (`sahip/ad`).
