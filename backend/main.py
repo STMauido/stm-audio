@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 import clock
 import hub
+import android_app
 import services
 import settings_store
 import system_info
@@ -1958,6 +1959,21 @@ async def tailnet_qr():
         raise HTTPException(404, "Giriş bağlantısı yok")
     try:
         return Response(Tailnet.qr_svg(url), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+    except ImportError:
+        raise HTTPException(501, "Karekod paketi kurulu değil")
+
+
+@app.get("/api/android-app")
+def android_app_info(refresh: bool = False):
+    """Android uygulamasının son sürümü ve doğrudan indirme adresi (GitHub; cihaz APK'yı indirmez)."""
+    return android_app.info(force=refresh)
+
+
+@app.get("/api/android-app/qr")
+def android_app_qr():
+    """İndirme adresinin karekodu: telefonla okutulunca APK telefona iner."""
+    try:
+        return Response(Tailnet.qr_svg(android_app.info()["url"]), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
     except ImportError:
         raise HTTPException(501, "Karekod paketi kurulu değil")
 

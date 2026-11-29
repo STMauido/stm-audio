@@ -1220,4 +1220,17 @@
   'Klasör bulunamadı': 'Folder not found', 'Bu klasörü açma izni yok': 'No permission to open this folder', 'Klasör okunamadı: {a}': 'Could not read folder: {a}', 'Listeden çıkar': 'Remove from list', 'Şarkı listede yok': 'Song is not in the list', 'Türkçe': 'Turkish', 'İngilizce': 'English',
   'Ara': 'Search', 'Yazın…': 'Type…', 'Uygulamadan çıkılsın mı?': 'Exit the app?',
   'Ana ekrana dönülecek ve çalan müzik duracak.': 'You will return to the home screen and the music will stop.',
+  // ------------------------------------------------------------ Sistem > Telefon > Android Uygulaması
+  'Android Uygulaması': 'Android App', 'Android uygulaması': 'Android app',
+  'Telefonun kamerasıyla karekodu okutun: uygulama (APK) telefona iner.': 'Scan the QR code with the phone camera: the app (APK) downloads to the phone.',
+  'Karekod okutulamazsa telefonun tarayıcısında bu adresi açın:': 'If the QR code cannot be scanned, open this address in the phone browser:',
+  'Kurulumda telefon "bilinmeyen uygulama" izni isteyebilir; tarayıcıya bu izni bir kez verin.': 'During installation the phone may ask to allow "unknown apps"; grant this to the browser once.',
+  'GitHub\'a ulaşılamadı; karekod sürüm sayfasını açar.': 'GitHub unreachable; the QR code opens the release page.',
+  "APK'nın yayınlandığı GitHub deposu (sahip/ad); karekod son sürümü indirir": 'GitHub repository where the APK is published (owner/name); the QR code downloads the latest release',
+  "STM.audio'yu telefonda uygulama olarak kullanmak için. Uygulama (APK) GitHub'dan doğrudan telefona iner; kurulumda telefon \"bilinmeyen uygulama\" izni isteyebilir.": 'To use STM.audio as an app on the phone. The app (APK) downloads straight from GitHub; during installation the phone may ask to allow "unknown apps".',
+  "APK'yı indir": 'Download APK', 'Adresi kopyala': 'Copy address', 'Adres kopyalandı': 'Address copied',
+  'Sürüm · Güncelleme · Android uygulaması': 'Version · Update · Android app',
+  "Uygulama yalnız Android için; iPhone'da bu web sayfası kullanılır.": 'The app is Android only; on iPhone use this web page.',
+  "GitHub'a ulaşılamadı; bağlantı sürüm sayfasını açar.": 'GitHub unreachable; the link opens the release page.',
+  'Android telefonun kamerasıyla karekodu okutun.': 'Scan the QR code with the Android phone camera.',
 };

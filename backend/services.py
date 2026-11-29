@@ -16,6 +16,7 @@ SERVICES = {
     "musicbrainz": ("CD bilgileri", "MusicBrainz web servisi", "https://musicbrainz.org/ws/2"),
     "itunes": ("Kapak arama (iTunes)", "Kayıt düzenleyicide kapak ve şarkı bilgisi", "https://itunes.apple.com/search"),
     "deezer": ("Kapak arama (Deezer)", "Kayıt düzenleyicide kapak ve şarkı bilgisi", "https://api.deezer.com"),
+    "android_app": ("Android uygulaması", "APK'nın yayınlandığı GitHub deposu (sahip/ad); karekod son sürümü indirir", "STMauido/stm-audio-app"),
 }
 DEFAULTS = {k: v[2] for k, v in SERVICES.items()}
 AGENT = "STM.audio/1.0 (CM5 media player)"
@@ -64,6 +65,8 @@ def _probe_url(name, value):
         return v + "?" + urllib.parse.urlencode({"term": "test", "limit": 1})
     if name == "deezer":
         return v + "/search?" + urllib.parse.urlencode({"q": "test", "limit": 1})
+    if name == "android_app":
+        return "https://api.github.com/repos/%s/releases/latest" % v.strip("/")
     return v
 
 
