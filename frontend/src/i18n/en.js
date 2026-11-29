@@ -1237,4 +1237,5 @@
   // ------------------------------------------------------------ Web Radyo > İstasyon Bul: ülke seçimi, eklemeden dinleme
   'Ülke seç': 'Choose country', 'Ülke adı yaz': 'Type a country name', 'Eşleşen ülke yok': 'No matching country', '{n} ülke': '{n} countries',
   'dokununca listeye eklemeden çalar': 'tap to play without adding to your list', 'Listeye ve favorilere eklendi': 'Added to list and favourites',
+  'Dünya Radyoları': 'World Radio',
 };

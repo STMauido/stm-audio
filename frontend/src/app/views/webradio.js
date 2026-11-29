@@ -275,12 +275,12 @@
   });
   document.addEventListener('langchange', () => { if (histCard.classList.contains('open')) histRender(); });
 
-  // ---------------------------------------------------------------- İstasyon Bul kartı (backend/station_dir.py, radio-browser.info)
+  // ---------------------------------------------------------------- Dünya Radyoları kartı (backend/station_dir.py, radio-browser.info)
   // Şeridin sonundaki "+" açar: seçilen ülkenin en çok dinlenenleri, türe / ada göre süzme. Satıra ya da "Dinle"ye dokununca
   // istasyon listeye EKLENMEDEN çalar (kendi listesi değişmez); "Ekle" kalıcı olarak listeye alır.
   const findCard = document.createElement('div');
   findCard.id = 'radioFindCard';
-  findCard.innerHTML = '<div class="ri-head"><div class="ri-ht"><div class="ri-title">İstasyon Bul</div><div class="ri-sub" id="rfSub"></div></div>' +
+  findCard.innerHTML = '<div class="ri-head"><div class="ri-ht"><div class="ri-title">Dünya Radyoları</div><div class="ri-sub" id="rfSub"></div></div>' +
     '<button class="ri-close" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
     '<div class="rf-bar"><input type="search" id="rfQ" maxlength="60" autocomplete="off" placeholder="İstasyon adı yaz (ör. Kral, Jazz, BBC)">' +
     '<button class="rf-cty no-i18n" id="rfCty"></button></div>' +
@@ -729,38 +729,47 @@
   arrowL.className = 'fav-arrow left'; arrowL.innerHTML = ARROW('M15 6l-6 6 6 6'); arrowL.setAttribute('aria-label', 'Önceki favoriler');
   arrowR.className = 'fav-arrow right'; arrowR.innerHTML = ARROW('M9 6l6 6-6 6'); arrowR.setAttribute('aria-label', 'Sonraki favoriler');
   favWrap.append(arrowL, arrowR);
-  // "+ İstasyon Bul": şeridin sağında sabit durur, favoriler arkasından kayar (İstasyon Bul kartını açar)
+  // "Dünya Radyoları": şeridin sağında sabit durur (Dünya Radyoları kartını açar); şerit onun önünde biter
   const addBtn = document.createElement('button');
   addBtn.className = 'fav-preset fav-add';
-  addBtn.innerHTML = '<span class="fav-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="fav-name">İstasyon Bul</span>';
+  addBtn.innerHTML = '<span class="fav-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="fav-name">Dünya Radyoları</span>';
   addBtn.addEventListener('click', () => findOpen());
   favWrap.appendChild(addBtn);
+  // alttaki düğme sırasında da (istasyon listesi düğmesinin yanında)
+  const worldBtn = document.createElement('button');
+  worldBtn.className = 'icon-btn';
+  worldBtn.id = 'radioWorldBtn';
+  worldBtn.setAttribute('aria-label', 'Dünya Radyoları');
+  worldBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+  worldBtn.addEventListener('click', () => { if (findCard.classList.contains('open')) findClose(); else findOpen(); });
+  $('queueBtn').after(worldBtn);
   const favStyle = document.createElement('style');
   favStyle.textContent =
     '#view-webradio .fav-wrap { position: relative; flex: none; z-index: 1; }' +
     '#view-webradio .favorites-strip { justify-content: flex-start; overflow-x: auto; scroll-behavior: smooth;' +
     '  scrollbar-width: none; padding: 12px 0 2px; touch-action: pan-x; overscroll-behavior-x: contain; }' +
     '#view-webradio .favorites-strip::-webkit-scrollbar { display: none; }' +
-    // ekranda ~8 favori: geniş ve biraz yüksek düğmeler, büyük logo / yazı
-    '#view-webradio .favorites-strip { gap: 10px; }' +
-    '#view-webradio .favorites-strip .fav-preset { flex: none; width: 140px; padding: 13px 8px 12px; gap: 8px; border-radius: 16px; }' +
+    // ekranda tam 6 favori: şerit sağdaki "Dünya Radyoları" düğmesi ve ok boşluğundan önce biter (yarım kutucuk kalmaz),
+    // kaydırma hep bir kutucuğun başında durur
+    '#view-webradio .favorites-strip { gap: 10px; margin-right: 192px; scroll-snap-type: x mandatory; }' +
+    '#view-webradio .favorites-strip .fav-preset { flex: none; width: calc((100% - 50px) / 6); padding: 13px 8px 12px; gap: 8px; border-radius: 16px; scroll-snap-align: start; }' +
     '#view-webradio .favorites-strip .fav-logo { width: 62px; height: 62px; font-size: 20px; }' +
     '#view-webradio .favorites-strip .fav-name { font-size: 15.5px; }' +
     // az favori varken ortada dursun
     '#view-webradio .favorites-strip .fav-preset:first-child { margin-left: auto; }' +
     '#view-webradio .favorites-strip .fav-preset:last-child { margin-right: auto; }' +
-    '#view-webradio .fav-arrow { position: absolute; top: 12px; bottom: 2px; width: 38px; border: none; border-radius: 14px;' +
+    '#view-webradio .fav-arrow { position: absolute; top: 12px; bottom: 2px; width: 30px; border: none; border-radius: 12px;' +
     '  display: flex; align-items: center; justify-content: center; color: #F5F4F1; cursor: pointer; z-index: 2;' +
     '  background: rgba(12,12,16,.78); box-shadow: 0 0 18px 6px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }' +
     '#view-webradio .fav-arrow.left { left: 0; }' +
-    '#view-webradio .fav-arrow.right { right: 152px; }' +
-    // sabit "+" kutucuğu: şerit onun genişliği kadar sağdan boşluk bırakır, opak zemini arkasından geçen favorileri örter
-    '#view-webradio .favorites-strip { padding-right: 152px; }' +
-    '#view-webradio .fav-add { position: absolute; right: 0; top: 12px; bottom: 2px; width: 140px; z-index: 3; padding: 13px 8px 12px; gap: 8px; border-radius: 16px;' +
-    '  background: #1b1b21; border-color: rgba(255,255,255,.14); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: -14px 0 18px 2px rgba(11,11,13,.85); }' +
+    '#view-webradio .fav-arrow.right { right: 154px; background: rgba(255,255,255,.06); box-shadow: none; }' +
+    '#view-webradio .fav-add { position: absolute; right: 0; top: 12px; bottom: 2px; width: 144px; z-index: 3; padding: 13px 8px 12px; gap: 8px; border-radius: 16px;' +
+    '  background: #1b1b21; border-color: rgba(255,255,255,.14); -webkit-backdrop-filter: none; backdrop-filter: none; }' +
     '#view-webradio .fav-add .fav-logo { width: 62px; height: 62px; }' +
     '#view-webradio .fav-add .fav-name { font-size: 15.5px; color: #F5F4F1; }' +
-    '#view-webradio .fav-arrow.show { opacity: 1; pointer-events: auto; }';
+    '#view-webradio .fav-arrow.show { opacity: 1; pointer-events: auto; }' +
+    // alt düğme sırasına dünya düğmesi eklendi: simge düğmeleri biraz daralır ki sıra sağ kenardan taşmasın
+    '#view-webradio .side-controls .icon-btn { width: 52px; }';
   document.head.appendChild(favStyle);
   function updateArrows() {
     const el = favoritesStripEl;
@@ -768,8 +777,9 @@
     arrowR.classList.toggle('show', el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   }
   favoritesStripEl.addEventListener('scroll', updateArrows, { passive: true });
-  arrowL.addEventListener('click', () => { favoritesStripEl.scrollLeft -= favoritesStripEl.clientWidth * 0.8; });
-  arrowR.addEventListener('click', () => { favoritesStripEl.scrollLeft += favoritesStripEl.clientWidth * 0.8; });
+  // oka dokununca bir sayfa (6 kutucuk) kayar
+  arrowL.addEventListener('click', () => { favoritesStripEl.scrollLeft -= favoritesStripEl.clientWidth + 10; });
+  arrowR.addEventListener('click', () => { favoritesStripEl.scrollLeft += favoritesStripEl.clientWidth + 10; });
   new MutationObserver(() => { if (__VIEW.classList.contains('active')) setTimeout(updateArrows, 50); })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
