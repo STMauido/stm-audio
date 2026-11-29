@@ -1234,4 +1234,7 @@
   "GitHub'a ulaşılamadı; bağlantı sürüm sayfasını açar.": 'GitHub unreachable; the link opens the release page.',
   'Android telefonun kamerasıyla karekodu okutun.': 'Scan the QR code with the Android phone camera.',
   'Sürümü denetle': 'Check version', 'Yeni sürüm bulundu: {a}': 'New version found: {a}', 'En son sürüm bu': 'This is the latest version',
+  // ------------------------------------------------------------ Web Radyo > İstasyon Bul: ülke seçimi, eklemeden dinleme
+  'Ülke seç': 'Choose country', 'Ülke adı yaz': 'Type a country name', 'Eşleşen ülke yok': 'No matching country', '{n} ülke': '{n} countries',
+  'dokununca listeye eklemeden çalar': 'tap to play without adding to your list', 'Listeye ve favorilere eklendi': 'Added to list and favourites',
 };

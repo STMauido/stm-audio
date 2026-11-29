@@ -233,7 +233,8 @@ class Leds:
         if ms.get("active") and ms.get("song"):
             return ("cover", ms["song"]["file"])
         if (rs.get("desired") or rs.get("state") == "play") and rs.get("station"):
-            logo = (rs["station"].get("logo") or "").rsplit("/", 1)[-1]
+            logo = rs["station"].get("logo") or ""
+            logo = logo.rsplit("/", 1)[-1] if logo.startswith("/logos/") else ""   # dizinden geçici çalınanın logosu internette
             return ("logo", logo) if logo else None
         return None
 

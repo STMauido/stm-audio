@@ -276,14 +276,18 @@
   document.addEventListener('langchange', () => { if (histCard.classList.contains('open')) histRender(); });
 
   // ---------------------------------------------------------------- İstasyon Bul kartı (backend/station_dir.py, radio-browser.info)
-  // Şeridin sonundaki "+" açar: ada / ülkeye / türe göre arama; "Ekle" listeye ekler, "Dinle" ekleyip çalar (beğenilmezse "Kaldır").
+  // Şeridin sonundaki "+" açar: seçilen ülkenin en çok dinlenenleri, türe / ada göre süzme. Satıra ya da "Dinle"ye dokununca
+  // istasyon listeye EKLENMEDEN çalar (kendi listesi değişmez); "Ekle" kalıcı olarak listeye alır.
   const findCard = document.createElement('div');
   findCard.id = 'radioFindCard';
   findCard.innerHTML = '<div class="ri-head"><div class="ri-ht"><div class="ri-title">İstasyon Bul</div><div class="ri-sub" id="rfSub"></div></div>' +
     '<button class="ri-close" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
     '<div class="rf-bar"><input type="search" id="rfQ" maxlength="60" autocomplete="off" placeholder="İstasyon adı yaz (ör. Kral, Jazz, BBC)">' +
-    '<div class="rf-seg" id="rfCountry"><button class="on" data-c="TR">Türkiye</button><button data-c="">Tüm dünya</button></div></div>' +
-    '<div class="rf-tags" id="rfTags"></div><div class="rf-list" id="rfList"></div>';
+    '<button class="rf-cty no-i18n" id="rfCty"></button></div>' +
+    '<div class="rf-tags" id="rfTags"></div><div class="rf-list" id="rfList"></div>' +
+    '<div class="rf-cpick" id="rfCpick"><div class="ri-head"><div class="ri-ht"><div class="ri-title">Ülke seç</div><div class="ri-sub" id="rfCsub"></div></div>' +
+    '<button class="ri-close" id="rfCclose" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+    '<div class="rf-bar"><input type="search" id="rfCq" maxlength="40" autocomplete="off" placeholder="Ülke adı yaz"></div><div class="rf-cgrid no-i18n" id="rfCgrid"></div></div>';
   infoCard.parentNode.appendChild(findCard);
   const findStyle = document.createElement('style');
   findStyle.textContent =
@@ -296,6 +300,23 @@
     '#view-webradio .rf-seg { display: flex; flex: none; padding: 4px; border-radius: 16px; background: #0d0d11; }' +
     '#view-webradio .rf-seg button { height: 50px; padding: 0 20px; border: none; border-radius: 12px; background: transparent; color: #8C8C93; font: 600 17px "IBM Plex Sans", sans-serif; }' +
     '#view-webradio .rf-seg button.on { background: #2b2b35; color: #F5F4F1; }' +
+    '#view-webradio .rf-cty { flex: none; height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 18px 0 10px; border: none; border-radius: 16px; background: #0d0d11; color: #F5F4F1; font: 600 18px "IBM Plex Sans", sans-serif; max-width: 340px; }' +
+    '#view-webradio .rf-cty span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .rf-cc { flex: none; min-width: 44px; height: 38px; padding: 0 6px; border-radius: 10px; background: #2b2b35; display: flex; align-items: center; justify-content: center; font: 700 15px "IBM Plex Mono", monospace; letter-spacing: .5px; color: #C9C9CE; }' +
+    '#view-webradio .rf-cty svg { flex: none; color: #8C8C93; }' +
+    '#view-webradio .rf-cpick { position: absolute; inset: 0; z-index: 2; display: none; flex-direction: column; gap: 12px; padding: 20px 26px 22px; border-radius: 24px; background: #15151a; }' +
+    '#view-webradio .rf-cpick.open { display: flex; }' +
+    '#view-webradio .rf-cgrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-content: start; scrollbar-width: none; }' +
+    '#view-webradio .rf-cgrid::-webkit-scrollbar { display: none; }' +
+    '#view-webradio .rf-cgrid button { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: none; border-radius: 14px; background: #1e1e25; color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; text-align: left; min-width: 0; }' +
+    '#view-webradio .rf-cgrid button.on { box-shadow: inset 0 0 0 2px var(--accent); }' +
+    '#view-webradio .rf-cgrid button:active { transform: scale(.97); }' +
+    '#view-webradio .rf-cgrid .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }' +
+    '#view-webradio .rf-cgrid .tx b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+    '#view-webradio .rf-cgrid .tx small { font-size: 14px; color: #8C8C93; }' +
+    '#view-webradio .rf-cgrid .sep { grid-column: 1 / -1; height: 1px; background: rgba(255,255,255,.08); margin: 4px 0; }' +
+    '#view-webradio .rf-row { cursor: pointer; }' +
+    '#view-webradio .rf-row.temp { box-shadow: inset 0 0 0 2px var(--accent); }' +
     '#view-webradio .rf-tags { display: flex; gap: 8px; flex: none; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }' +
     '#view-webradio .rf-tags::-webkit-scrollbar { display: none; }' +
     '#view-webradio .rf-tags button { flex: none; height: 46px; padding: 0 18px; border: none; border-radius: 999px; background: #23232b; color: #C9C9CE; font: 500 17px "IBM Plex Sans", sans-serif; }' +
@@ -323,11 +344,53 @@
   const RF_TAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz|caz', 'Caz'], ['classical|klasik', 'Klasik'], ['news|haber|talk', 'Haber'], ['folk|türkü|halk', 'Türkü'],
     ['arabesk|damar', 'Arabesk'], ['slow|love|romantik', 'Slow'], ['dance|house|electronic|club', 'Dans'], ['oldies|80s|90s|nostalji', 'Nostalji'], ['chillout|lounge|ambient', 'Dinlendirici']];
   $('rfTags').innerHTML = RF_TAGS.map((x, i) => '<button class="' + (i ? '' : 'on') + '" data-tag="' + x[0] + '">' + x[1] + '</button>').join('');
-  const RF = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, mine: {} };   // mine: bu oturumda eklenenler (uuid -> istasyon kimliği): "Kaldır" yalnız onlarda
+  const RF = { q: '', country: 'TR', tag: '', items: [], offset: 0, more: false, seq: 0, mine: {}, countries: null };   // mine: bu oturumda eklenenler (uuid -> istasyon kimliği): "Kaldır" yalnız onlarda
+  try { const c = localStorage.getItem('radio_dir_country'); if (c !== null && /^([A-Z]{2})?$/.test(c)) RF.country = c; } catch (e) {}
+  // ülke adı: tarayıcının kendi sözlüğünden (seçili arayüz dilinde); bulunamazsa dizindeki İngilizce ad
+  function ctyName(code, fallback) {
+    if (!code) return T('Tüm dünya');
+    try { return new Intl.DisplayNames([window.I18N ? I18N.locale() : 'tr-TR'], { type: 'region' }).of(code) || fallback || code; } catch (e) { return fallback || code; }
+  }
+  const GLOBE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+  function ctyBadge(code) { return '<i class="rf-cc">' + (code ? esc(code) : GLOBE) + '</i>'; }
+  function ctyBtn() {
+    $('rfCty').innerHTML = ctyBadge(RF.country) + '<span>' + esc(ctyName(RF.country)) + '</span>' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  }
+  ctyBtn();
+  function ctyRender() {
+    const q = $('rfCq').value.trim().toLocaleLowerCase(), list = RF.countries || [];
+    const name = c => ctyName(c.code, c.name);
+    const cell = (code, label, count) => '<button data-c="' + code + '" class="' + (code === RF.country ? 'on' : '') + '">' + ctyBadge(code) +
+      '<span class="tx"><b>' + esc(label) + '</b>' + (count ? '<small>' + esc(T('{n} istasyon', { n: count })) + '</small>' : '') + '</span></button>';
+    const hit = c => !q || name(c).toLocaleLowerCase().includes(q) || c.name.toLowerCase().includes(q) || c.code.toLowerCase() === q;
+    let html = '';
+    if (!q) {                                  // üstte: Türkiye, tüm dünya ve en çok istasyonu olanlar
+      const tr = list.find(c => c.code === 'TR');
+      html += cell('TR', ctyName('TR'), tr && tr.count) + cell('', T('Tüm dünya'), 0);
+      list.filter(c => c.code !== 'TR').slice(0, 10).forEach(c => { html += cell(c.code, name(c), c.count); });
+      html += '<div class="sep"></div>';
+    }
+    const loc = window.I18N ? I18N.locale() : 'tr-TR';
+    list.filter(hit).slice().sort((a, b) => name(a).localeCompare(name(b), loc)).forEach(c => { html += cell(c.code, name(c), c.count); });
+    $('rfCgrid').innerHTML = html || '<div class="rf-note">' + esc(T('Eşleşen ülke yok')) + '</div>';
+    $('rfCsub').textContent = list.length ? T('{n} ülke', { n: list.length }) : '';
+  }
+  function ctyOpen() {
+    $('rfCq').value = '';
+    $('rfCpick').classList.add('open');
+    $('rfCgrid').scrollTop = 0;
+    if (RF.countries) { ctyRender(); return; }
+    $('rfCgrid').innerHTML = '<div class="rf-note">' + esc(T('Yükleniyor…')) + '</div>';
+    fetch('/api/radio/directory/countries').then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
+      .then(d => { RF.countries = d.items || []; ctyRender(); })
+      .catch(e => { $('rfCgrid').innerHTML = '<div class="rf-note">' + esc(T(e.message)) + '</div>'; });
+  }
+  function ctyClose() { $('rfCpick').classList.remove('open'); $('rfCq').blur(); if (window.OSK) OSK.close(); }
   function rfToast(m) { if (window.showToast) showToast(m, 3200); }       // kart açıkken sayfadaki hata satırı arkada kalır
   function rfNote(text) { $('rfList').innerHTML = '<div class="rf-note">' + esc(text) + '</div>'; $('rfSub').textContent = ''; }
   function rfRender() {
-    const el = $('rfList'), cur = isOn() && state.station ? state.station.id : null;
+    const el = $('rfList'), cur = isOn() && state.station ? state.station.id : null, curUuid = isOn() && state.station ? state.station.uuid : null;
     if (!RF.items.length) { rfNote(T('Eşleşen istasyon bulunamadı.')); return; }
     el.innerHTML = RF.items.map((it, i) => {
       const meta = [it.tags.slice(0, 3).join(', '), it.codec && it.bitrate ? it.codec + ' ' + it.bitrate + ' kbps' : it.codec, RF.country ? '' : it.country].filter(Boolean).join(' · ');
@@ -335,7 +398,7 @@
       const btns = sid ? '<span class="rf-ok">' + esc(T('Eklendi')) + '</span><button class="rf-btn" data-a="play" data-i="' + i + '">' + esc(T('Çal')) + '</button><button class="rf-btn rm" data-a="rm" data-i="' + i + '">' + esc(T('Kaldır')) + '</button>'
         : it.added ? '<span class="rf-ok">' + esc(T('Listende')) + '</span><button class="rf-btn" data-a="play" data-i="' + i + '">' + esc(T('Çal')) + '</button>'
         : '<button class="rf-btn" data-a="listen" data-i="' + i + '">' + esc(T('Dinle')) + '</button><button class="rf-btn main" data-a="add" data-i="' + i + '">' + esc(T('Ekle')) + '</button>';
-      return '<div class="rf-row no-i18n' + (sid && sid === cur ? ' playing' : '') + '"><div class="rf-logo" style="background-color:' + colorFor(it.uuid) + '">' + esc(initials(it.name)) + '</div>' +
+      return '<div class="rf-row no-i18n' + (sid && sid === cur ? ' playing' : '') + (curUuid && curUuid === it.uuid ? ' temp' : '') + '" data-i="' + i + '"><div class="rf-logo" style="background-color:' + colorFor(it.uuid) + '">' + esc(initials(it.name)) + '</div>' +
         '<div class="rf-tx"><div class="rf-name">' + esc(it.name) + '</div><div class="rf-meta">' + esc(meta || '—') + '</div></div>' + btns + '</div>';
     }).join('') + (RF.more ? '<button class="rf-more">' + esc(T('Daha fazla göster')) + '</button>' : '') +
       '<div class="rf-src">' + esc(T('Kaynak: radio-browser.info açık istasyon dizini')) + '</div>';
@@ -347,7 +410,7 @@
       im.onload = () => { if (box.isConnected && im.naturalWidth > 1) { box.textContent = ''; box.style.backgroundColor = '#fff'; box.style.backgroundImage = "url('" + it.favicon.replace(/'/g, '%27') + "')"; } };
       im.src = it.favicon;
     });
-    $('rfSub').textContent = T('{n} istasyon', { n: RF.items.length }) + (RF.more ? '+' : '');
+    $('rfSub').textContent = T('{n} istasyon', { n: RF.items.length }) + (RF.more ? '+' : '') + ' · ' + T('dokununca listeye eklemeden çalar');
   }
   function rfLoad(more) {
     const seq = ++RF.seq, keep = more ? $('rfList').scrollTop : 0;
@@ -362,15 +425,22 @@
     findCard.classList.add('open');
     if (!RF.items.length) rfLoad();
   }
-  function findClose() { findCard.classList.remove('open'); $('rfQ').blur(); if (window.OSK) OSK.close(); }
+  function findClose() { $('rfCpick').classList.remove('open'); findCard.classList.remove('open'); $('rfQ').blur(); $('rfCq').blur(); if (window.OSK) OSK.close(); }
   findCard.querySelector('.ri-close').addEventListener('click', findClose);
   let rfT = null;
   $('rfQ').addEventListener('input', e => { const v = e.target.value.trim(); clearTimeout(rfT); rfT = setTimeout(() => { if (v !== RF.q) { RF.q = v; rfLoad(); } }, 600); });
   $('rfQ').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(rfT); const v = e.target.value.trim(); if (v !== RF.q) { RF.q = v; rfLoad(); } e.target.blur(); } });
-  $('rfCountry').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return;
-    Array.from($('rfCountry').children).forEach(x => x.classList.toggle('on', x === b));
-    RF.country = b.dataset.c; rfLoad();
+  $('rfCty').addEventListener('click', ctyOpen);
+  $('rfCclose').addEventListener('click', ctyClose);
+  let rfCt = null;
+  $('rfCq').addEventListener('input', () => { clearTimeout(rfCt); rfCt = setTimeout(ctyRender, 250); });
+  $('rfCgrid').addEventListener('click', e => {
+    const b = e.target.closest('button[data-c]'); if (!b) return;
+    ctyClose();
+    if (b.dataset.c === RF.country) return;
+    RF.country = b.dataset.c;
+    try { localStorage.setItem('radio_dir_country', RF.country); } catch (err) {}
+    ctyBtn(); rfLoad();
   });
   $('rfTags').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return;
@@ -379,10 +449,19 @@
   });
   $('rfList').addEventListener('click', e => {
     if (e.target.closest('.rf-more')) { rfLoad(true); return; }
-    const b = e.target.closest('.rf-btn'); if (!b) return;
-    const it = RF.items[+b.dataset.i], a = b.dataset.a; if (!it) return;
-    b.disabled = true;
+    const row = e.target.closest('.rf-row'), b = e.target.closest('.rf-btn');
+    if (!b && !row) return;
+    const it = RF.items[+(b || row).dataset.i]; if (!it) return;
+    const a = b ? b.dataset.a : (it.added ? 'play' : 'listen');            // satırın boş yerine dokunmak = Dinle / Çal
+    if (b) b.disabled = true;
     const keep = $('rfList').scrollTop, done = () => { rfRender(); $('rfList').scrollTop = keep; };
+    if (a === 'listen') {                               // listeye eklemeden çal
+      fetch('/api/radio/directory/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uuid: it.uuid }) })
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Hata'); return d; }))
+        .then(st => { applyState(st); done(); })
+        .catch(err => { rfToast(T(err.message)); done(); });
+      return;
+    }
     if (a === 'rm') {                                   // bu oturumda eklenen istasyonu geri çıkar
       fetch('/api/radio/stations/' + encodeURIComponent(RF.mine[it.uuid]), { method: 'DELETE' })
         .then(r => { if (!r.ok) throw new Error('Silinemedi'); delete RF.mine[it.uuid]; it.added = false; done(); })
@@ -404,7 +483,12 @@
     if (infoCard.classList.contains('open')) infoLoad();          // şarkı değişti: kart yeni sanatçıya geçsin
     if (findCard.classList.contains('open') && RF.items.length) {
       const cur = on && st ? st.id : null;
-      findCard.querySelectorAll('.rf-row').forEach((row, i) => { const it = RF.items[i]; row.classList.toggle('playing', !!(it && RF.mine[it.uuid] && RF.mine[it.uuid] === cur)); });
+      const curUuid = on && st ? st.uuid : null;
+      findCard.querySelectorAll('.rf-row').forEach((row, i) => {
+        const it = RF.items[i];
+        row.classList.toggle('playing', !!(it && RF.mine[it.uuid] && RF.mine[it.uuid] === cur));
+        row.classList.toggle('temp', !!(it && curUuid && curUuid === it.uuid));
+      });
     }
 
     titleEl.textContent = st ? st.name : t('webRadio');
@@ -430,7 +514,7 @@
     fmtRow.innerHTML = chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('');
 
     // kapak alanı: logo varsa logo, yoksa baş harfler
-    const logo = st && st.logo;
+    const logo = logoOf(st);
     art.classList.toggle('has-logo', !!logo);
     if (logo) {
       if (artLogo.getAttribute('src') !== logo) artLogo.src = logo;
@@ -459,6 +543,23 @@
     queueList.querySelectorAll('.queue-item').forEach(el => el.classList.toggle('playing', !!st && el.dataset.id === st.id));
     favoritesStripEl.querySelectorAll('.fav-preset').forEach(el => el.classList.toggle('active', !!st && el.dataset.id === st.id));
     tickElapsed();
+  }
+
+  // dizinden geçici çalınan istasyonun logosu internetteki bir adres: çoğu kez sitenin minik simgesi ya da ölü bağlantı.
+  // Önce arkada yüklenir; yeterince büyükse (>= 48 px) gösterilir, değilse baş harfler kalır.
+  const tempLogos = {};
+  function logoOf(st) {
+    if (!st || !st.logo) return null;
+    if (!st.temp) return st.logo;
+    const ok = tempLogos[st.logo];
+    if (ok === undefined) {
+      tempLogos[st.logo] = null;
+      const im = new Image();
+      im.onload = () => { tempLogos[st.logo] = im.naturalWidth >= 48; renderNowPlaying(); };
+      im.onerror = () => { tempLogos[st.logo] = false; };
+      im.src = st.logo;
+    }
+    return ok ? st.logo : null;
   }
 
   function tickElapsed() {
@@ -706,7 +807,13 @@
   function playStation(id) { return command('radio/play', { id }); }
   async function toggleFavorite(id) {
     const st = stations.find(s => s.id === id);
-    if (!st) return;
+    if (!st) {                                          // dizinden geçici çalınan: kalp önce listeye ekler, sonra favori yapar
+      const cur = state && state.station;
+      if (!cur || !cur.temp || cur.id !== id) return;
+      try { await api('radio/favorite', { id, favorite: true }); if (window.showToast) window.showToast(T('Listeye ve favorilere eklendi')); }
+      catch (e) { if (window.showToast) window.showToast('⚠ ' + T(e.message)); else showError(e.message); }
+      return;
+    }
     try {
       const updated = await api('radio/favorite', { id, favorite: !st.favorite });
       st.favorite = updated.favorite;
@@ -813,7 +920,8 @@
     const prevId = state && state.station && state.station.id;
     state = s;
     // istasyon listede yoksa (ör. başka ekrandan eklendi) listeyi yenile
-    if (s.station && !stations.some(x => x.id === s.station.id)) loadStations();
+    // (dizinden geçici çalınan istasyon listede hiç olmaz: onda yenileme yok)
+    if (s.station && !s.station.temp && !stations.some(x => x.id === s.station.id)) loadStations();
     else renderNowPlaying();
     // yeni istasyona geçildiyse listede görünür yap
     if (s.station && s.station.id !== prevId) {

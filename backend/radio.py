@@ -98,6 +98,10 @@ def save_stations(stations):
 
 
 def public_station(s):
+    if s.get("temp"):                # istasyon dizininden geçici çalınan (listede yok): logo dizinin verdiği adres
+        return {"id": s["id"], "name": s["name"], "url": s["url"], "genre": s.get("genre", ""), "favorite": False,
+                "logo": s.get("favicon"), "codec": guess_codec(s["url"]), "temp": True, "uuid": s.get("uuid"),
+                "country": s.get("country", "")}
     return {
         "id": s["id"], "name": s["name"], "url": s["url"], "genre": s.get("genre", ""),
         "favorite": bool(s.get("favorite")),
@@ -163,6 +167,9 @@ class RadioController:
         self._fade = None               # kademeli geçiş: (başlangıç, bitiş, başlama zamanı, süre sn)
         saved = _read_json(STATE_FILE, {})
         self.current_id = saved.get("current_id")
+        # istasyon dizininden listeye eklenmeden çalınan istasyon (id "dir:<uuid>"); listeyi hiç değiştirmez
+        t = saved.get("temp")
+        self.temp = t if isinstance(t, dict) and t.get("id") and t.get("url") else None
         self.desired = False            # kullanıcı radyonun çalmasını istiyor mu
         self.resume_on_boot = bool(saved.get("playing"))
         self.started_at = None          # canlı süre sayacı için
@@ -243,13 +250,16 @@ class RadioController:
 
     # ---- yardımcılar ----
     def _station(self, sid):
+        if self.temp and sid == self.temp["id"]:
+            return self.temp
         for s in load_stations():
             if s["id"] == sid:
                 return s
         return None
 
     def _save_state(self):
-        _write_json(STATE_FILE, {"current_id": self.current_id, "playing": self.desired})
+        temp = self.temp if self.temp and self.current_id == self.temp["id"] else None
+        _write_json(STATE_FILE, {"current_id": self.current_id, "playing": self.desired, "temp": temp})
 
     async def _volume_db(self):
         """DAC'ın gerçek zayıflatması (dB): ALSA'dan okunur (MPD yüzdesinden hesaplamak tutmuyor)."""
@@ -345,6 +355,21 @@ class RadioController:
         await self._notify()
         return self.last_state
 
+    async def play_temp(self, item):
+        """İstasyon dizinindeki bir istasyonu listeye eklemeden çal. item: {uuid, name, url, favicon, tags, country}."""
+        self.temp = {"id": "dir:" + item["uuid"], "temp": True, "uuid": item["uuid"], "name": item["name"], "url": item["url"],
+                     "genre": item["tags"][0].title() if item.get("tags") else "", "favicon": item.get("favicon"),
+                     "country": item.get("country") or ""}
+        return await self.play(self.temp["id"])
+
+    def adopt_temp(self, url, sid):
+        """Geçici çalınan istasyon listeye eklendi: çalan istasyon artık listedeki kaydı (kalp, logo, sıra onunla çalışır)."""
+        if self.temp and self.current_id == self.temp["id"] and self.temp["url"].rstrip("/").lower() == (url or "").rstrip("/").lower():
+            self.current_id, self.temp = sid, None
+            self._save_state()
+            return True
+        return False
+
     async def stop(self):
         self._cancel_retry()
         self.desired = False
@@ -380,7 +405,8 @@ class RadioController:
         if not stations:
             raise RadioError("İstasyon listesi boş", 404)
         ids = [s["id"] for s in stations]
-        i = ids.index(self.current_id) if self.current_id in ids else -1
+        # listede olmayan (dizinden geçici çalınan) istasyondan: ileri listenin başına, geri sonuna
+        i = ids.index(self.current_id) if self.current_id in ids else (-1 if direction > 0 else 0)
         return await self.play(ids[(i + direction) % len(ids)])
 
     # ---- ses seviyesi / sessiz ----

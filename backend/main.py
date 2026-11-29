@@ -1509,7 +1509,13 @@ async def radio_prev():
 
 
 @app.post("/api/radio/favorite")
-def radio_favorite(body: FavoriteBody):
+async def radio_favorite(body: FavoriteBody):
+    # dizinden geçici çalınan istasyona kalp: önce listeye eklenir (logosuyla), sonra favori yapılır
+    if body.id.startswith("dir:") and body.favorite:
+        st = await asyncio.to_thread(station_dir.add, radio, body.id[4:])
+        r = radio.set_favorite(st["id"], True)
+        await radio._notify()
+        return r
     return radio.set_favorite(body.id, body.favorite)
 
 
@@ -1709,7 +1715,29 @@ async def radio_directory_add(body: DirectoryAdd):
     st = await asyncio.to_thread(station_dir.add, radio, body.uuid)
     if body.play:
         await radio.play(st["id"])
+    else:
+        await radio._notify()              # geçici çalınan eklendiyse ekran listedeki kayda geçsin (kalp, logo)
     return st
+
+
+@app.get("/api/radio/directory/countries")
+async def radio_directory_countries():
+    """İstasyon dizinindeki ülkeler (istasyon sayısıyla)."""
+    return await asyncio.to_thread(station_dir.countries)
+
+
+class DirectoryPlay(BaseModel):
+    uuid: str
+
+
+@app.post("/api/radio/directory/play")
+async def radio_directory_play(body: DirectoryPlay):
+    """Dizindeki istasyonu listeye EKLEMEDEN çal (listede zaten varsa listedeki kayıt çalar)."""
+    it = await asyncio.to_thread(station_dir.lookup_for_play, body.uuid)
+    await _close_app_for_playback()
+    r = await (radio.play(it["id"]) if it.get("id") else radio.play_temp(it))
+    hub.publish("play_request", {"src": "radio", "t": time.time()})
+    return r
 
 
 @app.delete("/api/radio/stations/{sid}")

@@ -153,16 +153,55 @@ def _fetch_logo(url):
     return data if len(data) <= MAX_LOGO else None
 
 
-def add(radio, uuid):
-    """Dizindeki istasyonu listeye ekle (logo gelirse onunla). Zaten varsa onu döndürür."""
+def _lookup(uuid):
     it = _seen.get(uuid)
     if not it:
         found = _get("stations/byuuid/" + urllib.parse.quote(str(uuid), safe=""))
         if not found:
             raise RadioError("İstasyon dizinde bulunamadı", 404)
         it = _item(found[0], set())
+        _seen[uuid] = it
+    return it
+
+
+def _clicked(uuid):
+    try:
+        _get("url/" + urllib.parse.quote(str(uuid), safe=""), timeout=4)      # dizine "dinlendi" bildirimi (sıralamayı besler)
+    except RadioError:
+        pass
+
+
+def lookup_for_play(uuid):
+    """Eklemeden çalmak için istasyon bilgisi (+ dizine "dinlendi" bildirimi). Listede zaten varsa {"id": ...} da döner."""
+    it = _lookup(uuid)
+    _clicked(uuid)
     for s in load_stations():
         if _norm(s.get("url")) == _norm(it["url"]):
+            return dict(it, id=s["id"])
+    return it
+
+
+def countries():
+    """Ülkeler (istasyon sayısına göre): [{"code", "name", "count"}]. Gün boyu bellekte tutulur."""
+    key = ("countries",)
+    hit = _cache.get(key)
+    if hit and time.monotonic() - hit[0] < 24 * 3600:
+        return hit[1]
+    raw = _get("countries", {"order": "stationcount", "reverse": "true", "hidebroken": "true"})
+    out = [{"code": (c.get("iso_3166_1") or "").upper(), "name": c.get("name") or "", "count": c.get("stationcount") or 0}
+           for c in raw if len(c.get("iso_3166_1") or "") == 2 and (c.get("stationcount") or 0) >= 3]
+    out = {"items": out}
+    _cache[key] = (time.monotonic(), out)
+    return out
+
+
+def add(radio, uuid):
+    """Dizindeki istasyonu listeye ekle (logo gelirse onunla). Zaten varsa onu döndürür.
+    Eklenen istasyon o an geçici çalınıyorsa çalan kayıt listedekine geçer."""
+    it = _lookup(uuid)
+    for s in load_stations():
+        if _norm(s.get("url")) == _norm(it["url"]):
+            radio.adopt_temp(it["url"], s["id"])
             return {"id": s["id"], "name": s["name"], "existing": True}
     genre = it["tags"][0].title() if it["tags"] else ""
     st = radio.add_station(it["name"], it["url"], genre)
@@ -173,8 +212,6 @@ def add(radio, uuid):
                 st = radio.set_logo(st["id"], data)
         except Exception as e:  # noqa: BLE001  (logo yoksa baş harfli kutucuk kalır)
             log.info("logo alınamadı (%s): %s", it["name"], e)
-    try:
-        _get("url/" + urllib.parse.quote(str(uuid), safe=""), timeout=4)      # dizine "dinlendi" bildirimi (sıralamayı besler)
-    except RadioError:
-        pass
+    radio.adopt_temp(it["url"], st["id"])
+    _clicked(uuid)
     return st
