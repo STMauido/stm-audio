@@ -1238,4 +1238,6 @@
   'Ülke seç': 'Choose country', 'Ülke adı yaz': 'Type a country name', 'Eşleşen ülke yok': 'No matching country', '{n} ülke': '{n} countries',
   'dokununca listeye eklemeden çalar': 'tap to play without adding to your list', 'Listeye ve favorilere eklendi': 'Added to list and favourites',
   'Dünya Radyoları': 'World Radio',
+  'Dil ve Klavye': 'Language & Keyboard',
+  'Cihazın ve bu sayfanın dili': 'Language of the device and this page', 'Arayüz dili': 'Interface language', 'Saat ve tarih biçimi': 'Clock and date format',
 };

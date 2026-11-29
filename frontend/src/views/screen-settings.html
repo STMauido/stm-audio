@@ -628,7 +628,17 @@
           </div>
           <div class="ma-steps" id="maSteps"></div>
         </div>
-        <div class="card lang-card">
+        <div class="card setup-card">
+          <div class="card-title">Kurulum Sihirbazı</div>
+          <div class="card-note">İlk açılıştaki adımları (dil, internet, ses çıkışı, ana ekran görünümü) yeniden gösterir.</div>
+          <button class="t-chip" id="setupAgain">Kurulum sihirbazını aç</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- dil ve klavye: arayüz dili + ekran klavyesi (keyboard-settings.html buraya yerleştirilir); telefonlardaki gibi tek sayfa -->
+    <div class="page" data-page="keyboard" data-title="Dil ve Klavye">
+      <div class="card lang-card">
           <div class="card-title">Dil</div>
           <div class="card-note">Cihaz ekranında ve telefon sayfasında kullanılacak dil.</div>
           <div class="chip-row lang-row" id="langChips">
@@ -636,12 +646,7 @@
             <button class="t-chip lang-chip" data-val="en"><img class="lang-flag" src="icons/flags/en.svg" alt=""><span>İngilizce</span></button>
           </div>
         </div>
-        <div class="card setup-card">
-          <div class="card-title">Kurulum Sihirbazı</div>
-          <div class="card-note">İlk açılıştaki adımları (dil, internet, ses çıkışı, ana ekran görünümü) yeniden gösterir.</div>
-          <button class="t-chip" id="setupAgain">Kurulum sihirbazını aç</button>
-        </div>
-      </div>
+      <div data-embed="keyboard"></div>
     </div>
 
     <!-- 4: çalar — çalar görünümü (app/player-layout.js), yumuşak geçiş + ses düzeyi eşitleme (app/playback-ui.js) -->
@@ -709,11 +714,6 @@
     <!-- 6: ses göstergesi (volume-popup.html buraya yerleştirilir) -->
     <div class="page" data-page="volume" data-title="Ses Göstergesi">
       <div data-embed="volumepopup"></div>
-    </div>
-
-    <!-- 7: klavye (keyboard-settings.html buraya yerleştirilir) -->
-    <div class="page" data-page="keyboard" data-title="Klavye">
-      <div data-embed="keyboard"></div>
     </div>
 
     <!-- 8: bakım — gece kontrolü (backend/nightly_check.py, app/nightly-ui.js) -->
