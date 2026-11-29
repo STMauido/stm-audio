@@ -224,6 +224,38 @@ WebSocket için ör. `websocat -H 'Cookie: mh_token=...' 'ws://cm5player.local:8
 - `GET /api/android-app/qr` bu adresin karekodudur (SVG). Görüldüğü yerler: kiosk **Sistem › Telefon › Android Uygulaması**, web sayfası **Ayarlar › Yazılım › Android uygulaması** (Android'de "APK'yı indir" düğmesi, bilgisayar / iPhone'da karekod).
 - Depo adı değişirse: web sayfası **Ayarlar › Sistem › Dış servisler › Android uygulaması** (`sahip/ad`).
 
+## 9b. Cihaz tarafındaki değişiklikler (v0.14.21 – v0.14.30)
+
+Uygulama `/m/` sayfasını cihazdan açtığı için aşağıdakilerin çoğu **uygulamada kendiliğinden** görünür; APK'da
+yapılması gerekenler **"APK:"** ile işaretli.
+
+1. **Koyu tema gri tonlara geçti** (lacivert-mor yerine): zemin `#0d0d10`, panel `#17171b` / `#1f1f25`, vurgu `#5B9BD9`,
+   `theme-color` koyu temada `#0d0d10`, açık temada `#F2F3F5`.
+   **APK:** durum çubuğu / gezinme çubuğu / açılış (splash) rengi bu tonlarla aynı olsun; tema `localStorage mh_theme`
+   (`light` varsayılan | `dark`).
+2. **Çalıyor sekmesi: Favoriler bölümü gizlenip açılabiliyor** (başlığa dokununca; `localStorage mh_favs_closed`).
+   APK'da iş yok.
+3. **Ayarlar › Yazılım › Android uygulaması kartı:** son APK sürümü, "APK'yı indir", "Adresi kopyala", "Sürümü denetle".
+   - `GET /api/android-app[?refresh=1]` → `{ok, repo, version, name, size, url, page, date}` (cihaz GitHub'a günde bir
+     sorar; `refresh=1` hemen sorar). `GET /api/android-app/qr` → indirme adresinin karekodu (SVG).
+   - **APK:** uygulama kendi sürümünü (`versionName`) bu `version` ile karşılaştırıp "yeni sürüm var" bildirimi /
+     iç düğme gösterebilir. Uygulamanın içindeyken sayfadaki "APK'yı indir" düğmesi de görünür (Android algılanıyor);
+     istenirse köprüyle (ör. `StmBridge.appVersion`) sayfaya bildirilip "yüklü sürüm: x" yazdırılabilir — sayfa tarafı
+     bunu henüz sormuyor, eklenmesi istenirse CM5 oturumu ekler.
+4. **Ayarlar › Dil** ayrı bölüm oldu (önceden Ekran ve saat › "Saat ve dil"); kart artık yalnız "Saat".
+   Dil ayarı aynı: `settings/general.language` (`tr` | `en`). APK'da iş yok (yerel metinler varsa aynı dili izlesin).
+5. **Dünya radyoları: listeye eklemeden çalma** (kiosk'ta; web sayfasında henüz arayüzü yok, uçlar hazır):
+   - `GET /api/radio/directory/countries` → `{items: [{code, name, count}]}`
+   - `GET /api/radio/directory?country=DE&tag=&q=&offset=` → istasyonlar (`uuid`, `name`, `favicon`, ...)
+   - `POST /api/radio/directory/play {uuid}` → istasyon listeye yazılmadan çalar.
+   - Çalan geçici istasyonda radyo durumundaki `station` şöyle: `{id: "dir:<uuid>", temp: true, uuid, country,
+     logo: <internetteki tam adres ya da null>, favorite: false}`.
+     `POST /api/radio/favorite {id: "dir:<uuid>", favorite: true}` istasyonu listeye ekleyip favori yapar.
+   - **APK:** köprüdeki `nowPlaying(d).art` artık **internetteki bir adres de olabilir** (`https://…` çoğunlukla, bazen
+     `http://…`). Bildirim / kilit ekranı resmi yüklenirken buna izin ver; `http` için network security config yalnız
+     yerel ağa izin veriyorsa resim gelmez (resim yoksa uygulama simgesi gösterilsin, hata vermesin).
+6. **Dağıtım:** APK `STMauido/stm-audio-app` Releases'ında; dosya adı serbest (`.apk` eki aranır). Bkz. 9a.
+
 ## 10. Yol haritası
 
 Cihaz tarafı aşağıdakilerin hepsi için hazır (uçlar yukarıda). Sıra önerisi:
