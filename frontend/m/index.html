@@ -1003,7 +1003,7 @@
         <div class="t">Android uygulaması</div>
         <div class="d">STM.audio'yu telefonda uygulama olarak kullanmak için. Uygulama (APK) GitHub'dan doğrudan telefona iner; kurulumda telefon "bilinmeyen uygulama" izni isteyebilir.</div>
         <div class="aa-box"><img class="aa-qr hidden" id="aaQr" alt=""><div class="aa-info"><div class="aa-ver" id="aaVer"></div><div class="aa-addr" id="aaAddr"></div><div class="hint" id="aaNote" style="margin:0"></div></div></div>
-        <div class="btns"><a class="btn primary hidden" id="aaGet" href="#" rel="noopener">APK'yı indir</a><button class="btn" id="aaCopy">Adresi kopyala</button></div>
+        <div class="btns"><a class="btn primary hidden" id="aaGet" href="#" rel="noopener">APK'yı indir</a><button class="btn" id="aaCopy">Adresi kopyala</button><button class="btn" id="aaChk">Sürümü denetle</button></div>
       </div>
       <div class="card set-card">
         <div class="t">GitHub bağlantısı</div>
@@ -2058,9 +2058,15 @@
   // Ayarlar > Yazılım > Android uygulaması: GitHub'daki son APK (cihaz indirmez, yalnız adresi sorar).
   // Android telefonda "APK'yı indir" düğmesi, bilgisayarda / iPhone'da telefonla okutulacak karekod.
   var IS_ANDROID = /Android/i.test(navigator.userAgent), IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-  var aaAddr = '';
-  function loadAndroidApp() {
-    api('android-app').then(function (d) {
+  var aaAddr = '', aaShown = '', aaBusy = false;
+  // check: "Sürümü denetle" düğmesi; cihaz saklanan bilgiyi bırakıp GitHub'a hemen sorar (yoksa günde bir sorar)
+  function loadAndroidApp(check) {
+    if (aaBusy) return;
+    aaBusy = true;
+    if (check) { $('aaChk').disabled = true; $('aaChk').textContent = T('Denetleniyor…'); }
+    api('android-app' + (check ? '?refresh=1' : '')).then(function (d) {
+      if (check && d.ok) toast(aaShown && d.version && d.version !== aaShown ? T('Yeni sürüm bulundu: {a}', { a: d.version }) : T('En son sürüm bu'));
+      if (d.version) aaShown = d.version;
       var meta = [d.size ? (d.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : '', d.date ? new Date(d.date + 'T12:00:00').toLocaleDateString(I18N.locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ');
       $('aaVer').innerHTML = d.version ? 'STM.audio ' + esc(d.version) + (meta ? '<span>' + esc(meta) + '</span>' : '') : '';
       aaAddr = 'https://github.com/' + d.repo + '/releases/latest';
@@ -2072,8 +2078,10 @@
       $('aaNote').textContent = IS_IOS ? T('Uygulama yalnız Android için; iPhone\'da bu web sayfası kullanılır.')
         : !d.ok ? T('GitHub\'a ulaşılamadı; bağlantı sürüm sayfasını açar.')
         : IS_ANDROID ? '' : T('Android telefonun kamerasıyla karekodu okutun.');
-    }).catch(function () {});
+    }).catch(function (e) { if (check) toast(T(e.message), true); })
+      .then(function () { aaBusy = false; $('aaChk').disabled = false; $('aaChk').textContent = T('Sürümü denetle'); });
   }
+  $('aaChk').addEventListener('click', function () { loadAndroidApp(true); });
   $('aaCopy').addEventListener('click', function () {
     if (!aaAddr) return;
     var done = function () { toast(T('Adres kopyalandı')); };

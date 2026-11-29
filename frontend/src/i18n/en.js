@@ -1233,4 +1233,5 @@
   "Uygulama yalnız Android için; iPhone'da bu web sayfası kullanılır.": 'The app is Android only; on iPhone use this web page.',
   "GitHub'a ulaşılamadı; bağlantı sürüm sayfasını açar.": 'GitHub unreachable; the link opens the release page.',
   'Android telefonun kamerasıyla karekodu okutun.': 'Scan the QR code with the Android phone camera.',
+  'Sürümü denetle': 'Check version', 'Yeni sürüm bulundu: {a}': 'New version found: {a}', 'En son sürüm bu': 'This is the latest version',
 };

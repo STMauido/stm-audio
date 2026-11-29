@@ -16,14 +16,20 @@
     '#view-systeminfo .aa-ver { font-size: 18px; font-weight: 600; color: var(--text); }' +
     '#view-systeminfo .aa-ver span { font-weight: 400; color: var(--text-3); font-size: 15px; margin-left: 8px; }' +
     '#view-systeminfo .aa-card .ra-url { font-size: 17px; word-break: break-all; }' +
-    '#view-systeminfo .aa-err { color: #F5B43C; font-size: 14px; }';
+    '#view-systeminfo .aa-err { color: #F5B43C; font-size: 14px; }' +
+    '#view-systeminfo .aa-head { display: flex; align-items: center; gap: 16px; } #view-systeminfo .aa-head > div { flex: 1; min-width: 0; }' +
+    '#view-systeminfo .aa-chk { flex: none; font-size: 15px; padding: 11px 18px; border-radius: 12px; }' +
+    '#view-systeminfo .aa-msg { font-size: 14px; color: var(--text-3); }' +
+    '#view-systeminfo .aa-msg.new { color: #4ECB71; }';
   document.head.appendChild(css);
   var card = document.createElement('div');
   card.className = 'card ra-card aa-card';
-  card.innerHTML = '<div class="card-title">Android Uygulaması</div>' +
-    '<div class="card-note" style="margin-bottom:0">Telefonun kamerasıyla karekodu okutun: uygulama (APK) telefona iner.</div>' +
+  card.innerHTML = '<div class="aa-head"><div><div class="card-title">Android Uygulaması</div>' +
+    '<div class="card-note" style="margin-bottom:0">Telefonun kamerasıyla karekodu okutun: uygulama (APK) telefona iner.</div></div>' +
+    '<button class="check-btn aa-chk">Sürümü denetle</button></div>' +
     '<div class="aa-row"><img class="aa-qr off" alt=""><div class="aa-info"></div></div>';
-  var qr = card.querySelector('.aa-qr'), infoEl = card.querySelector('.aa-info');
+  var qr = card.querySelector('.aa-qr'), infoEl = card.querySelector('.aa-info'), chk = card.querySelector('.aa-chk');
+  var msg = '', msgNew = false;
   // Telefondan Kontrol kartının hemen altına (öbür kartlar yerleştikten sonra)
   setTimeout(function () {
     var first = page.querySelector('.card');
@@ -43,20 +49,32 @@
       '<div>' + esc(tr('Karekod okutulamazsa telefonun tarayıcısında bu adresi açın:')) + '</div>' +
       '<div class="ra-url no-i18n">' + esc(addr) + '</div>' +
       '<div>' + esc(tr('Kurulumda telefon "bilinmeyen uygulama" izni isteyebilir; tarayıcıya bu izni bir kez verin.')) + '</div>' +
+      (msg ? '<div class="aa-msg' + (msgNew ? ' new' : '') + '">' + esc(msg) + '</div>' : '') +
       (d.ok ? '' : '<div class="aa-err">' + esc(tr('GitHub\'a ulaşılamadı; karekod sürüm sayfasını açar.')) + '</div>');
     if (d.url !== last) { last = d.url; qr.src = '/api/android-app/qr?u=' + encodeURIComponent(d.url); }
     qr.classList.remove('off');
   }
-  var busy = false;
-  function load() {
+  var busy = false, shown = '';
+  // check: "Sürümü denetle" düğmesi; sunucu saklanan bilgiyi bırakıp GitHub'a hemen sorar
+  function load(check) {
     if (busy) return;
     busy = true;
-    fetch('/api/android-app').then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d) render(d); })
+    if (check) { chk.disabled = true; chk.textContent = tr('Denetleniyor…'); }
+    fetch('/api/android-app' + (check ? '?refresh=1' : '')).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        if (check) {
+          msgNew = !!(d.ok && shown && d.version && d.version !== shown);
+          msg = !d.ok ? '' : msgNew ? tr('Yeni sürüm bulundu: {a}', { a: d.version }) : tr('En son sürüm bu');
+        }
+        if (d.version) shown = d.version;
+        render(d);
+      })
       .catch(function () {})
-      .then(function () { busy = false; });
+      .then(function () { busy = false; chk.disabled = false; chk.textContent = tr('Sürümü denetle'); });
   }
-  // sayfa her görününce (sunucu yanıtı 5 dakika saklar, GitHub'a sık sorulmaz)
+  chk.addEventListener('click', function () { load(true); });
+  // sayfa her görününce (sunucu yanıtı bir gün saklar; hemen bakmak için "Sürümü denetle")
   if (window.IntersectionObserver) {
     new IntersectionObserver(function (en) { if (en.some(function (e) { return e.isIntersecting; })) load(); }).observe(card);
   } else load();
