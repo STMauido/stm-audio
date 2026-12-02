@@ -68,6 +68,9 @@ LATENCY_DEFAULT = 0.25        # sn: DAC çalmıyorsa (ör. Bluetooth hoparlör) 
 STEER = 0.05                  # her karede hedefe yaklaşma oranı (sapmayı yavaşça düzeltir)
 JUMP = 0.5                    # sn: hedeften bu kadar uzaksa doğrudan atla (akış yeniden başladı)
 LAT_HISTORY = 48              # kare (~1,2 sn): DAC gecikmesi paketlerle testere gibi oynar, kaymanın ortancası kullanılır
+REMAP_DROP = 0.25             # sn: kopya-DAC farkı en yüksek değerinden bu kadar düşerse yayına sessizlik eklenmiştir: yeniden eşle
+REMAP_FAR = 5.0               # sn: fark bundan büyükse (ne olursa olsun) yeniden eşle
+REMAP_SETTLE = 10.0           # sn: eşleme kurulduktan sonra sessizlik denetimi bu kadar bekler (açılışta akış düzensiz)
 
 
 def ensure_fifo(path):
@@ -248,7 +251,8 @@ class Levels:
             hw, trig = dac[1], dac[3]
             s = self.sync[kind]
             if self.resync[kind] or s is None or s["trig"] != trig or hw < s["hw"]:
-                s = self.sync[kind] = {"trig": trig, "base": deque(maxlen=LAT_HISTORY), "map": None, "hw": hw}
+                s = self.sync[kind] = {"trig": trig, "base": deque(maxlen=LAT_HISTORY), "map": None, "hw": hw,
+                                       "d": deque(maxlen=LAT_HISTORY)}
                 self.resync[kind] = False
             s["hw"] = hw
             if s["map"] is None:                                # akış başı: eşleme ilk ~1 sn'nin ortancası
@@ -256,10 +260,24 @@ class Levels:
                 if len(s["base"]) == LAT_HISTORY:
                     s["map"] = float(np.median(s["base"]))
                     s["logged"] = now                       # ilk kayma kaydı 10 dk sonra
+                    s["armed"] = now + REMAP_SETTLE          # akış başı düzensiz: sessizlik denetimi biraz sonra başlar
                     log.info("spektrum: DAC eşlemesi kuruldu")
                 raw = hw - float(np.median(s["base"]))
             else:
                 raw = hw - s["map"]
+                # Yayın yavaş gelince MPD DAC'a sessizlik ekler ("Decoder is too slow; playing silence"); bu sessizlik
+                # kopyaya gitmez, DAC sayacı kopyanın önüne geçer ve eşleme bozulur (2026-12-02: 40 dk'da 69 sn). Kopya
+                # normalde DAC'la aynı yerde ya da en çok MPD tamponu kadar (~1,5 sn) önde olur, hiç geride kalmaz: fark
+                # aniden düşerse sessizlik eklenmiştir. O an MPD tamponu boştur, iki akış hizalıdır: eşleme yeniden kurulur.
+                if now >= s.get("armed", 0):
+                    s["d"].append(est - raw)
+                d = float(np.median(s["d"])) if s["d"] else 0.0
+                if len(s["d"]) == LAT_HISTORY:
+                    s["dmax"] = max(s.get("dmax", d), d)
+                if len(s["d"]) == LAT_HISTORY and (d < s["dmax"] - REMAP_DROP * rate or abs(d) > REMAP_FAR * rate):
+                    log.info("spektrum: yayında sessizlik eklendi (fark %+.0f ms), DAC eşlemesi yeniden kuruluyor",
+                             d / rate * 1000)
+                    self.resync[kind] = True
                 if now - s.get("logged", 0) > 600:              # tanı: iki saat arasındaki birikmiş fark (eski yöntemin hatası)
                     s["logged"] = now
                     log.info("spektrum: kopya ile DAC arasındaki kayma %+.0f ms (düzeltildi)", (est - raw) / rate * 1000)
