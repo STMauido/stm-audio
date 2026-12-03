@@ -13,6 +13,8 @@ import asyncio
 import logging
 import os
 import stat
+import subprocess
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -71,6 +73,16 @@ LAT_HISTORY = 48              # kare (~1,2 sn): DAC gecikmesi paketlerle testere
 REMAP_DROP = 0.25             # sn: kopya-DAC farkı en yüksek değerinden bu kadar düşerse yayına sessizlik eklenmiştir: yeniden eşle
 REMAP_FAR = 5.0               # sn: fark bundan büyükse (ne olursa olsun) yeniden eşle
 REMAP_SETTLE = 10.0           # sn: eşleme kurulduktan sonra sessizlik denetimi bu kadar bekler (açılışta akış düzensiz)
+
+
+def _log_mpd_silence():
+    """Kanıt: MPD'nin son 2 dakikada DAC'a kaç kez sessizlik eklediği (sistem kaydından; ayrı iş parçacığında)."""
+    try:
+        out = subprocess.run(["journalctl", "_COMM=mpd", "--since", "-2min", "--no-pager", "-q", "-o", "cat"],
+                             capture_output=True, text=True, timeout=10).stdout
+        log.info("spektrum: MPD son 2 dk'da %d kez sessizlik ekledi (Decoder is too slow)", out.count("Decoder is too slow"))
+    except (OSError, subprocess.SubprocessError) as e:
+        log.info("spektrum: MPD kaydı okunamadı: %s", e)
 
 
 def ensure_fifo(path):
@@ -278,6 +290,7 @@ class Levels:
                     log.info("spektrum: yayında sessizlik eklendi (fark %+.0f ms), DAC eşlemesi yeniden kuruluyor",
                              d / rate * 1000)
                     self.resync[kind] = True
+                    threading.Thread(target=_log_mpd_silence, daemon=True).start()
                 if now - s.get("logged", 0) > 600:              # tanı: iki saat arasındaki birikmiş fark (eski yöntemin hatası)
                     s["logged"] = now
                     log.info("spektrum: kopya ile DAC arasındaki kayma %+.0f ms (düzeltildi)", (est - raw) / rate * 1000)

@@ -77,6 +77,18 @@ FRONTEND_DIR = ROOT / "frontend"
 LOGOS_DIR = ROOT / "data" / "logos"
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+# Spektrum ve radyo olaylari kalici dosyaya da (sistem kaydi her acilista siliniyor): uzun calmada spektrumun sesten
+# kopmasi gibi sorunlar sonradan incelenebilsin. 256 KB'ta bir onceki saklanip yenisine baslanir.
+try:
+    import logging.handlers as _lh
+    _spec_log = _lh.RotatingFileHandler(Path(__file__).resolve().parent.parent / "data" / "spektrum.log",
+                                        maxBytes=256 * 1024, backupCount=1, encoding="utf-8")
+    _spec_log.setFormatter(logging.Formatter("%(asctime)s %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
+    _spec_log.setLevel(logging.INFO)
+    for _n in ("levels", "radio"):
+        logging.getLogger(_n).addHandler(_spec_log)
+except OSError as _e:
+    logging.getLogger("levels").warning("spektrum kayıt dosyası açılamadı: %s", _e)
 
 
 @asynccontextmanager
