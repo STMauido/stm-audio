@@ -1241,4 +1241,5 @@
   'Dil ve Klavye': 'Language & Keyboard',
   'Cihazın ve bu sayfanın dili': 'Language of the device and this page', 'Arayüz dili': 'Interface language', 'Saat ve tarih biçimi': 'Clock and date format',
   'ülke değiştir': 'change country', 'İstasyona dokununca listene eklemeden çalar; beğenirsen <b>Ekle</b>.': 'Tap a station to play it without adding it to your list; if you like it, tap <b>Add</b>.',
+  'Spektrum için önce bir şey çalın': 'Play something first to open the spectrum',
 };

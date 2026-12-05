@@ -63,6 +63,7 @@
     R + ' .panel { row-gap: 14px; }' +
     R + ' .info-col { align-self: end; margin-bottom: 4px; }' +
     R + ' .controls-row { flex-wrap: wrap; row-gap: 22px; column-gap: 0; width: 532px; }' +
+    '#view-webradio .lay-side.viz-manual .controls-row { width: 610px; }' +          // spektrum düğmesi görünürken (app/viz-button.js) bir kutucuk geniş
     R + ' .transport-center { flex: 0 0 100%; justify-content: center; margin-right: 0; }' +
     R + ' .side-controls { gap: 14px; } ' + R + ' .side-controls.end { margin-left: 14px; }' +
     R + ' .side-controls .icon-btn { width: 64px; height: 64px; border-radius: 16px; background: rgba(255,255,255,.06); }' +
