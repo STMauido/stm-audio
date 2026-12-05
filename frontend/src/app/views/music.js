@@ -106,6 +106,10 @@
     '#view-music .info { min-width: 0; flex: 1; }' +
     '#view-music .info .title { white-space: nowrap; overflow: hidden; }' +
     '#view-music .info .album, #view-music .info .artist { white-space: nowrap; overflow: hidden; }' +
+    // durum satırı ve biçim rozetleri de tek satır: uzunsa alta inip düğmeleri ekrandan itiyordu; sığmayan rozetler kayar
+    '#view-music .info .eyebrow { white-space: nowrap; overflow: hidden; }' +
+    '#view-music .info .fmt-row { flex-wrap: nowrap; overflow: hidden; }' +
+    '#view-music .info .fmt-row > .mq-text { display: inline-flex; gap: inherit; white-space: nowrap; flex: none; }' +
     '#view-music .queue-item .q-info { flex: 1; }' +
     '#view-music .queue-item .q-thumb { overflow: hidden; }' +
     // sola kaydırınca Sil
@@ -241,15 +245,15 @@
     const playing = !!(st && st.active && st.state === 'play');
     screenEl.classList.toggle('no-song', !song);
     if (!song) {
-      eyebrowEl.textContent = 'Müzik';
+      setLine(eyebrowEl, 'Müzik');
       setTitle(folders && !folders.groups.length ? 'Müzik bulunamadı' : 'Klasör seçin');
       setLine(albumEl, folders && !folders.groups.length
         ? 'USB bellek takın ya da dahili hafızaya müzik ekleyin' : 'Çalmak için sağ üstteki klasör düğmesine dokunun');
       setLine(artistEl, '');
-      fmtRow.innerHTML = '';
+      setChips('');
       pcmEl.textContent = '';
     } else {
-      eyebrowEl.textContent = playing ? 'Şimdi Çalıyor' : st.active && st.state === 'pause' ? 'Duraklatıldı' : 'Kaldığı Yer';
+      setLine(eyebrowEl, playing ? 'Şimdi Çalıyor' : st.active && st.state === 'pause' ? 'Duraklatıldı' : 'Kaldığı Yer');
       setTitle(song.title);
       setLine(albumEl, song.album || '');
       setLine(artistEl, song.artist || '');
@@ -258,7 +262,7 @@
       if (st.channels) chips.push(st.channels === 2 ? 'STEREO' : st.channels === 1 ? 'MONO' : st.channels + ' CH');
       if (st.bitrate) chips.push(st.bitrate + ' kbps');
       if (st.bits && /^\d+$/.test(st.bits)) chips.push(st.bits + ' bit');
-      fmtRow.innerHTML = chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('');
+      setChips(chips.map(c => '<span class="chip">' + esc(c) + '</span>').join(''));
       pcmEl.textContent = st.samplerate ? (song.format === 'DSF' || song.format === 'DFF' ? 'DSD' : 'PCM') + ' · ' +
         (st.samplerate / 1000).toLocaleString(window.I18N ? I18N.locale() : 'tr-TR', { maximumFractionDigits: 1 }) + ' kHz' : '';
       aqRender(song);
@@ -282,6 +286,13 @@
     renderQueueState();
   }
   function setTitle(text) { setLine(titleEl, text); }
+  // biçim rozetleri tek satırda; sığmazsa başlık gibi kayar. Aynı rozetler yeniden kurulmaz (kayma her durum bildiriminde başa sarmasın)
+  function setChips(html) {
+    if (fmtRow.__html === html) return;
+    fmtRow.__html = html;
+    fmtRow.innerHTML = html ? '<span class="mq-text">' + html + '</span>' : '';
+    if (html && window.Marquee) Marquee.refresh(fmtRow);
+  }
   // uzun yazı tek satırda kayar (Bluetooth sayfasındaki gibi); aynı yazıyı yeniden kurma
   function setLine(el, text) {
     if (el.__text === text) return;
@@ -1136,7 +1147,7 @@
     if (__VIEW.classList.contains('active')) {
       loadFolders();
       loadQueue();                       // çalmıyorsa son klasörün şarkıları (çalmaya başlamaz)
-      if (window.Marquee) setTimeout(() => [titleEl, albumEl, artistEl].forEach(el => Marquee.refresh(el)), 350);
+      if (window.Marquee) setTimeout(() => [eyebrowEl, titleEl, albumEl, artistEl].concat(fmtRow.__html ? [fmtRow] : []).forEach(el => Marquee.refresh(el)), 350);
     } else {
       queuePanel.classList.remove('open');
       folderModal.classList.remove('open');
