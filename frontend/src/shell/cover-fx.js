@@ -31,7 +31,7 @@
     '.cs-play.cs-turntable .cfx-art { animation-play-state: running; }' +
     '.cs-turntable .fx-arm { display: block; right: -7%; top: -9%; width: 12%; height: 80%; transform-origin: 50% 9%; transform: rotate(6deg); transition: transform .8s cubic-bezier(.22,.61,.36,1);' +
     '  filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }' +
-    '.cs-play.cs-turntable .fx-arm { transform: rotate(24deg); }' +
+    '.cs-play.cs-turntable .fx-arm { transform: rotate(var(--arm, 24deg)); }' +
     '.cs-turntable .fx-arm::before { content: ""; position: absolute; left: 50%; top: 2%; width: 86%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%;' +
     '  background: radial-gradient(circle, #6fa8dc 0 34%, #b9d4ee 36% 62%, #7f93a8 64%); }' +
     '.cs-turntable .fx-arm i { position: absolute; left: 50%; top: 0; width: 13%; height: 92%; transform: translateX(-50%); border-radius: 99px; background: linear-gradient(90deg, #8fa6bd, #dcebf8 45%, #8fa6bd); }' +

@@ -217,6 +217,9 @@
     fill.style.width = dur && pos != null ? (pos / dur * 100) + '%' : '0%';
     timeElapsed.textContent = fmt(pos);
     timeTotal.textContent = fmt(dur);
+    // pikap görünümü: iğne şarkı ilerledikçe plağın dış kenarından (10°) etiketin kenarına (23°) kayar
+    if (dur && pos != null) __VIEW.style.setProperty('--arm', (10 + 13 * Math.min(1, Math.max(0, pos / dur))).toFixed(2) + 'deg');
+    else __VIEW.style.removeProperty('--arm');
   }
   setInterval(() => { if (__VIEW.classList.contains('active')) tickProgress(); }, 500);
 
