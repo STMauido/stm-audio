@@ -60,7 +60,8 @@
     '#view-webradio .art-logo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }' +
     '#view-webradio .art.has-logo .art-logo { display: block; }' +
     '#view-webradio .art.has-logo.wide-logo .art-logo { object-fit: contain; padding: 28px; }' +
-    '#view-webradio .queue-item .q-info { flex: 1; }';   // kalp düğmesi her satırda sağa yaslansın
+    '#view-webradio .queue-item .q-info { flex: 1; }' +   // kalp düğmesi her satırda sağa yaslansın
+    '#view-webradio .info .title, #view-webradio .info .album, #view-webradio .info .artist { white-space: nowrap; overflow: hidden; min-width: 0; max-width: 100%; }';
   document.head.appendChild(style);
 
   const artLogo = document.createElement('img');
@@ -118,6 +119,12 @@
   }
 
   // ------------------------------------------------------------ şimdi çalıyor
+  // uzun yazı alt satıra kaymaz, tek satırda kayar (Müzik Çalar'daki gibi); aynı yazı yeniden kurulmaz
+  function setLine(el, text) {
+    if (el.__text === text) return;
+    el.__text = text;
+    if (window.Marquee) Marquee.set(el, text); else el.textContent = text;
+  }
   function isOn() { return !!(state && state.desired); }
 
   // Bazı radyolar şarkı yerine kendi adını gönderir ("KRAL POP - KRAL POP"): tekrarı ayıkla
@@ -491,8 +498,8 @@
       });
     }
 
-    titleEl.textContent = st ? st.name : t('webRadio');
-    albumEl.textContent = st ? (st.genre || t('webRadio')) : t('chooseStation');
+    setLine(titleEl, st ? st.name : t('webRadio'));
+    setLine(albumEl, st ? (st.genre || t('webRadio')) : t('chooseStation'));
 
     let line;
     if (!state) line = t('offline');
@@ -501,7 +508,7 @@
     else if (state.retrying) line = t('reconnecting');
     else if (!playing) line = t('connecting');
     else line = songLine(st) || t('noInfo');
-    artistEl.textContent = line;
+    setLine(artistEl, line);
 
     // format çipleri: sadece bilinen değerler
     const chips = [];
@@ -773,7 +780,11 @@
   // oka dokununca bir sayfa (6 kutucuk) kayar
   arrowL.addEventListener('click', () => { favoritesStripEl.scrollLeft -= favoritesStripEl.clientWidth + 10; });
   arrowR.addEventListener('click', () => { favoritesStripEl.scrollLeft += favoritesStripEl.clientWidth + 10; });
-  new MutationObserver(() => { if (__VIEW.classList.contains('active')) setTimeout(updateArrows, 50); })
+  new MutationObserver(() => {
+    if (!__VIEW.classList.contains('active')) return;
+    setTimeout(updateArrows, 50);
+    if (window.Marquee) setTimeout(() => [titleEl, albumEl, artistEl].forEach(el => { if (el.__text != null) Marquee.refresh(el); }), 350);
+  })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   function renderFavoritesStrip() {
@@ -800,7 +811,7 @@
 
   // ------------------------------------------------------------ işlemler
   function showError(msg) {
-    artistEl.textContent = '⚠ ' + msg;
+    setLine(artistEl, '⚠ ' + msg);
   }
   // Komut sonrası sunucunun döndürdüğü durumu hemen uygula (canlı bildirimi bekleme)
   function applyState(s) { if (s && 'desired' in s) { state = s; renderNowPlaying(); } }
