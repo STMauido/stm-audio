@@ -34,8 +34,15 @@
     M + ' .transport-center { order: -1; gap: 18px; margin-right: 10px; }' +
     M + ' .transport-center .icon-btn { width: 68px; height: 68px; } ' + M + ' .transport-center .icon-btn svg { width: 46px; height: 46px; }' +
     M + ' .play-big { width: 88px; height: 88px; } ' + M + ' .play-big svg { width: 42px; height: 42px; }' +
-    M + ' .side-controls { width: auto; gap: 4px; } ' + M + ' .side-controls.end { gap: 4px; }' +
-    M + ' .side-controls .icon-btn { width: 56px; height: 56px; }' +
+    // oynatma düğmeleri kendi satırında, ortada; yardımcı düğmeler (tekrar, karıştır, sözler, favori, liste) alt satırda
+    // 64 px kutucuklar (Web Radyo ile aynı düzen; dokunması kolay)
+    M + ' .controls-row { flex-wrap: wrap; row-gap: 22px; column-gap: 0; justify-content: center; }' +
+    M + ' .transport-center { flex: 0 0 100%; justify-content: center; margin-right: 0; }' +
+    M + ' .side-controls, ' + M + ' .side-controls.end { width: auto; gap: 14px; } ' + M + ' .side-controls.end { margin-left: 14px; }' +
+    M + ' .side-controls .icon-btn, ' + M + ' #queueBtn { width: 64px; height: 64px; border-radius: 16px; background: rgba(255,255,255,.06); }' +
+    M + ' .side-controls .icon-btn:active { background: rgba(255,255,255,.18); }' +
+    M + ' .side-controls .toggle-btn.active { background: color-mix(in srgb, var(--accent) 20%, transparent); }' +   // açık: turuncu zemin kalsın
+    M + ' .side-controls .icon-btn svg { width: 30px; height: 30px; }' +
     M + ' .toggle-btn::after, ' + M + ' #queueBtn::after { display: none; }' +          // düğme altı yazılar bu düzende yok
     M + ' #timeElapsed { grid-column: 2; grid-row: 3; padding-right: 16px; } ' + M + ' #timeTotal { grid-column: 4; grid-row: 3; padding-left: 16px; }' +   // süre çubuğu düğmelerin üstünde
     M + ' .track { grid-column: 3; grid-row: 3; }' +
