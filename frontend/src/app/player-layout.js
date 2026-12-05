@@ -3,7 +3,7 @@
 // side: solda büyük kapak, sağda bilgi, biçim satırı, düğmeler ve en altta ilerleme çubuğu ·
 // text: kapaksız; solda büyük yazı, sağda büyük ses değeri, süre, ilerleme çubuğu ve küçük düğmeler ·
 // full: kapak tüm ekranı kaplar; bilgi, düğmeler ve ilerleme çubuğu altta.
-// Seçim: Genel Ayarlar > Oynatma > Çalar Görünümü kartı. Düzen yalnız CSS ile değişir (sayfaların DOM'u aynı kalır).
+// Seçim: Genel Ayarlar > Medya Oynatıcı > Çalar Görünümü kartı. Düzen yalnız CSS ile değişir (sayfaların DOM'u aynı kalır).
 (function () {
   var music = document.querySelector('#view-music .screen'), radio = document.querySelector('#view-webradio .screen');
   var css = document.createElement('style');
@@ -165,7 +165,7 @@
       '<circle cx="62" cy="74" r="4" fill="' + b + '"/><circle cx="80" cy="74" r="7" fill="none" stroke="' + a + '" stroke-width="1.6"/><circle cx="98" cy="74" r="4" fill="' + b + '"/>';
     return s + '</svg>';
   }
-  var page = document.querySelector('#view-screensettings .page[data-page="music"]');      // Genel Ayarlar > Çalar (en üstte, tam genişlik)
+  var page = document.querySelector('#view-screensettings .page[data-page="music"]');      // Genel Ayarlar > Medya Oynatıcı (en üstte, tam genişlik)
   if (page && !document.getElementById('layoutCard')) {
     var card = document.createElement('div');
     card.className = 'card wide';
