@@ -338,7 +338,7 @@
     '#view-webradio .rf-more { height: 56px; flex: none; border: none; border-radius: 16px; background: #23232b; color: #F5F4F1; font: 600 18px "IBM Plex Sans", sans-serif; }' +
     '#view-webradio .rf-note { font-size: 20px; color: #8C8C93; padding: 26px 4px; }' +
     '#view-webradio .rf-src { font-size: 14px; color: #6f6f78; text-align: center; padding: 8px 0 2px; flex: none; }' +
-    '#view-webradio .fav-add .fav-logo { background: rgba(255,255,255,.08); color: #F5F4F1; }';
+    '#view-webradio .fav-add .fav-logo { background: none; box-shadow: none; border-radius: 0; color: #F5F4F1; }';
   document.head.appendChild(findStyle);
   // tür düğmeleri: Türk istasyonlarında etiketler dağınık (İngilizce + Türkçe), bu yüzden bir tür birkaç etiketi birlikte arar
   const RF_TAGS = [['', 'Popüler'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz|caz', 'Caz'], ['classical|klasik', 'Klasik'], ['news|haber|talk', 'Haber'], ['folk|türkü|halk', 'Türkü'],
@@ -758,7 +758,9 @@
     '#view-webradio .fav-arrow.right { right: 154px; background: rgba(255,255,255,.06); box-shadow: none; }' +
     '#view-webradio .fav-add { position: absolute; right: 0; top: 12px; bottom: 2px; width: 144px; z-index: 3; padding: 13px 8px 12px; gap: 8px; border-radius: 16px;' +
     '  background: #1b1b21; border-color: rgba(255,255,255,.14); -webkit-backdrop-filter: none; backdrop-filter: none; }' +
+    // dünya simgesi: arkasında yuvarlak zemin yok, simge kutunun tamamını kullanır (belirgin olsun)
     '#view-webradio .fav-add .fav-logo { width: 62px; height: 62px; }' +
+    '#view-webradio .fav-add .fav-logo svg { width: 56px; height: 56px; }' +
     '#view-webradio .fav-add .fav-name { font-size: 15.5px; color: #F5F4F1; }' +
     '#view-webradio .fav-arrow.show { opacity: 1; pointer-events: auto; }';
   document.head.appendChild(favStyle);
