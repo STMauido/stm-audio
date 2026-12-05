@@ -31,7 +31,6 @@
 
   // ------------------------------------------------------------ elemanlar
   const titleEl = __VIEW.querySelector('.info .title');
-  const albumEl = __VIEW.querySelector('.info .album');
   const artistEl = __VIEW.querySelector('.info .artist');
   const fmtRow = __VIEW.querySelector('.info .fmt-row');
   const art = __VIEW.querySelector('.art');
@@ -63,6 +62,9 @@
     '#view-webradio .queue-item .q-info { flex: 1; }' +   // kalp düğmesi her satırda sağa yaslansın
     '#view-webradio .info .title, #view-webradio .info .album, #view-webradio .info .artist { white-space: nowrap; overflow: hidden; min-width: 0; max-width: 100%; }' +
     '#view-webradio .info .artist { display: flex; }' +
+    '#view-webradio .info .album { display: none; }' +
+    '#view-webradio .page-title { position: absolute; top: 24px; left: 92px; height: 54px; z-index: 20; display: flex; align-items: center;' +
+    '  font: 500 22px "Space Grotesk", sans-serif; color: var(--text-2); white-space: nowrap; pointer-events: none; }' +
     '#view-webradio .info .artist .np-lbl { flex: none; white-space: pre; }' +
     '#view-webradio .info .artist .np-lbl:empty { display: none; }' +
     '#view-webradio .info .artist .np-val { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }';
@@ -124,6 +126,10 @@
 
   // ------------------------------------------------------------ şimdi çalıyor
   // uzun yazı alt satıra kaymaz, tek satırda kayar (Müzik Çalar'daki gibi); aynı yazı yeniden kurulmaz
+  // sayfa adı ana sayfa düğmesinin yanında (istasyonun türü biliniyorsa yanına eklenir)
+  const pageTitle = document.createElement('div');
+  pageTitle.className = 'page-title no-i18n';
+  $('homeBtn').after(pageTitle);
   // "Şimdi çalıyor:" sabit durur, yalnız şarkı bilgisi kayar
   artistEl.innerHTML = '<span class="np-lbl"></span><span class="np-val"></span>';
   const npLbl = artistEl.querySelector('.np-lbl'), npVal = artistEl.querySelector('.np-val');
@@ -510,7 +516,7 @@
     }
 
     setLine(titleEl, st ? st.name : t('webRadio'));
-    setLine(albumEl, st ? (st.genre || t('webRadio')) : t('chooseStation'));
+    pageTitle.textContent = t('webRadio') + (st && st.genre ? ' · ' + st.genre : '');
 
     let line, label = '';
     if (!state) line = t('offline');
@@ -795,7 +801,7 @@
   new MutationObserver(() => {
     if (!__VIEW.classList.contains('active')) return;
     setTimeout(updateArrows, 50);
-    if (window.Marquee) setTimeout(() => [titleEl, albumEl, npVal].forEach(el => { if (el.__text != null) Marquee.refresh(el); }), 350);
+    if (window.Marquee) setTimeout(() => [titleEl, npVal].forEach(el => { if (el.__text != null) Marquee.refresh(el); }), 350);
   })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
