@@ -61,7 +61,8 @@
     // Web Radyo (yan düzen): yazılar biraz yukarıda; oynatma düğmeleri kendi satırında, alttaki yedi düğmenin ortasında;
     // yardımcı düğmeler (uyku, dalga, kayıt, geçmiş, sanatçı, favori, liste) alt satırda, dokunması kolay 64 px kutucuklar
     R + ' .panel { row-gap: 14px; }' +
-    R + ' .info-col { align-self: end; margin-bottom: 4px; }' +
+    R + ' .info-col { align-self: end; margin-bottom: 4px; width: auto; }' +           // yazılar sağ kenara kadar genişlesin
+    R + ' .live-row { width: 520px; max-width: 100%; }' +                                // canlı satırı düğmelerle hizalı kalsın
     R + ' .controls-row { flex-wrap: wrap; row-gap: 22px; column-gap: 0; width: 532px; }' +
     '#view-webradio .lay-side.viz-manual .controls-row { width: 610px; }' +          // spektrum düğmesi görünürken (app/viz-button.js) bir kutucuk geniş
     R + ' .transport-center { flex: 0 0 100%; justify-content: center; margin-right: 0; }' +
