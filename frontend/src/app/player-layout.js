@@ -51,6 +51,16 @@
     R + ' .transport-center .icon-btn { width: 68px; height: 68px; } ' + R + ' .transport-center .icon-btn svg { width: 46px; height: 46px; }' +
     R + ' .play-big { width: 88px; height: 88px; } ' + R + ' .play-big svg { width: 42px; height: 42px; }' +
     R + ' .side-controls { width: auto; gap: 4px; }' +
+    // Web Radyo (yan düzen): yazılar biraz yukarıda; oynatma düğmeleri kendi satırında, alttaki yedi düğmenin ortasında;
+    // yardımcı düğmeler (uyku, dalga, kayıt, geçmiş, sanatçı, favori, liste) alt satırda, dokunması kolay 64 px kutucuklar
+    R + ' .panel { row-gap: 14px; }' +
+    R + ' .info-col { align-self: end; margin-bottom: 4px; }' +
+    R + ' .controls-row { flex-wrap: wrap; row-gap: 22px; column-gap: 0; width: 532px; }' +
+    R + ' .transport-center { flex: 0 0 100%; justify-content: center; margin-right: 0; }' +
+    R + ' .side-controls { gap: 14px; } ' + R + ' .side-controls.end { margin-left: 14px; }' +
+    R + ' .side-controls .icon-btn { width: 64px; height: 64px; border-radius: 16px; background: rgba(255,255,255,.06); }' +
+    R + ' .side-controls .icon-btn:active { background: rgba(255,255,255,.18); }' +
+    R + ' .side-controls .icon-btn svg { width: 30px; height: 30px; }' +
     // ==== Büyük Yazı (text): kapak yok; sol sütun yazı, sağ sütun ses + süre + çubuk + düğmeler
     '.lay-vol { display: none; }' +
     MT + ' .cover-fx, ' + MT + ' #musicCd, ' + RT + ' .cover-fx, ' + MF + ' .cover-fx, ' + MF + ' #musicCd { display: none !important; }' +
