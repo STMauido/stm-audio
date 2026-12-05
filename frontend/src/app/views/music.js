@@ -108,6 +108,8 @@
     '#view-music .info .album, #view-music .info .artist { white-space: nowrap; overflow: hidden; }' +
     // durum satırı ve biçim rozetleri de tek satır: uzunsa alta inip düğmeleri ekrandan itiyordu; sığmayan rozetler kayar
     '#view-music .info .eyebrow { white-space: nowrap; overflow: hidden; }' +
+    '#view-music .page-title { position: absolute; top: 24px; left: 82px; height: 44px; z-index: 20; display: flex; align-items: center;' +
+    '  font: 500 22px "Space Grotesk", sans-serif; color: var(--text-2); white-space: nowrap; pointer-events: none; }' +
     '#view-music .info .fmt-row { flex-wrap: nowrap; overflow: hidden; }' +
     '#view-music .info .fmt-row > .mq-text { display: inline-flex; gap: inherit; white-space: nowrap; flex: none; }' +
     '#view-music .queue-item .q-info { flex: 1; }' +
@@ -285,6 +287,11 @@
     tickProgress();
     renderQueueState();
   }
+  // sayfa adı ana sayfa düğmesinin yanında (Web Radyo'daki gibi)
+  const pageTitle = document.createElement('div');
+  pageTitle.className = 'page-title';
+  pageTitle.textContent = 'Müzik Çalar';
+  $('homeBtn').after(pageTitle);
   function setTitle(text) { setLine(titleEl, text); }
   // biçim rozetleri tek satırda; sığmazsa başlık gibi kayar. Aynı rozetler yeniden kurulmaz (kayma her durum bildiriminde başa sarmasın)
   function setChips(html) {
