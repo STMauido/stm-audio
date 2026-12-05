@@ -735,14 +735,6 @@
   addBtn.innerHTML = '<span class="fav-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="fav-name">Dünya Radyoları</span>';
   addBtn.addEventListener('click', () => findOpen());
   favWrap.appendChild(addBtn);
-  // alttaki düğme sırasında da (istasyon listesi düğmesinin yanında)
-  const worldBtn = document.createElement('button');
-  worldBtn.className = 'icon-btn';
-  worldBtn.id = 'radioWorldBtn';
-  worldBtn.setAttribute('aria-label', 'Dünya Radyoları');
-  worldBtn.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
-  worldBtn.addEventListener('click', () => { if (findCard.classList.contains('open')) findClose(); else findOpen(); });
-  $('queueBtn').after(worldBtn);
   const favStyle = document.createElement('style');
   favStyle.textContent =
     '#view-webradio .fav-wrap { position: relative; flex: none; z-index: 1; }' +
@@ -768,9 +760,7 @@
     '  background: #1b1b21; border-color: rgba(255,255,255,.14); -webkit-backdrop-filter: none; backdrop-filter: none; }' +
     '#view-webradio .fav-add .fav-logo { width: 62px; height: 62px; }' +
     '#view-webradio .fav-add .fav-name { font-size: 15.5px; color: #F5F4F1; }' +
-    '#view-webradio .fav-arrow.show { opacity: 1; pointer-events: auto; }' +
-    // alt düğme sırasına dünya düğmesi eklendi: simge düğmeleri biraz daralır ki sıra sağ kenardan taşmasın
-    '#view-webradio .side-controls .icon-btn { width: 52px; }';
+    '#view-webradio .fav-arrow.show { opacity: 1; pointer-events: auto; }';
   document.head.appendChild(favStyle);
   function updateArrows() {
     const el = favoritesStripEl;
