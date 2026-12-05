@@ -61,7 +61,11 @@
     '#view-webradio .art.has-logo .art-logo { display: block; }' +
     '#view-webradio .art.has-logo.wide-logo .art-logo { object-fit: contain; padding: 28px; }' +
     '#view-webradio .queue-item .q-info { flex: 1; }' +   // kalp düğmesi her satırda sağa yaslansın
-    '#view-webradio .info .title, #view-webradio .info .album, #view-webradio .info .artist { white-space: nowrap; overflow: hidden; min-width: 0; max-width: 100%; }';
+    '#view-webradio .info .title, #view-webradio .info .album, #view-webradio .info .artist { white-space: nowrap; overflow: hidden; min-width: 0; max-width: 100%; }' +
+    '#view-webradio .info .artist { display: flex; }' +
+    '#view-webradio .info .artist .np-lbl { flex: none; white-space: pre; }' +
+    '#view-webradio .info .artist .np-lbl:empty { display: none; }' +
+    '#view-webradio .info .artist .np-val { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }';
   document.head.appendChild(style);
 
   const artLogo = document.createElement('img');
@@ -120,6 +124,13 @@
 
   // ------------------------------------------------------------ şimdi çalıyor
   // uzun yazı alt satıra kaymaz, tek satırda kayar (Müzik Çalar'daki gibi); aynı yazı yeniden kurulmaz
+  // "Şimdi çalıyor:" sabit durur, yalnız şarkı bilgisi kayar
+  artistEl.innerHTML = '<span class="np-lbl"></span><span class="np-val"></span>';
+  const npLbl = artistEl.querySelector('.np-lbl'), npVal = artistEl.querySelector('.np-val');
+  function setStatus(text, label) {
+    npLbl.textContent = label || '';
+    setLine(npVal, text);
+  }
   function setLine(el, text) {
     if (el.__text === text) return;
     el.__text = text;
@@ -135,7 +146,7 @@
     if (artist && norm(artist) === norm(title)) artist = null;
     const name = norm(st && st.name);
     if (!artist && name && norm(title) === name) return null;
-    return t('nowPlaying') + (artist ? artist + ' - ' : '') + title;
+    return (artist ? artist + ' - ' : '') + title;
   }
 
   // kapak görünümü (shell/cover-fx.js): logoya basılı tut -> seçici (Müzik Çalar'dakiyle aynı görünümler, ayrı seçim)
@@ -501,14 +512,15 @@
     setLine(titleEl, st ? st.name : t('webRadio'));
     setLine(albumEl, st ? (st.genre || t('webRadio')) : t('chooseStation'));
 
-    let line;
+    let line, label = '';
     if (!state) line = t('offline');
     else if (!on) line = state.message ? '⚠ ' + T(state.message) : (st ? t('stopped') : t('chooseStation'));
     else if (state.message) line = '⚠ ' + T(state.message);                 // ör. "İnternet bağlantısı bekleniyor…"
     else if (state.retrying) line = t('reconnecting');
     else if (!playing) line = t('connecting');
-    else line = songLine(st) || t('noInfo');
-    setLine(artistEl, line);
+    else if ((line = songLine(st))) label = t('nowPlaying');
+    else line = t('noInfo');
+    setStatus(line, label);
 
     // format çipleri: sadece bilinen değerler
     const chips = [];
@@ -783,7 +795,7 @@
   new MutationObserver(() => {
     if (!__VIEW.classList.contains('active')) return;
     setTimeout(updateArrows, 50);
-    if (window.Marquee) setTimeout(() => [titleEl, albumEl, artistEl].forEach(el => { if (el.__text != null) Marquee.refresh(el); }), 350);
+    if (window.Marquee) setTimeout(() => [titleEl, albumEl, npVal].forEach(el => { if (el.__text != null) Marquee.refresh(el); }), 350);
   })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
@@ -811,7 +823,7 @@
 
   // ------------------------------------------------------------ işlemler
   function showError(msg) {
-    setLine(artistEl, '⚠ ' + msg);
+    setStatus('⚠ ' + msg);
   }
   // Komut sonrası sunucunun döndürdüğü durumu hemen uygula (canlı bildirimi bekleme)
   function applyState(s) { if (s && 'desired' in s) { state = s; renderNowPlaying(); } }
