@@ -13,3 +13,7 @@ video, YouTube / Spotify / SoundCloud, Bluetooth / AirPlay / Spotify Connect / D
 - `config/`   — Sistem ayar dosyaları ve kurulum betikleri (MPD, ALSA, systemd, labwc, otomatik bağlama, Samba, AirPlay, açılış ekranı)
 - `scripts/`  — Kiosk başlatıcı, dokunmatik düzeltme
 - `tools/`    — Derleme, sürüm yayınlama, kendi kendini sınama, uzun çalışma testi
+
+## Lisans
+
+GPL-3.0: bkz. [LICENSE](LICENSE). Spektrumdaki ibreli tema görselleri PeppyMeter projesinden uyarlanmıştır.
