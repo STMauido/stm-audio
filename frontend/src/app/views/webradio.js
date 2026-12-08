@@ -631,6 +631,7 @@
     queuePanel.classList.toggle('sorting', on);
     sortBtn.classList.toggle('on', on);
     sortBtn.innerHTML = on ? 'Bitti' : SORT_LABEL;
+    if (!on) selEnd();
     if (on) {                                     // tüm liste, arama temiz
       currentTab = 'all'; tabAll.classList.add('active'); tabFav.classList.remove('active');
       searchInput.value = ''; if (window.OSK) window.OSK.close();
@@ -703,6 +704,117 @@
   document.addEventListener('mousemove', e => { if (drag) dragMove(e.clientY); });
   document.addEventListener('mouseup', () => dragEnd());
 
+  // ------------------------------------------------------------ seçip silme (Sırala kipinde istasyona basılı tut)
+  // Basılı tutunca seçim açılır: satırlara dokunarak tek tek seçilir ya da "Tümünü seç"; "Sil" iki dokunuşla onaylanır.
+  const selStyle = document.createElement('style');
+  selStyle.textContent =
+    '#view-webradio .q-check { display: none; width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid var(--text-3);' +
+    '  align-items: center; justify-content: center; }' +
+    '#view-webradio .queue-panel.selecting .q-check { display: flex; }' +
+    '#view-webradio .queue-panel.selecting .q-handle { display: none; }' +
+    '#view-webradio .queue-item.selected .q-check { background: var(--accent); border-color: var(--accent); }' +
+    '#view-webradio .queue-item.selected .q-check::after { content: ""; width: 12px; height: 7px; margin-top: -3px; border: solid #111;' +
+    '  border-width: 0 0 3px 3px; transform: rotate(-45deg); }' +
+    '#view-webradio .queue-panel.selecting .queue-item { cursor: pointer; }' +
+    '#view-webradio .queue-item.selected { background: rgba(var(--accent-rgb),.10) !important; }' +
+    // alttaki çubuk Müzik Çalar'ın seçim çubuğuyla (q-selbar) aynı görünümde
+    '#view-webradio .sel-bar { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 6; display: none; align-items: center; gap: 12px; padding: 12px 14px;' +
+    '  border-radius: 16px; background: rgba(22,22,26,.97); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.55); }' +
+    '#view-webradio .queue-panel.selecting .sel-bar { display: flex; }' +
+    '#view-webradio .queue-panel.selecting .queue-list { padding-bottom: 96px; }' +
+    '#view-webradio .queue-panel.selecting .sort-btn { opacity: .35; pointer-events: none; }' +
+    '#view-webradio .sel-bar .sel-n { flex: 1; font-size: 18px; color: #F5F4F1; padding-left: 4px; white-space: nowrap; }' +
+    '#view-webradio .sel-bar button { height: 52px; padding: 0 20px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16); background: #1d1d22;' +
+    '  color: #F5F4F1; font: 500 17px "IBM Plex Sans", sans-serif; white-space: nowrap; }' +
+    '#view-webradio .sel-bar .sel-del { background: #E5484D; border-color: #E5484D; color: #fff; font-weight: 600; }' +
+    '#view-webradio .sel-bar .sel-del.sure { background: #ff2d2d; border-color: #fff; }' +
+    '#view-webradio .sel-bar button:disabled { opacity: .4; }' +
+    '#view-webradio .sort-hint { font-size: 15px; color: var(--text-3); white-space: nowrap; display: none; }' +
+    '#view-webradio .queue-panel.sorting:not(.selecting) .sort-hint { display: inline; }';
+  document.head.appendChild(selStyle);
+  const sortHint = document.createElement('span');
+  sortHint.className = 'sort-hint';
+  sortHint.textContent = T('Silmek için istasyona basılı tutun');
+  sortBtn.before(sortHint);
+  const selBar = document.createElement('div');
+  selBar.className = 'sel-bar';
+  selBar.innerHTML = '<span class="sel-n"></span><button class="sel-all"></button><button class="sel-cancel"></button><button class="sel-del"></button>';
+  queuePanel.appendChild(selBar);
+  const selN = selBar.querySelector('.sel-n'), selAllBtn = selBar.querySelector('.sel-all'), selDelBtn = selBar.querySelector('.sel-del');
+  selBar.querySelector('.sel-cancel').textContent = T('Vazgeç');
+  let sel = null, delBusy = false, delSure = null, lpFired = false;
+  function selRender() {
+    const n = sel ? sel.size : 0;
+    selN.textContent = n + ' ' + T('seçili');
+    selAllBtn.textContent = n === stations.length && n ? T('Seçimi kaldır') : T('Tümünü seç');
+    clearTimeout(delSure); delSure = null;
+    selDelBtn.classList.remove('sure');
+    selDelBtn.textContent = T('Sil') + (n ? ' (' + n + ')' : '');
+    selDelBtn.disabled = !n || delBusy;
+  }
+  function selStart(item) {
+    sel = new Set();
+    queuePanel.classList.add('selecting');
+    if (window.OSK) window.OSK.close();
+    if (item) selToggle(item); else selRender();
+  }
+  function selEnd() {
+    sel = null;
+    queuePanel.classList.remove('selecting');
+    queueList.querySelectorAll('.queue-item.selected').forEach(el => el.classList.remove('selected'));
+    selRender();
+  }
+  function selToggle(item) {
+    const id = item.dataset.id;
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    item.classList.toggle('selected', sel.has(id));
+    selRender();
+  }
+  selAllBtn.addEventListener('click', () => {
+    const all = sel.size !== stations.length;
+    sel = new Set(all ? stations.map(st => st.id) : []);
+    rows().forEach(el => el.classList.toggle('selected', all));
+    selRender();
+  });
+  selBar.querySelector('.sel-cancel').addEventListener('click', selEnd);
+  selDelBtn.addEventListener('click', async () => {
+    if (!sel || !sel.size || delBusy) return;
+    if (!delSure) {                                                  // ilk dokunuş: onay iste
+      selDelBtn.classList.add('sure');
+      selDelBtn.textContent = T('Emin misiniz? Tekrar dokunun');
+      delSure = setTimeout(selRender, 4000);
+      return;
+    }
+    const ids = Array.from(sel);
+    delBusy = true; selRender();
+    let ok = 0;
+    for (const id of ids) {
+      try { const r = await fetch('/api/radio/stations/' + encodeURIComponent(id), { method: 'DELETE' }); if (r.ok) ok++; } catch (e) { /* ağ hatası: sayılmaz */ }
+    }
+    delBusy = false;
+    selEnd();
+    await loadStations();
+    if (window.showToast) window.showToast(ok === ids.length ? ok + ' ' + T('istasyon silindi') : ok + ' / ' + ids.length + ' ' + T('istasyon silindi'));
+  });
+  // basılı tutma: yalnız Sırala kipinde, sürükleme tutamağı dışında; parmak kayarsa iptal
+  let lp = null;
+  function lpStart(e, x, y) {
+    if (!sorting || sel || delBusy || e.target.closest('.q-handle')) return;
+    const item = e.target.closest('.queue-item'); if (!item) return;
+    lp = { x, y, t: setTimeout(() => { lp = null; lpFired = true; selStart(item); setTimeout(() => { lpFired = false; }, 700); }, 550) };
+  }
+  function lpMove(x, y) { if (lp && Math.hypot(x - lp.x, y - lp.y) > 12) lpCancel(); }
+  function lpCancel() { if (lp) { clearTimeout(lp.t); lp = null; } }
+  queueList.addEventListener('touchstart', e => lpStart(e, e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  queueList.addEventListener('touchmove', e => lpMove(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  queueList.addEventListener('touchend', lpCancel);
+  queueList.addEventListener('touchcancel', lpCancel);
+  queueList.addEventListener('mousedown', e => lpStart(e, e.clientX, e.clientY));
+  queueList.addEventListener('mousemove', e => lpMove(e.clientX, e.clientY));
+  queueList.addEventListener('mouseup', lpCancel);
+  queueList.addEventListener('contextmenu', e => { if (sorting) e.preventDefault(); });
+  selRender();
+
   function renderList() {
     queueList.querySelectorAll('.queue-item').forEach(el => el.remove());
     stations.forEach((st, i) => {
@@ -720,7 +832,12 @@
         '<span class="q-live-pill"><span class="dot"></span>' + t('live') + '</span>' +
         '<button class="q-fav-btn' + (st.favorite ? ' favorited' : '') + '" aria-pressed="' + st.favorite + '" aria-label="' +
         t('favoriteThisStation') + '">' + favIconSvg + '</button>';
-      item.addEventListener('click', () => { if (!sorting) playStation(st.id); });
+      item.insertAdjacentHTML('afterbegin', '<span class="q-check"></span>');
+      if (sel && sel.has(st.id)) item.classList.add('selected');
+      item.addEventListener('click', () => {
+        if (lpFired) { lpFired = false; return; }               // basılı tutmanın ardından gelen tıklama
+        if (sel) selToggle(item); else if (!sorting) playStation(st.id);
+      });
       item.querySelector('.q-fav-btn').addEventListener('click', e => { e.stopPropagation(); toggleFavorite(st.id); });
       queueList.insertBefore(item, queueEmpty);
     });
@@ -963,7 +1080,7 @@
   });
 
   // istasyon eklendi / silindi / sıralandı / logo değişti (telefon kumandası /m): listeyi yenile
-  Live.on('stations', () => { if (!drag) loadStations(); });   // sürüklerken liste yenilenmesin
+  Live.on('stations', () => { if (!drag && !delBusy) loadStations(); });   // sürüklerken / silerken liste yenilenmesin
 
   let radioCfg = { autoplay_page: true };
   fetch('/api/settings/radio').then(r => r.json()).then(v => { radioCfg = v; }).catch(() => {});
