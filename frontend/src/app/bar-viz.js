@@ -123,6 +123,7 @@
     height: 0.78, smooth: 3, sharp: 1.35,
     attack: 0.5, decay: 0.09,
     hue: 88, stars: 160, sparks: 140,
+    scanSpeed: 0.22,       // alttaki kayan ışığın hızı (genişlik / sn, sessizken); basla hızlanır
     shift: 0.12,           // arka satırlarda dağların yana kayma genliği (genişliğin oranı, en arkada)
     },
     dotmatrix: {
@@ -1434,6 +1435,7 @@ class TerrainSpectrum {
     this.hist = []; for (let r = 0; r < o.rows; r++) this.hist.push(new Float32Array(n));
     this.shown = []; for (let r = 0; r < o.rows; r++) this.shown.push(new Float32Array(n));   // kaydırılmış (çizilen) satırlar
     this.acc = 0; this.t = 0;
+    this.scan = 0.5; this.dir = 1; this.energy = 0;      // alttaki kayan ışık: konum (0..1), yön, bas enerjisi
     const rnd = mulberry32(21);
     this.stars = []; for (let i = 0; i < o.stars; i++) this.stars.push({ x: rnd(), y: rnd(), s: rnd(), p: rnd() * 6.28, v: (rnd() - .5) * .0072 });
     this.sp = []; for (let i = 0; i < o.sparks; i++) this.sp.push({ a: 0, x: 0, y: 0, vx: 0, vy: 0, d: 0, s: 1 });
@@ -1470,7 +1472,12 @@ class TerrainSpectrum {
   }
   update(bands, dt) {
     const o = this.o, n = this.n, k = dt * 60, D = this.D; this.t += dt;
-    this.shape(this.sm.step(resample(bands, n), dt));
+    const a = this.sm.step(resample(bands, n), dt);
+    this.shape(a);
+    let e = 0; for (let i = 0; i < 8; i++) e += a[i];
+    this.energy += (e / 8 - this.energy) * Math.min(1, dt * 6);
+    this.scan += this.dir * dt * o.scanSpeed * (0.5 + 2.5 * this.energy);
+    if (this.scan > 1) { this.scan = 1; this.dir = -1; } else if (this.scan < 0) { this.scan = 0; this.dir = 1; }
     this.acc += k;
     if (this.acc >= o.rowEvery) { this.acc %= o.rowEvery; const old = this.hist.pop(); old.set(this.front); this.hist.unshift(old); }
     else this.hist[0].set(this.front);
@@ -1522,7 +1529,23 @@ class TerrainSpectrum {
     }
     g.globalCompositeOperation = 'lighter'; g.fillStyle = '#efffc0';
     for (const p of this.sp) { if (p.a <= 0) continue; g.globalAlpha = p.a; g.fillRect(p.x, p.y, p.s, p.s); }
+    this.renderScan();
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  renderScan() {                               // ekranın altındaki boş şeritte sola / sağa giden ışık
+    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o, R0 = this.rowsG[0];
+    const y = (this.baseF + H) / 2, x0 = R0.xs, x1 = R0.xe, x = x0 + (x1 - x0) * this.scan, hw = W * .14, E = this.energy;
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = `hsla(${o.hue},75%,32%,.8)`; g.fillRect(x0, y - 1.5 * D, x1 - x0, 3 * D);           // sönük ray
+    g.globalCompositeOperation = 'lighter';
+    const lg = g.createLinearGradient(x - hw, 0, x + hw, 0);
+    lg.addColorStop(0, `hsla(${o.hue},100%,55%,0)`); lg.addColorStop(.5, `hsla(${o.hue - 10},100%,70%,${.55 + .45 * E})`); lg.addColorStop(1, `hsla(${o.hue},100%,55%,0)`);
+    g.fillStyle = lg; const la = Math.max(x0, x - hw), lw = Math.min(x1, x + hw) - la;
+    g.fillRect(la, y - 9 * D, lw, 18 * D);      // parlama
+    g.fillRect(la, y - 4 * D, lw, 8 * D);
+    g.fillRect(la, y - 2 * D, lw, 4 * D);
+    g.fillStyle = '#f4ffd0'; g.fillRect(x - 22 * D, y - 2.5 * D, 44 * D, 5 * D);                         // parlak çekirdek
+    g.globalCompositeOperation = 'source-over';
   }
 }
 
