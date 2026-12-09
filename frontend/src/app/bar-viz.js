@@ -123,7 +123,7 @@
     height: 0.78, smooth: 3, sharp: 1.35,
     attack: 0.5, decay: 0.09,
     hue: 88, stars: 160, sparks: 140,
-    scanSpeed: 0.22,       // alttaki kayan ışığın hızı (genişlik / sn, sessizken); basla hızlanır
+    dropBreak: 0.22,       // alttaki iki ışık bu açıklığı geçince (yarı genişliğin oranı) aradaki boyun kopar
     shift: 0.12,           // arka satırlarda dağların yana kayma genliği (genişliğin oranı, en arkada)
     },
     dotmatrix: {
@@ -1435,7 +1435,7 @@ class TerrainSpectrum {
     this.hist = []; for (let r = 0; r < o.rows; r++) this.hist.push(new Float32Array(n));
     this.shown = []; for (let r = 0; r < o.rows; r++) this.shown.push(new Float32Array(n));   // kaydırılmış (çizilen) satırlar
     this.acc = 0; this.t = 0;
-    this.scan = 0.5; this.dir = 1; this.energy = 0;      // alttaki kayan ışık: konum (0..1), yön, bas enerjisi
+    this.spread = 0; this.energy = 0; this.broken = false; this.sat = [];   // alttaki damla: açıklık (0..1), bas, boyun koptu mu, kopan ara damlacıklar
     const rnd = mulberry32(21);
     this.stars = []; for (let i = 0; i < o.stars; i++) this.stars.push({ x: rnd(), y: rnd(), s: rnd(), p: rnd() * 6.28, v: (rnd() - .5) * .0072 });
     this.sp = []; for (let i = 0; i < o.sparks; i++) this.sp.push({ a: 0, x: 0, y: 0, vx: 0, vy: 0, d: 0, s: 1 });
@@ -1474,10 +1474,16 @@ class TerrainSpectrum {
     const o = this.o, n = this.n, k = dt * 60, D = this.D; this.t += dt;
     const a = this.sm.step(resample(bands, n), dt);
     this.shape(a);
-    let e = 0; for (let i = 0; i < 8; i++) e += a[i];
+    let e = 0, m = 0; for (let i = 0; i < n; i++) { m += a[i]; if (i < 8) e += a[i]; }
     this.energy += (e / 8 - this.energy) * Math.min(1, dt * 6);
-    this.scan += this.dir * dt * o.scanSpeed * (0.5 + 2.5 * this.energy);
-    if (this.scan > 1) { this.scan = 1; this.dir = -1; } else if (this.scan < 0) { this.scan = 0; this.dir = 1; }
+    // alttaki damla: ses yükseldikçe iki ışık ortadan yanlara açılır (hızlı açılır, yavaş toplanır)
+    const lv = Math.min(1, Math.pow(m / n * 1.6, 0.85));
+    this.spread += (lv - this.spread) * Math.min(1, dt * (lv > this.spread ? 10 : 3));
+    const br = this.spread > o.dropBreak;
+    if (br && !this.broken) this.sat.push({ x: 0, a: 1, r: 1 });             // boyun koptu: ortada küçük damlacık kalır, söner
+    this.broken = br;
+    for (const d of this.sat) { d.a -= dt * 1.6; d.r += dt * 0.6; }
+    if (this.sat.length && this.sat[0].a <= 0) this.sat.shift();
     this.acc += k;
     if (this.acc >= o.rowEvery) { this.acc %= o.rowEvery; const old = this.hist.pop(); old.set(this.front); this.hist.unshift(old); }
     else this.hist[0].set(this.front);
@@ -1532,20 +1538,34 @@ class TerrainSpectrum {
     this.renderScan();
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
-  renderScan() {                               // ekranın altındaki boş şeritte sola / sağa giden ışık
-    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o, R0 = this.rowsG[0];
-    const y = (this.baseF + H) / 2, x0 = R0.xs, x1 = R0.xe, x = x0 + (x1 - x0) * this.scan, hw = W * .14, E = this.energy;
+  renderScan() {                               // ekranın altındaki şerit: ortadan sese göre iki yana ayrılan su damlası gibi ışık
+    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o, R0 = this.rowsG[0], E = this.energy;
+    const y = (this.baseF + H) / 2, x0 = R0.xs, x1 = R0.xe, cx = (x0 + x1) / 2, half = (x1 - x0) / 2 - 30 * D;
+    const d = this.spread * half, xl = cx - d, xr = cx + d, ry = 4.5 * D, rx = 20 * D, hw = W * .09;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     g.fillStyle = `hsla(${o.hue},75%,32%,.8)`; g.fillRect(x0, y - 1.5 * D, x1 - x0, 3 * D);           // sönük ray
     g.globalCompositeOperation = 'lighter';
-    const lg = g.createLinearGradient(x - hw, 0, x + hw, 0);
-    lg.addColorStop(0, `hsla(${o.hue},100%,55%,0)`); lg.addColorStop(.5, `hsla(${o.hue - 10},100%,70%,${.55 + .45 * E})`); lg.addColorStop(1, `hsla(${o.hue},100%,55%,0)`);
-    g.fillStyle = lg; const la = Math.max(x0, x - hw), lw = Math.min(x1, x + hw) - la;
-    g.fillRect(la, y - 9 * D, lw, 18 * D);      // parlama
-    g.fillRect(la, y - 4 * D, lw, 8 * D);
-    g.fillRect(la, y - 2 * D, lw, 4 * D);
-    g.fillStyle = '#f4ffd0'; g.fillRect(x - 22 * D, y - 2.5 * D, 44 * D, 5 * D);                         // parlak çekirdek
-    g.globalCompositeOperation = 'source-over';
+    const glow = (x, a) => {                   // damlanın çevresindeki yeşil parlama
+      const lg = g.createLinearGradient(x - hw, 0, x + hw, 0);
+      lg.addColorStop(0, `hsla(${o.hue},100%,55%,0)`); lg.addColorStop(.5, `hsla(${o.hue - 10},100%,70%,${a})`); lg.addColorStop(1, `hsla(${o.hue},100%,55%,0)`);
+      g.fillStyle = lg; g.fillRect(x - hw, y - 9 * D, hw * 2, 18 * D); g.fillRect(x - hw, y - 4 * D, hw * 2, 8 * D);
+    };
+    const ga = .5 + .5 * E;
+    if (d < 4 * D) glow(cx, ga);
+    else { glow(xl, ga); glow(xr, ga); }
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#f4ffd0';
+    const brk = o.dropBreak * half, k = Math.min(1, d / brk);
+    if (k < 1) {                               // boyun: damlalar uzaklaştıkça ortası incelir, açıklık eşiği geçince kopar
+      const neck = ry * Math.pow(1 - k, 1.6), lx = xl + rx * .5, rxx = xr - rx * .5;
+      g.beginPath(); g.moveTo(lx, y - ry);
+      g.quadraticCurveTo(cx, y - neck, rxx, y - ry); g.lineTo(rxx, y + ry);
+      g.quadraticCurveTo(cx, y + neck, lx, y + ry); g.closePath(); g.fill();
+    }
+    const drop = (x, sc) => { g.beginPath(); g.ellipse(x, y, rx * sc, ry * sc, 0, 0, 6.2832); g.fill(); };
+    const sc = 1 - .25 * k;                     // ayrılırken damlalar biraz küçülür
+    drop(xl, sc); drop(xr, sc);
+    for (const s of this.sat) { g.globalAlpha = Math.max(0, s.a); drop(cx, .35 * s.r); }     // kopan ara damlacık
+    g.globalAlpha = 1;
   }
 }
 
