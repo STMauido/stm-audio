@@ -12,7 +12,7 @@
   const RENDER = { scale: 1 };              // çizim çözünürlüğü çarpanı (create() ayarlar)
   const VIZ = {
     green: {
-    bars: 44,
+    bars: 56,
     attack: 0.6, decay: 0.14,
     peakHold: 24, peakFall: 0.0035,   // frame / frame başına düşüş
     headLift: 1,                      // damla başının tepe çizgisine göre konumu
@@ -24,7 +24,7 @@
     hueFrom: 68, hueTo: 195,          // sol sarı-yeşil → sağ cyan
     },
     blue: {
-    bars: 40,
+    bars: 60,
     attack: 0.5, decay: 0.1,
     glow: 16,
     gridSpeed: 0.35,
@@ -107,7 +107,7 @@
     maxDrops: 400,
     },
     silver: {
-    bars: 48,
+    bars: 64,
     barWidth: 0.74,        // çubuk genişliği (aralığın oranı)
     attack: 0.5, decay: 0.12,
     maxH: 0.84,            // en uzun çubuk (ekran yüksekliğinin oranı)
@@ -344,7 +344,7 @@ class NeonGridSpectrum {
     const W = this.W = this.c.width, H = this.H = this.c.height;
     this.S = H / 300;
     this.hz = H * 0.80; this.topY = H * 0.08;       // tavan: başlığın hemen altı (önceden 0.12)
-    this.x0 = W * 0.09; this.x1 = W * 0.86;
+    this.x0 = W * 0.025; this.x1 = W * 0.975;          // çubuklar ekranı enine doldurur (önceden 0.09–0.86: yanlarda boşluk)
     this.slot = (this.x1 - this.x0) / this.n;
     const g = this.g;
     this.barGrad = g.createLinearGradient(0, this.topY, 0, this.hz);
@@ -389,29 +389,6 @@ class NeonGridSpectrum {
     const fl = g.createLinearGradient(0, hz, 0, H);
     fl.addColorStop(0, '#05164a'); fl.addColorStop(1, '#000312');
     g.fillStyle = fl; g.fillRect(0, hz, W, H - hz);
-    // tel-kafes dağlar
-    const ridge = (xa, xb, edgeLeft) => {
-      const pts = [], step = W * 0.012;
-      for (let x = xa; x <= xb + 0.1; x += step) {
-        const e = edgeLeft ? 1 - (x - xa) / (xb - xa) : (x - xa) / (xb - xa);
-        pts.push([x, hz - H * (0.015 + e * 0.11 * (0.5 + rnd() * 0.5))]);
-      }
-      pts[0][1] = edgeLeft ? pts[0][1] : hz; pts[pts.length - 1][1] = edgeLeft ? hz : pts[pts.length - 1][1];
-      g.beginPath(); g.moveTo(pts[0][0], hz);
-      pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(pts[pts.length - 1][0], hz); g.closePath();
-      const mg = g.createLinearGradient(0, hz - H * 0.13, 0, hz);
-      mg.addColorStop(0, '#0a2a70'); mg.addColorStop(1, '#020a26');
-      g.fillStyle = mg; g.fill();
-      g.strokeStyle = 'rgba(80,190,255,.32)'; g.lineWidth = Math.max(1, 0.7 * S);
-      for (let i = 0; i < pts.length; i++) {
-        g.beginPath(); g.moveTo(pts[i][0], pts[i][1]);
-        g.lineTo(pts[i][0] + (i % 2 ? 1 : -1) * W * 0.008, hz); g.stroke();
-      }
-      g.strokeStyle = 'rgba(110,215,255,.85)'; g.lineWidth = Math.max(1, 1.1 * S);
-      g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
-    };
-    ridge(0, W * 0.15, true);
-    ridge(W * 0.84, W, false);
   }
   update(bands, dt) {
     const v = this.v = this.sm.step(resample(bands, this.n), dt);
