@@ -123,6 +123,7 @@
     height: 0.78, smooth: 3, sharp: 1.35,
     attack: 0.5, decay: 0.09,
     hue: 88, stars: 160, sparks: 140,
+    shift: 0.12,           // arka satırlarda dağların yana kayma genliği (genişliğin oranı, en arkada)
     },
     dotmatrix: {
     cols: 44, rows: 30,    // sütun / sütun başına nokta (dikeyde sık: ekranı doldurur)
@@ -1431,6 +1432,7 @@ class TerrainSpectrum {
     this.sm = new Smoother(n, o.attack, o.decay);
     this.front = new Float32Array(n); this.tmp = new Float32Array(n);
     this.hist = []; for (let r = 0; r < o.rows; r++) this.hist.push(new Float32Array(n));
+    this.shown = []; for (let r = 0; r < o.rows; r++) this.shown.push(new Float32Array(n));   // kaydırılmış (çizilen) satırlar
     this.acc = 0; this.t = 0;
     const rnd = mulberry32(21);
     this.stars = []; for (let i = 0; i < o.stars; i++) this.stars.push({ x: rnd(), y: rnd(), s: rnd(), p: rnd() * 6.28, v: (rnd() - .5) * .0072 });
@@ -1449,8 +1451,12 @@ class TerrainSpectrum {
     for (let r = 0; r < o.rows; r++) {
       const z = r / (o.rows - 1), sc = 1 - z * .38, yb = this.baseF + (horizon + H * .22 - this.baseF) * z;
       const hh = H * o.height * sc, fade = 1 - z * .7, f = g.createLinearGradient(0, yb - hh, 0, yb);
-      f.addColorStop(0, `hsl(${o.hue - 8},95%,${62 * fade + 8}%)`); f.addColorStop(.45, `hsl(${o.hue},85%,${42 * fade + 5}%)`); f.addColorStop(1, `hsl(${o.hue + 10},80%,${10 * fade + 3}%)`);
-      this.rowsG.push({ yb, hh, xs: cx - W * .46 * sc, xe: cx + W * .46 * sc, f,
+      // yukarıdan aşağı yeşilden siyaha: tepeler parlak yeşil, etek siyah
+      f.addColorStop(0, `hsl(${o.hue - 8},95%,${58 * fade + 8}%)`); f.addColorStop(.35, `hsl(${o.hue},85%,${36 * fade + 4}%)`);
+      f.addColorStop(.75, `hsl(${o.hue + 10},80%,${7 * fade + 2}%)`); f.addColorStop(1, '#000');
+      // arka satırlarda dağ şekli sola / sağa kaydırılır: sırtlar üst üste aynı hizada durmasın (ön satır yerinde)
+      const sh = Math.round(this.n * o.shift * z * Math.sin(r * 1.15));
+      this.rowsG.push({ yb, hh, sh, xs: cx - W * .46 * sc, xe: cx + W * .46 * sc, f,
         line: `hsla(${o.hue - 15},100%,${80 * fade + 10}%,${r === 0 ? .95 : .12 + .18 * fade})`, glow: `hsla(${o.hue},100%,60%,${r === 0 ? .28 : .14})` });
     }
   }
@@ -1494,12 +1500,17 @@ class TerrainSpectrum {
       g.fillStyle = s.s > .8 ? '#e9ffb0' : '#fff7d0'; const r = (.6 + s.s * 1.3) * D; g.fillRect(s.x * W, s.y * H, r, r);
     }
     g.globalAlpha = 1;
+    const n = this.n;
+    for (let r = 0; r < o.rows; r++) {
+      const sh = this.rowsG[r].sh, src = this.hist[r], dst = this.shown[r];
+      for (let i = 0; i < n; i++) { const q = i - sh; dst[i] = q >= 0 && q < n ? src[q] : 0; }
+    }
     for (let r = o.rows - 1; r >= 0; r--) {
-      const G = this.rowsG[r], row = this.hist[r];
+      const G = this.rowsG[r], row = this.shown[r];
       g.beginPath(); g.moveTo(G.xs, G.yb); g.lineTo(G.xs, G.yb - row[0] * G.hh); this.trace(row, G);
       if (r === 0) g.lineTo(G.xe, G.yb);
       else {                                   // arka satırlar yalnız öndeki sırta kadar boyanır: üst üste dolgu Pi'de en pahalı iş
-        const F = this.rowsG[r - 1], fr = this.hist[r - 1], dx = (F.xe - F.xs) / (this.n - 1);
+        const F = this.rowsG[r - 1], fr = this.shown[r - 1], dx = (F.xe - F.xs) / (this.n - 1);
         g.lineTo(G.xe, G.yb); g.lineTo(F.xe, F.yb);
         for (let i = this.n - 1; i >= 0; i--) g.lineTo(F.xs + dx * i, F.yb - fr[i] * F.hh + 9 * D);     // vadilerde boşluk kalmasın
         g.lineTo(F.xs, F.yb); g.lineTo(G.xs, G.yb);
