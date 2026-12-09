@@ -133,7 +133,7 @@
     colors: [[0, [214, 80, 230], [110, 80, 255]], [.45, [150, 90, 255], [90, 110, 255]], [.62, [120, 200, 240], [90, 170, 255]], [1, [80, 225, 225], [120, 230, 240]]],
     },
     abyss: {
-    bars: 112, areaH: 0.62, barW: 0.42,
+    bars: 128, areaH: 0.62, barW: 0.42,
     attack: 0.55, decay: 0.12,
     peakHold: 22, peakFall: 0.0045,
     sparks: 380, bubbles: 70,
@@ -1626,9 +1626,9 @@ class AbyssSpectrum {
     q = g.createRadialGradient(W * .55, -H * .15, 0, W * .55, -H * .15, H * 1.2);
     q.addColorStop(0, 'rgba(120,230,225,.35)'); q.addColorStop(.5, 'rgba(40,150,160,.10)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
     q = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .65);
-    q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,8,12,.65)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,8,12,.4)'); g.fillStyle = q; g.fillRect(0, 0, W, H);      // kenar karartması hafif: çubuklar köşelerde sönük kalmasın
     const ctx = this.g;
-    this.base = H * .965; this.area = H * o.areaH; this.x0 = W * .055; this.x1 = W * .945;
+    this.base = H * .965; this.area = H * o.areaH; this.x0 = W * .015; this.x1 = W * .985;      // kenardan kenara (önceden .055–.945: yanlarda boşluk)
     this.step = (this.x1 - this.x0) / this.n; this.bw = Math.max(1, this.step * o.barW);
     this.barG = ctx.createLinearGradient(0, this.base - this.area, 0, this.base);
     this.barG.addColorStop(0, '#d8fff6'); this.barG.addColorStop(.35, '#8ff0dc'); this.barG.addColorStop(1, '#2fb7a6');
