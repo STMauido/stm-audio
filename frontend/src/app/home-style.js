@@ -11,8 +11,8 @@
     // 5 sütun; sığmayan sıralar alt alta dizilir, ızgara dikey kaydırılır (sıra hizasına oturur). Altta solma: devamı olduğu belli olsun
     S + '.grid-wrap { margin: 0; justify-content: center; align-self: stretch; min-height: 0; }' +
     S + '.app-grid { display: grid; grid-template-columns: repeat(5, 160px); grid-auto-rows: max-content; align-content: start; justify-content: center;' +
-    '  gap: 26px 74px; width: 100%; height: 100%; max-width: none; overflow-x: hidden; overflow-y: auto; padding: 20px 0 60px; box-sizing: border-box;' +
-    '  scroll-snap-type: y proximity; scroll-padding-top: 20px; scrollbar-width: none; touch-action: pan-y; overscroll-behavior-y: contain;' +
+    '  gap: 76px 74px; width: 100%; height: 100%; max-width: none; overflow-x: hidden; overflow-y: auto; padding: 46px 0 60px; box-sizing: border-box;' +
+    '  scroll-snap-type: y proximity; scroll-padding-top: 46px; scrollbar-width: none; touch-action: pan-y; overscroll-behavior-y: contain;' +
     '  -webkit-mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); }' +
     S + '.app-grid::-webkit-scrollbar { display: none; }' +
     S + '.app-grid.at-end { -webkit-mask: linear-gradient(transparent, #000 18px); mask: linear-gradient(transparent, #000 18px); }' +
@@ -36,7 +36,7 @@
     '#view-home .screen.tiles-reflect:not(.tiles-icons) .app-grid { padding-bottom: 170px; margin-bottom: -148px; }' +
     '#view-home .screen.tiles-reflect.tiles-icons .app-tile .icon-badge { -webkit-box-reflect: below 6px linear-gradient(transparent 66%, rgba(255,255,255,.30)); }' +
     '#view-home .screen.tiles-reflect.tiles-icons .app-tile .label { margin-top: 6px; }' +
-    '#view-home .screen.tiles-reflect.tiles-icons .app-grid { row-gap: 34px; }' +
+    '#view-home .screen.tiles-reflect.tiles-icons .app-grid { row-gap: 76px; }' +
     '#view-home .screen.tiles-reflect #home-drag, #view-home .screen.tiles-reflect .app-tile.drag-ghost { -webkit-box-reflect: none; }';
   document.head.appendChild(style);
 
