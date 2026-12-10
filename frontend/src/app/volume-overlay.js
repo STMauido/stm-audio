@@ -154,6 +154,20 @@
     '#vol-overlay.noblur .popup-card, #vol-overlay.noblur [class*="popup-"] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }' +
     '#vol-overlay .vo-blur { position: absolute; inset: 0; background: rgba(8,8,10,.35);' +
     '  backdrop-filter: blur(14px) brightness(.8); -webkit-backdrop-filter: blur(14px) brightness(.8); }' +
+    // açılan göstergede şekiller tasarımdakinden büyük (1280x720 ekranda küçük kalıyordu; Ayarlar'daki önizleme aynı kalır).
+    // Ölçek .show ile birlikte verilir: açılış geçişi (küçükten büyüğe) korunur.
+    (function () {
+      var Z = { bar: 1.5, ring: 1.5, arc: 1.55, seg: 1.3, pill: 1.35, retro: 1.4, card: 1.25 }, out = '';
+      Object.keys(Z).forEach(function (k) {
+        out += '#vol-overlay .popup-' + k + ' { transform: translate(-50%, -50%) scale(' + (Z[k] * 0.9).toFixed(3) + '); }' +
+          '#vol-overlay .popup-' + k + '.show { transform: translate(-50%, -50%) scale(' + Z[k] + '); }';
+      });
+      return out;
+    })() +
+    // yay: sayı ve simge yay içinde daha büyük
+    '#vol-overlay .popup-arc .arc-num { font-size: 44px; line-height: 1; }' +
+    '#vol-overlay .popup-arc .arc-icon { width: 24px; height: 24px; }' +
+    '#vol-overlay .popup-arc .arc-content { gap: 8px; margin-top: 10px; }' +
     // gösterge açıkken alttaki ekranın animasyonları durur: bulanıklık bir kez hesaplanır, Pi yorulmaz
     'html.vol-open .view.active * { animation-play-state: paused !important; }';
   document.head.appendChild(style);
