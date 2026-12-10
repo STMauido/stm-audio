@@ -139,11 +139,11 @@
     points: 72, bands: 48,
     attack: 0.35, decay: 0.07,
     x0: 0.05, cy: 0.5,     // yatayda kenar boşluğu (oran), dalganın dikey ortası
-    height: 0.30,          // en büyük dalga yüksekliği (ekran yüksekliğinin oranı)
+    height: 0.36,          // en büyük dalga yüksekliği (ekran yüksekliğinin oranı)
     idle: 0.12,            // sessizken bile hafif dalgalanma
     spread: 2.4,           // çizgiler arası faz yayılımı (büyüdükçe yüzey daha geniş açılır)
     speed: 0.7,            // akış hızı
-    lineWidth: 0.5, lineAlpha: 0.12, edgeAlpha: 0.3, fillAlpha: 0.12, bloom: 1.0,
+    lineWidth: 0.5, lineAlpha: 0.16, edgeAlpha: 0.45, fillAlpha: 0.10, bloom: 1.0,
     },
     abyss: {
     bars: 128, areaH: 0.62, barW: 0.42,
@@ -1775,13 +1775,13 @@ class AbyssSpectrum {
 // Spektrum dalganın boyunu belirler (sol bas, sağ tiz); çizgiler faz farkıyla akar, üst üste binen renkler toplanıp parlar.
 class SilkSpectrum {
   // c: orta çizginin dalga sayısı / hızı / fazı, w: şerit genişliği, tw: bükülme (kıvrım) sayısı / hızı
-  static RIBBONS = [
-    { c1: 1.05, c2: 2.1, s1: 0.9, s2: 1.3, a1: .8, a2: .25, ph: 0.0, w: .42, tw: 0.9, tws: 0.7, amp: 1.0 },
-    { c1: 1.35, c2: 2.5, s1: 1.2, s2: 0.8, a1: .75, a2: .3, ph: 2.2, w: .4, tw: 0.75, tws: -0.6, amp: 1.05 },
-    { c1: 0.95, c2: 2.8, s1: 0.75, s2: 1.6, a1: .85, a2: .2, ph: 4.1, w: .44, tw: 1.1, tws: 0.5, amp: 0.95 },
-    { c1: 1.6, c2: 1.9, s1: 1.4, s2: 1.0, a1: .6, a2: .35, ph: 5.4, w: .38, tw: 0.6, tws: -0.8, amp: 0.85 },
-    { c1: 1.2, c2: 2.3, s1: 1.05, s2: 1.5, a1: .7, a2: .3, ph: 1.1, w: .36, tw: 0.7, tws: 0.9, amp: 0.9 },
-    { c1: 0.85, c2: 2.6, s1: 0.65, s2: 1.2, a1: .8, a2: .25, ph: 3.2, w: .4, tw: 1.2, tws: -0.45, amp: 0.8 },
+  static RIBBONS = [   // c: dalga sayısı, s: hız, a: genlik, ph: faz, lo: en alçak kopyanın oranı, fan: kopyalar arası faz farkı
+    { c1: 1.05, c2: 2.1, s1: 0.9, s2: 1.3, a1: .85, a2: .25, ph: 0.0, lo: .35, fan: .55, amp: 1.0 },
+    { c1: 1.35, c2: 2.5, s1: 1.2, s2: 0.8, a1: .8, a2: .3, ph: 2.2, lo: .4, fan: .5, amp: 1.0 },
+    { c1: 0.95, c2: 2.8, s1: 0.75, s2: 1.6, a1: .9, a2: .2, ph: 4.1, lo: .3, fan: .6, amp: 0.95 },
+    { c1: 1.6, c2: 1.9, s1: 1.4, s2: 1.0, a1: .7, a2: .3, ph: 5.4, lo: .45, fan: .45, amp: 0.8 },
+    { c1: 1.2, c2: 2.3, s1: 1.05, s2: 1.5, a1: .75, a2: .3, ph: 1.1, lo: .4, fan: .5, amp: 0.85 },
+    { c1: 0.85, c2: 2.6, s1: 0.65, s2: 1.2, a1: .85, a2: .25, ph: 3.2, lo: .35, fan: .55, amp: 0.75 },
   ];
   constructor(canvas, opts = {}) {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
@@ -1838,23 +1838,20 @@ class SilkSpectrum {
       g.lineTo(this.x0, arr[0]);
     };
     // her kurdele: kendi dalga biçimi ve hızı olan, birbirinden az farklı LG çizgi; kurdeleler birbirini keser
-    const cen = this.yc || (this.yc = new Float32Array(n)), wid = this.yw || (this.yw = new Float32Array(n));
-    // her kurdele bükülen bir ipek şerit: orta çizgi dalgalanır, genişlik yer yer sıfırdan geçip ters döner (kıvrım);
-    // çizgiler şeridin enine dizilir, birbirini kesmez; kıvrımlarda birleşip parlar
+    // her kurdele: aynı dalganın farklı yükseklikteki kopyaları (yelpaze). Dalganın sıfırdan geçtiği yerlerde çizgiler
+    // birleşir, tepelerde açılır; küçük faz farkı birleşme noktalarını yumuşatır. Komşu çizgilerin arası saydam dolgu.
     SilkSpectrum.RIBBONS.forEach((R, ri) => {
-      for (let i = 0; i < n; i++) {
-        const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp;
-        cen[i] = this.cy + h * (R.a1 * Math.sin(6.2832 * R.c1 * u + t * R.s1 + R.ph) + R.a2 * Math.sin(6.2832 * R.c2 * u - t * R.s2 + R.ph * 0.7));
-        wid[i] = env[i] * amp * R.w * (0.35 + sp[i] * 0.9) * Math.cos(6.2832 * R.tw * u + t * R.tws + R.ph * 1.3);
-      }
       g.strokeStyle = g.fillStyle = this.grads[ri];
       for (let j = 0; j < LG; j++) {
-        const k = j / (LG - 1) * 2 - 1;
-        for (let i = 0; i < n; i++) ys[i] = cen[i] + wid[i] * k;
+        const f = j / (LG - 1), sc = R.lo + (1 - R.lo) * f, dp = f * R.fan;
+        for (let i = 0; i < n; i++) {
+          const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp * sc;
+          ys[i] = this.cy + h * (R.a1 * Math.sin(6.2832 * R.c1 * u + t * R.s1 + R.ph + dp) + R.a2 * Math.sin(6.2832 * R.c2 * u - t * R.s2 + R.ph * 0.7 + dp * 0.5));
+        }
         if (j > 0) { g.beginPath(); path(prev, true); back(ys); g.closePath(); g.globalAlpha = o.fillAlpha; g.fill(); }
         g.beginPath(); path(ys, true);
-        const edge = j === 0 || j === LG - 1;
-        g.globalAlpha = edge ? o.edgeAlpha : o.lineAlpha; g.lineWidth = Math.max(1, (edge ? 0.9 : o.lineWidth) * S); g.stroke();
+        const edge = j === LG - 1;
+        g.globalAlpha = edge ? o.edgeAlpha : o.lineAlpha; g.lineWidth = Math.max(1, (edge ? 1 : o.lineWidth) * S); g.stroke();
         prev.set(ys);
       }
     });
