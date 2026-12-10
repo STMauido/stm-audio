@@ -595,7 +595,7 @@
     (NAV_ICON[p.dataset.page] || '') + '</svg><span>' + p.dataset.title + '</span></button>').join('');
   const navBtns = Array.from($('sideNav').children);
   $('sideNav').addEventListener('click', e => { const b = e.target.closest('.sn-btn'); if (b) goToPage(+b.dataset.i); });
-  let curPage = 0;
+  let curPage = 0, backTo = 'settingsmenu';     // geri: Ses Yolu'ndan gelindiyse oraya döner
   function goToPage(n) {
     curPage = Math.max(0, Math.min(pages.length - 1, n));
     pages.forEach((p, i) => p.classList.toggle('on', i === curPage));
@@ -603,9 +603,16 @@
     $('pageSub').textContent = pages[curPage].dataset.title;
     requestAnimationFrame(() => { renderEQ(); renderPeqGraph(); });         // grafikler görünür genişliğe göre çizilir
   }
-  new MutationObserver(() => { if (__VIEW.classList.contains('active')) goToPage(0); })     // her girişte genel bakış
+  // her girişte genel bakış; başka sayfa window.__audioPage = 'eq' | 'peq' | 'dac' ile doğrudan bir bölümü açtırabilir
+  new MutationObserver(() => {
+    if (!__VIEW.classList.contains('active')) return;
+    const want = window.__audioPage;
+    backTo = window.__audioBack || 'settingsmenu';
+    window.__audioPage = window.__audioBack = null;
+    goToPage(want ? pages.findIndex(p => p.dataset.page === want) : 0);
+  })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
   goToPage(0);
-  $('backBtn').addEventListener('click', () => showView('settingsmenu'));
+  $('backBtn').addEventListener('click', () => showView(backTo));
   $('homeBtn').addEventListener('click', () => showView('home'));

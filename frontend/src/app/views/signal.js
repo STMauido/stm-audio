@@ -47,6 +47,89 @@
     $('hot').classList.toggle('on', peakHold > -1);
   });
 
+  // dinamik: son ~10 sn'de tepe ile ortalama (RMS) seviye farkının ortalaması (sessiz anlar sayılmaz).
+  // kırpılma: şarkı boyunca seviyenin 0 dBFS'ye dayandığı an sayısı (yeniden saymak için önce -1 dB altına inmeli)
+  const dyn = [];
+  let trackKey = null, clips = 0, armed = true, dynAt = 0;
+  Live.on('levels', s => {
+    if (!__VIEW.classList.contains('active') || !s || s.l == null) return;
+    const rms = Math.max(s.l, s.r), pk = Math.max(s.pl, s.pr);
+    if (rms > -50) { dyn.push(pk - rms); if (dyn.length > 300) dyn.shift(); }
+    if (armed && pk >= -0.1) { armed = false; clips++; set('clipVal', String(clips)); $('clipBox').classList.add('on'); }
+    else if (pk < -1) armed = true;
+    const now = Date.now();
+    if (now - dynAt > 1000 && dyn.length > 30) { dynAt = now; set('dynVal', (dyn.reduce((a, b) => a + b, 0) / dyn.length).toFixed(1) + ' dB'); }
+  });
+
+  // ---------------------------------------------------------------- işleme eğrisi (RBJ ikinci derece süzgeçlerin toplam tepkisi)
+  const FS = 48000;
+  function biquadDb(type, f0, gain, Q, f) {
+    if (!type || type === 'off' || Math.abs(gain) < 0.01) return 0;
+    const A = Math.pow(10, gain / 40), w0 = 2 * Math.PI * Math.min(f0, FS * 0.45) / FS, cs = Math.cos(w0), al = Math.sin(w0) / (2 * Math.max(Q, 0.05));
+    let b, a;
+    if (type === 'peak') { b = [1 + al * A, -2 * cs, 1 - al * A]; a = [1 + al / A, -2 * cs, 1 - al / A]; }
+    else {
+      const sq = 2 * Math.sqrt(A) * al;
+      if (type === 'lowshelf') {
+        b = [A * ((A + 1) - (A - 1) * cs + sq), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - sq)];
+        a = [(A + 1) + (A - 1) * cs + sq, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - sq];
+      } else {
+        b = [A * ((A + 1) + (A - 1) * cs + sq), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - sq)];
+        a = [(A + 1) - (A - 1) * cs + sq, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - sq];
+      }
+    }
+    const w = 2 * Math.PI * f / FS, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    const num = Math.pow(b[0] + b[1] * c1 + b[2] * c2, 2) + Math.pow(b[1] * s1 + b[2] * s2, 2);
+    const den = Math.pow(a[0] + a[1] * c1 + a[2] * c2, 2) + Math.pow(a[1] * s1 + a[2] * s2, 2);
+    return 10 * Math.log10(Math.max(1e-12, num / den));
+  }
+  let curveKey = null;
+  function drawCurve(eqOn, peqOn, roomOn) {
+    const fl = [];
+    if (eqOn) (audio.eq.bands || []).forEach((g, k) => fl.push(['peak', 31.25 * Math.pow(2, k), g, 1.41]));
+    if (peqOn) (audio.peq.bands || []).forEach(b => fl.push([b.type, b.f, b.gain, b.q]));
+    if (roomOn) (room.applied_bands || []).forEach(b => fl.push(['peak', b.f, b.gain, b.q]));
+    const key = JSON.stringify(fl);
+    $('eqCurve').classList.toggle('on', fl.length > 0);
+    if (key === curveKey) return;
+    curveKey = key;
+    const N = 72, ys = [];
+    for (let i = 0; i < N; i++) {
+      const f = 20 * Math.pow(1000, i / (N - 1));
+      ys.push(fl.reduce((d, q) => d + biquadDb(q[0], q[1], q[2], q[3], f), 0));
+    }
+    const lim = Math.max(6, Math.ceil(Math.max(...ys.map(Math.abs)) / 3) * 3);    // ölçek: en az ±6 dB
+    const pts = ys.map((d, i) => (i / (N - 1) * 220).toFixed(1) + ' ' + (26 - d / lim * 22).toFixed(1));
+    $('eqPath').setAttribute('d', 'M' + pts.join(' L'));
+    $('eqFill').setAttribute('d', 'M0 26 L' + pts.join(' L') + ' L220 26 Z');
+  }
+
+  // ---------------------------------------------------------------- radyo yayın sağlığı: bağlı kalınan süre ve kopmalar (istasyon başına).
+  // Durum her zaman izlenir (sayfa kapalıyken de), böylece sayfa açıldığında geçmiş kopmalar da görünür.
+  const rh = { id: null, since: 0, drops: 0, lastDrop: 0, up: false };
+  function trackRadio(s) {
+    if (!s || !s.desired) { rh.id = null; rh.up = false; return; }
+    const id = s.station ? s.station.id : null, now = Date.now();
+    if (id !== rh.id) { rh.id = id; rh.drops = 0; rh.lastDrop = 0; rh.up = false; }
+    if (s.state === 'play' && !s.connecting) { if (!rh.up) { rh.up = true; rh.since = now; } }
+    else if (rh.up) { rh.up = false; rh.drops++; rh.lastDrop = now; }
+  }
+  const ago = ms => { const m = Math.floor(ms / 60000); return m < 1 ? T('az önce') : m < 60 ? m + ' ' + T('dk önce') : Math.floor(m / 60) + ' ' + T('sa önce'); };
+  function paintHealth(c) {
+    const el = $('cHealth');
+    el.classList.toggle('on', c.kind === 'radio');
+    if (c.kind !== 'radio') return;
+    let cls = '', txt;
+    if (radio.error) { cls = 'bad'; txt = T('Hata') + ': ' + radio.error; }
+    else if (!rh.up) { cls = 'warn'; txt = T(radio.retrying ? 'Yeniden bağlanıyor…' : 'Bağlanıyor…'); }
+    else {
+      txt = T('Bağlı') + ' ' + fmtTime((Date.now() - rh.since) / 1000);
+      if (rh.drops) { cls = Date.now() - rh.lastDrop < 600000 ? 'warn' : ''; txt += '\n' + rh.drops + ' ' + T('kopma') + ' · ' + T('son') + ' ' + ago(Date.now() - rh.lastDrop); }
+    }
+    el.className = 'health on' + (cls ? ' ' + cls : '');
+    set('cHealthT', txt);
+  }
+
   // ---------------------------------------------------------------- hangi kaynak çalıyor
   function current() {
     if (spc && spc.playing) return { kind: 'spotify', label: 'Spotify Connect', title: spc.title, artist: spc.artist, album: spc.album, art: spc.art,
@@ -133,12 +216,16 @@
     set('cSrc', c.hls ? c.fmt + ' · HLS' : c.fmt);
     set('cSrcS1', khz(c.rate) || '');
     set('cSrcS2', bitTxt(c.bits) || '');
+    paintHealth(c);
+    const key = c.kind + '|' + (c.title || '') + '|' + (c.artist || '');
+    if (key !== trackKey) { trackKey = key; clips = 0; armed = true; dyn.length = 0; set('clipVal', '0'); $('clipBox').classList.remove('on'); set('dynVal', '—'); }
     // işleme
     set('cProc', anyDsp || rg ? T('İşleniyor') : T('İşlem yok'));
     const pre = audio && audio.eq ? audio.eq.preamp_db : null;
-    const subs = [['EQ', eqOn], ['PEQ', peqOn], [T('Oda'), roomOn], ['ReplayGain', rg]];
-    $('cProcSubs').innerHTML = subs.map(s => '<span class="tag' + (s[1] ? ' on' : '') + '">' + esc(s[0]) + '</span>').join('') +
-      (eqOn && pre ? '<span class="tag on">' + esc(T('Ön kazanç')) + ' ' + pre + ' dB</span>' : '');
+    const subs = [['EQ', eqOn], ['PEQ', peqOn], [T('Oda'), roomOn], ['RG', rg]];
+    $('cProcSubs').innerHTML = subs.map(s => '<span class="tag' + (s[1] ? ' on' : '') + '">' + esc(s[0]) + '</span>').join('');
+    if (eqOn && pre) set('cProc', T('İşleniyor') + ' ' + (pre > 0 ? '+' : '') + pre + ' dB');     // ön kazanç başlığın yanında
+    drawCurve(eqOn, peqOn, roomOn);
     $('nProc').className = 'node' + (anyDsp || rg ? ' act' : ' skip');
     // çıkış
     const dacRate = c.kind === 'music' ? c.dacRate : null, outRate = dacRate || c.rate;
@@ -165,6 +252,7 @@
     const c = current();
     if (!c) return;
     const dur = c.dur, pos = c.pos;
+    if (c.kind === 'radio') paintHealth(c);
     set('tEl', fmtTime(pos)); set('tTot', dur ? fmtTime(dur) : '—');
     $('progFill').style.width = dur && pos != null ? Math.min(100, pos / dur * 100) + '%' : '0%';
     const playing = c.playing !== false;
@@ -196,11 +284,11 @@
     fetch('/api/viz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"on":true}' }).catch(() => {});   // seviyeler gelsin
   }
   setInterval(() => { if (__VIEW.classList.contains('active')) poll(); }, 4000);
-  window.__viewShowCallbacks.signal = () => { poll(); render(); };
+  window.__viewShowCallbacks.signal = () => { closePop(); poll(); render(); };
 
   // ---------------------------------------------------------------- canlı durum
   Live.on('music', s => { music = s; if (__VIEW.classList.contains('active')) render(); });
-  Live.on('radio', s => { radio = s; if (__VIEW.classList.contains('active')) render(); });
+  Live.on('radio', s => { radio = s; trackRadio(s); if (__VIEW.classList.contains('active')) render(); });
   Live.on('bt', s => { bt = s; if (__VIEW.classList.contains('active')) render(); });
   Live.on('airplay', s => { airplay = s; if (__VIEW.classList.contains('active')) render(); });
   Live.on('spconnect', s => { spc = s; if (__VIEW.classList.contains('active')) render(); });
@@ -218,5 +306,54 @@
   $('prevBtn').addEventListener('click', () => transport('prev'));
   $('nextBtn').addEventListener('click', () => transport('next'));
   $('playBtn').addEventListener('click', () => transport('toggle'));
-  $('homeBtn').addEventListener('click', () => showView('home'));
+  $('homeBtn').addEventListener('click', () => { closePop(); showView('home'); });
+
+  // ---------------------------------------------------------------- durağa dokununca: kısa açıklama + ilgili ayara kısayol
+  const srcView = c => c.kind === 'music' ? 'music' : c.kind === 'radio' ? 'webradio' : c.kind === 'bt' ? 'btmedia' : null;
+  const audioPage = pg => () => { window.__audioPage = pg; window.__audioBack = 'signal'; showView('audiosettings'); };
+  function popFor(id) {
+    const c = current();
+    if (!c) return null;
+    if (id === 'nSrc') {
+      let d = c.kind === 'music' ? T('Dosya diskten okunup çözülüyor. FLAC, WAV gibi kayıpsız biçimler sesi kayıt edildiği gibi taşır; MP3, AAC gibi kayıplı biçimler yer kazanmak için bazı ayrıntıları atar.')
+        : c.kind === 'radio' ? T('İnternet yayını. Yukarıdaki satır bu istasyona bağlı kalınan süreyi ve kopmaları gösterir.') + ' ' +
+          T(c.hls ? 'Bu istasyon HLS kullanıyor: araya giren reklam parçaları kısa kopmalara yol açabilir. Kopmalar sıksa istasyonun doğrudan (MP3/AAC) adresini deneyin.' : 'Doğrudan akış: HLS yayınlara göre genelde daha kararlıdır.')
+        : T('Ses telefondan / uygulamadan cihaza aktarılıyor; biçimi gönderen taraf belirler.');
+      const v = srcView(c);
+      return { t: 'Kaynak', d, b: v ? [[T('Kaynağa git'), () => showView(v), true]] : [] };
+    }
+    if (id === 'nProc') return { t: 'İşleme',
+      d: T('Ekolayzır, parametrik EQ, oda düzeltmesi ve ReplayGain sesi değiştirir; eğri, açık olanların toplam etkisini gösterir. Hepsi kapalıyken ses DAC\'a dokunulmadan gider.'),
+      b: [[T('Grafik EQ'), audioPage('eq'), true], [T('Parametrik EQ'), audioPage('peq')]] };
+    if (id === 'nOut') return { t: 'Çıkış',
+      d: T('Ses, DAC\'ın anladığı PCM biçimine çevrilir. Kaynak ile çıkış hızı aynıysa hız dönüşümü yapılmaz. DAC filtresi, sesin analog dalgaya çevrilirken nasıl yumuşatılacağını seçer.'),
+      b: [[T('DAC ayarları'), audioPage('dac'), true]] };
+    return { t: 'Varış', d: T('Sesin son durağı: DAC Pro\'nun analog çıkışı ya da bağlı Bluetooth hoparlör. Bluetooth\'a giderken ses yeniden sıkıştırılır.'),
+      b: [[T('Çıkışı değiştir'), () => showView('bluetooth'), true]] };
+  }
+  let popNode = null;
+  function closePop() { $('popBg').classList.remove('on'); if (popNode) popNode.classList.remove('sel'); popNode = null; }
+  __VIEW.querySelectorAll('.node').forEach(n => n.addEventListener('click', () => {
+    const p = popFor(n.id);
+    if (!p) return;
+    closePop();
+    popNode = n; n.classList.add('sel');
+    $('popIco').innerHTML = n.querySelector('.knob').innerHTML;
+    set('popT', T(p.t));
+    set('popD', p.d);
+    $('popB').innerHTML = '';
+    p.b.forEach(([label, fn, pri]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (pri) b.className = 'pri';
+      b.addEventListener('click', () => { closePop(); fn(); });
+      $('popB').appendChild(b);
+    });
+    const x = document.createElement('button');
+    x.textContent = T('Kapat');
+    x.addEventListener('click', closePop);
+    $('popB').appendChild(x);
+    $('popBg').classList.add('on');
+  }));
+  $('popBg').addEventListener('click', e => { if (e.target === $('popBg')) closePop(); });
   $('cover').addEventListener('click', () => { const c = current(); if (c) showView(c.kind === 'music' ? 'music' : c.kind === 'radio' ? 'webradio' : c.kind === 'bt' ? 'btmedia' : 'home'); });

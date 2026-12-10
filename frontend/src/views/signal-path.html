@@ -81,7 +81,7 @@
     background: repeating-linear-gradient(90deg, var(--c) 0 26px, transparent 26px 60px); animation: flow 1.4s linear infinite; }
   .screen.paused .wire::before { animation-play-state: paused; opacity: .25; }
   @keyframes flow { from { background-position: 0 0; } to { background-position: 60px 0; } }
-  .nodes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .nodes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .node { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 8px; min-width: 0; }
   .knob { width: 90px; height: 90px; border-radius: 22px; display: grid; place-items: center; position: relative; z-index: 1; color: var(--c);
     background: linear-gradient(160deg, #1b2229, #0e1216); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
@@ -91,12 +91,46 @@
   .n-h { margin-top: 16px; font: 600 12px 'IBM Plex Sans', sans-serif; letter-spacing: .2em; color: var(--text-3); }
   .n-main { margin-top: 4px; font: 500 21px 'IBM Plex Mono', monospace; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .n-sub { margin-top: 3px; font: 14px/1.4 'IBM Plex Mono', monospace; color: var(--text-3); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; max-width: 230px; }
+  .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 6px; max-width: 290px; }
   .tag { padding: 3px 9px; border-radius: 6px; font: 13px 'IBM Plex Mono', monospace; color: var(--text-4); border: 1px solid var(--line); }
   .tag.on { color: #1a1206; background: var(--proc); border-color: var(--proc); font-weight: 600; }
+  .node { cursor: pointer; }
+  .node:active .knob { transform: scale(.94); }
+  .node.sel .knob { outline: 2px solid var(--text); outline-offset: 4px; }
+  /* işleme eğrisi: açık olan EQ + parametrik EQ + oda düzeltmesinin toplam frekans tepkisi */
+  .eqc { width: 220px; height: 52px; margin-top: 8px; display: none; }
+  .eqc.on { display: block; }
+  .eqc .z { stroke: rgba(255,255,255,.14); stroke-width: 1; stroke-dasharray: 3 4; }
+  .eqc .f { fill: rgba(240,168,71,.16); }
+  .eqc .s { fill: none; stroke: var(--proc); stroke-width: 2; stroke-linejoin: round; }
+  .eqc text { font: 9px 'IBM Plex Mono', monospace; fill: var(--text-4); }
+  /* radyo yayın sağlığı (kaynak durağı) */
+  .health { margin-top: 6px; font: 14px 'IBM Plex Mono', monospace; display: none; align-items: flex-start; gap: 7px; max-width: 100%; white-space: nowrap; }
+  .health.on { display: flex; }
+  .health i { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: none; background: var(--pure); box-shadow: 0 0 8px var(--pure); }
+  .health span { overflow: hidden; color: var(--text-2); white-space: pre-line; text-align: left; line-height: 1.35; }
+  .health.warn i { background: var(--proc); box-shadow: 0 0 8px var(--proc); animation: blink 1s steps(2) infinite; }
+  .health.bad i { background: var(--hot); box-shadow: 0 0 8px var(--hot); }
+  .health.warn span { color: #F5C77E; } .health.bad span { color: #FF8A80; }
+  @keyframes blink { 50% { opacity: .3; } }
+  /* durak açıklaması */
+  .pop-bg { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.55); display: none; }
+  .pop-bg.on { display: block; }
+  .pop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 600px; padding: 26px 28px 24px; border-radius: 22px;
+    background: linear-gradient(170deg, #1a2026, #0f1317); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+  .pop-h { display: flex; align-items: center; gap: 14px; }
+  .pop-h .knob { width: 56px; height: 56px; border-radius: 15px; }
+  .pop-h .knob svg { width: 28px; height: 28px; }
+  .pop-t { font: 600 26px 'Space Grotesk', sans-serif; }
+  .pop-d { margin-top: 16px; font-size: 18px; line-height: 1.5; color: var(--text-2); }
+  .pop-d b { color: var(--text); font-weight: 600; }
+  .pop-b { display: flex; gap: 12px; margin-top: 22px; }
+  .pop-b button { flex: 1; height: 58px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 18px; cursor: pointer; }
+  .pop-b button.pri { background: var(--c); color: #06100c; border-color: transparent; font-weight: 600; }
+  .pop-b button:active { transform: scale(.96); }
 
   /* ---- seviye sütunları (hattın ucunda) */
-  .lvl { position: absolute; right: 40px; top: 236px; width: 170px; height: 290px; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+  .lvl { position: absolute; right: 30px; top: 232px; width: 190px; height: 296px; z-index: 2; display: flex; flex-direction: column; align-items: center; }
   .cols { display: flex; gap: 14px; height: 200px; align-items: stretch; }
   .scale { display: flex; flex-direction: column; justify-content: space-between; font: 11px 'IBM Plex Mono', monospace; color: var(--text-4); text-align: right; width: 26px; }
   .col { width: 30px; border-radius: 8px; background: rgba(255,255,255,.05); position: relative; overflow: hidden; border: 1px solid var(--line); }
@@ -106,6 +140,9 @@
   .col-lb { display: flex; gap: 14px; margin-top: 6px; font: 13px 'IBM Plex Mono', monospace; color: var(--text-3); padding-left: 40px; }
   .col-lb span { width: 30px; text-align: center; }
   .pk { margin-top: 10px; font: 17px 'IBM Plex Mono', monospace; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+  .dyn { margin-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 14px 'IBM Plex Mono', monospace; color: var(--text-2); white-space: nowrap; }
+  .dyn .lb { font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: .14em; color: var(--text-3); margin-right: 5px; }
+  .dyn .clip.on { color: var(--hot); }
   .pk .lb { font: 600 12px 'IBM Plex Sans', sans-serif; letter-spacing: .18em; color: var(--text-3); }
   .hot { padding: 1px 8px; border-radius: 5px; font: 700 12px 'IBM Plex Sans', sans-serif; letter-spacing: .12em; color: #fff; background: var(--hot); opacity: 0; transition: opacity .2s; }
   .hot.on { opacity: 1; }
@@ -117,9 +154,9 @@
   .d-v { font: 16px 'IBM Plex Mono', monospace; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .d.next { flex: 1.6; }
 
-  .screen:not(.detail) .n-sub, .screen:not(.detail) .tags, .screen:not(.detail) .details { display: none; }
+  .screen:not(.detail) .n-sub, .screen:not(.detail) .tags, .screen:not(.detail) .eqc, .screen:not(.detail) .details { display: none; }
   .screen:not(.detail) .path { top: 280px; }
-  .screen:not(.detail) .lvl { top: 264px; }
+  .screen:not(.detail) .lvl { top: 260px; }
   .screen:not(.detail) .n-main { font-size: 23px; }
 
   /* ---- alt: ilerleme + düğmeler */
@@ -175,12 +212,17 @@
         <div class="n-main" id="cSrc"></div>
         <div class="n-sub" id="cSrcS1"></div>
         <div class="n-sub" id="cSrcS2"></div>
+        <div class="health" id="cHealth"><i></i><span id="cHealthT"></span></div>
       </div>
       <div class="node" id="nProc">
         <div class="knob"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v10M19 18v2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/></svg></div>
         <div class="n-h">İŞLEME</div>
         <div class="n-main" id="cProc"></div>
         <div class="tags" id="cProcSubs"></div>
+        <svg class="eqc" id="eqCurve" viewBox="0 0 220 52" preserveAspectRatio="none">
+          <line class="z" x1="0" y1="26" x2="220" y2="26"/><path class="f" id="eqFill"/><path class="s" id="eqPath"/>
+          <text x="2" y="50">20</text><text x="96" y="50">1k</text><text x="198" y="50">20k</text>
+        </svg>
       </div>
       <div class="node" id="nOut">
         <div class="knob"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div>
@@ -206,6 +248,7 @@
     </div>
     <div class="col-lb"><span>L</span><span>R</span></div>
     <div class="pk"><span class="lb">TEPE</span><span id="pkVal">—</span><span class="hot" id="hot">HOT</span></div>
+    <div class="dyn"><span><span class="lb">DİNAMİK</span><span id="dynVal">—</span></span><span class="clip" id="clipBox"><span class="lb">KIRPILMA</span><span id="clipVal">0</span></span></div>
   </div>
 
   <div class="details">
@@ -224,6 +267,14 @@
       <button class="tb play" id="playBtn" aria-label="Oynat / duraklat"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" id="playIco"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
       <button class="tb" id="nextBtn" aria-label="Sonraki"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       <span class="time r" id="tTot">0:00</span>
+    </div>
+  </div>
+
+  <div class="pop-bg" id="popBg">
+    <div class="pop" id="pop">
+      <div class="pop-h"><div class="knob" id="popIco"></div><div class="pop-t" id="popT"></div></div>
+      <div class="pop-d" id="popD"></div>
+      <div class="pop-b" id="popB"></div>
     </div>
   </div>
 
