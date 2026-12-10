@@ -122,6 +122,43 @@
   sizeBlock.innerHTML = '<div class="bright-head"><span class="clock-opt-name">Saat Boyutu</span><span class="bright-val" id="sbSizeVal"></span></div>' +
     '<input type="range" id="sbSize" min="100" max="280" step="4">';
   $('clockOpts').appendChild(sizeBlock);
+  // bekleme ekranı saat stili: dokununca 9 stilin canlı önizlemeli seçim ekranı (app/standby-clocks.js)
+  const styleRow = document.createElement('button');
+  styleRow.className = 'sbc-row';
+  styleRow.innerHTML = '<span class="clock-opt-name">Saat Stili</span><span class="sbc-cur"><span id="sbStyleName">Klasik</span>' +
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>';
+  $('clockOpts').insertBefore(styleRow, $('clockOpts').firstChild);
+  const pick = document.createElement('div');
+  pick.className = 'sbc-pick';
+  pick.innerHTML = '<div class="sbc-head"><span class="sbc-title">Saat Stili</span><button class="sbc-close" aria-label="Kapat">' +
+    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sbc-grid"></div>';
+  __VIEW.appendChild(pick);
+  let pickUis = [], pickTimer = null;
+  function closePick() {
+    pick.classList.remove('open');
+    clearInterval(pickTimer); pickTimer = null;
+    pickUis.forEach(u => u.destroy()); pickUis = [];
+    pick.querySelector('.sbc-grid').innerHTML = '';
+  }
+  function openPick() {
+    if (!window.StandbyClocks) return;
+    const grid = pick.querySelector('.sbc-grid'), cur = cfg.standby_clock_style || 'classic';
+    grid.innerHTML = StandbyClocks.ORDER.map(id => '<button class="sbc-tile' + (id === cur ? ' on' : '') + '" data-id="' + id + '"><div class="sbc-pv"><div class="sbc-stage"></div></div>' +
+      '<span class="sbc-name">' + StandbyClocks.name(id) + '</span></button>').join('');
+    pickUis = Array.from(grid.querySelectorAll('.sbc-stage')).map(st => StandbyClocks.mount(st, st.closest('.sbc-tile').dataset.id,
+      { size: +cfg.standby_clock_size || 208, showTime: cfg.show_time !== false, showDate: cfg.show_date !== false }));
+    pickTimer = setInterval(() => pickUis.forEach(u => u.update()), 1000);
+    pick.classList.add('open');
+  }
+  styleRow.addEventListener('click', openPick);
+  pick.querySelector('.sbc-close').addEventListener('click', closePick);
+  pick.querySelector('.sbc-grid').addEventListener('click', e => {
+    const t = e.target.closest('.sbc-tile');
+    if (!t) return;
+    save({ standby_clock_style: t.dataset.id });
+    closePick();
+  });
+  new MutationObserver(() => { if (!__VIEW.classList.contains('active')) closePick(); }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
   const svStyle = document.createElement('style');
   svStyle.textContent =
     '#view-screensettings .sv-extra .section-block { margin-top: 12px; margin-bottom: 0; }' +
@@ -131,6 +168,22 @@
     '#view-screensettings .sv-extra .section-name { margin-bottom: 8px; }' +
     '#view-screensettings .sv-extra .t-chip { padding-top: 9px; padding-bottom: 9px; }' +
     '#view-screensettings .sv-size { margin-top: 14px; }' +
+    '#view-screensettings .sbc-row { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 0 14px; margin-bottom: 4px;' +
+    '  background: none; border: none; border-bottom: 1px solid rgba(255,255,255,.08); color: inherit; font: inherit; cursor: pointer; }' +
+    '#view-screensettings .sbc-cur { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; font-size: 17px; }' +
+    '#view-screensettings .sbc-pick { position: absolute; inset: 0; z-index: 60; background: #0a0a0d; display: none; flex-direction: column; align-items: center; padding: 18px 0 0; }' +
+    '#view-screensettings .sbc-pick.open { display: flex; }' +
+    '#view-screensettings .sbc-head { width: 1052px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }' +
+    '#view-screensettings .sbc-title { font: 600 26px "Space Grotesk", sans-serif; color: #fff; }' +
+    '#view-screensettings .sbc-close { width: 54px; height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #fff; display: grid; place-items: center; }' +
+    '#view-screensettings .sbc-grid { display: grid; grid-template-columns: repeat(3, 340px); gap: 14px 16px; }' +
+    '#view-screensettings .sbc-tile { position: relative; padding: 0; border: 2px solid rgba(255,255,255,.08); border-radius: 14px; background: #000; overflow: hidden; cursor: pointer; }' +
+    '#view-screensettings .sbc-tile.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .25); }' +
+    '#view-screensettings .sbc-tile:active { transform: scale(.97); }' +
+    '#view-screensettings .sbc-pv { width: 336px; height: 189px; overflow: hidden; pointer-events: none; }' +
+    '#view-screensettings .sbc-stage { width: 1280px; height: 720px; transform: scale(.2625); transform-origin: 0 0; display: flex; align-items: center; justify-content: center; }' +
+    '#view-screensettings .sbc-name { position: absolute; left: 10px; bottom: 8px; padding: 3px 10px; border-radius: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 15px; font-weight: 600; }' +
+    '#view-screensettings .sbc-tile.on .sbc-name { background: var(--accent); color: #000; }' +
     '#view-screensettings .sv-size .bright-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }' +
     '#view-screensettings .sv-size input[type=range] { width: 100%; }' +
     '#view-screensettings .sv-extra .always-on-row { margin-top: 12px !important; padding-top: 12px; padding-bottom: 12px; }' +
@@ -155,6 +208,7 @@
     $('svShowDate').classList.toggle('active', cfg.saver_show_date !== false);
     const sb = +cfg.standby_clock_size || 208;
     $('sbSize').value = sb; $('sbSizeVal').textContent = sb + ' px';
+    if (window.StandbyClocks) $('sbStyleName').textContent = StandbyClocks.name(cfg.standby_clock_style);
     $('svPhotoBlock').style.display = cfg.saver === 'artwork' ? '' : 'none';
   }
   $('svEnable').addEventListener('change', e => save({ saver_enabled: e.target.checked }));

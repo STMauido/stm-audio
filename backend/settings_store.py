@@ -59,7 +59,9 @@ DEFAULTS = {
                # ekran koruyucuyu kapatma: "swipe" = yukarı kaydırarak (dokununca zıplar), "tap" = dokununca
                "saver_unlock": "swipe",
                # bekleme ekranı (show_time / show_date yukarıda): saatin boyutu (px)
-               "standby_clock_size": 208},
+               "standby_clock_size": 208,
+               # bekleme ekranı saat stili (app/standby-clocks.js): classic | analog | flip | thin | vertical | vfd | nixie | vu | word
+               "standby_clock_style": "classic"},
     # VU metre / spektrum: tema (mode), ne zaman açılsın (idle | always | standby), boşta bekleme süresi,
     # "bar" (spektrum çubukları) ayarları
     # DLNA alıcısı (backend/dlna.py): ağdaki telefon / bilgisayar bu cihaza şarkı gönderir; name: ağda görünen ad

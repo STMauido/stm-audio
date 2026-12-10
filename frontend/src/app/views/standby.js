@@ -3,30 +3,26 @@
   const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const OFF_COUNTDOWN_S = 5;
 
-  function updateClock() {
-    const now = new Date();
-    const f = window.ClockFmt;
-    const p = f ? f.parts(now) : { hh: String(now.getHours()).padStart(2, '0'), mm: String(now.getMinutes()).padStart(2, '0') };
-    $('clock').innerHTML = p.hh + '<span class="colon">:</span>' + p.mm + (p.ampm ? '<span style="font-size:.35em;margin-left:.25em">' + p.ampm + '</span>' : '');
-    $('date').textContent = f ? f.longDate(now, true) : dayNames[now.getDay()] + ', ' + now.getDate() + ' ' + monthNames[now.getMonth()];
+  // saat: Genel Ayarlar > Ekran > Bekleme Ekranı'nda seçilen stil (app/standby-clocks.js); saniyede bir güncellenir
+  let look = { show_time: true, show_date: true, standby_clock_size: 208, standby_clock_style: 'classic' };
+  let clockUi = null;
+  function mountClock() {
+    if (!window.StandbyClocks) return;
+    clockUi = StandbyClocks.mount($('sbcHost'), look.standby_clock_style || 'classic',
+      { size: +look.standby_clock_size || 208, showTime: look.show_time !== false, showDate: look.show_date !== false });
   }
-  document.addEventListener('clockfmt', () => { if (clockTimer) updateClock(); });
-  // Genel Ayarlar > Bekleme > Bekleme Ekranı: saati / tarihi göster, saat boyutu
-  let look = { show_time: true, show_date: true, standby_clock_size: 208 };
+  function updateClock() { if (clockUi) clockUi.update(); }
   function applyLook(v) {
     Object.assign(look, v || {});
-    $('clock').style.display = look.show_time !== false ? '' : 'none';
-    $('date').style.display = look.show_date !== false ? '' : 'none';
-    const px = +look.standby_clock_size || 208;
-    $('clock').style.fontSize = px + 'px';
-    $('date').style.fontSize = Math.max(15, Math.round(px * 0.095)) + 'px';
+    mountClock();
   }
+  document.addEventListener('clockfmt', () => { if (clockTimer) mountClock(); });
   fetch('/api/settings/screen').then(r => r.json()).then(applyLook).catch(() => {});
   Live.on('settings', s => { if (s.section === 'screen') applyLook(s.values); });
   let clockTimer = null;
   new MutationObserver(() => {
     const active = __VIEW.classList.contains('active');
-    if (active && !clockTimer) { updateClock(); clockTimer = setInterval(updateClock, 5000); }
+    if (active && !clockTimer) { mountClock(); clockTimer = setInterval(updateClock, 1000); }
     if (!active && clockTimer) { clearInterval(clockTimer); clockTimer = null; cancelOff(); }
   }).observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
