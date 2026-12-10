@@ -14,35 +14,34 @@
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v == null || v === '' ? '' : v; };
 
-  // ---------------------------------------------------------------- Sade / Ayrıntılı
-  const seg = $('modeSeg');
+  // ---------------------------------------------------------------- Ayrıntılar aç / kapa
+  const detBtn = $('detBtn');
   function applyMode() {
-    scr.classList.toggle('simple', mode === 'simple');
-    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    scr.classList.toggle('detail', mode === 'detail');
+    detBtn.classList.toggle('on', mode === 'detail');
   }
-  seg.addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    mode = b.dataset.m;
+  detBtn.addEventListener('click', () => {
+    mode = mode === 'detail' ? 'simple' : 'detail';
     try { localStorage.setItem('signalMode', mode); } catch (e2) { /* yoksa bu oturumda kalır */ }
     applyMode();
   });
   applyMode();
 
-  // ---------------------------------------------------------------- seviye göstergesi (L / R, 24 parça)
-  const N = 24, segL = $('segL'), segR = $('segR');
-  [segL, segR].forEach(s => { s.innerHTML = '<i></i>'.repeat(N); });
-  const db2seg = db => Math.max(0, Math.min(N, Math.round((db + 48) / 48 * N)));      // -48 .. 0 dBFS
-  function paintSeg(el, db) {
-    const k = db2seg(db), kids = el.children;
-    for (let i = 0; i < N; i++) kids[i].className = i >= k ? '' : i >= N - 2 ? 'r' : i >= N - 6 ? 'y' : 'g';
-  }
+  // ---------------------------------------------------------------- seviye sütunları (L / R, -48 .. 0 dBFS) + kanal başına tepe çizgisi
+  const pct = db => Math.max(0, Math.min(100, (db + 48) / 48 * 100));
+  const cols = [$('colL'), $('colR')], hold = [{ v: -90, at: 0 }, { v: -90, at: 0 }];
   let peakHold = -90, peakAt = 0;
   Live.on('levels', s => {
     if (!__VIEW.classList.contains('active') || !s) return;
-    paintSeg(segL, s.pl != null ? s.pl : s.l);
-    paintSeg(segR, s.pr != null ? s.pr : s.r);
-    const pk = Math.max(s.pl || -90, s.pr || -90), now = Date.now();
+    const now = Date.now(), lv = [s.l, s.r], pv = [s.pl != null ? s.pl : s.l, s.pr != null ? s.pr : s.r];
+    cols.forEach((el, i) => {
+      el.firstChild.style.height = pct(lv[i] != null ? lv[i] : -90) + '%';
+      const h = hold[i];
+      if (pv[i] >= h.v || now - h.at > 1500) { h.v = pv[i]; h.at = now; }
+      el.lastChild.style.bottom = 'calc(' + pct(h.v) + '% - 3px)';
+    });
+    scr.style.setProperty('--lvl', (pct(Math.max(lv[0] || -90, lv[1] || -90)) / 100).toFixed(2));
+    const pk = Math.max(s.pl || -90, s.pr || -90);
     if (pk >= peakHold || now - peakAt > 2500) { peakHold = pk; peakAt = now; }
     set('pkVal', peakHold > -80 ? peakHold.toFixed(1) + ' dB' : '—');
     $('hot').classList.toggle('on', peakHold > -1);
@@ -85,14 +84,14 @@
   function setArt(url) {
     if (url === shownArt) return;
     shownArt = url;
-    const cov = $('cover'), bg = $('bgArt');
-    cov.classList.remove('has'); cov.style.backgroundImage = ''; bg.style.backgroundImage = '';
+    const cov = $('cover');
+    cov.classList.remove('has'); cov.style.backgroundImage = '';
     if (!url) return;
     const img = new Image();
     img.onload = () => {
       if (shownArt !== url) return;
       const css = "url('" + url.replace(/'/g, '%27') + "')";
-      cov.style.backgroundImage = css; bg.style.backgroundImage = css; cov.classList.add('has');
+      cov.style.backgroundImage = css; cov.classList.add('has');
     };
     img.src = url;
   }
@@ -101,13 +100,18 @@
     scr.classList.toggle('idle', !c);
     set('srcChip', c ? T(c.label) : '—');
     if (!c) return;
-    set('tTitle', c.title || '—'); set('tArtist', c.artist || ''); set('tAlbum', c.album || '');
+    set('tTitle', c.title || '—'); set('tArtist', c.artist || '');
+    set('tAlbum', c.album ? (c.artist ? '  ·  ' : '') + c.album : '');
     setArt(c.art);
 
     // kalite etiketi
     const hires = (c.rate && c.rate > 48000) || (c.bits && +c.bits >= 24);
     set('qLabel', T(c.lossy ? 'Kayıplı sıkıştırma' : hires ? 'Hi-Res' : 'CD kalitesi'));
-    set('qSpec', [khz(c.rate), bitTxt(c.bits), c.ch ? c.ch + ' ch' : null, c.lossy && c.bitrate ? Math.round(c.bitrate / 1000) + ' kbps' : null].filter(Boolean).join(' · '));
+    // büyük yazı: kayıplıda kbps, kayıpsızda bit / kHz
+    const big = c.lossy && c.bitrate ? [Math.round(c.bitrate / 1000), 'kbps']
+      : c.rate ? [(c.bits && /^\d+$/.test(c.bits) ? c.bits + ' / ' : '') + (c.rate % 1000 ? (c.rate / 1000).toFixed(1) : c.rate / 1000), 'kHz'] : null;
+    $('qBig').innerHTML = big ? esc(big[0]) + '<small>' + big[1] + '</small>' : '';
+    set('qSpec', [c.fmt, khz(c.rate), bitTxt(c.bits), c.ch ? c.ch + ' ch' : null].filter(Boolean).join(' · '));
 
     // işleme durumu (/api/audio)
     const eqOn = !!(audio && audio.eq && audio.eq.enabled), peqOn = !!(audio && audio.peq && audio.peq.enabled);
@@ -121,10 +125,9 @@
     else if (toBt) { bp = false; why = 'Bluetooth hoparlöre sıkıştırılarak gidiyor'; }
     else if (anyDsp) { bp = false; why = 'Ekolayzır / oda düzeltmesi açık'; }
     else { bp = true; why = null; }
-    const bpEl = $('bp');
-    bpEl.className = 'bp' + (bp ? '' : ' off');
-    set('bpText', T(bp ? 'Bit-perfect' : 'İşleniyor'));
-    set('bpWhy', bp ? (c.lossy ? T('Çözülen ses DAC\'a değiştirilmeden gidiyor') : '') : why ? T(why) : '');
+    scr.classList.toggle('proc', !bp);
+    set('vText', T(bp ? 'Saf sinyal' : 'İşlenmiş sinyal'));
+    set('vWhy', bp ? T(c.lossy ? 'Çözülen ses DAC\'a değiştirilmeden gidiyor' : 'Ses DAC\'a bit bit aynen gidiyor') : why ? T(why) : '');
 
     // zincir: kaynak
     set('cSrc', c.hls ? c.fmt + ' · HLS' : c.fmt);
@@ -134,8 +137,9 @@
     set('cProc', anyDsp || rg ? T('İşleniyor') : T('İşlem yok'));
     const pre = audio && audio.eq ? audio.eq.preamp_db : null;
     const subs = [['EQ', eqOn], ['PEQ', peqOn], [T('Oda'), roomOn], ['ReplayGain', rg]];
-    $('cProcSubs').innerHTML = subs.map(s => '<div class="ch-sub ' + (s[1] ? 'on' : 'dim') + '">' + esc(s[0]) + ' ' + (s[1] ? T('açık') : T('kapalı')) + '</div>').join('') +
-      (eqOn && pre ? '<div class="ch-sub on">' + esc(T('Ön kazanç')) + ' ' + pre + ' dB</div>' : '');
+    $('cProcSubs').innerHTML = subs.map(s => '<span class="tag' + (s[1] ? ' on' : '') + '">' + esc(s[0]) + '</span>').join('') +
+      (eqOn && pre ? '<span class="tag on">' + esc(T('Ön kazanç')) + ' ' + pre + ' dB</span>' : '');
+    $('nProc').className = 'node' + (anyDsp || rg ? ' act' : ' skip');
     // çıkış
     const dacRate = c.kind === 'music' ? c.dacRate : null, outRate = dacRate || c.rate;
     set('cOut', toBt ? T('Bluetooth') : 'PCM');
@@ -153,7 +157,7 @@
     set('dFilter', toBt ? '—' : (filt ? T(filt) : '—'));
 
     // sıradaki
-    $('nextRow').style.visibility = c.kind === 'music' ? '' : 'hidden';
+    $('nextRow').style.display = c.kind === 'music' ? '' : 'none';
     if (c.kind === 'music') loadNext(c);
     tick();
   }
@@ -164,6 +168,8 @@
     set('tEl', fmtTime(pos)); set('tTot', dur ? fmtTime(dur) : '—');
     $('progFill').style.width = dur && pos != null ? Math.min(100, pos / dur * 100) + '%' : '0%';
     const playing = c.playing !== false;
+    scr.classList.toggle('paused', !playing);
+    $('cover').classList.toggle('spin', playing && c.kind !== 'radio');
     $('playIco').innerHTML = playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
   }
   setInterval(() => { if (__VIEW.classList.contains('active')) tick(); }, 500);
