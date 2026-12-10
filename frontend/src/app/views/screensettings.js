@@ -125,8 +125,10 @@
   // bekleme ekranı saat stili: dokununca 9 stilin canlı önizlemeli seçim ekranı (app/standby-clocks.js)
   const styleRow = document.createElement('button');
   styleRow.className = 'sbc-row';
-  styleRow.innerHTML = '<span class="clock-opt-name">Saat Stili</span><span class="sbc-cur"><span id="sbStyleName">Klasik</span>' +
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>';
+  styleRow.innerHTML = '<span class="sbc-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/><path d="M3.5 3.5l2 2M20.5 3.5l-2 2"/></svg></span>' +
+    '<span class="sbc-txt"><span class="sbc-lbl">Saat Stili</span><span class="sbc-cur" id="sbStyleName">Klasik</span></span>' +
+    '<span class="sbc-go">Değiştir<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>';
   $('clockOpts').insertBefore(styleRow, $('clockOpts').firstChild);
   const pick = document.createElement('div');
   pick.className = 'sbc-pick';
@@ -168,9 +170,15 @@
     '#view-screensettings .sv-extra .section-name { margin-bottom: 8px; }' +
     '#view-screensettings .sv-extra .t-chip { padding-top: 9px; padding-bottom: 9px; }' +
     '#view-screensettings .sv-size { margin-top: 14px; }' +
-    '#view-screensettings .sbc-row { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 0 14px; margin-bottom: 4px;' +
-    '  background: none; border: none; border-bottom: 1px solid rgba(255,255,255,.08); color: inherit; font: inherit; cursor: pointer; }' +
-    '#view-screensettings .sbc-cur { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; font-size: 17px; }' +
+    '#view-screensettings .sbc-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin: 2px 0 12px; text-align: left;' +
+    '  background: rgba(var(--accent-rgb), .1); border: 1px solid rgba(var(--accent-rgb), .35); border-radius: 16px; color: inherit; font: inherit; cursor: pointer; }' +
+    '#view-screensettings .sbc-row:active { transform: scale(.98); background: rgba(var(--accent-rgb), .18); }' +
+    '#view-screensettings .sbc-ic { width: 50px; height: 50px; flex: none; border-radius: 13px; display: grid; place-items: center; color: #0b0b0e;' +
+    '  background: linear-gradient(160deg, rgba(var(--accent-rgb), 1), rgba(var(--accent-rgb), .7)); box-shadow: 0 4px 14px rgba(var(--accent-rgb), .35); }' +
+    '#view-screensettings .sbc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }' +
+    '#view-screensettings .sbc-lbl { font-size: 18px; font-weight: 600; color: #F5F4F1; }' +
+    '#view-screensettings .sbc-cur { font-size: 15px; color: var(--accent); font-weight: 500; }' +
+    '#view-screensettings .sbc-go { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 14px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 15px; color: #F5F4F1; flex: none; }' +
     '#view-screensettings .sbc-pick { position: absolute; inset: 0; z-index: 60; background: #0a0a0d; display: none; flex-direction: column; align-items: center; padding: 18px 0 0; }' +
     '#view-screensettings .sbc-pick.open { display: flex; }' +
     '#view-screensettings .sbc-head { width: 1052px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }' +
