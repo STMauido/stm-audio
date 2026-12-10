@@ -135,15 +135,15 @@
     colors: [[0, [214, 80, 230], [110, 80, 255]], [.45, [150, 90, 255], [90, 110, 255]], [.62, [120, 200, 240], [90, 170, 255]], [1, [80, 225, 225], [120, 230, 240]]],
     },
     silk: {
-    lines: 12,             // kurdele başına ince çizgi (4 kurdele; Pi'de kasarsa 8)
+    lines: 10,             // kurdele başına ince çizgi (6 kurdele; Pi'de kasarsa 7)
     points: 72, bands: 48,
     attack: 0.35, decay: 0.07,
     x0: 0.05, cy: 0.5,     // yatayda kenar boşluğu (oran), dalganın dikey ortası
-    height: 0.42,          // en büyük dalga yüksekliği (ekran yüksekliğinin oranı)
+    height: 0.30,          // en büyük dalga yüksekliği (ekran yüksekliğinin oranı)
     idle: 0.12,            // sessizken bile hafif dalgalanma
     spread: 2.4,           // çizgiler arası faz yayılımı (büyüdükçe yüzey daha geniş açılır)
     speed: 0.7,            // akış hızı
-    lineWidth: 0.5, lineAlpha: 0.36, fillAlpha: 0.085, bloom: 0.9,
+    lineWidth: 0.5, lineAlpha: 0.12, edgeAlpha: 0.3, fillAlpha: 0.12, bloom: 1.0,
     },
     abyss: {
     bars: 128, areaH: 0.62, barW: 0.42,
@@ -1774,11 +1774,14 @@ class AbyssSpectrum {
 // İpek Dalga: iki ucu sabit, ortada açılan çok sayıda ince yarı saydam dalga çizgisi (yanardöner ipek).
 // Spektrum dalganın boyunu belirler (sol bas, sağ tiz); çizgiler faz farkıyla akar, üst üste binen renkler toplanıp parlar.
 class SilkSpectrum {
-  static RIBBONS = [               // f: dalga sayısı, s: akış hızı, a: genlik, ph: faz, spread: çizgiler arası faz farkı
-    { f1: 1.1, f2: 2.2, s1: 1.0, s2: 1.4, a1: .75, a2: .35, ph: 0, spread: 2.4, amp: 1.0 },
-    { f1: 1.4, f2: 2.6, s1: 1.3, s2: 0.9, a1: .7, a2: .4, ph: 2.1, spread: 2.0, amp: 1.1 },
-    { f1: 0.9, f2: 2.9, s1: 0.8, s2: 1.7, a1: .8, a2: .3, ph: 4.0, spread: 2.6, amp: 0.95 },
-    { f1: 1.7, f2: 2.0, s1: 1.5, s2: 1.1, a1: .6, a2: .45, ph: 5.3, spread: 2.2, amp: 0.85 },
+  // c: orta çizginin dalga sayısı / hızı / fazı, w: şerit genişliği, tw: bükülme (kıvrım) sayısı / hızı
+  static RIBBONS = [
+    { c1: 1.05, c2: 2.1, s1: 0.9, s2: 1.3, a1: .8, a2: .25, ph: 0.0, w: .42, tw: 0.9, tws: 0.7, amp: 1.0 },
+    { c1: 1.35, c2: 2.5, s1: 1.2, s2: 0.8, a1: .75, a2: .3, ph: 2.2, w: .4, tw: 0.75, tws: -0.6, amp: 1.05 },
+    { c1: 0.95, c2: 2.8, s1: 0.75, s2: 1.6, a1: .85, a2: .2, ph: 4.1, w: .44, tw: 1.1, tws: 0.5, amp: 0.95 },
+    { c1: 1.6, c2: 1.9, s1: 1.4, s2: 1.0, a1: .6, a2: .35, ph: 5.4, w: .38, tw: 0.6, tws: -0.8, amp: 0.85 },
+    { c1: 1.2, c2: 2.3, s1: 1.05, s2: 1.5, a1: .7, a2: .3, ph: 1.1, w: .36, tw: 0.7, tws: 0.9, amp: 0.9 },
+    { c1: 0.85, c2: 2.6, s1: 0.65, s2: 1.2, a1: .8, a2: .25, ph: 3.2, w: .4, tw: 1.2, tws: -0.45, amp: 0.8 },
   ];
   constructor(canvas, opts = {}) {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
@@ -1797,10 +1800,12 @@ class SilkSpectrum {
     // soldan sağa renk şeritleri: her çizgi grubu biraz farklı tonlarda (mor-mavi-camgöbeği-sarı / mor-pembe-turuncu)
     const mk = stops => { const gr = g.createLinearGradient(this.x0, 0, this.x1, 0); stops.forEach(s => gr.addColorStop(s[0], s[1])); return gr; };
     this.grads = [
-      mk([[0, 'rgba(120,70,255,0.9)'], [.3, 'rgba(70,90,255,1)'], [.55, 'rgba(40,200,255,1)'], [.8, 'rgba(60,230,220,1)'], [1, 'rgba(255,210,80,0.9)']]),
-      mk([[0, 'rgba(150,60,255,0.9)'], [.35, 'rgba(200,60,240,1)'], [.55, 'rgba(255,70,170,1)'], [.8, 'rgba(255,140,90,1)'], [1, 'rgba(255,220,90,0.9)']]),
-      mk([[0, 'rgba(100,80,255,0.9)'], [.4, 'rgba(170,70,255,1)'], [.6, 'rgba(60,160,255,1)'], [.85, 'rgba(120,255,200,1)'], [1, 'rgba(255,200,120,0.9)']]),
-      mk([[0, 'rgba(130,60,255,0.9)'], [.3, 'rgba(110,60,255,1)'], [.5, 'rgba(40,120,255,1)'], [.75, 'rgba(30,220,255,1)'], [1, 'rgba(255,230,120,0.9)']]),
+      mk([[0, 'rgb(110,60,255)'], [.35, 'rgb(70,70,255)'], [.6, 'rgb(40,110,255)'], [.85, 'rgb(40,170,255)'], [1, 'rgb(120,200,255)']]),
+      mk([[0, 'rgb(150,50,255)'], [.35, 'rgb(190,50,240)'], [.6, 'rgb(240,50,170)'], [.85, 'rgb(255,80,120)'], [1, 'rgb(255,160,90)']]),
+      mk([[0, 'rgb(90,70,255)'], [.35, 'rgb(60,120,255)'], [.55, 'rgb(20,190,255)'], [.8, 'rgb(30,220,240)'], [1, 'rgb(200,230,120)']]),
+      mk([[0, 'rgb(140,60,255)'], [.4, 'rgb(170,60,230)'], [.65, 'rgb(255,70,140)'], [.85, 'rgb(255,150,60)'], [1, 'rgb(255,220,80)']]),
+      mk([[0, 'rgb(120,50,255)'], [.4, 'rgb(150,60,255)'], [.65, 'rgb(110,80,255)'], [.85, 'rgb(200,90,255)'], [1, 'rgb(255,150,200)']]),
+      mk([[0, 'rgb(80,80,255)'], [.4, 'rgb(40,140,255)'], [.65, 'rgb(30,210,255)'], [.85, 'rgb(90,240,210)'], [1, 'rgb(240,230,110)']]),
     ];
   }
   update(bands, dt) {
@@ -1833,19 +1838,23 @@ class SilkSpectrum {
       g.lineTo(this.x0, arr[0]);
     };
     // her kurdele: kendi dalga biçimi ve hızı olan, birbirinden az farklı LG çizgi; kurdeleler birbirini keser
+    const cen = this.yc || (this.yc = new Float32Array(n)), wid = this.yw || (this.yw = new Float32Array(n));
+    // her kurdele bükülen bir ipek şerit: orta çizgi dalgalanır, genişlik yer yer sıfırdan geçip ters döner (kıvrım);
+    // çizgiler şeridin enine dizilir, birbirini kesmez; kıvrımlarda birleşip parlar
     SilkSpectrum.RIBBONS.forEach((R, ri) => {
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp;
+        cen[i] = this.cy + h * (R.a1 * Math.sin(6.2832 * R.c1 * u + t * R.s1 + R.ph) + R.a2 * Math.sin(6.2832 * R.c2 * u - t * R.s2 + R.ph * 0.7));
+        wid[i] = env[i] * amp * R.w * (0.35 + sp[i] * 0.9) * Math.cos(6.2832 * R.tw * u + t * R.tws + R.ph * 1.3);
+      }
+      g.strokeStyle = g.fillStyle = this.grads[ri];
       for (let j = 0; j < LG; j++) {
-        const f = j / (LG - 1), ph = R.ph + f * R.spread + Math.sin(t * 0.23 + ri) * 0.4;
-        const a1 = R.a1 * (0.75 + 0.25 * Math.sin(f * 2.4 + t * 0.5 + ri)), a2 = R.a2 * Math.cos(f * 1.9 - t * 0.35 + ri * 2);
-        for (let i = 0; i < n; i++) {
-          const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp;
-          ys[i] = this.cy + h * (a1 * Math.sin(6.2832 * R.f1 * u + t * R.s1 + ph) + a2 * Math.sin(6.2832 * R.f2 * u - t * R.s2 + ph * 0.8));
-        }
-        g.strokeStyle = g.fillStyle = this.grads[ri];
-        // komşu iki çizgi arası saydam dolgu: çizgiler tek bir ipek yüzey gibi birleşir, sık yerler daha parlak
+        const k = j / (LG - 1) * 2 - 1;
+        for (let i = 0; i < n; i++) ys[i] = cen[i] + wid[i] * k;
         if (j > 0) { g.beginPath(); path(prev, true); back(ys); g.closePath(); g.globalAlpha = o.fillAlpha; g.fill(); }
         g.beginPath(); path(ys, true);
-        g.globalAlpha = o.lineAlpha * (0.65 + 0.35 * Math.sin(f * 7 + t + ri)); g.lineWidth = Math.max(1, o.lineWidth * S); g.stroke();
+        const edge = j === 0 || j === LG - 1;
+        g.globalAlpha = edge ? o.edgeAlpha : o.lineAlpha; g.lineWidth = Math.max(1, (edge ? 0.9 : o.lineWidth) * S); g.stroke();
         prev.set(ys);
       }
     });
