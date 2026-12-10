@@ -11,8 +11,8 @@
     // 5 sütun; sığmayan sıralar alt alta dizilir, ızgara dikey kaydırılır (sıra hizasına oturur). Altta solma: devamı olduğu belli olsun
     S + '.grid-wrap { margin: 0; justify-content: center; align-self: stretch; min-height: 0; }' +
     S + '.app-grid { display: grid; grid-template-columns: repeat(5, 160px); grid-auto-rows: max-content; align-content: start; justify-content: center;' +
-    '  gap: 76px 74px; width: 100%; height: 100%; max-width: none; overflow-x: hidden; overflow-y: auto; padding: 46px 0 60px; box-sizing: border-box;' +
-    '  scroll-snap-type: y proximity; scroll-padding-top: 46px; scrollbar-width: none; touch-action: pan-y; overscroll-behavior-y: contain;' +
+    '  gap: 76px 74px; width: 100%; height: 100%; max-width: none; overflow-x: hidden; overflow-y: auto; padding: var(--padT, 46px) 0 var(--padB, 60px); box-sizing: border-box;' +
+    '  scroll-snap-type: y mandatory; scroll-padding-top: var(--padT, 46px); scrollbar-width: none; touch-action: pan-y; overscroll-behavior-y: contain;' +
     '  -webkit-mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); }' +
     S + '.app-grid::-webkit-scrollbar { display: none; }' +
     S + '.app-grid.at-end { -webkit-mask: linear-gradient(transparent, #000 18px); mask: linear-gradient(transparent, #000 18px); }' +
@@ -45,7 +45,15 @@
   if (grid) {
     var endCheck = function () { grid.classList.toggle('at-end', grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 4); };
     grid.addEventListener('scroll', endCheck, { passive: true });
-    new ResizeObserver(endCheck).observe(grid);
+    // ilk sıra ekranın dikey ortasında başlar, son sıra da en fazla ortaya kadar çıkar (her sıra ortaya oturur)
+    var centerRows = function () {
+      var t = grid.querySelector('.app-tile:not(.hidden)'), r = grid.getBoundingClientRect();
+      if (mode !== 'icons' || !t || !r.height) { grid.style.removeProperty('--padT'); grid.style.removeProperty('--padB'); return; }
+      var half = t.offsetHeight / 2, mid = window.innerHeight / 2;
+      grid.style.setProperty('--padT', Math.max(20, Math.round(mid - r.top - half)) + 'px');
+      grid.style.setProperty('--padB', Math.max(20, Math.round(r.bottom - mid - half)) + 'px');
+    };
+    new ResizeObserver(function () { centerRows(); endCheck(); }).observe(grid);
     var edgeT = null, edgeDir = 0;
     grid.addEventListener('pointermove', function (e) {
       var r = grid.getBoundingClientRect();
@@ -69,6 +77,7 @@
     screen.classList.toggle('tiles-icons', mode === 'icons');
     var g = screen.querySelector('.app-grid');
     if (g) { g.scrollLeft = 0; g.scrollTop = 0; }
+    if (typeof centerRows === 'function') requestAnimationFrame(centerRows);
     renderPage();
   }
 
