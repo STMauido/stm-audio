@@ -992,6 +992,7 @@
     if (!song) { lyrCard.querySelector('.ly-title').textContent = ''; lyrCard.querySelector('.ly-sub').textContent = ''; lyrNote(T('Çalan şarkı yok')); return; }
     if (lyr.file === song.file) return;
     lyr.file = song.file; lyr.synced = []; lyr.idx = -1;
+    lyrCard.classList.remove('has-sync');
     const my = ++lyr.seq;
     lyrCard.querySelector('.ly-title').textContent = song.title || song.file.split('/').pop();
     lyrCard.querySelector('.ly-sub').textContent = [song.artist, song.album].filter(Boolean).join(' · ');
@@ -1002,15 +1003,19 @@
       if (my !== lyr.seq) return;
       if (d.synced && d.synced.length) {
         lyr.synced = d.synced;
+        lyrCard.classList.add('has-sync');
+        if (lf.classList.contains('open')) lfBuild();
         lyLines.className = 'ly-lines';
         lyLines.innerHTML = d.synced.map((l, i) => '<div class="ly-line" data-i="' + i + '">' + (esc(l.text) || '♪') + '</div>').join('');
         lyBox.scrollTop = 0;
         lyrTick(true); setTimeout(() => lyrTick(true), 200);
       } else if (d.plain) {
+        lfCloseFull();
         lyLines.className = 'ly-lines plain';
         lyLines.innerHTML = d.plain.split('\n').map(l => '<div class="ly-line">' + esc(l) + '</div>').join('');
         lyBox.scrollTop = 0;
       } else {
+        lfCloseFull();
         lyrNote(T(d.error === 'busy' ? 'Söz servisi şu an cevap vermiyor. Kartı kapatıp biraz sonra yeniden aç.' : d.error ? 'Sözler aranamadı: internet bağlantısı yok' : 'Bu şarkının sözleri bulunamadı'));
         if (d.error) lyr.file = null;                              // kart yeniden açılınca tekrar denensin
       }
@@ -1044,6 +1049,7 @@
     for (let k = 0; k < lyr.synced.length && lyr.synced[k].t <= pos + 0.25; k++) i = k;
     if (i === lyr.idx && !force) return;
     lyr.idx = i;
+    lfShow(i);
     const rows = lyLines.children;
     for (let k = 0; k < rows.length; k++) { rows[k].classList.toggle('on', k === i); rows[k].classList.toggle('past', k < i); }
     if (Date.now() - lyr.touchAt < 4000) return;                 // kullanıcı listeyi elle kaydırıyor: karışma
@@ -1051,7 +1057,7 @@
     if (row) lyBox.scrollTo({ top: row.offsetTop - lyBox.clientHeight / 2 + row.offsetHeight / 2, behavior: force ? 'auto' : 'smooth' });
   }
   function lyrOpen() { lyrCard.classList.add('open'); lyr.touchAt = 0; lyrLoad(); lyrTick(true); setTimeout(() => lyrTick(true), 350); clearInterval(lyr.timer); lyr.timer = setInterval(lyrTick, 250); }
-  function lyrClose() { lyrCard.classList.remove('open'); clearInterval(lyr.timer); lyr.timer = null; }
+  function lyrClose() { lfCloseFull(); lyrCard.classList.remove('open'); clearInterval(lyr.timer); lyr.timer = null; }
   lyrBtn.addEventListener('click', () => { if (!(st && st.cd)) lyrOpen(); });
   lyrCard.querySelector('.ly-close').addEventListener('click', lyrClose);
   ['pointerdown', 'wheel'].forEach(ev => lyBox.addEventListener(ev, () => { lyr.touchAt = Date.now(); }, { passive: true }));
@@ -1060,6 +1066,159 @@
     if (!row || !lyr.synced.length) return;
     lyr.touchAt = 0;
     run(api('seek', { seconds: Math.max(0, lyr.synced[+row.dataset.i].t - 0.2) }));
+  });
+
+  // ---------------------------------------------------------------- Tam ekran sözler: arkada kapağın bulanık hâli, ortada çalan satır büyük.
+  // Zaman damgalı sözlerde açılır (kartın başındaki düğme). Geçiş biçimi seçilebilir (üstteki düğme ya da sağa / sola kaydırma).
+  const LF_MODES = [
+    ['scroll', 'Yukarı kayan'], ['slide', 'Yandan kayan'], ['fade', 'Yakınlaşan'], ['flip', 'Dönen'], ['blur', 'Netleşen'],
+    ['words', 'Kelime kelime'], ['type', 'Daktilo'], ['karaoke', 'Karaoke'], ['drop', 'Düşen'], ['wave', 'Dalga'],
+  ];
+  const lfBtn = document.createElement('button');
+  lfBtn.className = 'ly-full';
+  lfBtn.setAttribute('aria-label', 'Tam ekran');
+  lfBtn.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  lyrCard.querySelector('.ly-head').insertBefore(lfBtn, lyrCard.querySelector('.ly-close'));
+  const lf = document.createElement('div');
+  lf.id = 'lyricsFull';
+  lf.innerHTML = '<div class="lf-bg"></div><div class="lf-shade"></div><div class="lf-stage no-i18n"></div><div class="lf-foot no-i18n"></div>' +
+    '<div class="lf-top"><button class="lf-mode"></button><button class="lf-close" aria-label="Kapat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
+  (__VIEW.querySelector('.screen') || __VIEW).appendChild(lf);
+  const lfStyle = document.createElement('style');
+  lfStyle.textContent =
+    '#view-music .ly-full { width: 58px; height: 58px; flex: none; border-radius: 15px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #F5F4F1; display: none; place-items: center; }' +
+    '#view-music #lyricsCard.has-sync .ly-full { display: grid; }' +
+    '#view-music #lyricsFull { position: absolute; inset: 0; z-index: 60; display: none; overflow: hidden; background: #05060a; }' +
+    '#view-music #lyricsFull.open { display: block; }' +
+    '#view-music .lf-bg { position: absolute; inset: -60px; background: #05060a center / cover no-repeat; filter: blur(34px) saturate(1.3); opacity: .55; transform: scale(1.1); }' +
+    '#view-music .lf-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.25), rgba(0,0,0,.78)); }' +
+    '#view-music .lf-top { position: absolute; top: 22px; right: 24px; display: flex; gap: 12px; z-index: 3; }' +
+    '#view-music .lf-top button { height: 56px; min-width: 56px; padding: 0 18px; border-radius: 15px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.35); color: #F5F4F1;' +
+    '  font: 500 18px "IBM Plex Sans", sans-serif; display: grid; place-items: center; }' +
+    '#view-music .lf-close { padding: 0 !important; }' +
+    '#view-music .lf-foot { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; font: 500 17px "IBM Plex Sans", sans-serif; color: rgba(245,244,241,.62);' +
+    '  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 120px; z-index: 2; }' +
+    '#view-music .lf-stage { position: absolute; left: 90px; right: 90px; top: 96px; bottom: 70px; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;' +
+    '  text-align: center; color: #F5F4F1; font-family: "IBM Plex Sans", sans-serif; }' +
+    // ortak: önceki / çalan / sonraki satır
+    '#view-music .lf-prev, #view-music .lf-next { font-size: 27px; line-height: 1.3; color: rgba(245,244,241,.4); min-height: 36px; max-width: 100%; transition: opacity .35s ease; }' +
+    '#view-music .lf-cw { position: relative; width: 100%; height: 230px; margin: 22px 0; perspective: 900px; }' +
+    '#view-music .lf-cur { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 58px; font-weight: 600; line-height: 1.18;' +
+    '  color: #F5F4F1; text-shadow: 0 0 30px rgba(120,190,255,.25); }' +
+    '#view-music .lf-cur > span.t { display: inline-block; max-width: 100%; }' +
+    '#view-music .lf-cur .w, #view-music .lf-cur .c { display: inline-block; white-space: pre; }' +
+    // giriş / çıkış canlandırmaları
+    '#view-music .lf-cur { animation-duration: .6s; animation-fill-mode: both; animation-timing-function: cubic-bezier(.22,.61,.36,1); }' +
+    '@keyframes lfSlideIn { from { opacity: 0; transform: translateX(55%); } } @keyframes lfSlideOut { to { opacity: 0; transform: translateX(-55%); } }' +
+    '@keyframes lfFadeIn { from { opacity: 0; transform: scale(.78); } } @keyframes lfFadeOut { to { opacity: 0; transform: scale(1.18); } }' +
+    '@keyframes lfFlipIn { from { opacity: 0; transform: rotateX(-88deg); } } @keyframes lfFlipOut { to { opacity: 0; transform: rotateX(88deg); } }' +
+    '@keyframes lfBlurIn { from { opacity: 0; filter: blur(16px); letter-spacing: .12em; } } @keyframes lfBlurOut { to { opacity: 0; filter: blur(16px); } }' +
+    '@keyframes lfDropIn { from { opacity: 0; transform: translateY(-70%) scale(1.05); } 70% { transform: translateY(4%); } } @keyframes lfDropOut { to { opacity: 0; transform: translateY(70%); } }' +
+    '@keyframes lfOut { to { opacity: 0; } }' +
+    '@keyframes lfWordIn { from { opacity: 0; transform: translateY(34px); } }' +
+    '@keyframes lfCharIn { from { opacity: 0; } }' +
+    '@keyframes lfWave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }' +
+    '#view-music .m-slide .lf-cur.in { animation-name: lfSlideIn; } #view-music .m-slide .lf-cur.out { animation-name: lfSlideOut; }' +
+    '#view-music .m-fade .lf-cur.in { animation-name: lfFadeIn; } #view-music .m-fade .lf-cur.out { animation-name: lfFadeOut; }' +
+    '#view-music .m-flip .lf-cur.in { animation-name: lfFlipIn; } #view-music .m-flip .lf-cur.out { animation-name: lfFlipOut; }' +
+    '#view-music .m-blur .lf-cur.in { animation-name: lfBlurIn; animation-duration: .8s; } #view-music .m-blur .lf-cur.out { animation-name: lfBlurOut; }' +
+    '#view-music .m-drop .lf-cur.in { animation-name: lfDropIn; animation-duration: .7s; } #view-music .m-drop .lf-cur.out { animation-name: lfDropOut; }' +
+    '#view-music .m-words .lf-cur.out, #view-music .m-type .lf-cur.out, #view-music .m-karaoke .lf-cur.out, #view-music .m-wave .lf-cur.out { animation-name: lfOut; animation-duration: .3s; }' +
+    '#view-music .m-words .lf-cur.in .w { animation: lfWordIn .5s cubic-bezier(.22,.61,.36,1) both; }' +
+    '#view-music .m-type .lf-cur.in .c { animation: lfCharIn .05s linear both; }' +
+    '#view-music .m-wave .lf-cur .w { animation: lfWordIn .5s cubic-bezier(.22,.61,.36,1) both, lfWave 1.6s ease-in-out infinite; }' +
+    // karaoke: satır, süresi boyunca soldan sağa renklenir
+    '#view-music .m-karaoke .lf-cur > span.t { color: transparent; -webkit-background-clip: text; background-clip: text;' +
+    '  background-image: linear-gradient(90deg, var(--accent) 50%, rgba(245,244,241,.42) 50%); background-size: 200% 100%; background-position: 100% 0; animation: lfKara linear both; }' +
+    '@keyframes lfKara { to { background-position: 0 0; } }' +
+    // yukarı kayan liste
+    '#view-music .m-scroll { justify-content: flex-start; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask: linear-gradient(transparent, #000 22%, #000 78%, transparent); }' +
+    '#view-music .lf-list { width: 100%; transition: transform .7s cubic-bezier(.22,.61,.36,1); }' +
+    '#view-music .lf-l { font-size: 38px; font-weight: 600; line-height: 1.25; padding: 14px 0; color: rgba(245,244,241,.3); transform: scale(.86); transition: color .5s ease, transform .5s ease, opacity .5s ease; }' +
+    '#view-music .lf-l.on { color: #F5F4F1; transform: scale(1.3); text-shadow: 0 0 30px rgba(120,190,255,.25); }' +
+    '#view-music .lf-l.far { opacity: .45; }';
+  document.head.appendChild(lfStyle);
+  const lfStage = lf.querySelector('.lf-stage'), lfModeBtn = lf.querySelector('.lf-mode');
+  let lfMode = 'scroll', lfIdx = -2, lfList = null, lfPrev = null, lfNext = null, lfCw = null;
+  try { const m = localStorage.getItem('stm.lyricsMode'); if (LF_MODES.some(x => x[0] === m)) lfMode = m; } catch (e) { /* yoksa varsayılan */ }
+  const lfText = i => (lyr.synced[i] && lyr.synced[i].text) || (i >= 0 && i < lyr.synced.length ? '♪' : '');
+  function lfBuild() {
+    lfStage.className = 'lf-stage no-i18n m-' + lfMode;
+    lfModeBtn.textContent = T(LF_MODES.find(x => x[0] === lfMode)[1]);
+    lfIdx = -2;
+    if (lfMode === 'scroll') {
+      lfStage.innerHTML = '<div class="lf-list">' + lyr.synced.map((l, i) => '<div class="lf-l" data-i="' + i + '">' + (esc(l.text) || '♪') + '</div>').join('') + '</div>';
+      lfList = lfStage.firstChild;
+    } else {
+      lfStage.innerHTML = '<div class="lf-prev"></div><div class="lf-cw"></div><div class="lf-next"></div>';
+      lfList = null; lfPrev = lfStage.querySelector('.lf-prev'); lfNext = lfStage.querySelector('.lf-next'); lfCw = lfStage.querySelector('.lf-cw');
+    }
+    const song = st && st.song;
+    lf.querySelector('.lf-foot').textContent = song ? [song.title || song.file.split('/').pop(), song.artist].filter(Boolean).join('  /  ') : '';
+    lf.querySelector('.lf-bg').style.backgroundImage = song ? "url('" + coverUrl(song.file).replace(/'/g, '%27') + "')" : '';
+    lfShow(lyr.idx, true);
+  }
+  function lfCurHtml(i, elapsed) {
+    const txt = lfText(i);
+    if (lfMode === 'words' || lfMode === 'wave') {
+      return '<span class="t">' + txt.split(/(\s+)/).map((w, k) => /^\s+$/.test(w) ? w : '<span class="w" style="animation-delay:' + (k * 0.06).toFixed(2) + 's' +
+        (lfMode === 'wave' ? ',' + (0.5 + k * 0.09).toFixed(2) + 's' : '') + '">' + esc(w) + '</span>').join('') + '</span>';
+    }
+    if (lfMode === 'type') {
+      const chars = Array.from(txt), step = Math.min(0.06, Math.max(0.015, lfDur(i) * 0.5 / Math.max(1, chars.length)));
+      return '<span class="t">' + chars.map((c, k) => '<span class="c" style="animation-delay:' + (k * step - elapsed).toFixed(3) + 's">' + esc(c) + '</span>').join('') + '</span>';
+    }
+    if (lfMode === 'karaoke') {
+      return '<span class="t" style="animation-duration:' + lfDur(i).toFixed(2) + 's;animation-delay:' + (-elapsed).toFixed(2) + 's">' + esc(txt) + '</span>';
+    }
+    return '<span class="t">' + esc(txt) + '</span>';
+  }
+  function lfDur(i) {
+    const a = lyr.synced[i], b = lyr.synced[i + 1];
+    return a && b ? Math.max(0.8, b.t - a.t) : 4;
+  }
+  function lfShow(i, force) {
+    if (!lf.classList.contains('open') || (i === lfIdx && !force)) return;
+    lfIdx = i;
+    if (lfList) {
+      const rows = lfList.children;
+      for (let k = 0; k < rows.length; k++) { rows[k].classList.toggle('on', k === i); rows[k].classList.toggle('far', Math.abs(k - i) > 2); }
+      const row = rows[Math.max(0, i)];
+      if (row) lfList.style.transform = 'translateY(' + (lfStage.clientHeight / 2 - row.offsetTop - row.offsetHeight / 2) + 'px)';
+      return;
+    }
+    const pos = position(), elapsed = i >= 0 && pos != null ? Math.max(0, pos - lyr.synced[i].t) : 0;
+    lfPrev.textContent = lfText(i - 1); lfNext.textContent = lfText(i + 1);
+    lfCw.querySelectorAll('.lf-cur').forEach(o => {
+      if (force) { o.remove(); return; }
+      o.classList.remove('in'); o.classList.add('out');
+      setTimeout(() => o.remove(), 700);
+    });
+    const c = document.createElement('div');
+    c.className = 'lf-cur' + (force && lfMode !== 'type' && lfMode !== 'karaoke' ? '' : ' in');
+    c.innerHTML = lfCurHtml(i, force ? elapsed : 0);
+    lfCw.appendChild(c);
+    // uzun satır kutuya sığmazsa küçült
+    const t = c.firstChild;
+    if (t) for (let fs = 58; fs > 30 && t.offsetHeight > lfCw.clientHeight; fs -= 4) c.style.fontSize = fs - 4 + 'px';
+  }
+  function lfSetMode(dir) {
+    const k = LF_MODES.findIndex(x => x[0] === lfMode);
+    lfMode = LF_MODES[(k + dir + LF_MODES.length) % LF_MODES.length][0];
+    try { localStorage.setItem('stm.lyricsMode', lfMode); } catch (e) { /* kaydedilemezse bu oturumda kalır */ }
+    lfBuild();
+  }
+  function lfOpenFull() { if (!lyr.synced.length) return; lf.classList.add('open'); lfBuild(); setTimeout(() => lfShow(lyr.idx, true), 60); }
+  function lfCloseFull() { lf.classList.remove('open'); lfStage.innerHTML = ''; lfList = null; }
+  lfBtn.addEventListener('click', lfOpenFull);
+  lf.querySelector('.lf-close').addEventListener('click', lfCloseFull);
+  lfModeBtn.addEventListener('click', () => lfSetMode(1));
+  let lfSx = null;
+  lf.addEventListener('pointerdown', e => { lfSx = e.clientX; });
+  lf.addEventListener('pointerup', e => {
+    if (lfSx == null) return;
+    const dx = e.clientX - lfSx; lfSx = null;
+    if (Math.abs(dx) > 80 && !e.target.closest('.lf-top')) lfSetMode(dx < 0 ? 1 : -1);
   });
 
   // ---------------------------------------------------------------- ses CD'si çalarken: kapağın solundan çıkan dönen CD
