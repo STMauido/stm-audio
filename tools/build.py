@@ -53,6 +53,7 @@ VIEWS = [
     ("leds", "led-settings.html"),
     ("dlna", "dlna-settings.html"),
     ("receditor", "rec-editor.html"),
+    ("signal", "signal-path.html"),
 ]
 FILE_TO_VIEW = {f: v for v, f in VIEWS}
 

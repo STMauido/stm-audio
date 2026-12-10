@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- Ana ekran görünümü: büyük kartlar ya da Android gibi simgeler
 // settings home.tile_style: "cards" (varsayılan, app/views/home.js kart stili) | "icons" (renkli yuvarlatılmış kare simge,
-// içinde beyaz ikon, altında ad; 6 sütunlu ızgara). Ayar: Genel Ayarlar > Arayüz > Ana Ekran Görünümü.
+// içinde beyaz ikon, altında ad; 5 sütunlu, dikey kaydırmalı ızgara). Ayar: Genel Ayarlar > Arayüz > Ana Ekran Görünümü.
 // Kart renkleri home.js'teki --c1 / --c2 değişkenlerinden gelir; sürükleyerek sıralama ve düzenleme modu iki görünümde de çalışır.
 (function () {
   var screen = document.querySelector('#view-home .screen');
@@ -8,9 +8,15 @@
   var S = '#view-home .screen.tiles-icons ';
   var style = document.createElement('style');
   style.textContent =
-    S + '.grid-wrap { margin: 0; justify-content: center; }' +
-    S + '.app-grid { display: grid; grid-template-columns: repeat(6, 160px); justify-content: center; gap: 26px 30px; width: auto; max-width: none;' +
-    '  overflow: visible; padding: 8px 0 0; scroll-snap-type: none; }' +
+    // 5 sütun; sığmayan sıralar alt alta dizilir, ızgara dikey kaydırılır (sıra hizasına oturur). Altta solma: devamı olduğu belli olsun
+    S + '.grid-wrap { margin: 0; justify-content: center; align-self: stretch; min-height: 0; }' +
+    S + '.app-grid { display: grid; grid-template-columns: repeat(5, 160px); grid-auto-rows: max-content; align-content: start; justify-content: center;' +
+    '  gap: 26px 74px; width: 100%; height: 100%; max-width: none; overflow-x: hidden; overflow-y: auto; padding: 20px 0 60px; box-sizing: border-box;' +
+    '  scroll-snap-type: y proximity; scroll-padding-top: 20px; scrollbar-width: none; touch-action: pan-y; overscroll-behavior-y: contain;' +
+    '  -webkit-mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); }' +
+    S + '.app-grid::-webkit-scrollbar { display: none; }' +
+    S + '.app-grid.at-end { -webkit-mask: linear-gradient(transparent, #000 18px); mask: linear-gradient(transparent, #000 18px); }' +
+    S + '.app-tile { scroll-snap-align: start; }' +
     S + '.app-tile { flex: none; width: 160px; height: auto; padding: 0; gap: 12px; border-radius: 0; overflow: visible; background: none; box-shadow: none;' +
     '  flex-direction: column; align-items: center; justify-content: flex-start; transition: transform .15s ease; }' +
     S + '.app-tile::before, ' + S + '.app-tile .tile-art { display: none; }' +
@@ -34,6 +40,23 @@
     '#view-home .screen.tiles-reflect #home-drag, #view-home .screen.tiles-reflect .app-tile.drag-ghost { -webkit-box-reflect: none; }';
   document.head.appendChild(style);
 
+  // simge görünümü: en alta gelince alttaki solma kalkar; düzenleme modunda sürüklerken üst / alt kenarda ızgara kendiliğinden kayar
+  var grid = screen.querySelector('.app-grid');
+  if (grid) {
+    var endCheck = function () { grid.classList.toggle('at-end', grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 4); };
+    grid.addEventListener('scroll', endCheck, { passive: true });
+    new ResizeObserver(endCheck).observe(grid);
+    var edgeT = null, edgeDir = 0;
+    grid.addEventListener('pointermove', function (e) {
+      var r = grid.getBoundingClientRect();
+      edgeDir = mode !== 'icons' || !grid.classList.contains('editing') || !document.getElementById('home-drag') ? 0 : e.clientY > r.bottom - 70 ? 1 : e.clientY < r.top + 50 ? -1 : 0;
+      if (edgeDir && !edgeT) edgeT = setInterval(function () {
+        if (!edgeDir || !document.getElementById('home-drag')) { clearInterval(edgeT); edgeT = null; return; }
+        grid.scrollTop += edgeDir * 12;
+      }, 30);
+    });
+  }
+
   var mode = 'cards', reflect = true;
   function applyReflect(v) {
     reflect = v !== false;
@@ -45,7 +68,7 @@
     mode = v === 'icons' ? 'icons' : 'cards';
     screen.classList.toggle('tiles-icons', mode === 'icons');
     var g = screen.querySelector('.app-grid');
-    if (g) g.scrollLeft = 0;
+    if (g) { g.scrollLeft = 0; g.scrollTop = 0; }
     renderPage();
   }
 

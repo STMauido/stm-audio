@@ -260,7 +260,20 @@ class MusicPlayer:
             "samplerate": int(rate) if rate.isdigit() else None,
             "bits": bits or None,
             "channels": int(channels) if channels.isdigit() else None,
+            "size": self._file_size(cur["file"]) if cur and not dlna and not _is_cd(cur["file"]) else None,   # Ses Yolu sayfası
         }
+
+    def _file_size(self, f):
+        """Çalan dosyanın boyutu (bayt); son dosya önbellekte, her durum güncellemesinde diske gidilmez."""
+        cache = getattr(self, "_size_cache", None)
+        if cache and cache[0] == f:
+            return cache[1]
+        try:
+            size = os.path.getsize(os.path.join(os.path.expanduser("~/Music"), f))
+        except OSError:
+            size = None
+        self._size_cache = (f, size)
+        return size
 
     async def _audio_path(self, snap):
         """Ses yolu: BitPerfect (ses DAC'a hiç değiştirilmeden gidiyor mu) ve ReplayGain göstergeleri için. MPD çıkışları ~3 sn önbellekte."""

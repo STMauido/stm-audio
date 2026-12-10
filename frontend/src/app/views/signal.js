@@ -1,0 +1,216 @@
+  // Ses Yolu: çalan şeyin cihazın içinden geçtiği yol. Kaynak (biçim, hız, bit) -> İşleme (EQ, oda düzeltmesi, ReplayGain)
+  // -> Çıkış (DAC'a giden PCM hızı) -> Port (DAC Pro analog / Bluetooth hoparlör). BitPerfect: ses DAC'a hiç değiştirilmeden
+  // gidiyor mu (Müzik Çalar için backend/music.py _audio_path hesaplar; diğer kaynaklarda burada EQ / çıkıştan çıkarılır).
+  // Veri: Live 'music' / 'radio' / 'bt' / 'airplay' / 'spconnect' / 'levels' + 4 sn'de bir /api/audio ve /api/room.
+  const scr = $('screen');
+  let music = null, radio = null, bt = null, airplay = null, spc = null, audio = null, room = null, nextTitle = null, nextKey = null;
+  let mode = 'detail';
+  try { if (localStorage.getItem('signalMode') === 'simple') mode = 'simple'; } catch (e) { /* varsayılan: ayrıntılı */ }
+
+  const LOSSLESS = ['FLAC', 'WAV', 'ALAC', 'AIFF', 'AIF', 'APE', 'WV', 'DSF', 'DFF', 'M4A_ALAC'];
+  const fmtTime = s => { if (s == null || !isFinite(s)) return '0:00'; s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const khz = r => r ? (r % 1000 ? (r / 1000).toFixed(1) : String(r / 1000)) + ' kHz' : null;
+  const bitTxt = b => !b ? null : b === 'f' ? '32-bit float' : /^\d+$/.test(b) ? b + '-bit' : b;
+  const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v == null || v === '' ? '' : v; };
+
+  // ---------------------------------------------------------------- Sade / Ayrıntılı
+  const seg = $('modeSeg');
+  function applyMode() {
+    scr.classList.toggle('simple', mode === 'simple');
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  }
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    mode = b.dataset.m;
+    try { localStorage.setItem('signalMode', mode); } catch (e2) { /* yoksa bu oturumda kalır */ }
+    applyMode();
+  });
+  applyMode();
+
+  // ---------------------------------------------------------------- seviye göstergesi (L / R, 24 parça)
+  const N = 24, segL = $('segL'), segR = $('segR');
+  [segL, segR].forEach(s => { s.innerHTML = '<i></i>'.repeat(N); });
+  const db2seg = db => Math.max(0, Math.min(N, Math.round((db + 48) / 48 * N)));      // -48 .. 0 dBFS
+  function paintSeg(el, db) {
+    const k = db2seg(db), kids = el.children;
+    for (let i = 0; i < N; i++) kids[i].className = i >= k ? '' : i >= N - 2 ? 'r' : i >= N - 6 ? 'y' : 'g';
+  }
+  let peakHold = -90, peakAt = 0;
+  Live.on('levels', s => {
+    if (!__VIEW.classList.contains('active') || !s) return;
+    paintSeg(segL, s.pl != null ? s.pl : s.l);
+    paintSeg(segR, s.pr != null ? s.pr : s.r);
+    const pk = Math.max(s.pl || -90, s.pr || -90), now = Date.now();
+    if (pk >= peakHold || now - peakAt > 2500) { peakHold = pk; peakAt = now; }
+    set('pkVal', peakHold > -80 ? peakHold.toFixed(1) + ' dB' : '—');
+    $('hot').classList.toggle('on', peakHold > -1);
+  });
+
+  // ---------------------------------------------------------------- hangi kaynak çalıyor
+  function current() {
+    if (spc && spc.playing) return { kind: 'spotify', label: 'Spotify Connect', title: spc.title, artist: spc.artist, album: spc.album, art: spc.art,
+      fmt: 'OGG Vorbis', rate: 44100, bits: '16', ch: 2, bitrate: (spc.bitrate || 320) * 1000, lossy: true, dur: spc.duration ? spc.duration / 1000 : null,
+      pos: spc.position != null ? (spc.position / 1000 + (spc.at && !spc.paused ? Date.now() / 1000 - spc.at : 0)) : null, input: 'Spotify Connect' };
+    if (airplay && airplay.playing) return { kind: 'airplay', label: 'AirPlay', title: airplay.title, artist: airplay.artist, album: airplay.album,
+      art: airplay.art ? '/api/airplay/cover?t=' + encodeURIComponent(airplay.title || '') : null,
+      fmt: 'ALAC', rate: 44100, bits: '16', ch: 2, lossy: false, input: 'AirPlay' + (airplay.client ? ' · ' + airplay.client : '') };
+    if (bt && bt.streaming && bt.now) return { kind: 'bt', label: 'Bluetooth', title: bt.now.title, artist: bt.now.artist, album: bt.now.album,
+      fmt: 'SBC / AAC', rate: 44100, bits: '16', ch: 2, lossy: true, dur: bt.now.duration ? bt.now.duration / 1000 : null,
+      pos: bt.now.position != null ? bt.now.position / 1000 : null, playing: bt.now.status === 'playing',
+      input: (bt.devices || []).filter(d => d.connected).map(d => d.name)[0] || 'Telefon' };
+    if (music && music.active && music.song && (music.state === 'play' || music.state === 'pause')) {
+      const s = music.song;
+      return { kind: 'music', label: 'Müzik Çalar', title: s.title, artist: s.artist, album: s.album, art: '/api/music/cover?file=' + encodeURIComponent(s.file),
+        fmt: s.format || '?', rate: music.samplerate, bits: music.bits, ch: music.channels, bitrate: music.bitrate ? music.bitrate * 1000 : null,
+        lossy: LOSSLESS.indexOf(String(s.format).toUpperCase()) < 0, size: music.size, dur: s.duration,
+        pos: music.elapsed != null ? music.elapsed + (music.state === 'play' ? Date.now() / 1000 - music.at : 0) : null,
+        playing: music.state === 'play', input: music.cd ? 'Ses CD\'si' : music.dlna ? 'DLNA (ağ)' : 'Dahili çalar', file: s.file, pos_i: s.pos,
+        bp: music.bitperfect, bpWhy: music.bitperfect_reason, rg: music.replaygain, dacRate: music.dac_rate };
+    }
+    if (radio && radio.desired) {
+      const st = radio.station || {};
+      return { kind: 'radio', label: 'Web Radyo', title: radio.title || st.name || radio.stream_name, artist: radio.title ? radio.artist : '',
+        album: st.name || radio.stream_name || '', art: st.logo || null,
+        fmt: (radio.codec || 'Akış').toUpperCase(), rate: radio.samplerate, bits: radio.bits, ch: radio.channels,
+        bitrate: radio.bitrate ? radio.bitrate * 1000 : null, lossy: !/FLAC/i.test(radio.codec || ''), playing: radio.state === 'play',
+        input: 'İnternet yayını', hls: /m3u8/i.test(st.url || '') };
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- çizim
+  let shownArt = null;
+  function setArt(url) {
+    if (url === shownArt) return;
+    shownArt = url;
+    const cov = $('cover'), bg = $('bgArt');
+    cov.classList.remove('has'); cov.style.backgroundImage = ''; bg.style.backgroundImage = '';
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => {
+      if (shownArt !== url) return;
+      const css = "url('" + url.replace(/'/g, '%27') + "')";
+      cov.style.backgroundImage = css; bg.style.backgroundImage = css; cov.classList.add('has');
+    };
+    img.src = url;
+  }
+  function render() {
+    const c = current();
+    scr.classList.toggle('idle', !c);
+    set('srcChip', c ? T(c.label) : '—');
+    if (!c) return;
+    set('tTitle', c.title || '—'); set('tArtist', c.artist || ''); set('tAlbum', c.album || '');
+    setArt(c.art);
+
+    // kalite etiketi
+    const hires = (c.rate && c.rate > 48000) || (c.bits && +c.bits >= 24);
+    set('qLabel', T(c.lossy ? 'Kayıplı sıkıştırma' : hires ? 'Hi-Res' : 'CD kalitesi'));
+    set('qSpec', [khz(c.rate), bitTxt(c.bits), c.ch ? c.ch + ' ch' : null, c.lossy && c.bitrate ? Math.round(c.bitrate / 1000) + ' kbps' : null].filter(Boolean).join(' · '));
+
+    // işleme durumu (/api/audio)
+    const eqOn = !!(audio && audio.eq && audio.eq.enabled), peqOn = !!(audio && audio.peq && audio.peq.enabled);
+    const roomOn = !!(room && room.applied), outCur = audio && audio.output ? audio.output.current : 'dac';
+    const toBt = outCur === 'bt', anyDsp = eqOn || peqOn || roomOn;
+    const rg = c.kind === 'music' ? !!c.rg : false;
+
+    // BitPerfect: müzikte backend söyler; diğerlerinde EQ / çıkıştan
+    let bp, why;
+    if (c.kind === 'music') { bp = !!c.bp; why = c.bpWhy; }
+    else if (toBt) { bp = false; why = 'Bluetooth hoparlöre sıkıştırılarak gidiyor'; }
+    else if (anyDsp) { bp = false; why = 'Ekolayzır / oda düzeltmesi açık'; }
+    else { bp = true; why = null; }
+    const bpEl = $('bp');
+    bpEl.className = 'bp' + (bp ? '' : ' off');
+    set('bpText', T(bp ? 'Bit-perfect' : 'İşleniyor'));
+    set('bpWhy', bp ? (c.lossy ? T('Çözülen ses DAC\'a değiştirilmeden gidiyor') : '') : why ? T(why) : '');
+
+    // zincir: kaynak
+    set('cSrc', c.hls ? c.fmt + ' · HLS' : c.fmt);
+    set('cSrcS1', khz(c.rate) || '');
+    set('cSrcS2', bitTxt(c.bits) || '');
+    // işleme
+    set('cProc', anyDsp || rg ? T('İşleniyor') : T('İşlem yok'));
+    const pre = audio && audio.eq ? audio.eq.preamp_db : null;
+    const subs = [['EQ', eqOn], ['PEQ', peqOn], [T('Oda'), roomOn], ['ReplayGain', rg]];
+    $('cProcSubs').innerHTML = subs.map(s => '<div class="ch-sub ' + (s[1] ? 'on' : 'dim') + '">' + esc(s[0]) + ' ' + (s[1] ? T('açık') : T('kapalı')) + '</div>').join('') +
+      (eqOn && pre ? '<div class="ch-sub on">' + esc(T('Ön kazanç')) + ' ' + pre + ' dB</div>' : '');
+    // çıkış
+    const dacRate = c.kind === 'music' ? c.dacRate : null, outRate = dacRate || c.rate;
+    set('cOut', toBt ? T('Bluetooth') : 'PCM');
+    set('cOutS1', khz(outRate) || '');
+    set('cOutS2', dacRate && c.rate && dacRate !== c.rate ? T('hız dönüşümü') : T('dönüşüm yok'));
+    // port
+    set('cPort', toBt ? T('Hoparlör') : 'DAC Pro');
+    set('cPortS1', toBt ? (audio.output.speaker || T('Bluetooth hoparlör')) : T('analog çıkış'));
+
+    // ayrıntılar
+    set('dRate', c.bitrate ? (c.bitrate >= 1e6 ? (c.bitrate / 1e6).toFixed(2) + ' Mbps' : Math.round(c.bitrate / 1000) + ' kbps') : '—');
+    set('dSize', c.size ? (c.size >= 1048576 ? (c.size / 1048576).toFixed(1) + ' MB' : Math.round(c.size / 1024) + ' KB') : '—');
+    set('dInput', T(c.input || '—'));
+    const filt = audio && audio.dac && audio.dac.filters ? (audio.dac.filters.find(f => f.id === audio.dac.filter) || {}).name : null;
+    set('dFilter', toBt ? '—' : (filt ? T(filt) : '—'));
+
+    // sıradaki
+    $('nextRow').style.visibility = c.kind === 'music' ? '' : 'hidden';
+    if (c.kind === 'music') loadNext(c);
+    tick();
+  }
+  function tick() {
+    const c = current();
+    if (!c) return;
+    const dur = c.dur, pos = c.pos;
+    set('tEl', fmtTime(pos)); set('tTot', dur ? fmtTime(dur) : '—');
+    $('progFill').style.width = dur && pos != null ? Math.min(100, pos / dur * 100) + '%' : '0%';
+    const playing = c.playing !== false;
+    $('playIco').innerHTML = playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+  }
+  setInterval(() => { if (__VIEW.classList.contains('active')) tick(); }, 500);
+
+  // sıradaki şarkı: kuyruk sürümü / şarkı değişince bir kez sorulur
+  function loadNext(c) {
+    const key = (music.queue_version || '') + '|' + c.file;
+    if (key === nextKey) { set('nextTitle', nextTitle || '—'); return; }
+    nextKey = key;
+    fetch('/api/music/queue').then(r => r.json()).then(q => {
+      const items = q.items || [], i = items.findIndex(s => s.file === c.file);
+      const n = i >= 0 ? items[i + 1] || (music.repeat ? items[0] : null) : null;
+      nextTitle = n ? (n.title || '') + (n.artist ? ' · ' + n.artist : '') : null;
+      if (nextKey === key) set('nextTitle', nextTitle || '—');
+    }).catch(() => {});
+  }
+
+  // ---------------------------------------------------------------- işleme bilgisi: sayfa açıkken 4 sn'de bir
+  function poll() {
+    Promise.all([
+      fetch('/api/audio').then(r => r.json()).catch(() => null),
+      fetch('/api/room').then(r => r.json()).catch(() => null),
+    ]).then(([a, r]) => { if (a) audio = a; if (r) room = r; render(); });
+    fetch('/api/viz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"on":true}' }).catch(() => {});   // seviyeler gelsin
+  }
+  setInterval(() => { if (__VIEW.classList.contains('active')) poll(); }, 4000);
+  window.__viewShowCallbacks.signal = () => { poll(); render(); };
+
+  // ---------------------------------------------------------------- canlı durum
+  Live.on('music', s => { music = s; if (__VIEW.classList.contains('active')) render(); });
+  Live.on('radio', s => { radio = s; if (__VIEW.classList.contains('active')) render(); });
+  Live.on('bt', s => { bt = s; if (__VIEW.classList.contains('active')) render(); });
+  Live.on('airplay', s => { airplay = s; if (__VIEW.classList.contains('active')) render(); });
+  Live.on('spconnect', s => { spc = s; if (__VIEW.classList.contains('active')) render(); });
+
+  // ---------------------------------------------------------------- düğmeler
+  const post = path => fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  function transport(cmd) {
+    const c = current();
+    if (!c) return;
+    if (c.kind === 'music') return post('music/' + (cmd === 'toggle' ? 'toggle' : cmd));
+    if (c.kind === 'radio') return post(cmd === 'toggle' ? 'radio/stop' : 'radio/' + cmd);
+    if (c.kind === 'bt') return fetch('/api/bt/player/' + (cmd === 'prev' ? 'previous' : cmd === 'toggle' ? (c.playing ? 'pause' : 'play') : cmd), { method: 'POST' }).catch(() => {});
+    if (c.kind === 'spotify') return post('spconnect/' + cmd);
+  }
+  $('prevBtn').addEventListener('click', () => transport('prev'));
+  $('nextBtn').addEventListener('click', () => transport('next'));
+  $('playBtn').addEventListener('click', () => transport('toggle'));
+  $('homeBtn').addEventListener('click', () => showView('home'));
+  $('cover').addEventListener('click', () => { const c = current(); if (c) showView(c.kind === 'music' ? 'music' : c.kind === 'radio' ? 'webradio' : c.kind === 'bt' ? 'btmedia' : 'home'); });

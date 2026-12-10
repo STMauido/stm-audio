@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ses Yolu</title>
+<style>
+  :root {
+    --good: #3FC58A;
+    --warn: #F2B04A;
+    --hot: #FF5A4F;
+    --bg: #0B0B0D;
+    --line: rgba(255,255,255,.10);
+    --text: #F5F4F1;
+    --text-2: #C9C9CE;
+    --text-3: #8C8C93;
+    --text-4: #5E5E66;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px; height: 720px; flex: none; overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+  .bg-art { position: absolute; inset: -80px; background: #0b0b0d center / cover no-repeat; filter: blur(70px) saturate(1.2); opacity: .32; transform: scale(1.1); transition: background-image .6s ease; }
+  .bg-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,8,10,.92) 0%, rgba(8,8,10,.78) 60%, rgba(8,8,10,.55) 100%); }
+
+  .header { position: absolute; top: 22px; left: 24px; right: 36px; z-index: 5; display: flex; align-items: center; gap: 16px; }
+  .home-btn {
+    width: 56px; height: 56px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+  }
+  .home-btn:active { transform: scale(0.9); background: rgba(255,255,255,.14); }
+  .page-title { font: 600 26px 'Space Grotesk', sans-serif; flex: 1; }
+  .src-chip { height: 40px; padding: 0 16px; border-radius: 20px; background: rgba(255,255,255,.07); border: 1px solid var(--line);
+    display: flex; align-items: center; font-size: 16px; color: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
+  .seg { display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .seg button { height: 46px; min-width: 120px; padding: 0 20px; border: none; border-radius: 999px; background: transparent; color: var(--text-3); font-size: 18px; cursor: pointer; }
+  .seg button.on { background: var(--text); color: #111; font-weight: 600; }
+
+  .left { position: absolute; left: 40px; top: 100px; width: 820px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; }
+  .right { position: absolute; right: 36px; top: 100px; width: 360px; bottom: 26px; z-index: 2; display: flex; flex-direction: column; gap: 14px; }
+
+  .t-title { font: 600 38px/1.1 'Space Grotesk', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-artist { font-size: 21px; color: var(--text-2); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-album { font-size: 16px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 23px; }
+
+  .q-row { display: flex; align-items: center; gap: 22px; margin-top: 14px; }
+  .bp { height: 50px; padding: 0 22px 0 18px; border-radius: 25px; display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 500; flex: none;
+    background: rgba(63,197,138,.14); border: 1px solid rgba(63,197,138,.35); color: #7FE0B4; }
+  .bp .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); }
+  .bp.off { background: rgba(242,176,74,.12); border-color: rgba(242,176,74,.35); color: #F5C77E; }
+  .bp.off .dot { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+  .bp.idle { background: rgba(255,255,255,.05); border-color: var(--line); color: var(--text-3); }
+  .bp.idle .dot { background: var(--text-4); box-shadow: none; }
+  .q-info { min-width: 0; }
+  .q-label { font-size: 21px; color: #F0B47A; }
+  .q-spec { font-size: 16px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bp-why { font-size: 14px; color: #C9A46A; margin-top: 6px; min-height: 18px; }
+
+  .chain { margin-top: 8px; padding: 12px 20px; border-radius: 16px; background: rgba(0,0,0,.35); border: 1px solid var(--line);
+    display: grid; grid-template-columns: 1fr 26px 1.15fr 26px 1fr 26px 1fr; align-items: start; }
+  .ch-arrow { color: var(--text-4); font-size: 20px; padding-top: 20px; text-align: center; }
+  .ch-h { font-size: 13px; letter-spacing: .12em; color: var(--text-3); }
+  .ch-main { font: 500 22px 'IBM Plex Mono', monospace; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-sub { font: 14.5px/1.35 'IBM Plex Mono', monospace; color: #6FCB9F; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-sub.dim { color: var(--text-4); }
+  .ch-sub.on { color: #F5C77E; }
+
+  .details { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 20px; margin-top: 10px; }
+  .d-h { font-size: 13px; letter-spacing: .12em; color: var(--text-3); }
+  .d-v { font: 17px 'IBM Plex Mono', monospace; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-v small { font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; color: var(--text-3); margin-left: 6px; }
+
+  .simple .ch-sub, .simple .details { display: none; }
+  .simple .chain { margin-top: 22px; }
+
+  .bottom { margin-top: auto; padding-top: 12px; }
+  .prog { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 0; background: var(--text); border-radius: 2px; }
+  .trans { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .time { font: 18px 'IBM Plex Mono', monospace; color: var(--text-3); width: 110px; }
+  .time.r { text-align: right; }
+  .tbtns { display: flex; align-items: center; gap: 34px; }
+  .tb { width: 56px; height: 56px; border: none; border-radius: 50%; background: transparent; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+  .tb.play { width: 66px; height: 66px; background: var(--text); color: #111; }
+  .tb:active { transform: scale(.92); }
+
+  .cover { width: 360px; height: 360px; border-radius: 18px; border: 1px solid rgba(255,255,255,.14); background: #141418 center / cover no-repeat;
+    box-shadow: 0 20px 50px rgba(0,0,0,.6); display: grid; place-items: center; color: var(--text-4); }
+  .cover.has { color: transparent; }
+  .meter { display: grid; grid-template-columns: 20px 1fr; row-gap: 8px; align-items: center; font: 15px 'IBM Plex Mono', monospace; color: var(--text-3); }
+  .segs { display: flex; gap: 3px; height: 14px; }
+  .segs i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.07); }
+  .segs i.g { background: #3FC58A; }
+  .segs i.y { background: #E8C15A; }
+  .segs i.r { background: #FF5A4F; }
+  .pk-row { display: flex; align-items: center; justify-content: space-between; font: 18px 'IBM Plex Mono', monospace; color: #E7B07A; }
+  .pk-row .lb { color: var(--text-3); font-size: 15px; letter-spacing: .12em; margin-right: 10px; font-family: 'IBM Plex Sans', sans-serif; }
+  .hot { padding: 2px 12px; border-radius: 6px; font: 600 14px 'IBM Plex Sans', sans-serif; letter-spacing: .1em; color: var(--hot); background: rgba(255,90,79,.12); opacity: .25; }
+  .hot.on { opacity: 1; }
+  .next { font-size: 18px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .next .lb { color: #E7B07A; font-size: 14px; letter-spacing: .12em; margin-right: 10px; }
+  .empty { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; color: var(--text-3); font-size: 22px; }
+  .screen.idle .left, .screen.idle .right { display: none; }
+  .screen.idle .empty { display: flex; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="bg-art" id="bgArt"></div>
+  <div class="bg-scrim"></div>
+
+  <div class="header">
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="page-title">Ses Yolu</div>
+    <div class="src-chip" id="srcChip">—</div>
+    <div class="seg" id="modeSeg">
+      <button data-m="simple">Sade</button>
+      <button data-m="detail">Ayrıntılı</button>
+    </div>
+  </div>
+
+  <div class="left" id="left">
+    <div class="t-title no-i18n" id="tTitle"></div>
+    <div class="t-artist no-i18n" id="tArtist"></div>
+    <div class="t-album no-i18n" id="tAlbum"></div>
+
+    <div class="q-row">
+      <div class="bp idle" id="bp"><span class="dot"></span><span id="bpText">Bit-perfect</span></div>
+      <div class="q-info">
+        <div class="q-label" id="qLabel"></div>
+        <div class="q-spec mono" id="qSpec"></div>
+      </div>
+    </div>
+    <div class="bp-why" id="bpWhy"></div>
+
+    <div class="chain">
+      <div><div class="ch-h">KAYNAK</div><div class="ch-main" id="cSrc"></div><div class="ch-sub" id="cSrcS1"></div><div class="ch-sub" id="cSrcS2"></div></div>
+      <div class="ch-arrow">→</div>
+      <div><div class="ch-h">İŞLEME</div><div class="ch-main" id="cProc"></div><div id="cProcSubs"></div></div>
+      <div class="ch-arrow">→</div>
+      <div><div class="ch-h">ÇIKIŞ</div><div class="ch-main" id="cOut"></div><div class="ch-sub" id="cOutS1"></div><div class="ch-sub" id="cOutS2"></div></div>
+      <div class="ch-arrow">→</div>
+      <div><div class="ch-h">PORT</div><div class="ch-main" id="cPort"></div><div class="ch-sub" id="cPortS1"></div></div>
+    </div>
+
+    <div class="details">
+      <div><div class="d-h">BİT HIZI</div><div class="d-v" id="dRate">—</div></div>
+      <div><div class="d-h">DOSYA BOYUTU</div><div class="d-v" id="dSize">—</div></div>
+      <div><div class="d-h">GİRİŞ</div><div class="d-v" id="dInput">—</div></div>
+      <div><div class="d-h">DAC FİLTRESİ</div><div class="d-v" id="dFilter">—</div></div>
+    </div>
+
+    <div class="bottom">
+      <div class="prog"><i id="progFill"></i></div>
+      <div class="trans">
+        <span class="time" id="tEl">0:00</span>
+        <div class="tbtns">
+          <button class="tb" id="prevBtn" aria-label="Önceki"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button class="tb play" id="playBtn" aria-label="Oynat / duraklat"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" id="playIco"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <button class="tb" id="nextBtn" aria-label="Sonraki"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        </div>
+        <span class="time r" id="tTot">0:00</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="right" id="right">
+    <div class="cover" id="cover"><svg width="90" height="90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+    <div class="meter">
+      <span>L</span><div class="segs" id="segL"></div>
+      <span>R</span><div class="segs" id="segR"></div>
+    </div>
+    <div class="pk-row"><span><span class="lb">TEPE</span><span id="pkVal">—</span></span><span class="hot" id="hot">HOT</span></div>
+    <div class="next no-i18n" id="nextRow"><span class="lb i18n">SIRADAKİ</span><span id="nextTitle">—</span></div>
+  </div>
+
+  <div class="empty" id="empty">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>
+    <span>Şu an çalan bir şey yok</span>
+  </div>
+</div>
+</body>
+</html>
