@@ -16,7 +16,9 @@
     '  -webkit-mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); mask: linear-gradient(transparent, #000 18px, #000 calc(100% - 70px), transparent); }' +
     S + '.app-grid::-webkit-scrollbar { display: none; }' +
     S + '.app-grid.at-end { -webkit-mask: linear-gradient(transparent, #000 18px); mask: linear-gradient(transparent, #000 18px); }' +
-    S + '.app-tile { scroll-snap-align: start; }' +
+    S + '.app-tile { scroll-snap-align: start; translate: 0 var(--ob, 0px); }' +
+    S + '.app-grid.ob-back .app-tile { transition: transform .15s ease, translate .55s cubic-bezier(.22, 1.3, .36, 1); }' +
+    S + '.app-grid.ob-hit .app-tile { transition: transform .15s ease, translate .12s ease-out; }' +
     S + '.app-tile { flex: none; width: 160px; height: auto; padding: 0; gap: 12px; border-radius: 0; overflow: visible; background: none; box-shadow: none;' +
     '  flex-direction: column; align-items: center; justify-content: flex-start; transition: transform .15s ease; }' +
     S + '.app-tile::before, ' + S + '.app-tile .tile-art { display: none; }' +
@@ -54,6 +56,58 @@
       grid.style.setProperty('--padB', Math.max(20, Math.round(r.bottom - mid - half)) + 'px');
     };
     new ResizeObserver(function () { centerRows(); endCheck(); }).observe(grid);
+    // telefonlardaki gibi esneme: en üstte aşağı / en altta yukarı çekince simgeler dirençle kayar, bırakınca yaylanıp yerine oturur.
+    // Hızlı kaydırıp uca çarpınca da küçük bir sekme olur. (Chromium Linux'ta kendiliğinden esneme yok.)
+    var obY0 = null, obBase = 0, obOff = 0, obTouch = false, obLast = 0, obLastT = 0, obVel = 0, obHitT = null;
+    var OB_EDGE = 12;     // sıra hizalaması ızgarayı tam uçta değil birkaç piksel içeride bırakabiliyor
+    var obMax = function () { return grid.scrollHeight - grid.clientHeight; };
+    var obSet = function (v, cls) {
+      obOff = v;
+      grid.classList.remove('ob-back', 'ob-hit');
+      if (cls) grid.classList.add(cls);
+      grid.style.setProperty('--ob', v.toFixed(1) + 'px');
+    };
+    var obRubber = function (d) { var h = grid.clientHeight || 500; return (1 - 1 / (Math.abs(d) * 0.55 / h + 1)) * h * (d < 0 ? -1 : 1); };
+    var obSkip = function () { return mode !== 'icons' || (grid.classList.contains('editing') && document.getElementById('home-drag')); };
+    grid.addEventListener('touchstart', function (e) {
+      if (obSkip() || e.touches.length !== 1) return;
+      obTouch = true; obY0 = e.touches[0].clientY; obBase = grid.scrollTop;
+      if (obOff) obSet(obOff);                // geri dönerken yakalandı: olduğu yerden devam
+    }, { passive: true });
+    grid.addEventListener('touchmove', function (e) {
+      if (obY0 == null || obSkip()) return;
+      var y = e.touches[0].clientY, st = grid.scrollTop, max = obMax();
+      // uçtaysa ve parmak dışarı doğru çekiyorsa: parmağın uç noktasından sonraki yolu esnemeye çevir
+      var top = y - obY0 - Math.max(0, obBase - OB_EDGE), bot = y - obY0 + Math.max(0, max - OB_EDGE - obBase);
+      if (st <= OB_EDGE && top > 0) obSet(obRubber(top));
+      else if (st >= max - OB_EDGE && bot < 0) obSet(obRubber(bot));
+      else if (obOff) obSet(0);
+    }, { passive: true });
+    var obEnd = function () {
+      obTouch = false; obY0 = null;
+      if (obOff) obSet(0, 'ob-back');
+    };
+    grid.addEventListener('touchend', obEnd, { passive: true });
+    grid.addEventListener('touchcancel', obEnd, { passive: true });
+    // savrulma uca çarpınca küçük sekme
+    grid.addEventListener('scroll', function () {
+      var now = performance.now(), st = grid.scrollTop, dt = now - obLastT;
+      if (dt > 0 && dt < 100) obVel = (st - obLast) / dt;
+      obLast = st; obLastT = now;
+      if (obTouch || obOff || obSkip() || Math.abs(obVel) < 0.6) return;
+      var max = obMax();
+      if ((obVel < 0 && st <= OB_EDGE) || (obVel > 0 && st >= max - OB_EDGE)) {
+        var amt = Math.min(70, Math.abs(obVel) * 22) * (obVel < 0 ? 1 : -1);
+        obVel = 0;
+        obSet(amt, 'ob-hit');
+        clearTimeout(obHitT);
+        obHitT = setTimeout(function () { obSet(0, 'ob-back'); }, 120);
+      }
+    }, { passive: true });
+    grid.addEventListener('transitionend', function (e) {
+      if (e.propertyName === 'translate' && !obOff) grid.classList.remove('ob-back', 'ob-hit');
+    });
+
     var edgeT = null, edgeDir = 0;
     grid.addEventListener('pointermove', function (e) {
       var r = grid.getBoundingClientRect();
