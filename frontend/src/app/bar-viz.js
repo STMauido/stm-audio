@@ -143,7 +143,7 @@
     idle: 0.12,            // sessizken bile hafif dalgalanma
     spread: 2.4,           // çizgiler arası faz yayılımı (büyüdükçe yüzey daha geniş açılır)
     speed: 0.7,            // akış hızı
-    lineWidth: 0.55, lineAlpha: 0.55, glowWidth: 3.2, glowAlpha: 0.07, fillAlpha: 0.12,
+    lineWidth: 0.55, lineAlpha: 0.55, glowWidth: 3.2, glowAlpha: 0.07, fillAlpha: 0.22,
     },
     abyss: {
     bars: 128, areaH: 0.62, barW: 0.42,
@@ -1775,10 +1775,10 @@ class AbyssSpectrum {
 // Spektrum dalganın boyunu belirler (sol bas, sağ tiz); çizgiler faz farkıyla akar, üst üste binen renkler toplanıp parlar.
 class SilkSpectrum {
   static RIBBONS = [               // f: dalga sayısı, s: akış hızı, a: genlik, ph: faz, spread: çizgiler arası faz farkı
-    { f1: 1.1, f2: 2.2, s1: 1.0, s2: 1.4, a1: .75, a2: .35, ph: 0, spread: 1.1, amp: 1.0 },
-    { f1: 1.4, f2: 2.6, s1: 1.3, s2: 0.9, a1: .7, a2: .4, ph: 2.1, spread: 0.9, amp: 1.1 },
-    { f1: 0.9, f2: 2.9, s1: 0.8, s2: 1.7, a1: .8, a2: .3, ph: 4.0, spread: 1.2, amp: 0.9 },
-    { f1: 1.7, f2: 2.0, s1: 1.5, s2: 1.1, a1: .6, a2: .45, ph: 5.3, spread: 1.0, amp: 0.8 },
+    { f1: 1.1, f2: 2.2, s1: 1.0, s2: 1.4, a1: .75, a2: .35, ph: 0, spread: 1.8, amp: 1.0 },
+    { f1: 1.4, f2: 2.6, s1: 1.3, s2: 0.9, a1: .7, a2: .4, ph: 2.1, spread: 1.5, amp: 1.1 },
+    { f1: 0.9, f2: 2.9, s1: 0.8, s2: 1.7, a1: .8, a2: .3, ph: 4.0, spread: 1.9, amp: 0.9 },
+    { f1: 1.7, f2: 2.0, s1: 1.5, s2: 1.1, a1: .6, a2: .45, ph: 5.3, spread: 1.6, amp: 0.8 },
   ];
   constructor(canvas, opts = {}) {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
