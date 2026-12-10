@@ -135,7 +135,7 @@
     colors: [[0, [214, 80, 230], [110, 80, 255]], [.45, [150, 90, 255], [90, 110, 255]], [.62, [120, 200, 240], [90, 170, 255]], [1, [80, 225, 225], [120, 230, 240]]],
     },
     silk: {
-    lines: 10,             // kurdele başına ince çizgi (6 kurdele; Pi'de kasarsa 7)
+    lines: 8,              // kurdele başına ince çizgi (4 kurdele; Pi'de kasarsa 6)
     points: 72, bands: 48,
     attack: 0.35, decay: 0.07,
     x0: 0.05, cy: 0.5,     // yatayda kenar boşluğu (oran), dalganın dikey ortası
@@ -143,7 +143,7 @@
     idle: 0.12,            // sessizken bile hafif dalgalanma
     spread: 2.4,           // çizgiler arası faz yayılımı (büyüdükçe yüzey daha geniş açılır)
     speed: 0.7,            // akış hızı
-    lineWidth: 0.5, lineAlpha: 0.16, edgeAlpha: 0.45, fillAlpha: 0.10, bloom: 1.0,
+    lineWidth: 0.55, lineAlpha: 0.55, glowWidth: 3.2, glowAlpha: 0.07, fillAlpha: 0.12,
     },
     abyss: {
     bars: 128, areaH: 0.62, barW: 0.42,
@@ -1774,14 +1774,11 @@ class AbyssSpectrum {
 // İpek Dalga: iki ucu sabit, ortada açılan çok sayıda ince yarı saydam dalga çizgisi (yanardöner ipek).
 // Spektrum dalganın boyunu belirler (sol bas, sağ tiz); çizgiler faz farkıyla akar, üst üste binen renkler toplanıp parlar.
 class SilkSpectrum {
-  // c: orta çizginin dalga sayısı / hızı / fazı, w: şerit genişliği, tw: bükülme (kıvrım) sayısı / hızı
-  static RIBBONS = [   // c: dalga sayısı, s: hız, a: genlik, ph: faz, lo: en alçak kopyanın oranı, fan: kopyalar arası faz farkı
-    { c1: 1.05, c2: 2.1, s1: 0.9, s2: 1.3, a1: .85, a2: .25, ph: 0.0, lo: .35, fan: .55, amp: 1.0 },
-    { c1: 1.35, c2: 2.5, s1: 1.2, s2: 0.8, a1: .8, a2: .3, ph: 2.2, lo: .4, fan: .5, amp: 1.0 },
-    { c1: 0.95, c2: 2.8, s1: 0.75, s2: 1.6, a1: .9, a2: .2, ph: 4.1, lo: .3, fan: .6, amp: 0.95 },
-    { c1: 1.6, c2: 1.9, s1: 1.4, s2: 1.0, a1: .7, a2: .3, ph: 5.4, lo: .45, fan: .45, amp: 0.8 },
-    { c1: 1.2, c2: 2.3, s1: 1.05, s2: 1.5, a1: .75, a2: .3, ph: 1.1, lo: .4, fan: .5, amp: 0.85 },
-    { c1: 0.85, c2: 2.6, s1: 0.65, s2: 1.2, a1: .85, a2: .25, ph: 3.2, lo: .35, fan: .55, amp: 0.75 },
+  static RIBBONS = [               // f: dalga sayısı, s: akış hızı, a: genlik, ph: faz, spread: çizgiler arası faz farkı
+    { f1: 1.1, f2: 2.2, s1: 1.0, s2: 1.4, a1: .75, a2: .35, ph: 0, spread: 1.1, amp: 1.0 },
+    { f1: 1.4, f2: 2.6, s1: 1.3, s2: 0.9, a1: .7, a2: .4, ph: 2.1, spread: 0.9, amp: 1.1 },
+    { f1: 0.9, f2: 2.9, s1: 0.8, s2: 1.7, a1: .8, a2: .3, ph: 4.0, spread: 1.2, amp: 0.9 },
+    { f1: 1.7, f2: 2.0, s1: 1.5, s2: 1.1, a1: .6, a2: .45, ph: 5.3, spread: 1.0, amp: 0.8 },
   ];
   constructor(canvas, opts = {}) {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
@@ -1800,12 +1797,10 @@ class SilkSpectrum {
     // soldan sağa renk şeritleri: her çizgi grubu biraz farklı tonlarda (mor-mavi-camgöbeği-sarı / mor-pembe-turuncu)
     const mk = stops => { const gr = g.createLinearGradient(this.x0, 0, this.x1, 0); stops.forEach(s => gr.addColorStop(s[0], s[1])); return gr; };
     this.grads = [
-      mk([[0, 'rgb(110,60,255)'], [.35, 'rgb(70,70,255)'], [.6, 'rgb(40,110,255)'], [.85, 'rgb(40,170,255)'], [1, 'rgb(120,200,255)']]),
-      mk([[0, 'rgb(150,50,255)'], [.35, 'rgb(190,50,240)'], [.6, 'rgb(240,50,170)'], [.85, 'rgb(255,80,120)'], [1, 'rgb(255,160,90)']]),
-      mk([[0, 'rgb(90,70,255)'], [.35, 'rgb(60,120,255)'], [.55, 'rgb(20,190,255)'], [.8, 'rgb(30,220,240)'], [1, 'rgb(200,230,120)']]),
-      mk([[0, 'rgb(140,60,255)'], [.4, 'rgb(170,60,230)'], [.65, 'rgb(255,70,140)'], [.85, 'rgb(255,150,60)'], [1, 'rgb(255,220,80)']]),
-      mk([[0, 'rgb(120,50,255)'], [.4, 'rgb(150,60,255)'], [.65, 'rgb(110,80,255)'], [.85, 'rgb(200,90,255)'], [1, 'rgb(255,150,200)']]),
-      mk([[0, 'rgb(80,80,255)'], [.4, 'rgb(40,140,255)'], [.65, 'rgb(30,210,255)'], [.85, 'rgb(90,240,210)'], [1, 'rgb(240,230,110)']]),
+      mk([[0, 'rgba(120,70,255,0.9)'], [.3, 'rgba(70,90,255,1)'], [.55, 'rgba(40,200,255,1)'], [.8, 'rgba(60,230,220,1)'], [1, 'rgba(255,210,80,0.9)']]),
+      mk([[0, 'rgba(150,60,255,0.9)'], [.35, 'rgba(200,60,240,1)'], [.55, 'rgba(255,70,170,1)'], [.8, 'rgba(255,140,90,1)'], [1, 'rgba(255,220,90,0.9)']]),
+      mk([[0, 'rgba(100,80,255,0.9)'], [.4, 'rgba(170,70,255,1)'], [.6, 'rgba(60,160,255,1)'], [.85, 'rgba(120,255,200,1)'], [1, 'rgba(255,200,120,0.9)']]),
+      mk([[0, 'rgba(130,60,255,0.9)'], [.3, 'rgba(110,60,255,1)'], [.5, 'rgba(40,120,255,1)'], [.75, 'rgba(30,220,255,1)'], [1, 'rgba(255,230,120,0.9)']]),
     ];
   }
   update(bands, dt) {
@@ -1826,7 +1821,7 @@ class SilkSpectrum {
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'lighter';
     const dx = (this.x1 - this.x0) / (n - 1), amp = H * o.height, E = this.bass, sp = this.spec, env = this.env;
-    const LG = o.lines, prev = this.yf || (this.yf = new Float32Array(n)), ys = this.ys || (this.ys = new Float32Array(n));
+    const LG = o.lines, first = this.yf || (this.yf = new Float32Array(n)), ys = this.ys || (this.ys = new Float32Array(n));
     const path = (arr, move) => {
       if (move) g.moveTo(this.x0, arr[0]); else g.lineTo(this.x0, arr[0]);
       for (let i = 1; i < n - 1; i++) { const x = this.x0 + dx * i; g.quadraticCurveTo(x, arr[i], x + dx / 2, (arr[i] + arr[i + 1]) / 2); }
@@ -1838,27 +1833,24 @@ class SilkSpectrum {
       g.lineTo(this.x0, arr[0]);
     };
     // her kurdele: kendi dalga biçimi ve hızı olan, birbirinden az farklı LG çizgi; kurdeleler birbirini keser
-    // her kurdele: aynı dalganın farklı yükseklikteki kopyaları (yelpaze). Dalganın sıfırdan geçtiği yerlerde çizgiler
-    // birleşir, tepelerde açılır; küçük faz farkı birleşme noktalarını yumuşatır. Komşu çizgilerin arası saydam dolgu.
     SilkSpectrum.RIBBONS.forEach((R, ri) => {
-      g.strokeStyle = g.fillStyle = this.grads[ri];
       for (let j = 0; j < LG; j++) {
-        const f = j / (LG - 1), sc = R.lo + (1 - R.lo) * f, dp = f * R.fan;
+        const f = j / (LG - 1), ph = R.ph + f * R.spread + Math.sin(t * 0.23 + ri) * 0.4;
+        const a1 = R.a1 * (0.75 + 0.25 * Math.sin(f * 2.4 + t * 0.5 + ri)), a2 = R.a2 * Math.cos(f * 1.9 - t * 0.35 + ri * 2);
         for (let i = 0; i < n; i++) {
-          const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp * sc;
-          ys[i] = this.cy + h * (R.a1 * Math.sin(6.2832 * R.c1 * u + t * R.s1 + R.ph + dp) + R.a2 * Math.sin(6.2832 * R.c2 * u - t * R.s2 + R.ph * 0.7 + dp * 0.5));
+          const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp;
+          ys[i] = this.cy + h * (a1 * Math.sin(6.2832 * R.f1 * u + t * R.s1 + ph) + a2 * Math.sin(6.2832 * R.f2 * u - t * R.s2 + ph * 0.8));
         }
-        if (j > 0) { g.beginPath(); path(prev, true); back(ys); g.closePath(); g.globalAlpha = o.fillAlpha; g.fill(); }
+        if (j === 0) first.set(ys);
+        g.strokeStyle = this.grads[ri];
         g.beginPath(); path(ys, true);
-        const edge = j === LG - 1;
-        g.globalAlpha = edge ? o.edgeAlpha : o.lineAlpha; g.lineWidth = Math.max(1, (edge ? 1 : o.lineWidth) * S); g.stroke();
-        prev.set(ys);
+        g.globalAlpha = o.glowAlpha; g.lineWidth = o.glowWidth * S; g.stroke();
+        g.globalAlpha = o.lineAlpha * (0.65 + 0.35 * Math.sin(f * 7 + t + ri)); g.lineWidth = Math.max(1, o.lineWidth * S); g.stroke();
       }
+      // ilk ve son çizgi arası saydam dolgu: ipeğin yüzeyi
+      g.beginPath(); path(first, true); back(ys); g.closePath();
+      g.fillStyle = this.grads[ri]; g.globalAlpha = o.fillAlpha; g.fill();
     });
-    // parlama (bloom): sahne küçük bir katmana indirilip büyütülerek üstüne eklenir; bulanık hale, Pi'de filtreden çok daha ucuz
-    const bl = this.bloom || (this.bloom = layer(Math.ceil(W / 6), Math.ceil(H / 6))), bx = this.bx || (this.bx = bl.getContext('2d'));
-    bx.globalCompositeOperation = 'copy'; bx.drawImage(this.c, 0, 0, bl.width, bl.height);
-    g.globalAlpha = o.bloom; g.drawImage(bl, 0, 0, W, H);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
 }
