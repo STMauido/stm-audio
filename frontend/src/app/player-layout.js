@@ -17,6 +17,12 @@
       P + ' .side-controls .icon-btn { width: 52px; height: 52px; }' +
       P + ' .toggle-btn::after, ' + P + ' #queueBtn::after { display: none; }';
   };
+  // tam ekran kapak: düğmeler iki katlı — üstte önceki / oynat / sonraki, altta diğerleri (bilgi kartlarına yer kalsın)
+  var STACK = function (P) {
+    return P + ' .controls-row { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; justify-content: end; justify-items: center; column-gap: 2px; row-gap: 6px; }' +
+      P + ' .transport-center { grid-column: 1 / -1; grid-row: 1; order: 0; margin: 0; gap: 18px; }' +
+      P + ' .side-controls { grid-column: 1; grid-row: 2; justify-self: end; } ' + P + ' .side-controls.end { grid-column: 2; grid-row: 2; justify-self: start; }';
+  };
   css.textContent =
     // ---- Müzik Çalar: .top-row ve .progress "contents" olur; çocukları panelin ızgarasına doğrudan yerleşir
     M + ' .panel { width: 1160px; height: 468px; display: grid; grid-template-columns: 524px auto 1fr auto; grid-template-rows: 1fr auto auto auto; gap: 0; row-gap: 20px; align-items: center; }' +
@@ -102,7 +108,7 @@
     MF + ' .info { grid-column: 1; grid-row: 1; gap: 4px; min-width: 0; text-shadow: 0 2px 10px rgba(0,0,0,.6); }' +
     MF + ' .title { font-size: 42px; } ' + MF + ' .album { font-size: 22px; } ' + MF + ' .artist { font-size: 19px; color: var(--text-2); }' +
     MF + ' .fmt-row { margin-top: 4px; } ' + MF + ' .progress-top { display: none; }' +
-    MF + ' .controls-row { grid-column: 2; grid-row: 1; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(MF) +
+    MF + ' .controls-row { grid-column: 2; grid-row: 1; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(MF) + STACK(MF) +
     MF + ' .track { grid-column: 1 / -1; grid-row: 2; height: 6px; } ' + MF + ' .time-row { grid-column: 1 / -1; grid-row: 3; }' +
     // Web Radyo: logo küçük kare olarak solda kalır (logolar tam ekrana büyütülünce bozuluyor), arka plan logonun bulanığı
     RF + ' .bg-scrim { background: linear-gradient(180deg, rgba(8,8,10,.35) 0%, rgba(8,8,10,.30) 45%, rgba(8,8,10,.86) 100%); }' +
@@ -112,7 +118,7 @@
     RF + ' .art { grid-column: 1; grid-row: 1 / span 2; width: 150px; height: 150px; }' +
     RF + ' .info { grid-column: 2; grid-row: 1; gap: 4px; min-width: 0; } ' + RF + ' .title { font-size: 42px; } ' + RF + ' .album { font-size: 22px; } ' + RF + ' .artist { font-size: 19px; }' +
     RF + ' .live-row { grid-column: 2; grid-row: 2; }' +
-    RF + ' .controls-row { grid-column: 3; grid-row: 1 / span 2; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(RF) +
+    RF + ' .controls-row { grid-column: 3; grid-row: 1 / span 2; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(RF) + STACK(RF) +
     // ---- ayar kartı
     '#layoutCard .lo-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 6px; }' +
     '#layoutCard .lo-opt { padding: 10px 12px 10px; border-radius: 16px; border: 2px solid rgba(255,255,255,.10); background: #18181d; color: #fff;' +
