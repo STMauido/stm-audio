@@ -772,6 +772,16 @@ FIELD_KEYBOARD_JS = r"""
   const SHIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8h-5v7H9v-7H4z"/></svg>';
   const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   let host, root, osk, rowsEl, prevEl, mode = 'letters', shift = false, field = null, repeatT = null, repeatI = null;
+  // Çerçeve içindeki alan (ör. Apple Music girişi: idmsa.apple.com iframe'i): klavye çerçeveye sıkışmasın diye ana sayfada açılır.
+  // Çerçeve ana sayfaya postMessage ile haber verir (alan türü, ipucu, içerik — şifre noktalı); tuşlar yine CDP ile odaktaki alana yazılır.
+  const IN_FRAME = window.top !== window;
+  let childOpen = false, remote = null;
+  function post(kind, f) {
+    let v = '';
+    if (f) { v = (f.isContentEditable ? f.textContent : f.value) || ''; if (f.type === 'password') v = '•'.repeat(v.length); }
+    const ph = f ? (f.getAttribute('placeholder') || f.getAttribute('aria-label') || '') : '';
+    try { window.top.postMessage({ __mhkb: kind, type: f ? f.type : '', ph: ph, v: v }, '*'); } catch (e) {}
+  }
 
   function editable(el) {
     if (!el || el.disabled || el.readOnly) return false;
@@ -845,6 +855,11 @@ FIELD_KEYBOARD_JS = r"""
   // üstteki önizleme: alanın içeriği (şifre noktalı)
   function preview() {
     if (!prevEl) return;
+    if (remote) {
+      prevEl.textContent = remote.v || remote.ph || __T('Yazın…');
+      prevEl.classList.toggle('empty', !remote.v);
+      return;
+    }
     const f = document.activeElement;
     let v = f && editable(f) ? (f.isContentEditable ? f.textContent : f.value) || '' : '';
     if (f && f.type === 'password') v = '•'.repeat(v.length);
@@ -879,15 +894,42 @@ FIELD_KEYBOARD_JS = r"""
     // alan klavyenin altında kalmasın
     setTimeout(() => { try { f.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);
   }
+  function openRemote() {
+    if (!build()) return;
+    field = null; mode = 'letters';
+    shift = __AUTOCAP__ && remote.type !== 'email' && remote.type !== 'password' && !remote.v;
+    layout(); preview();
+    osk.classList.add('open');
+    try { window.mediahub('mode:typing'); } catch (e) {}
+  }
   function close() {
     if (osk && osk.classList.contains('open')) { try { window.mediahub('mode:idle'); } catch (e) {} }
-    if (osk) osk.classList.remove('open'); field = null; stopRepeat();
+    if (osk) osk.classList.remove('open'); field = null; remote = null; stopRepeat();
   }
-  document.addEventListener('focusin', (e) => { if (editable(e.target) && e.target !== host) open(e.target); }, true);
-  document.addEventListener('focusout', () => {
-    setTimeout(() => { const a = document.activeElement; if (!editable(a)) close(); else if (a !== field) open(a); }, 0);
+  if (!IN_FRAME) window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || typeof d !== 'object' || !d.__mhkb) return;
+    if (d.__mhkb === 'open') { remote = d; openRemote(); }
+    else if (d.__mhkb === 'val') { if (remote) { remote.v = d.v; preview(); } }
+    else if (d.__mhkb === 'close') { if (remote) close(); }
+  });
+  document.addEventListener('focusin', (e) => {
+    if (!editable(e.target) || e.target === host) return;
+    if (IN_FRAME) { childOpen = true; post('open', e.target); } else open(e.target);
   }, true);
-  document.addEventListener('input', preview, true);
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (IN_FRAME) {
+        if (editable(a)) { childOpen = true; post('open', a); }
+        else if (childOpen) { childOpen = false; post('close'); }
+        return;
+      }
+      if (!editable(a)) { if (!(remote && a && a.tagName === 'IFRAME')) close(); }
+      else if (a !== field) open(a);
+    }, 0);
+  }, true);
+  document.addEventListener('input', (e) => { if (IN_FRAME) { if (childOpen && editable(e.target)) post('val', e.target); } else preview(); }, true);
 })();
 """
 
