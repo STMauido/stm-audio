@@ -575,7 +575,7 @@
   'Ses Yolu': 'Signal Path',
   'Sade': 'Simple',
   'Ayrıntılı': 'Detail',
-  'Ayrıntılar': 'Details',
+  'Ayrıntılar': 'Details', 'DENGE': 'BALANCE', 'orta': 'centre',
   "Saat Stili": "Clock Style",
   "Flip": "Flip",
   "İnce": "Thin",

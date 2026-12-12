@@ -51,15 +51,25 @@
   // kırpılma: şarkı boyunca seviyenin 0 dBFS'ye dayandığı an sayısı (yeniden saymak için önce -1 dB altına inmeli)
   const dyn = [];
   let trackKey = null, clips = 0, armed = true, dynAt = 0;
+  // denge: şarkı boyunca sol ve sağ kanalın ortalama gücü (sessiz anlar sayılmaz); fark = 10·log10(sağ / sol)
+  let balL = 0, balR = 0, balN = 0;
+  function balReset() { balL = balR = balN = 0; set('balVal', '—'); $('balDot').style.left = '50%'; $('balBox').classList.remove('off'); }
   Live.on('levels', s => {
     if (!__VIEW.classList.contains('active') || !s || s.l == null) return;
     const rms = Math.max(s.l, s.r), pk = Math.max(s.pl, s.pr);
-    if (rms > -50) { dyn.push(pk - rms); if (dyn.length > 300) dyn.shift(); }
+    if (rms > -50) { dyn.push(pk - rms); if (dyn.length > 300) dyn.shift(); balL += Math.pow(10, s.l / 10); balR += Math.pow(10, s.r / 10); balN++; }
     if (armed && pk >= -0.1) { armed = false; clips++; set('clipVal', String(clips)); $('clipBox').classList.add('on'); }
     else if (pk < -1) armed = true;
     const now = Date.now();
-    if (now - dynAt > 1000 && dyn.length > 30) { dynAt = now; set('dynVal', (dyn.reduce((a, b) => a + b, 0) / dyn.length).toFixed(1) + ' dB'); }
+    if (now - dynAt > 1000 && dyn.length > 30) { dynAt = now; set('dynVal', (dyn.reduce((a, b) => a + b, 0) / dyn.length).toFixed(1) + ' dB'); balShow(); }
   });
+  function balShow() {
+    if (balN < 30 || !balL || !balR) return;
+    const d = 10 * Math.log10(balR / balL), a = Math.abs(d);
+    set('balVal', a < 0.25 ? T('orta') : (d > 0 ? 'R +' : 'L +') + a.toFixed(1));
+    $('balDot').style.left = (50 + Math.max(-6, Math.min(6, d)) / 6 * 46) + '%';
+    $('balBox').classList.toggle('off', a >= 3);
+  }
 
   // ---------------------------------------------------------------- işleme eğrisi (RBJ ikinci derece süzgeçlerin toplam tepkisi)
   const FS = 48000;
@@ -218,7 +228,7 @@
     set('cSrcS2', bitTxt(c.bits) || '');
     paintHealth(c);
     const key = c.kind + '|' + (c.title || '') + '|' + (c.artist || '');
-    if (key !== trackKey) { trackKey = key; clips = 0; armed = true; dyn.length = 0; set('clipVal', '0'); $('clipBox').classList.remove('on'); set('dynVal', '—'); }
+    if (key !== trackKey) { trackKey = key; clips = 0; armed = true; dyn.length = 0; set('clipVal', '0'); $('clipBox').classList.remove('on'); set('dynVal', '—'); balReset(); }
     // işleme
     set('cProc', anyDsp || rg ? T('İşleniyor') : T('İşlem yok'));
     const pre = audio && audio.eq ? audio.eq.preamp_db : null;
@@ -234,7 +244,7 @@
     set('cOutS2', dacRate && c.rate && dacRate !== c.rate ? T('hız dönüşümü') : T('dönüşüm yok'));
     // port
     set('cPort', toBt ? T('Hoparlör') : 'DAC Pro');
-    set('cPortS1', toBt ? (audio.output.speaker || T('Bluetooth hoparlör')) : T('analog çıkış'));
+    set('cPortS1', toBt ? ((audio.output.speaker && (audio.output.speaker.name || audio.output.speaker.address)) || T('Bluetooth hoparlör')) : T('analog çıkış'));
 
     // ayrıntılar
     set('dRate', c.bitrate ? (c.bitrate >= 1e6 ? (c.bitrate / 1e6).toFixed(2) + ' Mbps' : Math.round(c.bitrate / 1000) + ' kbps') : '—');
