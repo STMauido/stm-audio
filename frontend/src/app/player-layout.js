@@ -67,6 +67,8 @@
     MC + ' .time-row { grid-column: 1 / -1; grid-row: 4; }' +
     MC + ' .controls-row { grid-column: 1 / -1; grid-row: 5; width: auto; justify-content: center; gap: 34px; margin-top: 2px; }' +
     MC + ' .side-controls { width: auto; gap: 10px; }' +
+    // ---- Web Radyo klasik düzen: pikap kolu üst çubuğa yapışıyordu; kapak, yazılar ve düğmeler biraz aşağıda (alttaki favori şeridine yer kalır)
+    '#view-webradio .screen:not(.lay-side):not(.lay-text):not(.lay-full) .center { padding-top: 68px; }' +   // ortalı: içerik 34 px iner
     // ---- Web Radyo
     R + ' .panel { width: 1160px; display: grid; grid-template-columns: 452px 1fr; grid-template-rows: 1fr auto; gap: 0; row-gap: 18px; align-items: center; }' +
     R + ' .top-row { display: contents; }' +
