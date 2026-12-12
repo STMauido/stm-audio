@@ -185,6 +185,38 @@
   .now-thumb.has-logo .window, .now-thumb.has-logo .figure, .now-thumb.has-logo::after { display: none; }
   .now-bar.paused .now-eq span { animation-play-state: paused; height: 25% !important; opacity: .5; }
   #demoToggle.media-on { color: var(--accent); }
+
+  /* ---- medya paneli (yeni): kapaktan alınan renkle cam kart, kaynak rozeti, ilerleme, gerçek ses çubukları */
+  .now-bar { --c1: 91,155,217; --c2: 140,90,200; padding: 14px 22px 16px; gap: 18px; border-color: rgba(255,255,255,.12);
+    background: rgba(16,16,20,.55); box-shadow: 0 18px 44px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+  .now-bar-bg { inset: 0; filter: none; transition: opacity .6s;
+    background: linear-gradient(100deg, rgba(var(--c1),.62) 0%, rgba(var(--c1),.30) 34%, rgba(18,18,22,.0) 72%),
+      radial-gradient(120% 160% at 92% 50%, rgba(var(--c2),.38), transparent 62%) !important; }
+  .now-bar-scrim { display: none; }
+  .now-bar > .now-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 1; background: rgba(255,255,255,.10); opacity: 0; transition: opacity .3s; }
+  .now-bar.has-prog > .now-prog { opacity: 1; }
+  .now-prog i { display: block; height: 100%; width: 0; background: rgb(var(--c1)); box-shadow: 0 0 10px rgba(var(--c1),.8); transition: width 1s linear; filter: brightness(1.35); }
+  .now-thumb { width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .now-eq { height: 42px; gap: 5px; align-items: center; }
+  .now-eq span { width: 5px; height: 100% !important; border-radius: 2px; background: rgb(var(--c1)); filter: brightness(1.45) saturate(1.2);
+    animation: none !important; transform: scaleY(.12); transform-origin: center; transition: transform .09s linear; }
+  .now-bar.paused .now-eq span { transform: scaleY(.12) !important; opacity: .45; }
+  .now-meta { display: flex; align-items: center; gap: 8px; height: 20px; }
+  .now-src { font: 700 11px 'Space Grotesk', sans-serif; letter-spacing: .14em; padding: 2px 8px; border-radius: 6px;
+    color: #fff; background: rgba(var(--c1),.55); border: 1px solid rgba(255,255,255,.18); }
+  .now-live { display: none; align-items: center; gap: 5px; font: 700 11px 'Space Grotesk', sans-serif; letter-spacing: .14em; color: #FF6B6B; }
+  .now-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #FF5A5A; box-shadow: 0 0 8px #FF5A5A; animation: nowLive 1.6s ease-in-out infinite; }
+  .now-bar.live .now-live { display: inline-flex; }
+  .now-bar.paused .now-live::before { animation: none; background: #888; box-shadow: none; }
+  @keyframes nowLive { 50% { opacity: .35; } }
+  .now-time { font: 500 13px 'IBM Plex Mono', monospace; color: rgba(255,255,255,.62); }
+  .now-title { display: block; font-size: 20px; overflow: hidden; text-overflow: clip; }
+  .now-title-in { display: inline-block; white-space: nowrap; }
+  .now-title.marq .now-title-in { animation: nowMarq var(--mqd, 10s) ease-in-out infinite alternate; }
+  @keyframes nowMarq { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--mq, 0px)); } }
+  .now-sub { color: rgba(255,255,255,.62); }
+  .now-text { flex: 1; transition: transform .25s ease; }
+  .now-bar.swiping .now-text { transition: none; }
   /* şimdi çalıyor düğmesi: büyük, yuvarlak; çalarken oynat düğmesindeki gibi dönen buzlu halka (shell/base.css .play-big) */
   #demoToggle { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.06); color: var(--text-2); }
   #demoToggle svg { width: 32px; height: 32px; }
@@ -321,9 +353,10 @@
     <div class="now-bar-bg"></div>
     <div class="now-bar-scrim"></div>
     <div class="now-thumb"><div class="window"></div><div class="figure"></div></div>
-    <div class="now-eq"><span></span><span></span><span></span></div>
+    <div class="now-eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <div class="now-text">
-      <span class="now-title">Floating Point</span>
+      <div class="now-meta"><span class="now-src">WEB RADYO</span><span class="now-live">CANLI</span><span class="now-time"></span></div>
+      <span class="now-title"><span class="now-title-in">Floating Point</span></span>
       <span class="now-sub">Echo Hotel</span>
     </div>
     <div class="now-transport">
@@ -337,6 +370,7 @@
         <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
       </button>
     </div>
+    <div class="now-prog"><i></i></div>
   </div>
 
 

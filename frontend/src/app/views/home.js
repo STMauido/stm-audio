@@ -408,7 +408,12 @@
   const bar = __VIEW.querySelector('.now-bar');
   const barBg = bar.querySelector('.now-bar-bg');
   const thumb = bar.querySelector('.now-thumb');
-  const titleEl = bar.querySelector('.now-title');
+  const titleBox = bar.querySelector('.now-title');
+  const titleEl = bar.querySelector('.now-title-in');
+  const srcEl = bar.querySelector('.now-src');
+  const timeEl = bar.querySelector('.now-time');
+  const progEl = bar.querySelector('.now-prog i');
+  const eqBars = Array.from(bar.querySelectorAll('.now-eq span'));
   const subEl = bar.querySelector('.now-sub');
   const [prevBtn, playBtn, nextBtn] = bar.querySelectorAll('.now-transport .icon-btn');
   const playIcon = playBtn.querySelector('svg');
@@ -458,9 +463,14 @@
         ? (radio.artist ? radio.artist + ' - ' : '') + radio.title : null;
       titleEl.textContent = song || st.name;
       const status = radio.message ? '⚠ ' + radio.message
-        : !on ? 'Durduruldu' : radio.retrying ? 'Yeniden bağlanıyor…' : !playing ? 'Bağlanıyor…' : 'Web Radyo';
-      subEl.textContent = song ? st.name + ' · ' + status : status;
+        : !on ? 'Durduruldu' : radio.retrying ? 'Yeniden bağlanıyor…' : !playing ? 'Bağlanıyor…' : '';
+      const base = song ? st.name : (st.genre ? st.genre.charAt(0).toLocaleUpperCase('tr') + st.genre.slice(1) : 'Canlı yayın');
+      subEl.textContent = status ? (song ? st.name + ' · ' : '') + status : base;
     }
+    // canlı yayında kalma süresi: çalmaya başladığı andan beri (istasyon değişince sıfırlanır)
+    const rid = st ? st.id : null;
+    if (!playing || rid !== liveId) { liveSince = playing ? Date.now() : 0; liveId = playing ? rid : null; }
+    setMeta('WEB RADYO', !!st && on, false);
     renderVolume();
     setLogo(st && st.logo);
   }
@@ -475,7 +485,9 @@
     playIcon.innerHTML = playing ? PAUSE : PLAY;
     playBtn.classList.toggle('active', playing);
     titleEl.textContent = now.title || 'Bluetooth ses';
-    subEl.textContent = (now.artist ? now.artist + ' · ' : '') + 'Bluetooth · ' + (now.device || '');
+    subEl.textContent = (now.artist ? now.artist + ' · ' : '') + (now.device || 'Bluetooth');
+    if (now.position_ms != null && now.position_ms !== btPos) { btPos = now.position_ms; btAt = Date.now(); }
+    setMeta('BLUETOOTH', false, !!now.duration_ms);
     renderVolume();
     setLogo(null);
   }
@@ -491,7 +503,8 @@
     playBtn.classList.toggle('active', playing);
     playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');
     titleEl.textContent = song.title;
-    subEl.textContent = (song.artist ? song.artist + ' · ' : '') + (playing ? 'Müzik' : 'Duraklatıldı');
+    subEl.textContent = (song.artist || song.album || '') + (playing ? '' : (song.artist || song.album ? ' · ' : '') + 'Duraklatıldı');
+    setMeta('MÜZİK', false, !!song.duration);
     renderVolume();
     setLogo('/api/music/cover?file=' + encodeURIComponent(song.file), true);
   }
@@ -503,7 +516,7 @@
     thumb.classList.toggle('has-logo', !!logo);
     const paint = (url, dark) => {
       thumb.style.background = url ? (dark ? '#222' : '#fff') + " url('" + url + "') center/cover no-repeat" : '';
-      barBg.style.background = url ? "url('" + url + "') center/cover no-repeat" : '';
+      tint(url);
     };
     if (!logo || !cover) return paint(logo, false);
     // şarkı kapağı: yoksa (kapaksız dosya, ses CD'si) Müzik Çalar'daki gibi varsayılan kapak görünsün
@@ -512,6 +525,126 @@
     img.onload = () => { if (shownLogo === logo) paint(logo, true); };
     img.src = logo;
   }
+
+  // ---- panel yardımcıları: kaynak rozeti, süre / ilerleme, kayan başlık, kapak rengi, ses çubukları, kaydırma
+  let liveSince = 0, liveId = null, btPos = 0, btAt = 0;
+  const mmss = sec => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = String(sec % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+  function setMeta(src, live, prog) {
+    srcEl.textContent = window.T ? T(src) : src;
+    bar.classList.toggle('live', live);
+    bar.classList.toggle('has-prog', prog);
+    tick();
+    requestAnimationFrame(marquee);
+  }
+  function tick() {
+    let txt = '', frac = null;
+    if (btActive()) {
+      const n = bt.now, d = n.duration_ms;
+      if (d) { const p = Math.min(d, btPos + (n.status === 'playing' ? Date.now() - btAt : 0)); txt = mmss(p / 1000) + ' / ' + mmss(d / 1000); frac = p / d; }
+    } else if (musicActive()) {
+      const d = music.song.duration;
+      if (d && music.elapsed != null) {
+        const p = Math.min(d, music.elapsed + (music.state === 'play' && music.at ? Date.now() / 1000 - music.at : 0));
+        txt = mmss(p) + ' / ' + mmss(d); frac = p / d;
+      }
+    } else if (liveSince) txt = mmss((Date.now() - liveSince) / 1000);
+    timeEl.textContent = txt;
+    progEl.style.width = frac == null ? '0%' : (frac * 100).toFixed(2) + '%';
+  }
+  setInterval(() => { if (__VIEW.classList.contains('active') && !screenEl.classList.contains('no-media')) tick(); }, 1000);
+  let mqText = '';
+  function marquee() {
+    if (mqText === titleEl.textContent && titleBox.classList.contains('marq') === (titleEl.scrollWidth > titleBox.clientWidth + 2)) return;
+    mqText = titleEl.textContent;
+    titleBox.classList.remove('marq');
+    const over = titleEl.scrollWidth - titleBox.clientWidth;
+    if (over > 2) {
+      titleBox.style.setProperty('--mq', -over + 'px');
+      titleBox.style.setProperty('--mqd', Math.max(4, over / 30) + 's');
+      titleBox.classList.add('marq');
+    }
+  }
+  // kapak / logo rengi: renk tonu kümelerinden en baskın ikisi (beyaz, siyah, gri pikseller sayılmaz)
+  const tintCache = {};
+  function setTint(c) { bar.style.setProperty('--c1', c[0]); bar.style.setProperty('--c2', c[1]); }
+  let tintUrl = null;
+  function tint(url) {
+    tintUrl = url;
+    if (!url) return setTint(['91,155,217', '140,90,200']);
+    if (tintCache[url]) return setTint(tintCache[url]);
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const N = 32, cv = document.createElement('canvas');
+        cv.width = cv.height = N;
+        const cx = cv.getContext('2d');
+        cx.drawImage(im, 0, 0, N, N);
+        const px = cx.getImageData(0, 0, N, N).data, B = 12, w = new Array(B).fill(0), acc = [];
+        for (let k = 0; k < B; k++) acc.push([0, 0, 0]);
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+          if (a < 128 || mx < 40 || sat < 0.25) continue;
+          let h = 0;
+          if (mx === r) h = ((g - b) / (mx - mn)) % 6; else if (mx === g) h = (b - r) / (mx - mn) + 2; else h = (r - g) / (mx - mn) + 4;
+          const k = Math.floor(((h * 60 + 360) % 360) / (360 / B)), wt = sat * (mx / 255);
+          w[k] += wt; acc[k][0] += r * wt; acc[k][1] += g * wt; acc[k][2] += b * wt;
+        }
+        const order = w.map((v, k) => k).sort((a, b) => w[b] - w[a]);
+        const col = k => w[k] > 0.5 ? acc[k].map(v => Math.round(v / w[k])).join(',') : null;
+        const c1 = col(order[0]) || '91,155,217', c2 = col(order[1]) || c1;
+        tintCache[url] = [c1, c2];
+        if (tintUrl === url) setTint(tintCache[url]);
+      } catch (e) { setTint(['91,155,217', '140,90,200']); }
+    };
+    im.src = url;
+  }
+  // gerçek ses: 64 bandı 7 çubuğa topla (kalın bas solda); panel açık ve çalarken seviye yayını istenir
+  const EQ_SPLIT = [0, 3, 7, 13, 21, 31, 44, 64];
+  let vizPing = 0;
+  const eqVal = [0, 0, 0, 0, 0, 0, 0];
+  Live.on('levels', s => {
+    if (!s || !s.bands || bar.classList.contains('paused') || screenEl.classList.contains('no-media') || !__VIEW.classList.contains('active')) return;
+    for (let k = 0; k < 7; k++) {
+      let m = 0;
+      for (let j = EQ_SPLIT[k]; j < EQ_SPLIT[k + 1]; j++) m += s.bands[j] || 0;
+      m = Math.min(1, m / (EQ_SPLIT[k + 1] - EQ_SPLIT[k]) * 2.6);          // bant değerleri ~0..0.45: ortalama, büyütülmüş
+      eqVal[k] = Math.max(m, eqVal[k] * 0.86);                                // düşerken yavaşça insin
+      eqBars[k].style.transform = 'scaleY(' + Math.max(0.12, eqVal[k]).toFixed(3) + ')';
+    }
+  });
+  setInterval(() => {
+    if (!__VIEW.classList.contains('active') || screenEl.classList.contains('no-media') || bar.classList.contains('paused')) return;
+    if (Date.now() - vizPing < 3000) return;
+    vizPing = Date.now();
+    fetch('/api/viz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"on":true}' }).catch(() => {});
+  }, 1000);
+  // sola / sağa kaydırma: sonraki / önceki (başlıktaki dokunuş sayfayı açar; kaydırınca açmaz)
+  let sw = null, swUsed = 0;
+  bar.addEventListener('pointerdown', e => {
+    if (e.target.closest('.now-transport')) return;
+    sw = { x: e.clientX, y: e.clientY, dx: 0 };
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!sw) return;
+    sw.dx = e.clientX - sw.x;
+    if (Math.abs(sw.dx) > 12 && Math.abs(sw.dx) > Math.abs(e.clientY - sw.y)) {
+      bar.classList.add('swiping');
+      bar.querySelector('.now-text').style.transform = 'translateX(' + (sw.dx * 0.45).toFixed(1) + 'px)';
+    }
+  });
+  function swEnd() {
+    if (!sw) return;
+    const dx = sw.dx;
+    sw = null;
+    bar.classList.remove('swiping');
+    bar.querySelector('.now-text').style.transform = '';
+    if (Math.abs(dx) > 70) { swUsed = Date.now(); (dx < 0 ? nextBtn : prevBtn).click(); }
+  }
+  bar.addEventListener('pointerup', swEnd);
+  bar.addEventListener('pointercancel', swEnd);
+  bar.addEventListener('click', e => { if (Date.now() - swUsed < 400 && !e.target.closest('.now-transport')) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   function renderVolume() {
     if (dbEl) {
