@@ -112,6 +112,11 @@
     MF + ' .track { grid-column: 1 / -1; grid-row: 2; height: 6px; } ' + MF + ' .time-row { grid-column: 1 / -1; grid-row: 3; }' +
     // Web Radyo: logo küçük kare olarak solda kalır (logolar tam ekrana büyütülünce bozuluyor), arka plan logonun bulanığı
     RF + ' .bg-scrim { background: linear-gradient(180deg, rgba(8,8,10,.35) 0%, rgba(8,8,10,.30) 45%, rgba(8,8,10,.86) 100%); }' +
+    // logo net ve büyük: üst alanda ortalı, kırpılmadan (çoğu logo 100 px; tüm ekrana yayılınca bozuluyordu)
+    '#view-webradio .bg-logo { display: none; }' +
+    RF + ' .bg-ambient { filter: blur(40px) saturate(1.2) brightness(.8); }' +
+    RF + ' .bg-logo.has { display: block; position: absolute; left: 50%; top: 92px; width: 290px; height: 290px; margin-left: -145px; z-index: 0;' +
+    '  background: center / contain no-repeat; border-radius: 28px; filter: drop-shadow(0 24px 50px rgba(0,0,0,.55)); }' +
     RF + ' .center { align-items: flex-end; }' +
     RF + ' .panel { width: 1190px; display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 28px; row-gap: 10px; align-items: center; padding-bottom: 6px; }' +
     RF + ' .top-row, ' + RF + ' .info-col { display: contents; }' +

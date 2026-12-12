@@ -80,6 +80,10 @@
     art.classList.toggle('wide-logo', ratio > 1.25 || ratio < 0.8);
   });
   const bgAmbient = __VIEW.querySelector('.bg-ambient');
+  // Tam Ekran Kapak düzeninde logonun net, büyük hali (bulanık arka planın üstünde; app/player-layout.js gösterir)
+  const bgLogoEl = document.createElement('div');
+  bgLogoEl.className = 'bg-logo';
+  bgAmbient.after(bgLogoEl);
   let bgLogo = null;   // arka planda şu an hangi logo var (gereksiz yeniden bulanıklaştırmayı önler)
 
   let stations = [];
@@ -551,6 +555,8 @@
     if (bgLogo !== (logo || null)) {
       bgLogo = logo || null;
       bgAmbient.style.background = logo ? "url('" + logo + "') center/cover no-repeat" : '';
+      bgLogoEl.style.backgroundImage = logo ? "url('" + logo + "')" : '';
+      bgLogoEl.classList.toggle('has', !!logo);
     }
 
     playIcon.innerHTML = on ? '<path d="M8 5h4v14H8zM13 5h4v14h-4z"/>' : '<path d="M7 5l13 7-13 7z"/>';
