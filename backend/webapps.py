@@ -57,7 +57,7 @@ APPS = {
                           ".header__middle,.header__search{width:330px!important}.headerSearch{width:310px!important}"
                           ".header__right{margin-right:138px!important}"},
     # Deezer web: ücretsiz hesapla reklamlı dinlenir (128 kbps). Normal sayfa: dokunmatik kaydırma, yazı alanlarında büyük klavye.
-    "deezer": {"name": "Deezer", "url": "https://www.deezer.com/tr/", "keyboard": True, "btn_top": 3},
+    "deezer": {"name": "Deezer", "url": "https://www.deezer.com/tr/", "keyboard": True, "btn_top": 3, "dark": True},
 }
 # oturum (giriş) bilgisini tutan profil dosyaları: "Çıkış yap" bunları siler, önbellek ve ayarlar kalır
 SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/Cookies", "Default/Network/Cookies-journal",
@@ -1477,6 +1477,8 @@ class WebApps:
                 "--remote-debugging-address=127.0.0.1", f"--remote-debugging-port={CDP_PORT}"]
         if cfg.get("ua"):
             args.append(f"--user-agent={cfg['ua']}")
+        if cfg.get("dark"):                               # sayfaya "koyu tema tercih ediliyor" de (prefers-color-scheme: dark)
+            args.append("--force-dark-mode")
         args.append(cfg["url"])
         # Pencere kullanıcı oturumunda kendi kapsamında (scope) açılır: backend servisi yeniden başlarken (güncelleme, çökme)
         # systemd servisin bütün süreçlerini öldürür (KillMode=control-group) — pencere onlardan biri olunca YouTube kapanıyordu.
