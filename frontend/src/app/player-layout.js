@@ -8,6 +8,7 @@
   var music = document.querySelector('#view-music .screen'), radio = document.querySelector('#view-webradio .screen');
   var css = document.createElement('style');
   var M = '#view-music .lay-side', R = '#view-webradio .lay-side';
+  var MC = '#view-music .screen:not(.lay-side):not(.lay-text):not(.lay-full)';
   var MT = '#view-music .lay-text', RT = '#view-webradio .lay-text', MF = '#view-music .lay-full', RF = '#view-webradio .lay-full';
   var SMALL = function (P) {            // küçük düğme sırası (text / full düzenleri)
     return P + ' .transport-center { order: -1; gap: 10px; margin-right: 8px; }' +
@@ -53,6 +54,19 @@
     M + ' #timeElapsed { grid-column: 2; grid-row: 3; padding-right: 16px; } ' + M + ' #timeTotal { grid-column: 4; grid-row: 3; padding-left: 16px; }' +   // süre çubuğu düğmelerin üstünde
     M + ' .track { grid-column: 3; grid-row: 3; }' +
     M + ' #timeElapsed, ' + M + ' #timeTotal, ' + M + ' .track { margin-top: 18px; }' +   // plakadan biraz aşağıda
+    // ---- Müzik Çalar klasik düzen: solda kapak / plak, sağda yazılar ve altında kalite plakası; altta çubuk ve ortada toplu düğmeler.
+    // (Tasarımdaki dikey sıra 720 px'e sığmıyordu: plak üst çubuğa taşıyor, plaka yazılardan kopuk, düğmeler iki uca dağılıyordu.)
+    MC + ' .panel { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 60px; row-gap: 12px; width: 980px; align-items: center; }' +
+    MC + ' .top-row, ' + MC + ' .progress { display: contents; }' +
+    MC + ' .art { grid-column: 1; grid-row: 1 / span 2; width: 300px; height: 300px; }' +
+    MC + ' .info { grid-column: 2; grid-row: 1; align-self: end; min-width: 0; gap: 8px; }' +
+    MC + ' .title { font-size: 44px; line-height: 1.12; }' +   // uzun başlık kayan yazı olur (music.js mq)
+    MC + ' .album { font-size: 21px; } ' + MC + ' .artist { font-size: 18px; }' +
+    MC + ' .progress-top { grid-column: 2; grid-row: 2; align-self: start; justify-content: flex-start; margin-top: 6px; }' +
+    MC + ' .track { grid-column: 1 / -1; grid-row: 3; margin-top: 54px; }' +                 // üstündeki ses dalgasına (~46 px) yer
+    MC + ' .time-row { grid-column: 1 / -1; grid-row: 4; }' +
+    MC + ' .controls-row { grid-column: 1 / -1; grid-row: 5; width: auto; justify-content: center; gap: 34px; margin-top: 2px; }' +
+    MC + ' .side-controls { width: auto; gap: 10px; }' +
     // ---- Web Radyo
     R + ' .panel { width: 1160px; display: grid; grid-template-columns: 452px 1fr; grid-template-rows: 1fr auto; gap: 0; row-gap: 18px; align-items: center; }' +
     R + ' .top-row { display: contents; }' +
