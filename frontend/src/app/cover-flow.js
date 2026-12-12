@@ -20,6 +20,14 @@
     '  display: none; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }' +
     '.llf-card.center .llf-play { display: flex; }' +
     '.llf-card.playing.center .llf-play { background: var(--llf-accent); }' +
+    // favori kalbi: yalnız ortadaki kapağın sağ üstünde; dokununca çalmaz, listedeki satırın kalp düğmesine iletilir
+    '.llf-card .llf-fav { position: absolute; right: 12px; top: 12px; width: 56px; height: 56px; border-radius: 50%; border: none; padding: 0;' +
+    '  background: rgba(0,0,0,.62); color: #fff; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); z-index: 2; }' +
+    '.llf-card.center .llf-fav { display: flex; }' +
+    '.llf-fav svg { width: 28px; height: 28px; fill: none; }' +
+    '.llf-fav.on { color: var(--llf-accent); }' +
+    '.llf-fav.on svg { fill: var(--llf-accent); }' +
+    '.llf-fav:active { scale: .86; }' +
     // buzlu cam: arkadaki kapaklar bulanık görünür, ince açık kenar çizgisi
     '.llf-nav { position: absolute; top: 0; width: 76px; height: 200px; border-radius: 38px; border: 1.5px solid rgba(255,255,255,.32);' +
     '  background: rgba(255,255,255,.12); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);' +
@@ -65,8 +73,9 @@
   function itemData(el) {
     var th = el.querySelector('.q-thumb'), img = th && th.querySelector('img'), bg = th ? th.style.background || th.style.backgroundImage : '';
     var url = img && img.getAttribute('src') || ((/url\(['"]?([^'")]+)['"]?\)/.exec(bg) || [])[1] || '');
-    var t = el.querySelector('.q-title'), a = el.querySelector('.q-artist');
-    return { el: el, title: t ? t.textContent.trim() : '', sub: a ? a.textContent.trim() : '', url: url,
+    var t = el.querySelector('.q-title'), a = el.querySelector('.q-artist'), fb = el.querySelector('.q-fav-btn:not(.q-dl)');
+    if (fb && getComputedStyle(fb).display === 'none') fb = null;      // DLNA'da kalp gizli: kapakta da olmasın
+    return { favBtn: fb, fav: !!fb && fb.classList.contains('favorited'), el: el, title: t ? t.textContent.trim() : '', sub: a ? a.textContent.trim() : '', url: url,
       text: th && !url ? th.textContent.trim() : '', color: th && !url ? getComputedStyle(th).backgroundColor : '', playing: el.classList.contains('playing') };
   }
   function letter(s) {
@@ -125,6 +134,19 @@
       pl.className = 'llf-play';
       pl.innerHTML = PLAY;
       c.appendChild(pl);
+      if (d.favBtn) {
+        var fv = document.createElement('button');
+        fv.className = 'llf-fav' + (d.fav ? ' on' : '');
+        fv.setAttribute('aria-label', 'Favori');
+        fv.setAttribute('aria-pressed', String(d.fav));
+        fv.innerHTML = d.favBtn.innerHTML;
+        fv.addEventListener('click', function (e) {
+          e.stopPropagation();
+          fv.classList.toggle('on');
+          d.favBtn.click();
+        });
+        c.appendChild(fv);
+      }
       stage.appendChild(c);
       cards[i] = c;
       return c;
@@ -178,7 +200,7 @@
     // sürükleme: kapaklar parmağı izler; kısa dokunuş: ortadakine -> çal, yandakine -> ortaya getir
     var drag = null;
     stage.addEventListener('pointerdown', function (e) {
-      if (e.target.closest('.llf-nav') || !items.length) return;
+      if (e.target.closest('.llf-nav, .llf-fav') || !items.length) return;
       drag = { id: e.pointerId, x: e.clientX, moved: false, t: performance.now() };
       var pc = e.target.closest('.llf-card');
       if (pc && +pc.dataset.i === cur) { pc.classList.add('press'); drag.card = pc; }
