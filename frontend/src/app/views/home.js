@@ -445,6 +445,7 @@
 
     mediaBtn.classList.toggle('media-on', on);
     bar.classList.toggle('paused', !playing);
+    mediaBtn.classList.toggle('spinning', playing);         // çalarken ikonun çevresinde dönen halka
     playIcon.innerHTML = on ? PAUSE : PLAY;
     playBtn.classList.toggle('active', on);
     playBtn.setAttribute('aria-label', on ? 'Durdur' : 'Oynat');
@@ -470,6 +471,7 @@
     const playing = now.status === 'playing';
     mediaBtn.classList.toggle('media-on', true);
     bar.classList.toggle('paused', !playing);
+    mediaBtn.classList.toggle('spinning', playing);         // çalarken ikonun çevresinde dönen halka
     playIcon.innerHTML = playing ? PAUSE : PLAY;
     playBtn.classList.toggle('active', playing);
     titleEl.textContent = now.title || 'Bluetooth ses';
@@ -484,6 +486,7 @@
     const playing = music.state === 'play';
     mediaBtn.classList.toggle('media-on', true);
     bar.classList.toggle('paused', !playing);
+    mediaBtn.classList.toggle('spinning', playing);         // çalarken ikonun çevresinde dönen halka
     playIcon.innerHTML = playing ? PAUSE : PLAY;
     playBtn.classList.toggle('active', playing);
     playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');
