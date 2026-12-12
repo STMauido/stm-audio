@@ -110,6 +110,9 @@
     MF + ' .fmt-row { margin-top: 4px; } ' + MF + ' .progress-top { display: none; }' +
     MF + ' .controls-row { grid-column: 2; grid-row: 1; width: auto; justify-content: flex-end; gap: 6px; margin: 0; }' + SMALL(MF) + STACK(MF) +
     MF + ' .track { grid-column: 1 / -1; grid-row: 2; height: 6px; } ' + MF + ' .time-row { grid-column: 1 / -1; grid-row: 3; }' +
+    // nefes payı: "ŞİMDİ ÇALIYOR" başlığa yapışmasın; çubuğun üstündeki ses dalgası (~46 px) biçim kartlarının arkasına girmesin
+    MF + ' .eyebrow { margin-bottom: 8px; } ' + MF + ' .title { line-height: 1.12; } ' + MF + ' .info { gap: 6px; }' +
+    MF + ' .fmt-row { margin-top: 8px; } ' + MF + ' .track { margin-top: 52px; }' +
     // Web Radyo: logo küçük kare olarak solda kalır (logolar tam ekrana büyütülünce bozuluyor), arka plan logonun bulanığı
     RF + ' .bg-scrim { background: linear-gradient(180deg, rgba(8,8,10,.35) 0%, rgba(8,8,10,.30) 45%, rgba(8,8,10,.86) 100%); }' +
     // arka plan (logo) daha net: az bulanık, taşma payı küçük (çoğu logo 100 px, tamamen net olunca pikselleşiyor)
