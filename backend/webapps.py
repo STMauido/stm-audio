@@ -58,6 +58,10 @@ APPS = {
                           ".header__right{margin-right:138px!important}"},
     # Deezer web: ücretsiz hesapla reklamlı dinlenir (128 kbps). Normal sayfa: dokunmatik kaydırma, yazı alanlarında büyük klavye.
     "deezer": {"name": "Deezer", "url": "https://www.deezer.com/tr/", "keyboard": True, "btn_top": 3, "dark": True},
+    # Apple Music web: tam dinleme için abonelik gerekir (aboneliksiz 30 sn önizleme); şifreli ses Widevine ile (Spotify'daki gibi)
+    "applemusic": {"name": "Apple Music", "url": "https://music.apple.com/tr/home", "keyboard": True, "btn_top": 3, "dark": True},
+    # fizy (Turkcell) web oynatıcı
+    "fizy": {"name": "fizy", "url": "https://fizy.com/", "keyboard": True, "btn_top": 3, "dark": True},
 }
 # oturum (giriş) bilgisini tutan profil dosyaları: "Çıkış yap" bunları siler, önbellek ve ayarlar kalır
 SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/Cookies", "Default/Network/Cookies-journal",
@@ -1909,7 +1913,11 @@ class WebApps:
             return "soundcloud", u.geturl()
         if host in ("deezer.com", "link.deezer.com", "deezer.page.link"):
             return "deezer", u.geturl()
-        raise ValueError("Bu bağlantı açılamıyor (YouTube, YouTube Music, Spotify, SoundCloud ya da Deezer bağlantısı olmalı)")
+        if host in ("music.apple.com", "itunes.apple.com"):
+            return "applemusic", u.geturl()
+        if host in ("fizy.com", "fizy.com.tr"):
+            return "fizy", u.geturl()
+        raise ValueError("Bu bağlantı açılamıyor (YouTube, YouTube Music, Spotify, SoundCloud, Deezer, Apple Music ya da fizy bağlantısı olmalı)")
 
     async def open_url(self, url):
         """Telefondan paylaşılan bağlantıyı ilgili uygulamada aç: uygulama kapalıysa açılır, sayfa bağlantıya gider."""

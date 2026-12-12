@@ -60,7 +60,7 @@
   const TILE_ICONS = {
     tileWebRadio: 'STM.audio_Web_Radio.svg', tileMp3: 'icons8_Music.svg', tileVideo: 'icons8_video_file.svg',
     tileFmRadio: 'icons8_radio.svg', tileYoutube: 'icons8_youtube.svg', tileYtMusic: 'youtube_music.svg',
-    tileSpotify: 'icons8_spotify.svg', tileSoundcloud: 'soundcloud.svg', tileDeezer: 'deezer.svg', tileBluetooth: 'icons8_bluetooth_2.svg', tileRecs: 'icons8_recordings.svg',
+    tileSpotify: 'icons8_spotify.svg', tileSoundcloud: 'soundcloud.svg', tileDeezer: 'deezer.svg', tileAppleMusic: 'applemusic.svg', tileFizy: 'fizy.svg', tileBluetooth: 'icons8_bluetooth_2.svg', tileRecs: 'icons8_recordings.svg',
   };
   Object.keys(TILE_ICONS).forEach(id => {
     const badge = $(id) && $(id).querySelector('.icon-badge');
@@ -348,9 +348,9 @@
   new MutationObserver(() => { if (!__VIEW.classList.contains('active')) exitEdit(); })
     .observe(__VIEW, { attributes: true, attributeFilter: ['class'] });
 
-  const appTiles = { tileYoutube: 'youtube', tileYtMusic: 'ytmusic', tileSpotify: 'spotify', tileSoundcloud: 'soundcloud', tileDeezer: 'deezer' };
+  const appTiles = { tileYoutube: 'youtube', tileYtMusic: 'ytmusic', tileSpotify: 'spotify', tileSoundcloud: 'soundcloud', tileDeezer: 'deezer', tileAppleMusic: 'applemusic', tileFizy: 'fizy' };
   // Ayarlar > Uygulamalar'da "ana ekranda gizli" yapılan uygulamaların kutucukları saklanır
-  const TILE_OF = { youtube: 'tileYoutube', spotify: 'tileSpotify', ytmusic: 'tileYtMusic', soundcloud: 'tileSoundcloud', deezer: 'tileDeezer' };
+  const TILE_OF = { youtube: 'tileYoutube', spotify: 'tileSpotify', ytmusic: 'tileYtMusic', soundcloud: 'tileSoundcloud', deezer: 'tileDeezer', applemusic: 'tileAppleMusic', fizy: 'tileFizy' };
   function applyHidden(v) {
     const hidden = (v && v.hidden) || [];
     Object.keys(TILE_OF).forEach(app => { const el = $(TILE_OF[app]); if (el) el.style.display = hidden.includes(app) ? 'none' : ''; });
@@ -702,7 +702,7 @@
     const CARD_BG = {
       tileWebRadio: ['#3b7fe6', '#1d3f9f'], tileMp3: ['#ec9440', '#a8461a'], tileVideo: ['#9166ea', '#4a2ea6'],
       tileFmRadio: ['#35ad70', '#19653f'], tileYoutube: ['#ea4444', '#8c1616'], tileYtMusic: ['#e04a6c', '#74102e'],
-      tileRecs: ['#1fb5c9', '#0b5566'], tileSpotify: ['#22be6b', '#0c5a30'], tileSoundcloud: ['#ff7a1a', '#a8340a'], tileDeezer: ['#a855ff', '#4a1499'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileSignal: ['#d9a441', '#7a4a10'], tileAux2: ['#6a7890', '#2f3646'],
+      tileRecs: ['#1fb5c9', '#0b5566'], tileSpotify: ['#22be6b', '#0c5a30'], tileSoundcloud: ['#ff7a1a', '#a8340a'], tileDeezer: ['#a855ff', '#4a1499'], tileAppleMusic: ['#ff4d67', '#a3122e'], tileFizy: ['#ffc21a', '#c77a00'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileSignal: ['#d9a441', '#7a4a10'], tileAux2: ['#6a7890', '#2f3646'],
     };
     const st = document.createElement('style');
     st.textContent =

@@ -1451,7 +1451,7 @@
     return api(S.radio && S.radio.desired ? 'radio/stop' : 'radio/play', { body: {} }).catch(fail);
   }
   // Uygulamalar: Spotify / YouTube Music / SoundCloud / YouTube — seçilen ekranda açılır (çalmaz); açık olan işaretli, kapatılabilir
-  var APP_ORDER = ['spotify', 'deezer', 'ytmusic', 'soundcloud', 'youtube'];
+  var APP_ORDER = ['spotify', 'applemusic', 'deezer', 'fizy', 'ytmusic', 'soundcloud', 'youtube'];
   function appPick() {
     var apps = (S.app && S.app.apps) || {}, cur = S.app && S.app.active;
     var box = document.getElementById('appPick');

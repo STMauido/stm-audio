@@ -11,6 +11,8 @@
     spotify: { bg: 'linear-gradient(155deg, #1fb566 0%, #11733e 100%)', file: 'icons8_spotify.svg' },
     soundcloud: { bg: 'linear-gradient(155deg, #ff8a2b 0%, #d9480f 100%)', file: 'soundcloud.svg' },
     deezer: { bg: 'linear-gradient(155deg, #b45cff 0%, #6a1fd1 100%)', file: 'deezer.svg' },
+    applemusic: { bg: 'linear-gradient(155deg, #ff4d67 0%, #a3122e 100%)', file: 'applemusic.svg' },
+    fizy: { bg: 'linear-gradient(155deg, #ffc21a 0%, #c77a00 100%)', file: 'fizy.svg' },
   };
   const iconSvg = {};
   Object.keys(ICONS).forEach(k => fetch('/icons/home/' + ICONS[k].file, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(t => {
