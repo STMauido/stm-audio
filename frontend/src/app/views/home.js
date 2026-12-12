@@ -108,6 +108,7 @@
     '#view-home .app-tile { gap: 14px; }' +
     '#view-home .app-tile .icon-badge { width: 140px; height: 140px; border-radius: 34px; color: #fff; }' +
     '#view-home .app-tile .icon-badge svg { width: 74%; height: 74%; }' +
+    '#view-home #tileFizy .icon-badge svg { width: 80% !important; height: 80% !important; }' +   // logo şekli kare değil: küçük görünüyordu
     // üst çubuk: Wi-Fi / Bluetooth simgesi ve yazıları okunaklı olsun
     '#view-home .clock { font-size: 50px; line-height: 1; font-variant-numeric: tabular-nums; }' +   // simgeler / yazılarla dengeli
     // rakamlar sabit genişlikte: saat değişince (11:11 -> 20:00) yanındaki Wi-Fi / Bluetooth / USB kaymasın
