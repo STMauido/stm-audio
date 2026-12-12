@@ -702,7 +702,7 @@
     const CARD_BG = {
       tileWebRadio: ['#3b7fe6', '#1d3f9f'], tileMp3: ['#ec9440', '#a8461a'], tileVideo: ['#9166ea', '#4a2ea6'],
       tileFmRadio: ['#35ad70', '#19653f'], tileYoutube: ['#ea4444', '#8c1616'], tileYtMusic: ['#e04a6c', '#74102e'],
-      tileRecs: ['#1fb5c9', '#0b5566'], tileSpotify: ['#22be6b', '#0c5a30'], tileSoundcloud: ['#ff7a1a', '#a8340a'], tileDeezer: ['#a855ff', '#4a1499'], tileAppleMusic: ['#ff4d67', '#a3122e'], tileFizy: ['#ffc21a', '#c77a00'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileSignal: ['#d9a441', '#7a4a10'], tileAux2: ['#6a7890', '#2f3646'],
+      tileRecs: ['#1fb5c9', '#0b5566'], tileSpotify: ['#22be6b', '#0c5a30'], tileSoundcloud: ['#ff7a1a', '#a8340a'], tileDeezer: ['#a855ff', '#4a1499'], tileAppleMusic: ['#fb5c74', '#e01a33'], tileFizy: ['#ffc21a', '#c77a00'], tileBluetooth: ['#3f8ded', '#1c3f93'], tileAux1: ['#75809a', '#333a4c'], tileSignal: ['#d9a441', '#7a4a10'], tileAux2: ['#6a7890', '#2f3646'],
     };
     const st = document.createElement('style');
     st.textContent =
