@@ -75,8 +75,8 @@
   .q-spec { font: 14px 'IBM Plex Mono', monospace; color: var(--text-3); margin-top: 6px; white-space: nowrap; }
 
   /* ---- hat */
-  .path { position: absolute; left: 40px; top: 252px; width: 1000px; height: 260px; z-index: 2; }
-  .wire { position: absolute; left: 125px; right: -70px; top: 43px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .path { position: absolute; left: 30px; top: 252px; width: 920px; height: 260px; z-index: 2; }
+  .wire { position: absolute; left: 115px; right: -20px; top: 43px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.06); overflow: hidden; }
   .wire::before { content: ''; position: absolute; inset: 0; opacity: calc(.35 + var(--lvl, 0) * .65);
     background: repeating-linear-gradient(90deg, var(--c) 0 26px, transparent 26px 60px); animation: flow 1.4s linear infinite; }
   .screen.paused .wire::before { animation-play-state: paused; opacity: .25; }
@@ -159,7 +159,7 @@
   .hot.on { opacity: 1; }
 
   /* ---- ayrıntı şeridi */
-  .details { position: absolute; left: 40px; right: 40px; top: 530px; height: 54px; z-index: 2; display: flex; gap: 12px; }
+  .details { position: absolute; left: 40px; right: 40px; top: 550px; height: 54px; z-index: 2; display: flex; gap: 12px; }
   .d { flex: 1; min-width: 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); padding: 7px 14px; display: flex; flex-direction: column; justify-content: center; }
   .d-h { font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: .16em; color: var(--text-3); }
   .d-v { font: 16px 'IBM Plex Mono', monospace; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
