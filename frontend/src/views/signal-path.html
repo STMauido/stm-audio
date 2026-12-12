@@ -130,24 +130,28 @@
   .pop-b button:active { transform: scale(.96); }
 
   /* ---- seviye sütunları (hattın ucunda) */
-  .lvl { position: absolute; right: 30px; top: 232px; width: 190px; height: 296px; z-index: 2; display: flex; flex-direction: column; align-items: center; }
-  .cols { display: flex; gap: 14px; height: 200px; align-items: stretch; }
+  .lvl { position: absolute; right: 22px; top: 224px; width: 236px; height: 304px; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+  .cols { display: flex; gap: 14px; height: 150px; align-items: stretch; }
   .scale { display: flex; flex-direction: column; justify-content: space-between; font: 11px 'IBM Plex Mono', monospace; color: var(--text-4); text-align: right; width: 26px; }
   .col { width: 30px; border-radius: 8px; background: rgba(255,255,255,.05); position: relative; overflow: hidden; border: 1px solid var(--line); }
   .col i { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; transition: height .08s linear;
-    background: linear-gradient(0deg, var(--c) 0px, var(--c) 140px, #F2D25C 172px, var(--hot) 198px) left bottom / 100% 198px no-repeat; }
+    background: linear-gradient(0deg, var(--c) 0px, var(--c) 105px, #F2D25C 129px, var(--hot) 148px) left bottom / 100% 148px no-repeat; }
   .col b { position: absolute; left: 3px; right: 3px; height: 3px; border-radius: 2px; background: #fff; bottom: 0; opacity: .85; transition: bottom .15s ease; }
   .col-lb { display: flex; gap: 14px; margin-top: 6px; font: 13px 'IBM Plex Mono', monospace; color: var(--text-3); padding-left: 40px; }
   .col-lb span { width: 30px; text-align: center; }
-  .pk { margin-top: 10px; font: 17px 'IBM Plex Mono', monospace; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
-  .dyn { margin-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 14px 'IBM Plex Mono', monospace; color: var(--text-2); white-space: nowrap; }
-  .dyn .lb { font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: .14em; color: var(--text-3); margin-right: 5px; }
+  .pk { margin-top: 6px; font: 17px 'IBM Plex Mono', monospace; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+  .dyn { margin-top: 8px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; font: 500 19px 'IBM Plex Mono', monospace; color: var(--text); white-space: nowrap; }
+  .dyn > span { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .dyn .lb { font: 600 11.5px 'IBM Plex Sans', sans-serif; letter-spacing: .14em; color: var(--text-3); }
   .dyn .clip.on { color: var(--hot); }
   /* denge: şarkı boyunca sol / sağ ortalama güç farkı; işaretçi ±6 dB aralığında, ortada çizgi */
-  .bal { display: flex; align-items: center; gap: 6px; }
-  .bal-bar { position: relative; width: 54px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
-  .bal-bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--text-4); }
-  .bal-bar i { position: absolute; top: 1px; left: 50%; width: 8px; height: 6px; margin-left: -4px; border-radius: 3px; background: var(--c); transition: left .4s ease; }
+  .dyn > .bal { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; }
+  .bal .lb { grid-column: 1; }
+  .bal #balVal { grid-column: 3; }
+  .bal .bal-bar { grid-column: 1 / -1; grid-row: 2; }
+  .bal-bar { position: relative; width: 100%; height: 16px; border-radius: 8px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .bal-bar::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text-4); }
+  .bal-bar i { position: absolute; top: 2px; left: 50%; width: 22px; height: 10px; margin-left: -11px; border-radius: 5px; background: var(--c); transition: left .4s ease; }
   .bal.off { color: #F2D25C; }
   .bal.off .bal-bar i { background: #F2D25C; }
   .pk .lb { font: 600 12px 'IBM Plex Sans', sans-serif; letter-spacing: .18em; color: var(--text-3); }
@@ -255,7 +259,7 @@
     </div>
     <div class="col-lb"><span>L</span><span>R</span></div>
     <div class="pk"><span class="lb">TEPE</span><span id="pkVal">—</span><span class="hot" id="hot">HOT</span></div>
-    <div class="dyn"><span><span class="lb">DİNAMİK</span><span id="dynVal">—</span></span><span class="clip" id="clipBox"><span class="lb">KIRPILMA</span><span id="clipVal">0</span></span><span class="bal" id="balBox"><span class="lb">DENGE</span><span class="bal-bar"><i id="balDot"></i></span><span id="balVal">—</span></span></div>
+    <div class="dyn"><span><span class="lb">DİNAMİK</span><span id="dynVal">—</span></span><span class="clip" id="clipBox"><span class="lb">KIRPILMA</span><span id="clipVal">0</span></span><span class="bal" id="balBox"><span class="lb">DENGE</span><span id="balVal">—</span><span class="bal-bar"><i id="balDot"></i></span></span></div>
   </div>
 
   <div class="details">

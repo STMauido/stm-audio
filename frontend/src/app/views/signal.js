@@ -67,7 +67,7 @@
     if (balN < 30 || !balL || !balR) return;
     const d = 10 * Math.log10(balR / balL), a = Math.abs(d);
     set('balVal', a < 0.25 ? T('orta') : (d > 0 ? 'R +' : 'L +') + a.toFixed(1));
-    $('balDot').style.left = (50 + Math.max(-6, Math.min(6, d)) / 6 * 46) + '%';
+    $('balDot').style.left = 'calc(' + (50 + Math.max(-6, Math.min(6, d)) / 6 * 50) + '% + ' + (-Math.max(-6, Math.min(6, d)) / 6 * 13).toFixed(1) + 'px)';
     $('balBox').classList.toggle('off', a >= 3);
   }
 
