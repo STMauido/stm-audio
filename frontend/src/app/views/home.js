@@ -413,7 +413,6 @@
   const srcEl = bar.querySelector('.now-src');
   const timeEl = bar.querySelector('.now-time');
   const progEl = bar.querySelector('.now-prog i');
-  const eqBars = Array.from(bar.querySelectorAll('.now-eq span'));
   const subEl = bar.querySelector('.now-sub');
   const [prevBtn, playBtn, nextBtn] = bar.querySelectorAll('.now-transport .icon-btn');
   const playIcon = playBtn.querySelector('svg');
@@ -600,18 +599,25 @@
     };
     im.src = url;
   }
-  // gerçek ses: 64 bandı 7 çubuğa topla (kalın bas solda); panel açık ve çalarken seviye yayını istenir
-  const EQ_SPLIT = [0, 2, 5, 9, 14, 21, 30, 40, 51, 64];
+  // yatay L / R seviye göstergesi (-40 .. 0 dBFS; ölçek: -10 dB'ye kadar doğrusal, son 10 dB geniş); panel açık ve çalarken
+  // seviye yayını istenir. Dolgu hızlı çıkar yavaş iner; tepe işaretçisi 1,2 sn durur, sonra iner.
+  const vuPos = db => db <= -10 ? Math.max(0, (db + 40) / 30) * 0.6 : 0.6 + Math.min(1, (db + 10) / 10) * 0.4;
+  const vuF = Array.from(bar.querySelectorAll('.vu-f')), vuP = Array.from(bar.querySelectorAll('.vu-p'));
+  const vuV = [0, 0], vuPk = [{ v: 0, at: 0 }, { v: 0, at: 0 }];
+  bar.querySelectorAll('.vu-sc span').forEach(el => { el.style.left = (vuPos(+el.textContent) * 100) + '%'; });
   let vizPing = 0;
-  const eqVal = new Array(9).fill(0);
   Live.on('levels', s => {
-    if (!s || !s.bands || bar.classList.contains('paused') || screenEl.classList.contains('no-media') || !__VIEW.classList.contains('active')) return;
-    for (let k = 0; k < eqBars.length; k++) {
-      let m = 0;
-      for (let j = EQ_SPLIT[k]; j < EQ_SPLIT[k + 1]; j++) m += s.bands[j] || 0;
-      m = Math.min(1, m / (EQ_SPLIT[k + 1] - EQ_SPLIT[k]) * 2.6);          // bant değerleri ~0..0.45: ortalama, büyütülmüş
-      eqVal[k] = Math.max(m, eqVal[k] * 0.86);                                // düşerken yavaşça insin
-      eqBars[k].style.transform = 'scaleY(' + Math.max(0.12, eqVal[k]).toFixed(3) + ')';
+    if (!s || s.l == null || bar.classList.contains('paused') || screenEl.classList.contains('no-media') || !__VIEW.classList.contains('active')) return;
+    const now = Date.now(), lv = [s.l, s.r], pv = [s.pl != null ? s.pl : s.l, s.pr != null ? s.pr : s.r];
+    for (let k = 0; k < 2; k++) {
+      const x = vuPos(lv[k]);
+      vuV[k] = x > vuV[k] ? x : vuV[k] * 0.9 + x * 0.1;
+      vuF[k].style.clipPath = 'inset(0 ' + ((1 - vuV[k]) * 100).toFixed(1) + '% 0 0)';
+      const pk = vuPk[k], px = vuPos(pv[k]);
+      if (px >= pk.v || now - pk.at > 1200) { pk.v = px >= pk.v ? px : Math.max(px, pk.v - 0.02); if (px >= pk.v) pk.at = now; }
+      const w = vuP[k].parentNode.clientWidth || 278;                         // bölme aralığı 10 px: işaretçi bir bölmeye otursun
+      vuP[k].style.left = Math.max(0, Math.round(pk.v * w / 10) * 10 - 10) + 'px';
+      vuP[k].style.opacity = pk.v > 0.02 ? '.9' : '0';
     }
   });
   setInterval(() => {

@@ -236,8 +236,20 @@
   .now-transport .icon-btn:nth-child(2) { width: 84px; height: 84px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); color: #fff; }
   .now-transport .icon-btn:nth-child(2).active { background: rgb(var(--c1)); color: #fff; box-shadow: 0 6px 22px rgba(var(--c1),.55); }
   .now-transport .icon-btn:nth-child(2) svg { width: 42px; height: 42px; }
-  .now-eq { height: 60px; gap: 7px; }
-  .now-eq span { width: 8px; border-radius: 4px; }
+  /* yatay L / R seviye göstergesi: bölmeli şerit, kapak renginde; sonda sarı ve kırmızı; tepe işaretçisi */
+  .now-vu { width: 300px; display: flex; flex-direction: column; gap: 9px; }
+  .vu-row { display: flex; align-items: center; gap: 10px; }
+  .vu-row b { width: 12px; font: 600 13px 'IBM Plex Mono', monospace; color: rgba(255,255,255,.6); }
+  .vu-tr { position: relative; flex: 1; height: 14px;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px); mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px); }
+  .vu-tr::before { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.10); }
+  .vu-f { position: absolute; inset: 0; clip-path: inset(0 100% 0 0);
+    background: linear-gradient(90deg, rgb(var(--c1)) 0%, rgb(var(--c1)) 70%, #F2D25C 80%, #F2D25C 88%, #FF5A5A 94%); filter: brightness(1.35) saturate(1.15); }
+  .vu-p { position: absolute; top: 0; bottom: 0; width: 7px; left: 0; background: #fff; opacity: 0; transition: left .12s linear; }
+  .vu-sc { position: relative; height: 13px; margin-left: 22px; font: 10.5px 'IBM Plex Mono', monospace; color: rgba(255,255,255,.4); }
+  .vu-sc span { position: absolute; transform: translateX(-50%); }
+  .now-bar.paused .vu-f { clip-path: inset(0 100% 0 0) !important; }
+  .now-bar.paused .vu-p { opacity: 0 !important; }
   /* şimdi çalıyor düğmesi: büyük, yuvarlak; çalarken oynat düğmesindeki gibi dönen buzlu halka (shell/base.css .play-big) */
   #demoToggle { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.06); color: var(--text-2); }
   #demoToggle svg { width: 32px; height: 32px; }
@@ -392,7 +404,11 @@
         <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
       </button>
     </div>
-    <div class="now-right"><div class="now-eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+    <div class="now-right"><div class="now-vu">
+      <div class="vu-row"><b>L</b><div class="vu-tr"><i class="vu-f"></i><i class="vu-p"></i></div></div>
+      <div class="vu-row"><b>R</b><div class="vu-tr"><i class="vu-f"></i><i class="vu-p"></i></div></div>
+      <div class="vu-sc"><span>-40</span><span>-30</span><span>-20</span><span>-10</span><span>-6</span><span>-3</span><span>0</span></div>
+    </div></div>
     <div class="now-prog"><i></i></div>
   </div>
 
