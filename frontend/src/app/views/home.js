@@ -601,12 +601,12 @@
     im.src = url;
   }
   // gerçek ses: 64 bandı 7 çubuğa topla (kalın bas solda); panel açık ve çalarken seviye yayını istenir
-  const EQ_SPLIT = [0, 3, 7, 13, 21, 31, 44, 64];
+  const EQ_SPLIT = [0, 2, 5, 9, 14, 21, 30, 40, 51, 64];
   let vizPing = 0;
-  const eqVal = [0, 0, 0, 0, 0, 0, 0];
+  const eqVal = new Array(9).fill(0);
   Live.on('levels', s => {
     if (!s || !s.bands || bar.classList.contains('paused') || screenEl.classList.contains('no-media') || !__VIEW.classList.contains('active')) return;
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < eqBars.length; k++) {
       let m = 0;
       for (let j = EQ_SPLIT[k]; j < EQ_SPLIT[k + 1]; j++) m += s.bands[j] || 0;
       m = Math.min(1, m / (EQ_SPLIT[k + 1] - EQ_SPLIT[k]) * 2.6);          // bant değerleri ~0..0.45: ortalama, büyütülmüş
