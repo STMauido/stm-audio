@@ -10,6 +10,7 @@
     ytmusic: { bg: 'linear-gradient(155deg, #d94a4a 0%, #8c1530 100%)', file: 'icons8_YouTube_Music.svg' },
     spotify: { bg: 'linear-gradient(155deg, #1fb566 0%, #11733e 100%)', file: 'icons8_spotify.svg' },
     soundcloud: { bg: 'linear-gradient(155deg, #ff8a2b 0%, #d9480f 100%)', file: 'soundcloud.svg' },
+    deezer: { bg: 'linear-gradient(155deg, #b45cff 0%, #6a1fd1 100%)', file: 'deezer.svg' },
   };
   const iconSvg = {};
   Object.keys(ICONS).forEach(k => fetch('/icons/home/' + ICONS[k].file).then(r => r.ok ? r.text() : '').then(t => {

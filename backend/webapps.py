@@ -56,6 +56,8 @@ APPS = {
                           ".header__soundInput{display:none!important}"
                           ".header__middle,.header__search{width:330px!important}.headerSearch{width:310px!important}"
                           ".header__right{margin-right:138px!important}"},
+    # Deezer web: ücretsiz hesapla reklamlı dinlenir (128 kbps). Normal sayfa: dokunmatik kaydırma, yazı alanlarında büyük klavye.
+    "deezer": {"name": "Deezer", "url": "https://www.deezer.com/tr/", "keyboard": True, "btn_top": 3},
 }
 # oturum (giriş) bilgisini tutan profil dosyaları: "Çıkış yap" bunları siler, önbellek ve ayarlar kalır
 SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/Cookies", "Default/Network/Cookies-journal",
@@ -88,6 +90,9 @@ MEDIA_SELECTORS = {
     "soundcloud": {"toggle": ["button.playControls__play", ".playControl"],
                    "next": ["button.skipControl__next", ".playControls__next"],
                    "prev": ["button.skipControl__previous", ".playControls__prev"]},
+    "deezer": {"toggle": ['button[data-testid="play_button_pause"]', 'button[data-testid="play_button_play"]'],
+               "next": ['button[data-testid="next_track_button"]'],
+               "prev": ['button[data-testid="previous_track_button"]']},
     "ytmusic": {"toggle": ["ytmusic-player-bar #play-pause-button", "#play-pause-button"],
                 "next": ["ytmusic-player-bar .next-button", ".next-button"],
                 "prev": ["ytmusic-player-bar .previous-button", ".previous-button"]},
@@ -1900,7 +1905,9 @@ class WebApps:
             return "spotify", u.geturl()
         if host in ("soundcloud.com", "on.soundcloud.com"):
             return "soundcloud", u.geturl()
-        raise ValueError("Bu bağlantı açılamıyor (YouTube, YouTube Music, Spotify ya da SoundCloud bağlantısı olmalı)")
+        if host in ("deezer.com", "link.deezer.com", "deezer.page.link"):
+            return "deezer", u.geturl()
+        raise ValueError("Bu bağlantı açılamıyor (YouTube, YouTube Music, Spotify, SoundCloud ya da Deezer bağlantısı olmalı)")
 
     async def open_url(self, url):
         """Telefondan paylaşılan bağlantıyı ilgili uygulamada aç: uygulama kapalıysa açılır, sayfa bağlantıya gider."""

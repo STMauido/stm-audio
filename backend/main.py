@@ -4,6 +4,7 @@ frontend/ klasörünü sunar ve /api altında sistem, ayarlar, WiFi ve radyo API
 Canlı durum (çalan şarkı, ses seviyesi) /ws WebSocket'inden anında gönderilir.
 """
 import asyncio
+import signal
 import logging
 import os
 import socket
@@ -94,6 +95,15 @@ except OSError as _e:
 
 @asynccontextmanager
 async def lifespan(_app):
+    # kapanış sinyali (uvicorn'un kendi işleyicisinden önce): radyo aktarma akışlarını bitir, yoksa kapanış onları bekleyip takılır
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        prev = signal.getsignal(sig)
+        if callable(prev):
+            def _on_exit(s, f, prev=prev):
+                loop.call_soon_threadsafe(hls_proxy.close_all)
+                prev(s, f)
+            signal.signal(sig, _on_exit)
     tasks = [asyncio.create_task(radio.watch()), asyncio.create_task(inputs.run()),
              asyncio.create_task(audio.restore()), asyncio.create_task(bluetooth.start()),
              asyncio.create_task(webapps.cleanup_orphans()), asyncio.create_task(screen.run()),

@@ -315,9 +315,30 @@ def session(key):
     return s
 
 
+_closing = False
+
+
+def close_all():
+    """Arka uç kapanıyor: açık akışlar bitsin. Yoksa uvicorn MPD'nin hiç kapanmayan bağlantısını bekler, kapanış takılır
+    (systemd 90 sn sonra öldürür; yeniden başlatma / kapatma o kadar gecikir)."""
+    global _closing
+    _closing = True
+    for s in list(_sessions.values()):
+        for q in list(s.subs):
+            while True:
+                try:
+                    q.put_nowait(None)
+                    break
+                except asyncio.QueueFull:
+                    try:
+                        q.get_nowait()
+                    except asyncio.QueueEmpty:
+                        pass
+
+
 async def stream(key, icy=False):
     """MPD'ye giden akış (async üreteç). icy=True: her ICY_METAINT baytta bir şarkı adı bloğu."""
-    s = session(key)
+    s = None if _closing else session(key)
     if not s:
         return
     q = s.attach()
