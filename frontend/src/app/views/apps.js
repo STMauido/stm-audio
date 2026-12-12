@@ -13,7 +13,7 @@
     deezer: { bg: 'linear-gradient(155deg, #b45cff 0%, #6a1fd1 100%)', file: 'deezer.svg' },
   };
   const iconSvg = {};
-  Object.keys(ICONS).forEach(k => fetch('/icons/home/' + ICONS[k].file).then(r => r.ok ? r.text() : '').then(t => {
+  Object.keys(ICONS).forEach(k => fetch('/icons/home/' + ICONS[k].file, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(t => {
     iconSvg[k] = t.replace(/^\uFEFF?<\?xml[^>]*>\s*/, '').replace(/<title>[^<]*<\/title>/, '');
     list.querySelectorAll('.app-row[data-id="' + k + '"] .app-icon').forEach(el => { el.innerHTML = iconSvg[k]; });
   }).catch(() => {}));

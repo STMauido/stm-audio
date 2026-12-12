@@ -65,7 +65,7 @@
   Object.keys(TILE_ICONS).forEach(id => {
     const badge = $(id) && $(id).querySelector('.icon-badge');
     if (!badge) return;
-    fetch('/icons/home/' + TILE_ICONS[id]).then(r => r.ok ? r.text() : null).then(svg => {
+    fetch('/icons/home/' + TILE_ICONS[id], { cache: 'no-cache' }).then(r => r.ok ? r.text() : null).then(svg => {
       if (!svg) return;
       badge.innerHTML = svg.replace(/^\uFEFF?<\?xml[^>]*>\s*/, '').replace(/<title>[^<]*<\/title>/, '');
     }).catch(() => {});
