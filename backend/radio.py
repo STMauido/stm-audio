@@ -15,8 +15,10 @@ from mpd.asyncio import MPDClient
 
 import hub
 import settings_store
+import hls_proxy
 
 log = logging.getLogger("radio")
+HLS_PORT = int(os.environ.get("MEDIAHUB_PORT", "8000"))    # MPD aktarıcıya bu porttan bağlanır (uvicorn --port)
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 STATIONS_FILE = DATA / "stations.json"
@@ -198,6 +200,7 @@ class RadioController:
     async def _recover_mpd(self):
         """MPD donduysa (ör. bozuk HLS yayını) öldür; systemd (mpd.socket) ilk bağlantıda yeniden başlatır."""
         log.warning("MPD yanıt vermedi, yeniden başlatılıyor")
+        hls_proxy.event("MPD yanıt vermedi, yeniden başlatıldı")
         for pid in os.popen("pgrep -x -u %d mpd" % os.getuid()).read().split():
             try:
                 os.kill(int(pid), signal.SIGKILL)
@@ -239,8 +242,17 @@ class RadioController:
             await self._free_dac()
         return await self._locked(lambda c: getattr(c, name)(*args))
 
+    @staticmethod
+    def _mpd_url(url):
+        """MPD'ye verilecek adres: HLS (.m3u8) yayınlar yerleşik aktarıcıdan geçer (hls_proxy.py: çerez/oturum saklar,
+        sunucu geçişlerini kendisi yapar, MPD'ye düz AAC akışı verir). Diğerleri olduğu gibi."""
+        if hls_proxy.is_hls(url):
+            return f"http://127.0.0.1:{HLS_PORT}/api/radio/hls/{hls_proxy.key_for(url)}"
+        return url
+
     async def _load_url(self, url):
         await self._free_dac()
+        url = self._mpd_url(url)
 
         async def run(c):
             await c.clear()
@@ -719,6 +731,9 @@ class RadioController:
         while self.desired:
             delay = RETRY_DELAYS[min(self.retry_index, len(RETRY_DELAYS) - 1)]
             log.info("yayın durdu, %s sn sonra yeniden denenecek", delay)
+            st0 = self._station(self.current_id)
+            hls_proxy.event(f"{st0['name'] if st0 else '?'}: yayın durdu, {delay} sn sonra yeniden bağlanılacak"
+                            f" (MPD hatası: {self.last_status.get('error') if isinstance(self.last_status, dict) else None})")
             await asyncio.sleep(delay)
             if not self.desired:
                 return
@@ -811,6 +826,7 @@ class RadioController:
             self.silent_count += 1
             if self.silent_count >= SILENT_GIVE_UP:
                 log.warning("%s: ses gelmiyor, vazgeçildi", name)
+                hls_proxy.event(f"{name}: ses gelmiyor, vazgeçildi")
                 self._cancel_retry()
                 self.desired, self.started_at, self.silent_count = False, None, 0
                 self._save_state()
@@ -822,6 +838,7 @@ class RadioController:
                 await self._notify()
             else:
                 log.warning("%s: ses gelmiyor, yeniden deneniyor (%d)", name, self.silent_count)
+                hls_proxy.event(f"{name}: ses gelmiyor, yeniden deneniyor ({self.silent_count})")
                 try:
                     await self._load_url(st["url"])
                 except Exception as e:  # noqa: BLE001
@@ -885,7 +902,7 @@ class RadioController:
         except Exception:  # noqa: BLE001
             return
         st = self._station(self.current_id)
-        if st and song.get("file") == st["url"]:
+        if st and song.get("file") in (st["url"], self._mpd_url(st["url"])):
             self.desired = True
             if not self.started_at:
                 self.started_at = time.time()

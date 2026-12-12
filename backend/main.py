@@ -15,7 +15,7 @@ from typing import Optional
 log = logging.getLogger("main")
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -55,6 +55,7 @@ import backup
 from airplay import AirPlay
 from spconnect import SpotifyConnect
 import station_dir
+import hls_proxy
 import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
@@ -1480,6 +1481,27 @@ class StationBody(BaseModel):
     name: str
     url: str
     genre: str = ""
+
+
+@app.get("/api/radio/hls/{key}")
+async def radio_hls(key: str, request: Request):
+    """HLS aktarıcısı (hls_proxy.py): MPD bu adresten düz AAC akışı çeker. İstenirse ICY ile şarkı adı."""
+    if not hls_proxy.session(key):
+        raise HTTPException(404, "Bilinmeyen yayın")
+    icy = request.headers.get("icy-metadata") == "1"
+    headers = {"Cache-Control": "no-cache", "icy-name": "STM.audio HLS"}
+    if icy:
+        headers["icy-metaint"] = str(hls_proxy.ICY_METAINT)
+    return StreamingResponse(hls_proxy.stream(key, icy), media_type="audio/aac", headers=headers)
+
+
+@app.get("/api/radio/events")
+def radio_events(lines: int = 200):
+    """Kalıcı radyo olay kaydının son satırları (kopma, oturum yenileme...)."""
+    try:
+        return {"lines": hls_proxy.EVENTS.read_text(encoding="utf-8").splitlines()[-max(1, min(lines, 2000)):]}
+    except OSError:
+        return {"lines": []}
 
 
 @app.get("/api/radio")
