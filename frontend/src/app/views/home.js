@@ -424,6 +424,8 @@
   let bt = null;                 // Bluetooth durumu: telefon çalarken panel telefonu gösterir
   let shownLogo;
   let music = null;              // müzik çalar durumu: MP3 çalarken panel şarkıyı gösterir
+  let app = null;                // web uygulaması (fizy, Spotify…): küçültülüp arkada çalarken panel onu gösterir
+  function appActive() { return !!(app && app.active); }
   function btActive() { return !!(bt && bt.streaming && bt.now); }
   function musicActive() { return !!(music && music.active && music.song); }
 
@@ -442,6 +444,7 @@
   setPanel(panelOpen());
 
   function render() {
+    if (appActive()) return renderApp();
     if (btActive()) return renderBt();
     if (musicActive()) return renderMusic();
     const st = radio && radio.station;
@@ -509,6 +512,23 @@
     setLogo('/api/music/cover?file=' + encodeURIComponent(song.file), true);
   }
 
+  // Arkada çalan uygulama: şarkı / sanatçı / kapak sayfadan; düğmeler uygulamaya, dokununca uygulama geri gelir
+  function renderApp() {
+    const m = app.meta || {};
+    const playing = !!m.playing;
+    mediaBtn.classList.toggle('media-on', true);
+    bar.classList.toggle('paused', !playing);
+    mediaBtn.classList.toggle('spinning', playing);
+    playIcon.innerHTML = playing ? PAUSE : PLAY;
+    playBtn.classList.toggle('active', playing);
+    playBtn.setAttribute('aria-label', playing ? 'Duraklat' : 'Oynat');
+    titleEl.textContent = m.title || app.name || '';
+    subEl.textContent = [m.artist, app.name].filter(Boolean).join(' · ') + (playing || !m.title ? '' : ' · ' + (window.T ? T('Duraklatıldı') : 'Duraklatıldı'));
+    setMeta(String(app.name || '').toLocaleUpperCase('tr'), false, false);
+    renderVolume();
+    setLogo(m.art || null, !!m.art);
+  }
+
   function setLogo(logo, cover) {
     // logo: küçük resimde ve bulanık arka planda (değişmedikçe yeniden çizme)
     if (shownLogo === logo) return;
@@ -539,7 +559,8 @@
   }
   function tick() {
     let txt = '', frac = null;
-    if (btActive()) {
+    if (appActive()) { /* uygulama süresi bilinmiyor */ }
+    else if (btActive()) {
       const n = bt.now, d = n.duration_ms;
       if (d) { const p = Math.min(d, btPos + (n.status === 'playing' ? Date.now() - btAt : 0)); txt = mmss(p / 1000) + ' / ' + mmss(d / 1000); frac = p / d; }
     } else if (musicActive()) {
@@ -665,17 +686,24 @@
       .then(r => r.json()).then(s => { if (s && 'desired' in s) { radio = s; render(); } }).catch(() => {});
   }
   function btCommand(cmd) { fetch('/api/bt/player/' + cmd, { method: 'POST' }).catch(() => {}); }
+  function appCommand(cmd) {
+    fetch('/api/apps/media', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd }) }).catch(() => {});
+  }
   function musicCommand(cmd) {
     fetch('/api/music/' + cmd, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
   }
-  prevBtn.addEventListener('click', () => btActive() ? btCommand('previous') : musicActive() ? musicCommand('prev') : command('radio/prev'));
-  nextBtn.addEventListener('click', () => btActive() ? btCommand('next') : musicActive() ? musicCommand('next') : command('radio/next'));
+  prevBtn.addEventListener('click', () => appActive() ? appCommand('prev') : btActive() ? btCommand('previous') : musicActive() ? musicCommand('prev') : command('radio/prev'));
+  nextBtn.addEventListener('click', () => appActive() ? appCommand('next') : btActive() ? btCommand('next') : musicActive() ? musicCommand('next') : command('radio/next'));
   playBtn.addEventListener('click', () => {
+    if (appActive()) return appCommand('toggle');
     if (btActive()) return btCommand(bt.now.status === 'playing' ? 'pause' : 'play');
     if (musicActive()) return musicCommand('toggle');
     command(radio && radio.desired ? 'radio/stop' : 'radio/play');
   });
-  [thumb, bar.querySelector('.now-text')].forEach(el => el.addEventListener('click', () => showView(btActive() ? 'btmedia' : musicActive() ? 'music' : 'webradio')));
+  [thumb, bar.querySelector('.now-text')].forEach(el => el.addEventListener('click', () => {
+    if (appActive()) { fetch('/api/apps/' + app.active + '/open', { method: 'POST' }).catch(() => {}); return; }   // uygulama geri gelir
+    showView(btActive() ? 'btmedia' : musicActive() ? 'music' : 'webradio');
+  }));
 
   // Üst durum çubuğundaki Bluetooth: bağlı cihaz / açık / kapalı
   const btName = $('btStatusBtn').querySelector('.status-name');
@@ -693,6 +721,7 @@
   Live.on('radio', s => { radio = s; render(); });
   Live.on('bt', s => { bt = s; render(); renderBtStatus(); });
   Live.on('music', s => { music = s; render(); });
+  Live.on('app', s => { app = s; render(); });
   render();
 
   // ------------------------------------------------------------ kart görünümü: tek sıra, yana kaydırmalı uzun kartlar

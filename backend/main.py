@@ -177,7 +177,9 @@ webapps.receivers = (airplay, spconnect)
 
 
 async def _before_play():
-    """Radyo / müzik / DLNA başlıyor: telefon (Bluetooth) ve AirPlay susar, DAC boşalır."""
+    """Radyo / müzik / DLNA başlıyor: telefon (Bluetooth) ve AirPlay susar, DAC boşalır; arkadaki (küçültülmüş) uygulama kapanır."""
+    if webapps.current and webapps.minimized:
+        await webapps.close()
     await bluetooth.release_dac(pause_phone=True)
     await airplay.release_dac()
     await spconnect.release_dac()
@@ -2430,6 +2432,14 @@ async def apps_media(body: AppMediaBody):
 @app.post("/api/apps/close")
 async def apps_close():
     return await webapps.close()
+
+
+@app.post("/api/apps/minimize")
+async def apps_minimize():
+    """Uygulama penceresini gizle (arkada çalmaya devam eder, kiosk menüsü görünür); geri getirmek: /api/apps/{ad}/open."""
+    if not webapps.current:
+        raise HTTPException(409, "Açık uygulama yok")
+    return await webapps.minimize()
 
 
 class ClearBody(BaseModel):

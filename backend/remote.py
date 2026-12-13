@@ -225,7 +225,9 @@ class Remote:
             if func == "power":
                 await self.standby.exit(source="remote")
             return                                      # beklemede diğer tuşlar bir şey yapmaz
-        webapp = self.webapps and self.webapps.current
+        # küçültülmüş uygulama: tuşlar kioska (menü) gider, yalnız medya tuşları arkadaki uygulamaya
+        app_bg = bool(self.webapps and self.webapps.current and self.webapps.minimized)
+        webapp = self.webapps and self.webapps.current and not app_bg
         if func == "power":
             await self.standby.enter(source="remote")
         elif func in ("volup", "voldown"):
@@ -241,7 +243,7 @@ class Remote:
             # spektrum + tema seçici (ekran: app/viz.js); uygulama açıkken spektrum açılmaz
             if not webapp:
                 hub.publish("remote", {"action": "spectrum", "t": time.time()})
-        elif webapp and func in ("playpause", "next", "prev", "chup", "chdown"):
+        elif (webapp or app_bg) and func in ("playpause", "next", "prev", "chup", "chdown"):
             await self.webapps.media({"playpause": "toggle", "next": "next", "chup": "next"}.get(func, "prev"))
         elif webapp and func == "search":
             await self.webapps.search()

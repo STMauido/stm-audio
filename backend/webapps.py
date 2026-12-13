@@ -372,6 +372,7 @@ OVERLAY_JS = r"""
     v.style.cssText = 'width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block;';
     d.forEach(x => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', x); v.appendChild(p); }); return v; };
   const ICONS = { home: ['M3 11l9-7 9 7', 'M5 10v10h14V10', 'M10 20v-6h4v6'], 'key:back': ['M15 5l-7 7 7 7'],
+                  min: ['M5 19h14', 'M12 4v10', 'M7 10l5 5 5-5'],
                   viz: ['M4 20V14', 'M8 20V9', 'M12 20V4', 'M16 20V11', 'M20 20V7'],
                   rec: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14'], recstop: ['M8 8h8v8H8z'],
                   search: ['M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13', 'M20 20l-4.6-4.6'] };
@@ -465,7 +466,7 @@ OVERLAY_JS = r"""
       wake();
     };
     const openMenu = () => {
-      const acts = ['home', 'key:back'].concat(window.__mediahubSearch ? ['search'] : [], ['viz', 'rec']);   // viz: spektrum, rec: kayıt
+      const acts = ['home', 'min', 'key:back'].concat(window.__mediahubSearch ? ['search'] : [], ['viz', 'rec']);   // min: küçült, viz: spektrum, rec: kayıt
       const bx = xOf() + SIZE / 2, by = clampY(pos.y) + SIZE / 2;
       // içeri bakan yarım çember; ekrana sığmayan açılar atılır (köşede çeyrek çembere döner), düğmeler eşit aralıkla dizilir
       // düğmeler sığmazsa (köşede, çok düğme) yay büyür: komşu düğmeler arası en az ITEM + 8 px
@@ -1504,6 +1505,7 @@ class WebApps:
         self.radio = radio
         self.bt = bt
         self.current = None          # açık uygulama kimliği
+        self.minimized = False       # küçültüldü: pencere gizli, arkada çalıyor
         self.proc = None
         self._ws = None
         self._ws_task = None
@@ -1547,6 +1549,7 @@ class WebApps:
 
     def state(self):
         return {"active": self.current, "name": APPS[self.current]["name"] if self.current else None,
+                "minimized": bool(self.current and getattr(self, "minimized", False)),
                 "meta": self.meta if self.current else None,
                 "apps": {k: v["name"] for k, v in APPS.items() if not v.get("coming")}}
 
@@ -1618,6 +1621,8 @@ class WebApps:
         if APPS[app].get("coming"):
             raise ValueError(APPS[app]["name"] + " henüz eklenmedi")
         if self.current == app and self.proc and self.proc.returncode is None:
+            if getattr(self, "minimized", False):
+                await self.restore()                 # küçültülmüş uygulama: kutucuğa / panele dokununca geri gelir
             return self.state()
         await self.close()
         cfg = APPS[app]
@@ -1646,6 +1651,9 @@ class WebApps:
                 "--disable-pinch", "--overscroll-history-navigation=0", f"--disk-cache-size={CACHE_MAX}",
                 "--disable-features=Translate,TouchpadOverscrollHistoryNavigation",
                 "--autoplay-policy=no-user-gesture-required", "--check-for-update-interval=31536000",
+                # küçültülünce (arkada çalarken) sayfa yavaşlatılmasın: şarkı bilgisi / medya tuşları gecikmesin
+                "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
+                "--disable-backgrounding-occluded-windows",
                 "--remote-debugging-address=127.0.0.1", f"--remote-debugging-port={CDP_PORT}"]
         if cfg.get("ua"):
             args.append(f"--user-agent={cfg['ua']}")
@@ -1698,6 +1706,7 @@ class WebApps:
         proc, self.proc = self.proc, None
         was = self.current
         self.current = None
+        self.minimized = False
         self.meta, self._viz_target, self._popups = None, None, []
         try:
             if self._ws_task and self._ws_task is not asyncio.current_task():
@@ -1726,6 +1735,7 @@ class WebApps:
                 await rc.stop("app")
             self.proc = None
             self.current = None
+            self.minimized = False
             self.meta, self._viz_target, self._popups = None, None, []
             hub.publish("app", self.state())
 
@@ -1743,6 +1753,64 @@ class WebApps:
             await asyncio.sleep(0.05)
 
     # ---------------------------------------------------------------- sayfa eklentisi (CDP)
+    # ---------------------------------------------------------------- küçült / geri getir (labwc + wlrctl)
+    # Yüzen düğmedeki "Küçült": pencere gizlenir, uygulama arkada çalmaya devam eder, kiosk (menü) görünür.
+    # Kutucuğa ya da ana ekrandaki "şimdi çalıyor" paneline dokununca kaldığı yerden geri gelir. Radyo / müzik başlarsa
+    # uygulama kapanır (main.py _close_app_for_playback / _before_play).
+    @staticmethod
+    async def _wlrctl(*args):
+        env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0")
+        try:
+            p = await asyncio.create_subprocess_exec("wlrctl", *args, env=env, stdout=asyncio.subprocess.PIPE,
+                                                     stderr=asyncio.subprocess.DEVNULL)
+            out, _ = await asyncio.wait_for(p.communicate(), 3)
+            return out.decode(errors="replace") if p.returncode == 0 else None
+        except (OSError, asyncio.TimeoutError) as e:
+            log.warning("wlrctl çalıştırılamadı: %s", e)
+            return None
+
+    async def _app_windows(self):
+        """Uygulama tarayıcısının pencereleri (başlık): kiosk penceresi (9222'deki sayfanın başlığı) dışındaki Chromium pencereleri."""
+        out = await self._wlrctl("toplevel", "list")
+        if out is None:
+            return []
+        try:
+            tabs = json.loads(await asyncio.to_thread(
+                lambda: urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=1).read()))
+            kiosk = {t.get("title", "") + " - Chromium" for t in tabs if t.get("type") == "page"}
+        except Exception:  # noqa: BLE001
+            kiosk = {"CM5 Media Hub - Chromium"}
+        wins = []
+        for line in out.splitlines():
+            app_id, _, title = line.partition(": ")
+            if app_id.strip().lower().startswith("chromium") and title and title not in kiosk:
+                wins.append(title)
+        return wins
+
+    async def minimize(self):
+        if not self.current or getattr(self, "minimized", False):
+            return self.state()
+        wins = await self._app_windows()
+        if not wins:
+            log.warning("küçültülecek uygulama penceresi bulunamadı")
+            return self.state()
+        for t in wins:
+            await self._wlrctl("toplevel", "minimize", f"title:{t}")
+        self.minimized = True
+        log.info("%s küçültüldü (arkada çalıyor)", APPS[self.current]["name"])
+        hub.publish("app", self.state())
+        return self.state()
+
+    async def restore(self):
+        if not self.current or not getattr(self, "minimized", False):
+            return self.state()
+        for t in await self._app_windows():          # sırayla: ana pencere önce, açılır pencereler üstte kalsın
+            await self._wlrctl("toplevel", "focus", f"title:{t}")
+        self.minimized = False
+        log.info("%s geri getirildi", APPS[self.current]["name"])
+        hub.publish("app", self.state())
+        return self.state()
+
     async def snapshot(self):
         """Uygulama sayfasının ekran görüntüsü (JPEG) ya da None: alttan çekme hareketinde pencere kapanırken kiosk bu
         görüntüyü küçülterek kaybeder. Ayrı bir CDP bağlantısı (ana bağlantı yanıtları kendi döngüsünde okuyor);
@@ -2056,6 +2124,9 @@ class WebApps:
             return
         if payload == "viz":
             await self.open_viz()
+            return
+        if payload == "min":
+            asyncio.get_running_loop().create_task(self.minimize())
             return
         if payload == "rec":
             await self.toggle_record()

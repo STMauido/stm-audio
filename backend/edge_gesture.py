@@ -159,7 +159,7 @@ class EdgeGesture:
         Değilse: kiosk açık sayfayı küçültüp kaybeder. Her durumda ana ekran; arayüz yanıtsızsa kurtarılır."""
         log.info("alttan çekme: ana ekrana dönülüyor")
         try:
-            if self.webapps and self.webapps.current:
+            if self.webapps and self.webapps.current and not self.webapps.minimized:
                 snap = await self.webapps.snapshot()
                 if snap:
                     self.snap = snap
