@@ -100,6 +100,11 @@ MEDIA_SELECTORS = {
     "deezer": {"toggle": ['button[data-testid="play_button_pause"]', 'button[data-testid="play_button_play"]'],
                "next": ['button[data-testid="next_track_button"]'],
                "prev": ['button[data-testid="previous_track_button"]']},
+    # fizy: sınıf adlarının başındaki kod her sürümde değişebilir (IOBM2G_...), yalnız sonu aranır.
+    # Çubuk: [karıştır] [önceki] ▶ [sonraki] [tekrarla] — ▶ doğrudan düğme, diğerleri birer kutunun içinde
+    "fizy": {"toggle": ['[class*="_audioPlayerSection"] [class*="_playerControls"] > button'],
+             "next": ['[class*="_audioPlayerSection"] [class*="_playerControls"] > div:nth-child(4) > button'],
+             "prev": ['[class*="_audioPlayerSection"] [class*="_playerControls"] > div:nth-child(2) > button']},
     "ytmusic": {"toggle": ["ytmusic-player-bar #play-pause-button", "#play-pause-button"],
                 "next": ["ytmusic-player-bar .next-button", ".next-button"],
                 "prev": ["ytmusic-player-bar .previous-button", ".previous-button"]},
@@ -110,6 +115,7 @@ MEDIA_SELECTORS = {
 LOADED_SELECTORS = {          # çalarda şarkı hazır mı (duraklatılmışken sayfa şarkı bilgisi bildirmiyor; çubuğa bakılır)
     "ytmusic": "#play-pause-button",
     "soundcloud": ".playbackSoundBadge__titleLink",
+    "fizy": '[class*="_audioPlayerSection"] [class*="_infoNameSection"] p',
 }
 START_SELECTORS = {
     "ytmusic": ["ytmusic-two-row-item-renderer ytmusic-play-button-renderer", "ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer"],
@@ -232,15 +238,35 @@ META_JS = r"""
   window.__mediahubMeta4 = true;                                   // 4: yeniden bağlanınca bilgiyi baştan gönderir
   let last = '';
   window.__mediahubMetaResend = () => { last = '#'; };
+  // Media Session bildirmeyen sayfalar (fizy): şarkı bilgisi alttaki çalar çubuğundan okunur
+  const DOM = {
+    fizy: { title: '[class*="_audioPlayerSection"] [class*="_infoNameSection"] p:first-child',
+            artist: '[class*="_audioPlayerSection"] [class*="_infoNameSection"] p[class*="_auxiliaryText"]',
+            art: '[class*="_audioPlayerSection"] [class*="_imageSection"] img', big: [/\/albumimages\/\d+\//, '/albumimages/320/'] },
+  };
+  const txt = (q) => { const e = document.querySelector(q); return e ? e.textContent.trim() : ''; };
+  function domMeta() {
+    const d = DOM[window.__mediahubApp];
+    if (!d) return null;
+    const title = txt(d.title);
+    if (!title) return null;
+    const img = document.querySelector(d.art);
+    let art = img && img.src ? img.src : null;
+    if (art && d.big) art = art.replace(d.big[0], d.big[1]);           // çubuktaki küçük kapak yerine büyüğü
+    return { title, artist: txt(d.artist), album: '', artwork: art ? [{ src: art }] : [] };
+  }
   setInterval(() => {
-    const m = navigator.mediaSession && navigator.mediaSession.metadata;
+    const m = (navigator.mediaSession && navigator.mediaSession.metadata) || domMeta();
     const a = m && m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : null;
     // çalıyor mu: sayfanın bildirdiği durum; bildirmiyorsa sayfadaki ses / video öğesi
     // Spotify ve YouTube Music bunu bildirmiyor: oynat / duraklat düğmesinin yazısına (Duraklat / Pause) ya da sınıfına bakılır
     const ps = navigator.mediaSession && navigator.mediaSession.playbackState;
+    // Deezer: durum bildirmiyor, ses öğesi de sayfada değil; düğmenin test kimliği "pause" ise çalıyor
+    const dz = window.__mediahubApp === 'deezer' && document.querySelector('[data-testid="play_button_pause"], [data-testid="play_button_play"]');
     const pb = document.querySelector('[data-testid="control-button-playpause"], #play-pause-button, .playControls__play');
     const lb = pb ? (pb.getAttribute('aria-label') || pb.getAttribute('title') || '') : '';
     const playing = ps === 'playing' ? true : ps === 'paused' ? false
+      : dz ? dz.dataset.testid === 'play_button_pause'
       : pb && pb.classList.contains('playing') ? true : lb ? /duraklat|pause/i.test(lb)
       : [...document.querySelectorAll('audio, video')].some(e => !e.paused && !e.ended);
     const v = m ? JSON.stringify({ title: m.title || '', artist: m.artist || '', album: m.album || '', art: a, playing }) : '';
