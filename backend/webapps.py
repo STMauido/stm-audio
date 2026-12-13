@@ -738,6 +738,19 @@ KEYBOARD_JS = r"""
 """
 
 
+def _with_lang(app, url):
+    """Apple Music dili adresteki ?l= parametresinden gelir (Ayarlar'da seçilen dil kalıcı değil, TR mağazasında
+    varsayılan İngilizce): parametre yoksa arayüz dilimizi ekle."""
+    if app != "applemusic":
+        return url
+    u = urllib.parse.urlparse(url)
+    q = urllib.parse.parse_qs(u.query)
+    if "l" in q:
+        return url
+    lang = "en" if settings_store.get("general").get("language") == "en" else "tr"
+    return u._replace(query=(u.query + "&" if u.query else "") + "l=" + lang).geturl()
+
+
 def _kb_save(raw):
     if not settings_store.get("keyboard").get("suggest", True):
         return
@@ -1573,7 +1586,7 @@ class WebApps:
             args.append(f"--user-agent={cfg['ua']}")
         if cfg.get("dark"):                               # sayfaya "koyu tema tercih ediliyor" de (prefers-color-scheme: dark)
             args.append("--force-dark-mode")
-        args.append(cfg["url"])
+        args.append(_with_lang(app, cfg["url"]))
         # Pencere kullanıcı oturumunda kendi kapsamında (scope) açılır: backend servisi yeniden başlarken (güncelleme, çökme)
         # systemd servisin bütün süreçlerini öldürür (KillMode=control-group) — pencere onlardan biri olunca YouTube kapanıyordu.
         # Yeni backend açılışta pencereyi sahiplenir (cleanup_orphans). Kullanıcı oturumu yoksa eskisi gibi doğrudan açılır.
@@ -2017,6 +2030,7 @@ class WebApps:
     async def open_url(self, url):
         """Telefondan paylaşılan bağlantıyı ilgili uygulamada aç: uygulama kapalıysa açılır, sayfa bağlantıya gider."""
         app, target = self._share_target(url)
+        target = _with_lang(app, target)
         if self.current != app:
             await self.open(app)
         for _ in range(60):                               # pencere hazır olsun (en çok ~15 sn)
