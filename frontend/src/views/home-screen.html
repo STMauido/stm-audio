@@ -82,6 +82,24 @@
   .status-name { font-size: 12.5px; color: var(--text-2); line-height: 1.15; }
   .status-sub { font-size: 10.5px; color: var(--text-3); line-height: 1.15; }
   .status-icon-btn:hover .status-name { color: var(--text); }
+  /* arkada (küçültülmüş) çalan uygulama: simge + ad + durum; dokununca uygulama geri gelir */
+  #appStatusBtn[hidden] { display: none; }
+  #appStatusBtn { background: rgba(255,255,255,.06); }
+  .app-st-ico { width: 28px; height: 28px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--c1, #555), var(--c2, #333)); overflow: hidden; }
+  .app-st-ico svg { width: 70%; height: 70%; }
+  #appStatusBtn .status-sub { color: #7fd99a; }
+  #appStatusBtn.paused .status-sub { color: var(--text-3); }
+  /* kutucukta "arkada çalıyor" işareti: küçük ekolayzır (duraklatılınca durur) */
+  .app-tile .icon-badge { position: relative; }
+  .run-badge { position: absolute; top: -7px; right: -7px; height: 24px; padding: 0 7px; border-radius: 12px; display: flex; align-items: flex-end;
+    gap: 2px; padding-bottom: 6px; box-sizing: border-box; background: rgba(14,14,18,.92); border: 1px solid rgba(255,255,255,.25);
+    box-shadow: 0 4px 10px rgba(0,0,0,.5); pointer-events: none; z-index: 3; }
+  .run-badge i { display: block; width: 3px; height: 11px; border-radius: 1px; background: #7fd99a; transform-origin: bottom;
+    animation: runEq .9s ease-in-out infinite; }
+  .run-badge i:nth-child(2) { animation-delay: -.3s; } .run-badge i:nth-child(3) { animation-delay: -.6s; }
+  .run-badge.paused i { animation: none; transform: scaleY(.4); background: #9a9aa2; }
+  @keyframes runEq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
   .db-level { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 18px; color: var(--text-2); opacity: 1; transition: opacity .3s ease; height: 22px; }
   .screen.no-media .db-level { opacity: 0; }
 
@@ -292,6 +310,13 @@
             <span class="status-text">
               <span class="status-name">iPhone Gürcan</span>
               <span class="status-sub">Bağlı</span>
+            </span>
+          </button>
+          <button class="status-icon-btn" id="appStatusBtn" aria-label="Arkada çalan uygulamayı aç" hidden>
+            <span class="app-st-ico"></span>
+            <span class="status-text">
+              <span class="status-name no-i18n"></span>
+              <span class="status-sub"></span>
             </span>
           </button>
         </div>

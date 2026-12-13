@@ -150,6 +150,7 @@
   'Yazma Ayarları': 'Typing Settings', 'Klavye davranışıyla ilgili tercihler.': 'Keyboard behavior preferences.',
   'Otomatik Büyük Harf': 'Auto Capitalize', 'Her cümlenin ilk harfini büyütür': 'Capitalizes the first letter of each sentence',
   'Boş kutuda ve cümle başında ilk harfi büyütür (uygulamalarda da)': 'Capitalizes the first letter in empty fields and at sentence start (in apps too)',
+  'Arkada çalıyor': 'Playing in background', 'Arkada · duraklatıldı': 'Background · paused', 'Arkada çalan uygulamayı aç': 'Open the app playing in background',
   'Tuş Büyütme': 'Key Preview', 'Dokunulan harf parmağın üstünde büyük görünür': 'The tapped letter pops up above your finger',
   'Öneriler': 'Suggestions', 'E-posta ve önceki aramaları önerir (şifreler kaydedilmez)': 'Suggests e-mail addresses and past searches (passwords are never saved)',
   'Geçmişi Sil': 'Clear History', 'Silindi': 'Cleared',

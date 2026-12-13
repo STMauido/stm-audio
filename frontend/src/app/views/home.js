@@ -721,7 +721,39 @@
   Live.on('radio', s => { radio = s; render(); });
   Live.on('bt', s => { bt = s; render(); renderBtStatus(); });
   Live.on('music', s => { music = s; render(); });
-  Live.on('app', s => { app = s; render(); });
+  Live.on('app', s => { app = s; render(); renderAppBg(); });
+
+  // Arkada (küçültülmüş) çalan uygulama: üst çubukta simge + ad + durum, kutucuğunda ekolayzır işareti; dokununca geri gelir
+  const appSt = $('appStatusBtn');
+  let runBadge = null;
+  function renderAppBg() {
+    const bg = !!(app && app.active && app.minimized);
+    const tile = bg && $(TILE_OF[app.active]);
+    const playing = !!(app && app.meta && app.meta.playing);
+    appSt.hidden = !bg;
+    if (bg) {
+      const ico = appSt.querySelector('.app-st-ico'), src = tile && tile.querySelector('.icon-badge svg');
+      if (ico.dataset.app !== app.active) {
+        ico.dataset.app = app.active;
+        ico.innerHTML = src ? src.outerHTML : '';
+        const cs = tile ? getComputedStyle(tile) : null;
+        ico.style.setProperty('--c1', cs ? cs.getPropertyValue('--c1').trim() : '');      // kutucuğun renkleri (CARD_BG)
+        ico.style.setProperty('--c2', cs ? cs.getPropertyValue('--c2').trim() : '');
+      }
+      appSt.querySelector('.status-name').textContent = app.name || '';
+      appSt.querySelector('.status-sub').textContent = T(playing ? 'Arkada çalıyor' : 'Arkada · duraklatıldı');
+      appSt.classList.toggle('paused', !playing);
+    }
+    if (runBadge && (!bg || runBadge.parentNode !== (tile && tile.querySelector('.icon-badge')))) { runBadge.remove(); runBadge = null; }
+    if (bg && tile && !runBadge) {
+      runBadge = document.createElement('span');
+      runBadge.className = 'run-badge';
+      runBadge.innerHTML = '<i></i><i></i><i></i>';
+      tile.querySelector('.icon-badge').appendChild(runBadge);
+    }
+    if (runBadge) runBadge.classList.toggle('paused', !playing);
+  }
+  appSt.addEventListener('click', () => { if (app && app.active) fetch('/api/apps/' + app.active + '/open', { method: 'POST' }).catch(() => {}); });
   render();
 
   // ------------------------------------------------------------ kart görünümü: tek sıra, yana kaydırmalı uzun kartlar
