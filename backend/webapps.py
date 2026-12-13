@@ -405,7 +405,7 @@ OVERLAY_JS = r"""
       '.ball i{display:block;width:56px;height:56px;border-radius:50%;' +
       ' background:radial-gradient(circle,rgba(255,255,255,.95) 0 30%,rgba(255,255,255,.55) 40% 50%,rgba(255,255,255,.3) 60% 70%,rgba(255,255,255,.14) 80%,rgba(255,255,255,.07) 100%)}' +
       // menü açıkken düğmelerin ve yüzen düğmenin arkasında koyu, yuvarlak köşeli kart
-      '.bgc{position:fixed;border-radius:34px;pointer-events:auto;touch-action:none;background:rgba(22,22,26,.82);border:1px solid rgba(255,255,255,.12);' +
+      '.bgc{position:fixed;border-radius:34px;pointer-events:auto;touch-action:none;background:rgba(22,22,26,.82);' +
       ' box-shadow:0 20px 60px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transform:scale(.4);opacity:0;' +
       ' transition:transform .24s cubic-bezier(.32,1.25,.6,1),opacity .18s}.bgc.on{transform:scale(1);opacity:1}' +
       '.it{position:fixed;width:' + ITEM + 'px;height:' + ITEM + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
