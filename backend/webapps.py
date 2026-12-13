@@ -60,8 +60,9 @@ APPS = {
     "deezer": {"name": "Deezer", "url": "https://www.deezer.com/tr/", "keyboard": True, "btn_top": 3, "dark": True},
     # Apple Music web: tam dinleme için abonelik gerekir (aboneliksiz 30 sn önizleme); şifreli ses Widevine ile (Spotify'daki gibi)
     "applemusic": {"name": "Apple Music", "url": "https://music.apple.com/tr/home", "keyboard": True, "btn_top": 3, "dark": True},
-    # fizy (Turkcell) web oynatıcı
-    "fizy": {"name": "fizy", "url": "https://fizy.com/", "keyboard": True, "btn_top": 3, "dark": True},
+    # fizy (Turkcell) web oynatıcı: doğrudan listen.fizy.com (fizy.com "Web'de Dinle" oynatıcıyı ayrı pencerede açıyor,
+    # orada ses göstergesi / yüzen düğme / medya tuşları olmuyordu)
+    "fizy": {"name": "fizy", "url": "https://listen.fizy.com/", "keyboard": True, "btn_top": 3, "dark": True},
 }
 # oturum (giriş) bilgisini tutan profil dosyaları: "Çıkış yap" bunları siler, önbellek ve ayarlar kalır
 SESSION_PATHS = ["Default/Cookies", "Default/Cookies-journal", "Default/Network/Cookies", "Default/Network/Cookies-journal",
@@ -1957,7 +1958,7 @@ class WebApps:
             return "deezer", u.geturl()
         if host in ("music.apple.com", "itunes.apple.com"):
             return "applemusic", u.geturl()
-        if host in ("fizy.com", "fizy.com.tr"):
+        if host in ("fizy.com", "fizy.com.tr", "listen.fizy.com"):
             return "fizy", u.geturl()
         raise ValueError("Bu bağlantı açılamıyor (YouTube, YouTube Music, Spotify, SoundCloud, Deezer, Apple Music ya da fizy bağlantısı olmalı)")
 
