@@ -826,9 +826,9 @@ FIELD_KEYBOARD_JS = r"""
       '.p-row{display:flex;gap:10px;align-items:center;margin-bottom:6px}' +
       '.p-box{flex:1;height:54px;padding:0 18px;border-radius:14px;background:#23232a;border:1px solid var(--border);' +
       '  color:var(--text);font:500 22px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;overflow:hidden;white-space:pre}' +
-      '.p-box.empty{color:var(--text-3)}.p-row .p-box{min-width:220px}' +
-      '.p-row .kb-sugg{flex:0 1 auto;max-width:62%;justify-content:flex-start}' +
-      '.p-row .kb-sg{height:54px;padding:0 22px;border-radius:14px;font-size:20px}' +
+      '.p-box.empty{color:var(--text-3)}#osk .p-row .p-box{min-width:220px}' +
+      '#osk .p-row .kb-sugg{flex:0 1 auto;max-width:62%;justify-content:flex-start}' +
+      '#osk .p-row .kb-sg{height:54px;padding:0 22px;border-radius:14px;font-size:20px}' +
       '.p-btn{height:54px;padding:0 24px;border-radius:14px;border:1px solid var(--border);background:var(--panel-2);' +
       '  color:var(--text);font:600 19px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
       '.p-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}.p-btn svg{width:22px;height:22px}' +
