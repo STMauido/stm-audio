@@ -1542,6 +1542,7 @@ class WebApps:
             loop.create_task(self._watch_process(self.proc))
             self._ws_task = loop.create_task(self._attach())
             hub.publish("app", self.state())
+            loop.create_task(self._detect_minimized())     # küçültülmüş bırakıldıysa öyle bilinsin (üst çubuk göstergesi)
             return
         if found:
             proc = await asyncio.create_subprocess_exec("pkill", "-f", "--", f"--user-data-dir={DATA}/")
@@ -1786,6 +1787,15 @@ class WebApps:
             if app_id.strip().lower().startswith("chromium") and title and title not in kiosk:
                 wins.append(title)
         return wins
+
+    async def _detect_minimized(self):
+        """Backend yeniden başladı, pencere açık kalmıştı: küçültülmüş mü (labwc'ye sor)."""
+        for t in await self._app_windows():
+            if await self._wlrctl("toplevel", "find", "state:minimized", f"title:{t}") is not None:
+                self.minimized = True
+                log.info("%s küçültülmüş durumda", APPS[self.current]["name"] if self.current else "uygulama")
+                hub.publish("app", self.state())
+                return
 
     async def minimize(self):
         if not self.current or getattr(self, "minimized", False):
