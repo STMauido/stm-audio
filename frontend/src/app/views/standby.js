@@ -50,18 +50,21 @@
     confirmEl.classList.remove('open', 'drag');
     confirmEl.style.opacity = ''; cardEl.style.transform = '';
   }
-  async function powerOff() {
+  const titleEl = $('offTitle');
+  async function powerOff(action) {
+    const reboot = action === 'reboot';
     clearInterval(offTimer);
     offTimer = null;
     countEl.textContent = '…';
-    noteEl.textContent = 'Kapanıyor. Ekran karardıktan sonra güç düğmesiyle tekrar açabilirsin.';
+    titleEl.textContent = reboot ? 'Yeniden başlatılıyor…' : 'Sistem kapanıyor';
+    noteEl.textContent = reboot ? 'Birkaç saniye içinde yeniden açılacak.' : 'Kapanıyor. Ekran karardıktan sonra güç düğmesiyle tekrar açabilirsin.';
     try {
       const r = await fetch('/api/system/power', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"poweroff"}',
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: reboot ? 'reboot' : 'poweroff' }),
       });
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
-        noteEl.textContent = '⚠ ' + (d.error || 'Kapatılamadı');
+        noteEl.textContent = '⚠ ' + (d.error || (reboot ? 'Yapılamadı' : 'Kapatılamadı'));
       }
     } catch (e) { /* kapanırken bağlantı kopabilir */ }
   }
@@ -70,6 +73,7 @@
     confirmEl.style.opacity = ''; cardEl.style.transform = '';
     remaining = OFF_COUNTDOWN_S;
     countEl.textContent = remaining;
+    titleEl.textContent = 'Sistem kapanıyor';
     noteEl.textContent = 'Tekrar açmak için cihazın güç düğmesine basın.';
     confirmEl.classList.add('open');
     clearInterval(offTimer);
@@ -114,6 +118,7 @@
   screenEl.addEventListener('pointercancel', e => swEnd(e, true));
   $('offCancel').addEventListener('click', e => { e.stopPropagation(); cancelOff(); });
   $('offNow').addEventListener('click', e => { e.stopPropagation(); powerOff(); });
+  $('offReboot').addEventListener('click', e => { e.stopPropagation(); powerOff('reboot'); });
   confirmEl.addEventListener('click', e => e.stopPropagation());   // onay açıkken dokunmak uyandırmasın
 
   // Ekranın boş bir yerine dokununca uyan
