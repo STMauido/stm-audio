@@ -376,7 +376,7 @@ OVERLAY_JS = r"""
                   viz: ['M4 20V14', 'M8 20V9', 'M12 20V4', 'M16 20V11', 'M20 20V7'],
                   rec: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14'], recstop: ['M8 8h8v8H8z'],
                   search: ['M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13', 'M20 20l-4.6-4.6'] };
-  const SIZE = 64, ITEM = 62, R = 112, MARGIN = 10;
+  const SIZE = 64, ITEM = 62, R = 112, MARGIN = 10, PAD = 14, EDGE = PAD + 4;
   let rec = { active: false, started_at: 0 };
   window.__mediahubRec = (s) => { rec = { active: !!(s && s.active), started_at: s && s.current ? s.current.started_at : 0 };
     if (window.__mediahubRecUI) window.__mediahubRecUI.show(); };
@@ -490,7 +490,7 @@ OVERLAY_JS = r"""
       acts.forEach((a, i) => {
         const ang = acts.length === 1 ? mid : mid - span / 2 + span * i / (acts.length - 1);
         let x = bx + Math.cos(ang) * R2 - ITEM / 2, y = by + Math.sin(ang) * R2 - ITEM / 2;
-        x = Math.max(MARGIN, Math.min(W() - ITEM - MARGIN, x)); y = Math.max(MARGIN, Math.min(H() - ITEM - MARGIN, y));
+        x = Math.max(EDGE, Math.min(W() - ITEM - EDGE, x)); y = Math.max(EDGE, Math.min(H() - ITEM - EDGE, y));   // kartın kenar payı sığsın
         const recOn = a === 'rec' && rec.active;
         const n = document.createElement('div'); n.className = 'it' + (a === 'home' ? ' home' : '') + (a === 'rec' ? ' rec' : '');
         n.style.left = x + 'px'; n.style.top = y + 'px'; n.appendChild(ico(ICONS[recOn ? 'recstop' : a]));
@@ -502,12 +502,14 @@ OVERLAY_JS = r"""
         requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('on')));
       });
       // arka kart: düğmeleri ve yüzen düğmeyi saran kutu; düğmelerin altında durur, büyüme noktası yüzen düğme
-      let x0 = bx - SIZE / 2, y0 = by - SIZE / 2, x1 = bx + SIZE / 2, y1 = by + SIZE / 2;
+      // köşe yuvarlaklığı = düğme yarıçapı + PAD: köşedeki düğmelerle aynı merkezli; her yanda eşit pay
+      let x0 = bx - SIZE / 2 - 8, y0 = by - SIZE / 2 - 8, x1 = bx + SIZE / 2 + 8, y1 = by + SIZE / 2 + 8;
       items.forEach(n => { const l = parseFloat(n.style.left), t = parseFloat(n.style.top);
-        x0 = Math.min(x0, l); y0 = Math.min(y0, t); x1 = Math.max(x1, l + ITEM); y1 = Math.max(y1, t + ITEM); });
-      const PAD = 16, cl = Math.max(2, x0 - PAD), ct = Math.max(2, y0 - PAD);
+        x0 = Math.min(x0, l - PAD); y0 = Math.min(y0, t - PAD); x1 = Math.max(x1, l + ITEM + PAD); y1 = Math.max(y1, t + ITEM + PAD); });
+      const cl = Math.max(2, x0), ct = Math.max(2, y0);
       const card = document.createElement('div'); card.className = 'bgc';
-      card.style.cssText = 'left:' + cl + 'px;top:' + ct + 'px;width:' + (Math.min(W() - 2, x1 + PAD) - cl) + 'px;height:' + (Math.min(H() - 2, y1 + PAD) - ct) + 'px;' +
+      card.style.cssText = 'left:' + cl + 'px;top:' + ct + 'px;width:' + (Math.min(W() - 2, x1) - cl) + 'px;height:' + (Math.min(H() - 2, y1) - ct) + 'px;' +
+        'border-radius:' + (ITEM / 2 + PAD) + 'px;' +
         'transform-origin:' + (bx - cl) + 'px ' + (by - ct) + 'px';
       ['touchstart', 'mousedown'].forEach(ev => card.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
       root.insertBefore(card, shade.nextSibling); items.push(card);
