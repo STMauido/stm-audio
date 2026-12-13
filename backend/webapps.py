@@ -376,7 +376,7 @@ OVERLAY_JS = r"""
                   viz: ['M4 20V14', 'M8 20V9', 'M12 20V4', 'M16 20V11', 'M20 20V7'],
                   rec: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14'], recstop: ['M8 8h8v8H8z'],
                   search: ['M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13', 'M20 20l-4.6-4.6'] };
-  const SIZE = 64, ITEM = 66, CELL = 118, MARGIN = 10;
+  const SIZE = 64, ITEM = 62, R = 112, MARGIN = 10;
   let rec = { active: false, started_at: 0 };
   window.__mediahubRec = (s) => { rec = { active: !!(s && s.active), started_at: s && s.current ? s.current.started_at : 0 };
     if (window.__mediahubRecUI) window.__mediahubRecUI.show(); };
@@ -404,18 +404,14 @@ OVERLAY_JS = r"""
       // iPhone AssistiveTouch gibi: koyu zemin üstünde iç içe açılan halkalar, ortası beyaz
       '.ball i{display:block;width:56px;height:56px;border-radius:50%;' +
       ' background:radial-gradient(circle,rgba(255,255,255,.95) 0 30%,rgba(255,255,255,.55) 40% 50%,rgba(255,255,255,.3) 60% 70%,rgba(255,255,255,.14) 80%,rgba(255,255,255,.07) 100%)}' +
-      '.ball.hide{opacity:0!important;transform:scale(.6);pointer-events:none}' +
-      '.card{position:fixed;left:0;top:0;display:grid;gap:14px 10px;padding:22px 18px 18px;border-radius:30px;' +
-      ' background:rgba(22,22,26,.9);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 70px rgba(0,0,0,.6);' +
-      ' -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);pointer-events:auto;touch-action:none;user-select:none;' +
-      ' transform:scale(.15);opacity:0;transition:transform .26s cubic-bezier(.32,1.25,.6,1),opacity .2s}' +
-      '.card.on{transform:scale(1);opacity:1}' +
-      '.cell{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0;border-radius:18px;transition:background .12s}' +
-      '.cell.dn{background:rgba(255,255,255,.1)}' +
-      '.lbl{font:500 15px/1.15 system-ui,-apple-system,sans-serif;color:rgba(255,255,255,.88);text-align:center;max-width:' + CELL + 'px}' +
-      '.it{width:' + ITEM + 'px;height:' + ITEM + 'px;border-radius:50%;' +
-      ' background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}' +
-      '.it.home{background:rgba(232,93,117,.92);border-color:#E85D75}' +
+      // menü açıkken düğmelerin ve yüzen düğmenin arkasında koyu, yuvarlak köşeli kart
+      '.bgc{position:fixed;border-radius:34px;pointer-events:auto;touch-action:none;background:rgba(22,22,26,.82);border:1px solid rgba(255,255,255,.12);' +
+      ' box-shadow:0 20px 60px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transform:scale(.4);opacity:0;' +
+      ' transition:transform .24s cubic-bezier(.32,1.25,.6,1),opacity .18s}.bgc.on{transform:scale(1);opacity:1}' +
+      '.it{position:fixed;width:' + ITEM + 'px;height:' + ITEM + 'px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;' +
+      ' background:rgba(30,30,36,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 20px rgba(0,0,0,.45);' +
+      ' display:flex;align-items:center;justify-content:center;transform:scale(.3);opacity:0;transition:transform .22s cubic-bezier(.34,1.4,.64,1),opacity .18s}' +
+      '.it.on{transform:scale(1);opacity:1}.it.home{background:rgba(232,93,117,.92);border-color:#E85D75}' +
       '.it.rec{background:rgba(200,30,40,.92);border-color:#ff5a5f}' +
       // kayıt sürerken: düğme kırmızı, nabız gibi atan halka; yanında geçen süre
       '.ball.rec{background:rgba(205,28,38,.9);border-color:#ff7a7f;opacity:1!important;animation:recPulse 1.6s ease-in-out infinite}' +
@@ -469,41 +465,52 @@ OVERLAY_JS = r"""
     const closeMenu = () => {
       clearTimeout(menuT); shade.classList.remove('on');
       const old = items; items = [];
-      old.forEach(n => n.classList.remove('on')); setTimeout(() => old.forEach(n => n.remove()), 240);
-      ball.classList.remove('hide'); rtime.style.visibility = '';
+      old.forEach(n => n.classList.remove('on')); setTimeout(() => old.forEach(n => n.remove()), 220);
+      rtime.style.visibility = '';
       wake();
     };
-    const LABELS = { home: 'Ana arayüz', min: 'Küçült', 'key:back': 'Geri', search: 'Ara', viz: 'Spektrum', rec: 'Kayıt' };
     const openMenu = () => {
       const acts = ['home', 'min', 'key:back'].concat(window.__mediahubSearch ? ['search'] : [], ['viz', 'rec']);   // min: küçült, viz: spektrum, rec: kayıt
-      // iPhone AssistiveTouch gibi: ekranın ortasında koyu kart, düğmeler ızgara halinde, altlarında adları; kart düğmeden büyür
-      const cols = acts.length <= 4 ? 2 : 3;
-      const card = document.createElement('div'); card.className = 'card';
-      card.style.gridTemplateColumns = 'repeat(' + cols + ', ' + CELL + 'px)';
-      acts.forEach((a) => {
+      const bx = xOf() + SIZE / 2, by = clampY(pos.y) + SIZE / 2;
+      // içeri bakan yarım çember; ekrana sığmayan açılar atılır (köşede çeyrek çembere döner), düğmeler eşit aralıkla dizilir
+      // düğmeler sığmazsa (köşede, çok düğme) yay büyür: komşu düğmeler arası en az ITEM + 8 px
+      const face = pos.side === 'l' ? 0 : Math.PI;
+      let R2 = R, a0 = face - 0.8, a1 = face + 0.8;
+      for (const r of [R, 140, 170, 200, 235]) {
+        const fits = (t) => { const x = bx + Math.cos(t) * r, y = by + Math.sin(t) * r;
+          return x - ITEM / 2 >= MARGIN && x + ITEM / 2 <= W() - MARGIN && y - ITEM / 2 >= MARGIN && y + ITEM / 2 <= H() - MARGIN; };
+        const ok = [];
+        for (let d = -90; d <= 90; d += 5) { const t = face + d * Math.PI / 180; if (fits(t)) ok.push(t); }
+        if (!ok.length) continue;
+        R2 = r; a0 = ok[0]; a1 = ok[ok.length - 1];
+        if (acts.length < 2 || r * (a1 - a0) / (acts.length - 1) >= ITEM + 8) break;
+      }
+      const span = Math.min(a1 - a0, 0.9 * (acts.length - 1)), mid = (a0 + a1) / 2;
+      shade.classList.add('on');
+      acts.forEach((a, i) => {
+        const ang = acts.length === 1 ? mid : mid - span / 2 + span * i / (acts.length - 1);
+        let x = bx + Math.cos(ang) * R2 - ITEM / 2, y = by + Math.sin(ang) * R2 - ITEM / 2;
+        x = Math.max(MARGIN, Math.min(W() - ITEM - MARGIN, x)); y = Math.max(MARGIN, Math.min(H() - ITEM - MARGIN, y));
         const recOn = a === 'rec' && rec.active;
-        const n = document.createElement('div'); n.className = 'cell';
-        const c = document.createElement('div'); c.className = 'it' + (a === 'home' ? ' home' : '') + (a === 'rec' ? ' rec' : '');
-        c.appendChild(ico(ICONS[recOn ? 'recstop' : a]));
-        if (a === 'rec' && !recOn) c.lastChild.style.fill = '#fff';
-        const l = document.createElement('div'); l.className = 'lbl'; l.textContent = __T(recOn ? 'Kaydı durdur' : LABELS[a]);
-        n.append(c, l);
-        const go = (e) => { e.preventDefault(); e.stopPropagation(); if (!n.__dn) return; closeMenu(); doAction(a); };
-        const dn = (e) => { e.preventDefault(); e.stopPropagation(); n.__dn = true; n.classList.add('dn'); };
+        const n = document.createElement('div'); n.className = 'it' + (a === 'home' ? ' home' : '') + (a === 'rec' ? ' rec' : '');
+        n.style.left = x + 'px'; n.style.top = y + 'px'; n.appendChild(ico(ICONS[recOn ? 'recstop' : a]));
+        if (a === 'rec' && !recOn) n.lastChild.style.fill = '#fff';
+        const go = (e) => { e.preventDefault(); e.stopPropagation(); closeMenu(); doAction(a); };
         n.addEventListener('touchend', go, { passive: false }); n.addEventListener('mouseup', go);
-        ['touchstart', 'mousedown'].forEach(ev => n.addEventListener(ev, dn, { passive: false }));
-        n.addEventListener('touchcancel', () => { n.__dn = false; n.classList.remove('dn'); });
-        card.appendChild(n);
+        ['touchstart', 'mousedown'].forEach(ev => n.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+        root.appendChild(n); items.push(n);
+        requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('on')));
       });
-      card.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
-      card.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
-      root.appendChild(card); items = [card];
-      // büyüme noktası: düğmenin ortası (kartın kendi koordinatında)
-      const cw = card.offsetWidth, ch = card.offsetHeight, cl = Math.round((W() - cw) / 2), ct = Math.round((H() - ch) / 2);
-      card.style.left = cl + 'px'; card.style.top = ct + 'px';
-      const bx = (parseFloat(ball.style.left) || xOf()) + SIZE / 2, by = (parseFloat(ball.style.top) || clampY(pos.y)) + SIZE / 2;
-      card.style.transformOrigin = (bx - cl) + 'px ' + (by - ct) + 'px';
-      shade.classList.add('on'); ball.classList.add('hide');
+      // arka kart: düğmeleri ve yüzen düğmeyi saran kutu; düğmelerin altında durur, büyüme noktası yüzen düğme
+      let x0 = bx - SIZE / 2, y0 = by - SIZE / 2, x1 = bx + SIZE / 2, y1 = by + SIZE / 2;
+      items.forEach(n => { const l = parseFloat(n.style.left), t = parseFloat(n.style.top);
+        x0 = Math.min(x0, l); y0 = Math.min(y0, t); x1 = Math.max(x1, l + ITEM); y1 = Math.max(y1, t + ITEM); });
+      const PAD = 16, cl = Math.max(2, x0 - PAD), ct = Math.max(2, y0 - PAD);
+      const card = document.createElement('div'); card.className = 'bgc';
+      card.style.cssText = 'left:' + cl + 'px;top:' + ct + 'px;width:' + (Math.min(W() - 2, x1 + PAD) - cl) + 'px;height:' + (Math.min(H() - 2, y1 + PAD) - ct) + 'px;' +
+        'transform-origin:' + (bx - cl) + 'px ' + (by - ct) + 'px';
+      ['touchstart', 'mousedown'].forEach(ev => card.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+      root.insertBefore(card, shade.nextSibling); items.push(card);
       requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('on')));
       clearTimeout(idleT); ball.classList.remove('idle');
       rtime.style.visibility = 'hidden';
@@ -1308,7 +1315,6 @@ WEBAPP_EN = {
     "Sessiz": "Muted", "Ses": "Volume", "Uygulama": "App", "Çalıyor:": "Playing:", "SESSİZ": "MUTED",
     "Uyku moduna geçiliyor": "Going to sleep", "Ses kısılacak ve cihaz beklemeye geçecek": "The sound will fade out and the device will go to standby",
     "İptal": "Cancel", "15 dk daha": "15 more min",
-    "Küçült": "Minimize", "Geri": "Back", "Spektrum": "Spectrum", "Kayıt": "Record", "Kaydı durdur": "Stop rec.",
 }
 
 
