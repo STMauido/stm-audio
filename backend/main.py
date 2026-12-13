@@ -1134,6 +1134,14 @@ class TypingBody(BaseModel):
     on: bool
 
 
+@app.get("/api/ui/homefx.jpg")
+def ui_homefx():
+    """Alttan çekme hareketi: kapanan uygulamanın son ekran görüntüsü (kiosk küçültüp kaybeder)."""
+    if not edge_gesture.snap:
+        raise HTTPException(404, "yok")
+    return Response(edge_gesture.snap, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/keyboard/history")
 def keyboard_history():
     """Ekran klavyesi önerileri: önceki e-posta adresleri / aramalar (Ayarlar > Klavye > Öneriler kapalıysa boş)."""

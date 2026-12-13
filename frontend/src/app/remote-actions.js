@@ -237,6 +237,42 @@
       .catch(function () {});
   }, 400);
 
+  // ---------------------------------------------------------------- alttan çekme hareketi (backend/edge_gesture.py)
+  // Açık sayfa ekranın ortasına doğru küçülüp kaybolur, arkadan ana ekran gelir. Uygulama penceresi açıksa backend
+  // kapatmadan önce ekran görüntüsünü verir: görüntü önde gösterilir, pencere kapanınca ("homefx-go") küçülür.
+  var FX = { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)' };
+  var SHRINK = [{ transform: 'scale(1)', opacity: 1, borderRadius: '0px' },
+                { transform: 'scale(.4)', opacity: 0, borderRadius: '40px' }];
+  var snapImg = null, snapTimer = null;
+  function homeFxGo() {
+    clearTimeout(snapTimer);
+    var img = snapImg;
+    snapImg = null;
+    if (!img) return;
+    var a = img.animate(SHRINK, Object.assign({ fill: 'forwards' }, FX));
+    a.onfinish = function () { img.remove(); };
+  }
+  function homeFx(e) {
+    if (e.fx === 'snap' && e.src) {
+      var img = new Image();
+      img.src = e.src;
+      img.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147483000;pointer-events:none;' +
+        'box-shadow:0 20px 60px rgba(0,0,0,.6);';
+      (img.decode ? img.decode() : Promise.resolve()).then(function () {
+        if (snapImg) snapImg.remove();
+        document.body.appendChild(img);
+        snapImg = img;
+        showView('home');
+        snapTimer = setTimeout(homeFxGo, 2500);          // "pencere kapandı" haberi gelmezse de küçül
+      }).catch(function () { showView('home'); });
+      return;
+    }
+    var v = document.querySelector('.view.active');
+    if (!v || v.id === 'view-home') { showView('home'); return; }
+    var a = v.animate(SHRINK, Object.assign({ fill: 'forwards' }, FX));
+    a.onfinish = function () { showView('home'); setTimeout(function () { a.cancel(); }, 500); };
+  }
+
   Live.on('remote', function (e) {
     if (window.REMOTE) return;                        // kumanda tuşlarını yalnız cihazın ekranı işler (iki kez çalışmasın)
     if (!e || !e.action || e.__seen) return;
@@ -250,7 +286,11 @@
     if (e.action === 'nav') nav(e.key);
     else if (e.action === 'search') search();
     else if (e.action === 't9') t9Type(e.digit);
-    else if (e.action === 'home') { closeOverlays(); setFocus(null); showView('home'); }
+    else if (e.action === 'home') {
+      closeOverlays(); setFocus(null);
+      if (e.fx && Math.abs(Date.now() / 1000 - (e.t || 0)) < 5) homeFx(e); else showView('home');
+    }
+    else if (e.action === 'homefx-go') homeFxGo();
     else if (e.action === 'back') { if (window.OSK && window.OSK.isOpen()) window.OSK.erase(); else back(); }   // klavye açıkken Geri = sil
     else if (e.action === 'view') { closeOverlays(); setFocus(null); showView(e.view); }
     else if (e.action === 'digits') show('<span class="big">' + e.value + '</span><span class="small">istasyon</span>', 2200);

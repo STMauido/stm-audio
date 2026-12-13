@@ -8,6 +8,7 @@
 - Ana arayüze dönüş: ⌂ düğmesi, fiziksel butona orta uzunlukta basış, bekleme modu.
 """
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -1742,6 +1743,27 @@ class WebApps:
             await asyncio.sleep(0.05)
 
     # ---------------------------------------------------------------- sayfa eklentisi (CDP)
+    async def snapshot(self):
+        """Uygulama sayfasının ekran görüntüsü (JPEG) ya da None: alttan çekme hareketinde pencere kapanırken kiosk bu
+        görüntüyü küçülterek kaybeder. Ayrı bir CDP bağlantısı (ana bağlantı yanıtları kendi döngüsünde okuyor);
+        sayfa donmuşsa süre dolar, efektsiz kapanır."""
+        url = getattr(self, "_page_ws", None)
+        if not url or not self._ws:
+            return None
+
+        async def shot():
+            async with websockets.connect(url, max_size=None, open_timeout=1) as ws:
+                await ws.send(json.dumps({"id": 1, "method": "Page.captureScreenshot", "params": {"format": "jpeg", "quality": 72}}))
+                while True:
+                    m = json.loads(await ws.recv())
+                    if m.get("id") == 1:
+                        return base64.b64decode(m["result"]["data"])
+        try:
+            return await asyncio.wait_for(shot(), 1.2)
+        except Exception as e:  # noqa: BLE001
+            log.info("uygulama ekran görüntüsü alınamadı: %s", e)
+            return None
+
     async def _cdp(self, method, params=None):
         self._msg_id += 1
         await self._ws.send(json.dumps({"id": self._msg_id, "method": method, "params": params or {}}))
@@ -1772,6 +1794,7 @@ class WebApps:
         try:
             async with websockets.connect(ws_url, max_size=None) as ws:
                 self._ws = ws
+                self._page_ws = ws_url
                 await self._cdp("Runtime.enable")
                 await self._cdp("Runtime.addBinding", {"name": "mediahub"})
                 await self._cdp("Page.enable")

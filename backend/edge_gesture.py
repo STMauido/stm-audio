@@ -58,6 +58,7 @@ class EdgeGesture:
         self.guard = guard
         self.flip = False
         self.xmax, self.ymax = 719, 1279
+        self.snap = None            # son uygulama ekran görüntüsü (/api/ui/homefx.jpg)
         self._reset()
 
     def _reset(self):
@@ -154,11 +155,21 @@ class EdgeGesture:
             asyncio.get_running_loop().create_task(self._go_home())
 
     async def _go_home(self):
+        """Uygulama açıksa: ekran görüntüsü kioska (önde gösterir), pencere kapanır, kiosk görüntüyü küçültüp kaybeder.
+        Değilse: kiosk açık sayfayı küçültüp kaybeder. Her durumda ana ekran; arayüz yanıtsızsa kurtarılır."""
         log.info("alttan çekme: ana ekrana dönülüyor")
         try:
             if self.webapps and self.webapps.current:
+                snap = await self.webapps.snapshot()
+                if snap:
+                    self.snap = snap
+                    hub.publish("remote", {"action": "home", "fx": "snap", "src": f"/api/ui/homefx.jpg?t={time.time():.3f}",
+                                           "t": time.time()})
+                    await asyncio.sleep(0.25)               # kiosk görüntüyü öne koysun, sonra pencere kapansın
                 await self.webapps.close()
-            hub.publish("remote", {"action": "home", "t": time.time()})
+                hub.publish("remote", {"action": "homefx-go", "t": time.time()} if snap else {"action": "home", "t": time.time()})
+            else:
+                hub.publish("remote", {"action": "home", "fx": "shrink", "t": time.time()})
             if self.guard:
                 await self.guard.rescue()
         except Exception as e:  # noqa: BLE001
