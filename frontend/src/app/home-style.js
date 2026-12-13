@@ -49,13 +49,14 @@
     grid.addEventListener('scroll', endCheck, { passive: true });
     // ilk sıra ekranın dikey ortasında başlar, son sıra da en fazla ortaya kadar çıkar (her sıra ortaya oturur)
     var centerRows = function () {
-      var t = grid.querySelector('.app-tile:not(.hidden)'), r = grid.getBoundingClientRect();
+      var t = grid.querySelector('.app-tile:not(.hidden):not(.cat-out)'), r = grid.getBoundingClientRect();   // cat-out: başka kategoride (home-cats.js)
       if (mode !== 'icons' || !t || !r.height) { grid.style.removeProperty('--padT'); grid.style.removeProperty('--padB'); return; }
       var half = t.offsetHeight / 2, mid = window.innerHeight / 2;
       grid.style.setProperty('--padT', Math.max(20, Math.round(mid - r.top - half)) + 'px');
       grid.style.setProperty('--padB', Math.max(20, Math.round(r.bottom - mid - half)) + 'px');
     };
     new ResizeObserver(function () { centerRows(); endCheck(); }).observe(grid);
+    screen.addEventListener('hc-change', function () { centerRows(); endCheck(); });     // kategori sekmesi değişti (home-cats.js)
     // telefonlardaki gibi esneme: en üstte aşağı / en altta yukarı çekince simgeler dirençle kayar, bırakınca yaylanıp yerine oturur.
     // Hızlı kaydırıp uca çarpınca da küçük bir sekme olur. (Chromium Linux'ta kendiliğinden esneme yok.)
     var obY0 = null, obBase = 0, obOff = 0, obTouch = false, obLast = 0, obLastT = 0, obVel = 0, obHitT = null;
