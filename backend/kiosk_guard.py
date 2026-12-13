@@ -110,6 +110,29 @@ class KioskGuard:
         self._note("arayüz toparlanmadı: tarayıcı yeniden başlatılıyor")
         await asyncio.to_thread(self._kill_browser)
 
+    async def rescue(self):
+        """Alttan çekip bekleme hareketi (edge_gesture.py): sayfa yanıt vermiyorsa sıradaki kontrolü beklemeden yeniden
+        yükle; yeniden yükleme de olmazsa tarayıcıyı yeniden başlat. Sayfa yanıt veriyorsa hiçbir şey yapmaz."""
+        try:
+            targets = await asyncio.to_thread(self._targets)
+        except Exception:  # noqa: BLE001 — Chromium kapalı / açılıyor: kiosk.sh ilgilenir
+            return
+        t = self._pick(targets)
+        if not t or not t.get("webSocketDebuggerUrl"):
+            return
+        try:
+            r = await self._cdp(t["webSocketDebuggerUrl"], "Runtime.evaluate", {"expression": "1+1", "returnByValue": True}, timeout=2)
+            if r.get("result", {}).get("value") == 2:
+                return
+        except Exception:  # noqa: BLE001
+            pass
+        self._note("alttan çekme: arayüz yanıt vermiyor, sayfa yeniden yükleniyor")
+        try:
+            await self._cdp(t["webSocketDebuggerUrl"], "Page.reload", {"ignoreCache": True}, timeout=4)
+        except Exception:  # noqa: BLE001 — yenileme de yanıtsız: donmuş
+            self._note("alttan çekme: sayfa yenilenemedi, tarayıcı yeniden başlatılıyor")
+            await asyncio.to_thread(self._kill_browser)
+
     @staticmethod
     def _kill_browser():
         """Kiosk Chromium'unun ana sürecini kapat (kiosk.sh 2 sn sonra yeniden açar). Uygulama pencereleri (9223) dokunulmaz."""

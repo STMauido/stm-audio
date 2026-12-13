@@ -64,6 +64,7 @@ from radio_history import RadioHistory
 from recorder import Recorder, RecorderError
 from rec_editor import EditorError, RecEditor
 from kiosk_guard import KioskGuard
+from edge_gesture import EdgeGesture
 import nightly_check
 from display import Display
 from tv_player import TvPlayer
@@ -117,7 +118,8 @@ async def lifespan(_app):
              asyncio.create_task(recorder.run()), asyncio.create_task(kiosk_guard.run()),
              asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
              asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run()),
-             asyncio.create_task(cec.run()), asyncio.create_task(hid_remote.run())]
+             asyncio.create_task(cec.run()), asyncio.create_task(hid_remote.run()),
+             asyncio.create_task(edge_gesture.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -188,6 +190,7 @@ recorder = Recorder(radio, storage)
 webapps.recorder = recorder
 rec_editor = RecEditor(radio, music, storage)
 kiosk_guard = KioskGuard()                 # ekrandaki arayüz çökerse / donarsa / yüklenemezse toparlar
+edge_gesture = EdgeGesture(webapps, kiosk_guard)   # alttan çek + bekle: ana ekran (donmuş sayfadan da çıkar)
 hw_health = Health()
 room = Room(radio, audio)
 leds = Leds(radio, music, bluetooth, ROOT / "data" / "logos", webapps)
