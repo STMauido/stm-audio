@@ -57,6 +57,7 @@ from airplay import AirPlay
 from spconnect import SpotifyConnect
 import station_dir
 import hls_proxy
+import kb_history
 import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
@@ -1128,6 +1129,25 @@ def remote_cancel():
 
 class TypingBody(BaseModel):
     on: bool
+
+
+@app.get("/api/keyboard/history")
+def keyboard_history():
+    """Ekran klavyesi önerileri: önceki e-posta adresleri / aramalar (Ayarlar > Klavye > Öneriler kapalıysa boş)."""
+    return kb_history.items() if settings_store.get("keyboard").get("suggest", True) else []
+
+
+@app.post("/api/keyboard/history")
+def keyboard_history_add(entry: dict):
+    if settings_store.get("keyboard").get("suggest", True):
+        kb_history.add(entry)
+    return {"ok": True}
+
+
+@app.delete("/api/keyboard/history")
+def keyboard_history_clear():
+    kb_history.clear()
+    return {"ok": True}
 
 
 @app.post("/api/ui/click")

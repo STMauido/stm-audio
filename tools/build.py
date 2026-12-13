@@ -254,6 +254,7 @@ def build():
 <script>
 {(shell / "router.js").read_text(encoding="utf-8")}
 {(shell / "page-swipe.js").read_text(encoding="utf-8")}
+{(shell / "kb-extras.js").read_text(encoding="utf-8")}
 {(shell / "keyboard.js").read_text(encoding="utf-8")}
 {(shell / "live.js").read_text(encoding="utf-8")}
 {(shell / "theme.js").read_text(encoding="utf-8")}

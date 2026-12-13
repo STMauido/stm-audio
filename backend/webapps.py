@@ -24,6 +24,7 @@ import websockets
 import hub
 import notifications
 from ui_sound import ui_sound
+import kb_history
 import settings_store
 import webapp_tr
 
@@ -33,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "webapps"
 POPUP_DESIGN = ROOT / "frontend" / "src" / "views" / "volume-popup.html"
 KEYBOARD_CSS = ROOT / "frontend" / "src" / "shell" / "keyboard.css"
+KB_EXTRAS_JS = ROOT / "frontend" / "src" / "shell" / "kb-extras.js"     # öneriler + tuş balonu (kiosk klavyesiyle ortak)
 CDP_PORT = 9223
 DAC_STATUS = "/proc/asound/Pro/pcm0p/sub0/status"
 TV_UA = ("Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 "
@@ -736,16 +738,33 @@ KEYBOARD_JS = r"""
 """
 
 
+def _kb_save(raw):
+    if not settings_store.get("keyboard").get("suggest", True):
+        return
+    try:
+        kb_history.add(json.loads(raw))
+    except ValueError:
+        pass
+
+
 def _field_keyboard_js():
     """Genel yazı alanı klavyesi (Spotify vb.): sayfadaki bir alana dokununca açılır, tuşlar gerçek klavye girişi olur."""
     try:
         css = KEYBOARD_CSS.read_text()
     except OSError:
         return ""
-    scale = settings_store.get("keyboard").get("scale", 1.0)
-    autocap = bool(settings_store.get("keyboard").get("autoCap", True))
-    return (FIELD_KEYBOARD_JS.replace("__CSS__", json.dumps(css)).replace("__SCALE__", json.dumps(scale))
-            .replace("__AUTOCAP__", json.dumps(autocap)))
+    try:
+        extras = KB_EXTRAS_JS.read_text()
+    except OSError:
+        extras = ""
+    kb = settings_store.get("keyboard")
+    scale = kb.get("scale", 1.0)
+    autocap = bool(kb.get("autoCap", True))
+    suggest = bool(kb.get("suggest", True))
+    return extras + (FIELD_KEYBOARD_JS.replace("__CSS__", json.dumps(css)).replace("__SCALE__", json.dumps(scale))
+                     .replace("__AUTOCAP__", json.dumps(autocap)).replace("__SUGGEST__", json.dumps(suggest))
+                     .replace("__KEYPOP__", json.dumps(bool(kb.get("keyPop", True))))
+                     .replace("__HIST__", json.dumps(kb_history.items() if suggest else [], ensure_ascii=False)))
 
 
 # Tuşlar backend'e gider (binding "type:<metin>" / "kb:<tuş>") ve CDP ile GERÇEK klavye olayı olarak yazılır:
@@ -777,11 +796,15 @@ FIELD_KEYBOARD_JS = r"""
   // Çerçeve ana sayfaya postMessage ile haber verir (alan türü, ipucu, içerik — şifre noktalı); tuşlar yine CDP ile odaktaki alana yazılır.
   const IN_FRAME = window.top !== window;
   let childOpen = false, remote = null;
+  // öneriler + tuş balonu (kb-extras.js): geçmiş açılışta backend'den gelir, kaydedilen giriş "kbsave:" ile gider
+  const KX = window.__kbx, SUGGEST = __SUGGEST__, KEYPOP = __KEYPOP__, HIST = __HIST__;
+  let suggEl = null;
   function post(kind, f) {
     let v = '';
     if (f) { v = (f.isContentEditable ? f.textContent : f.value) || ''; if (f.type === 'password') v = '•'.repeat(v.length); }
     const ph = f ? (f.getAttribute('placeholder') || f.getAttribute('aria-label') || '') : '';
-    try { window.top.postMessage({ __mhkb: kind, type: f ? f.type : '', ph: ph, v: v }, '*'); } catch (e) {}
+    const hint = f && KX ? KX.info(f).hint : '';
+    try { window.top.postMessage({ __mhkb: kind, type: f ? f.type : '', ph: ph, hint: hint, v: v }, '*'); } catch (e) {}
   }
 
   function editable(el) {
@@ -803,24 +826,27 @@ FIELD_KEYBOARD_JS = r"""
       '.p-row{display:flex;gap:10px;align-items:center;margin-bottom:6px}' +
       '.p-box{flex:1;height:54px;padding:0 18px;border-radius:14px;background:#23232a;border:1px solid var(--border);' +
       '  color:var(--text);font:500 22px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;overflow:hidden;white-space:pre}' +
-      '.p-box.empty{color:var(--text-3)}' +
+      '.p-box.empty{color:var(--text-3)}.p-row .p-box{min-width:220px}' +
+      '.p-row .kb-sugg{flex:0 1 auto;max-width:62%;justify-content:flex-start}' +
+      '.p-row .kb-sg{height:54px;padding:0 22px;border-radius:14px;font-size:20px}' +
       '.p-btn{height:54px;padding:0 24px;border-radius:14px;border:1px solid var(--border);background:var(--panel-2);' +
       '  color:var(--text);font:600 19px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
       '.p-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}.p-btn svg{width:22px;height:22px}' +
       '#osk .kb-key{height:calc(56px * var(--kb-scale));font-size:calc(22px * var(--kb-scale))}' +
       '#osk .kb-key.dim{font-size:calc(17px * var(--kb-scale))}' +
       '#osk .kb-key svg{width:calc(24px * var(--kb-scale));height:calc(24px * var(--kb-scale))}' +
-      '</style><div id="osk"><div class="kb"><div class="p-row"><div class="p-box"></div>' +
+      '</style><div id="osk"><div class="kb"><div class="p-row"><div class="p-box"></div><div class="kb-sugg"></div>' +
       '<button class="p-btn go" data-action="enter">Tamam</button>' +
       '<button class="p-btn" data-action="close" aria-label="Kapat">' + DOWN + '</button></div><div class="kb-rows"></div></div></div>');
     osk = root.getElementById('osk');
     rowsEl = root.querySelector('.kb-rows');
     prevEl = root.querySelector('.p-box');
+    suggEl = root.querySelector('.kb-sugg');
     // dokunuşlar sayfaya geçmesin ve odak yazı alanında kalsın
     ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'pointerup'].forEach(ev =>
       osk.addEventListener(ev, (e) => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }));
     osk.addEventListener('pointerdown', onPress);
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => osk.addEventListener(ev, stopRepeat));
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => osk.addEventListener(ev, () => { stopRepeat(); if (KX) KX.popHide(osk); }));
     document.body.appendChild(host);
     return true;
   }
@@ -859,14 +885,32 @@ FIELD_KEYBOARD_JS = r"""
     if (remote) {
       prevEl.textContent = remote.v || remote.ph || __T('Yazın…');
       prevEl.classList.toggle('empty', !remote.v);
+      sugg({ type: remote.type || '', hint: remote.hint || '' }, remote.v);
       return;
     }
     const f = document.activeElement;
     let v = f && editable(f) ? (f.isContentEditable ? f.textContent : f.value) || '' : '';
+    sugg(f && editable(f) && KX ? KX.info(f) : null, v);
     if (f && f.type === 'password') v = '•'.repeat(v.length);
     const ph = f && (f.getAttribute('placeholder') || f.getAttribute('aria-label')) || __T('Yazın…');
     prevEl.textContent = v || ph;
     prevEl.classList.toggle('empty', !v);
+  }
+  function sugg(info, v) {
+    if (!suggEl || !KX) return;
+    KX.renderChips(suggEl, info && SUGGEST ? KX.suggest(info, v, HIST) : []);
+  }
+  // alandan çıkarken / Tamam'da: e-posta ya da arama ise öneri geçmişine (şifre asla)
+  function remember(f) {
+    if (!KX || !SUGGEST) return;
+    let info, v;
+    if (f === 'remote') { if (!remote) return; info = { type: remote.type || '', hint: remote.hint || '' }; v = remote.v; }
+    else if (f && editable(f)) { info = KX.info(f); v = f.isContentEditable ? f.textContent : f.value; }
+    else return;
+    const e = KX.entry(info, v);
+    if (!e) return;
+    KX.addLocal(HIST, e);
+    send('kbsave:' + JSON.stringify(e));
   }
   function stopRepeat() { clearTimeout(repeatT); clearInterval(repeatI); }
   function onPress(e) {
@@ -875,17 +919,19 @@ FIELD_KEYBOARD_JS = r"""
     e.preventDefault(); e.stopPropagation();
     const a = b.dataset.action;
     try { window.mediahub('tick'); } catch (err) {}
-    if (a === 'char') { send('type:' + b.dataset.char); if (shift) { shift = false; layout(); } }
+    if (a === 'char') { if (KX && KEYPOP) KX.popShow(osk, b, b.dataset.char); send('type:' + b.dataset.char); if (shift) { shift = false; layout(); } }
+    else if (a === 'sugg') { send('type:' + (b.dataset.add || '')); }
     else if (a === 'space') send('type: ');
     else if (a === 'backspace') { send('kb:Backspace'); repeatT = setTimeout(() => { repeatI = setInterval(() => send('kb:Backspace'), 70); }, 400); }
     else if (a === 'shift') { shift = !shift; layout(); }
     else if (a === 'symbols' || a === 'letters') { mode = a; layout(); }
-    else if (a === 'enter') { send('kb:Enter'); }
+    else if (a === 'enter') { remember(remote ? 'remote' : document.activeElement); send('kb:Enter'); }
     else if (a === 'close') { close(); if (document.activeElement) document.activeElement.blur(); return; }
     setTimeout(preview, 80);
   }
   function open(f) {
     if (!build()) return;
+    if (field && field !== f) remember(field);       // e-posta alanından şifre alanına geçerken e-posta kaydedilsin
     field = f; mode = 'letters';
     // boş metin alanında ilk harf büyük (Ayarlar > Klavye > Otomatik Büyük Harf açıksa)
     shift = __AUTOCAP__ && f.type !== 'email' && f.type !== 'password' && !(f.value || '').length;
@@ -904,13 +950,14 @@ FIELD_KEYBOARD_JS = r"""
     try { window.mediahub('mode:typing'); } catch (e) {}
   }
   function close() {
+    remember(remote ? 'remote' : field);
     if (osk && osk.classList.contains('open')) { try { window.mediahub('mode:idle'); } catch (e) {} }
     if (osk) osk.classList.remove('open'); field = null; remote = null; stopRepeat();
   }
   if (!IN_FRAME) window.addEventListener('message', (e) => {
     const d = e.data;
     if (!d || typeof d !== 'object' || !d.__mhkb) return;
-    if (d.__mhkb === 'open') { remote = d; openRemote(); }
+    if (d.__mhkb === 'open') { if (remote && remote.type !== d.type) remember('remote'); remote = d; openRemote(); }
     else if (d.__mhkb === 'val') { if (remote) { remote.v = d.v; preview(); } }
     else if (d.__mhkb === 'close') { if (remote) close(); }
   });
@@ -1758,6 +1805,8 @@ class WebApps:
                             await cdp("Input.insertText", {"text": p[5:]})
                         elif p.startswith("kb:"):
                             await _send_key(cdp, p[3:])
+                        elif p.startswith("kbsave:"):
+                            _kb_save(p[7:])
                         elif p == "popup:close":
                             await self.close_popup(t["id"])
                     elif msg.get("method") == "Page.loadEventFired":
@@ -1895,6 +1944,9 @@ class WebApps:
             hub.unsubscribe(queue)
 
     async def _on_page_message(self, payload):
+        if payload.startswith("kbsave:"):                 # klavye öneri geçmişi (e-posta / arama; şifre gelmez)
+            _kb_save(payload[7:])
+            return
         if payload.startswith("meta:"):
             try:
                 self.meta = json.loads(payload[5:]) if payload[5:] else None

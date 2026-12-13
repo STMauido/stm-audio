@@ -3,7 +3,8 @@
   //  - type=password / autocapitalize="off" alanlarda otomatik büyük harf yapılmaz
   //  - inputmode="decimal|numeric|tel" alanlarda rakam katmanıyla açılır
   //  - Enter: alana gerçek bir Enter (keydown) gönderir, sonra klavyeyi kapatır
-  // Ayarlar: window.OSK.setSettings({ scale, sound, soundLevel, autoCap })
+  //  - öneriler (kb-extras.js): e-posta tamamlama, önceki e-postalar / aramalar; dokunulan tuş üstte büyür
+  // Ayarlar: window.OSK.setSettings({ scale, sound, soundLevel, autoCap, suggest, keyPop })
   (function () {
     var enabled = document.documentElement.classList.contains('kiosk') || /[?&]osk=1\b/.test(location.search);
 
@@ -30,17 +31,20 @@
       down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
     };
 
-    var settings = { scale: 1, sound: false, soundLevel: 'mid', autoCap: true };
+    var settings = { scale: 1, sound: false, soundLevel: 'mid', autoCap: true, suggest: true, keyPop: true };
+    var hist = [];                                   // öneri geçmişi (/api/keyboard/history)
+    var KX = window.__kbx;
     var mode = 'letters', shiftOn = false, autoShift = false, field = null;
 
     var osk = document.createElement('div');
     osk.id = 'osk';
     osk.innerHTML =
-      '<div class="kb"><div class="kb-top-row"><span class="kb-lang">TR</span>' +
+      '<div class="kb"><div class="kb-top-row"><span class="kb-lang">TR</span><div class="kb-sugg"></div>' +
       '<button class="kb-dismiss" data-action="close" aria-label="Klavyeyi kapat">' + ICONS.down + '</button></div>' +
       '<div class="kb-rows"></div></div>';
     document.body.appendChild(osk);
     var rowsEl = osk.querySelector('.kb-rows');
+    var suggEl = osk.querySelector('.kb-sugg');
 
     // Klavyeye dokunmak yazı alanının odağını kaçırmasın
     osk.addEventListener('pointerdown', function (e) { e.preventDefault(); });
@@ -92,7 +96,32 @@
     }
 
     // ---- yazma yardımcıları ----
-    function fireInput() { field.dispatchEvent(new Event('input', { bubbles: true })); }
+    function fireInput() { field.dispatchEvent(new Event('input', { bubbles: true })); refreshSugg(); }
+
+    // ---- öneriler ----
+    function refreshSugg() {
+      if (!KX) return;
+      KX.renderChips(suggEl, field && settings.suggest ? KX.suggest(KX.info(field), field.value, hist) : []);
+    }
+    function remember(f) {
+      if (!KX || !f || !settings.suggest) return;
+      var e = KX.entry(KX.info(f), f.value);
+      if (!e) return;
+      KX.addLocal(hist, e);
+      fetch('/api/keyboard/history', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(e), keepalive: true }).catch(function () {});
+    }
+    function loadHist() {
+      fetch('/api/keyboard/history').then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (h) { hist = Array.isArray(h) ? h : []; refreshSugg(); }).catch(function () {});
+    }
+    suggEl.addEventListener('click', function (e) {
+      var b = e.target.closest('.kb-sg');
+      if (!b || !field) return;
+      feedback();
+      insert(b.dataset.add);
+      updateAutoShift();
+    });
     function selStart() { return field.selectionStart == null ? field.value.length : field.selectionStart; }
     function selEnd() { return field.selectionEnd == null ? field.value.length : field.selectionEnd; }
 
@@ -169,6 +198,14 @@
     // Silme tuşu: basılı tutunca tekrarlar
     var repeatTimer = null, repeatInterval = null;
     function stopRepeat() { clearTimeout(repeatTimer); clearInterval(repeatInterval); }
+    // dokunulan harf tuşu parmağın üstünde büyür
+    rowsEl.addEventListener('pointerdown', function (e) {
+      var k = e.target.closest('.kb-key');
+      if (KX && settings.keyPop && k && k.dataset.action === 'char') KX.popShow(osk, k, k.dataset.char);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      rowsEl.addEventListener(ev, function () { if (KX) KX.popHide(osk); });
+    });
     rowsEl.addEventListener('pointerdown', function (e) {
       var b = e.target.closest('[data-action="backspace"]');
       if (!b || !field) return;
@@ -196,6 +233,7 @@
     }
 
     function open(f) {
+      if (field && field !== f) remember(field);     // e-posta alanından şifre alanına geçerken e-posta kaydedilsin
       field = f;
       var im = f.inputMode || (f.type === 'number' || f.type === 'tel' ? 'numeric' : '');
       mode = /decimal|numeric|tel/.test(im) ? 'sym1' : 'letters';
@@ -203,6 +241,7 @@
       build();
       updateAutoShift();
       osk.classList.add('open');
+      refreshSugg();
       keepFieldVisible();
     }
     function close() {
@@ -210,7 +249,9 @@
       osk.classList.remove('open');
       document.querySelectorAll('.view').forEach(function (v) { v.style.removeProperty('--osk-shift'); });
       var f = field;
+      remember(f);
       field = null;
+      refreshSugg();
       if (f && document.activeElement === f) f.blur();
     }
 
@@ -241,11 +282,13 @@
       setSettings: function (s) {
         Object.assign(settings, s || {});
         osk.style.setProperty('--kb-scale', settings.scale);
-        if (field) { build(); keepFieldVisible(); }
+        if (field) { build(); refreshSugg(); keepFieldVisible(); }
       },
+      clearHistory: function () { hist = []; refreshSugg(); },
     };
 
     // Kayıtlı ayarları yükle
     fetch('/api/settings/keyboard').then(function (r) { return r.ok ? r.json() : null; })
       .then(function (s) { if (s) window.OSK.setSettings(s); }).catch(function () {});
+    if (enabled) loadHist();
   })();

@@ -53,3 +53,24 @@
   #osk .kb-key.dim { color: var(--text-3); font-size: calc(13px * var(--kb-scale)); }
   #osk .kb-key.shift.active { background: var(--accent); border-color: var(--accent); color: #1a1020; }
   #osk .kb-key svg { width: calc(18px * var(--kb-scale)); height: calc(18px * var(--kb-scale)); }
+
+  /* tuş balonu: basılan harf parmağın üstünde büyük görünür (kb-extras.js) */
+  #osk .kb-pop {
+    position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box;
+    display: none; align-items: center; justify-content: center;
+    background: #4A4A55; color: #fff; border: 1px solid rgba(255,255,255,.16);
+    border-radius: calc(12px * var(--kb-scale)); box-shadow: 0 10px 26px rgba(0,0,0,.6);
+    font: 500 calc(36px * var(--kb-scale))/1 'IBM Plex Sans', system-ui, sans-serif;
+  }
+  #osk .kb-pop.show { display: flex; }
+
+  /* öneri kutucukları (e-posta, önceki aramalar) */
+  #osk .kb-top-row { min-height: calc(34px * var(--kb-scale)); gap: 10px; }
+  #osk .kb-sugg { flex: 1; min-width: 0; display: flex; gap: 8px; justify-content: center; overflow: hidden; }
+  #osk .kb-sg {
+    flex: none; max-width: 440px; height: calc(34px * var(--kb-scale)); padding: 0 18px; border-radius: 999px;
+    border: 1px solid var(--border); background: #24242B; color: var(--text); cursor: pointer;
+    font: 500 calc(16px * var(--kb-scale)) 'IBM Plex Sans', system-ui, sans-serif;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #osk .kb-sg:active { background: #34343C; }

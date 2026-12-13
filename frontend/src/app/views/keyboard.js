@@ -7,6 +7,8 @@
   const TOGGLES = {
     sound: 'Tuş Sesi',
     autoCap: 'Otomatik Büyük Harf',
+    keyPop: 'Tuş Büyütme',
+    suggest: 'Öneriler',
   };
   const levelRow = $('soundLevelRow');
   const levelChips = Array.from(levelRow.querySelectorAll('[data-level]'));
@@ -59,6 +61,17 @@
     if (e.detail === 'keyboard') render(window.OSK.getSettings());
   });
   render(window.OSK.getSettings());
+
+  // öneri geçmişini sil (önceki e-posta adresleri / aramalar)
+  const histClear = $('kbHistClear');
+  histClear.addEventListener('click', () => {
+    fetch('/api/keyboard/history', { method: 'DELETE' }).then(r => {
+      if (!r.ok) return;
+      window.OSK.clearHistory();
+      histClear.textContent = T('Silindi');
+      setTimeout(() => { histClear.textContent = T('Geçmişi Sil'); }, 1800);
+    }).catch(() => {});
+  });
 
   $('backBtn').addEventListener('click', () => showView('settingsmenu'));
   $('homeBtn').addEventListener('click', () => showView('home'));

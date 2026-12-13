@@ -113,7 +113,7 @@
   .toggle-text { display: flex; flex-direction: column; gap: 3px; }
   .toggle-text .tt-name { font-size: 18px; color: var(--text-2); }
   .toggle-text .tt-sub { font-size: 14px; color: var(--text-4); }
-  .level-chips { display: flex; gap: 8px; flex: none; }
+  .level-chips { display: flex; gap: 8px; flex: none; align-items: center; }
   .level-chips .size-chip { padding: 10px 16px; font-size: 15px; }
   .level-row.disabled { opacity: .4; pointer-events: none; }
 
@@ -215,6 +215,31 @@
           <input type="checkbox" checked>
           <span class="track"></span><span class="thumb"></span>
         </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-text">
+          <span class="tt-name">Tuş Büyütme</span>
+          <span class="tt-sub">Dokunulan harf parmağın üstünde büyük görünür</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" checked>
+          <span class="track"></span><span class="thumb"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-text">
+          <span class="tt-name">Öneriler</span>
+          <span class="tt-sub">E-posta ve önceki aramaları önerir (şifreler kaydedilmez)</span>
+        </div>
+        <div class="level-chips">
+          <button class="size-chip" id="kbHistClear">Geçmişi Sil</button>
+          <label class="switch">
+            <input type="checkbox" checked>
+            <span class="track"></span><span class="thumb"></span>
+          </label>
+        </div>
       </div>
 
 

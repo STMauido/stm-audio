@@ -42,7 +42,7 @@ DEFAULTS = {
     # görüntü (backend/display.py): dahili ekran ölçeği ("auto" ya da "1.5" gibi), TV (HDMI) kipi / çözünürlüğü / sesi
     "display": {"scale": "auto", "tv_mode": "mirror", "tv_res": "auto", "tv_audio": "dac", "rotate": "0"},   # rotate: 0 | 180 (ekran ters monte)
     "update": {"repo": "STMauido/stm-audio", "auto_check": True},     # GitHub Releases (updater.py)
-    "keyboard": {"scale": 1.0, "sound": False, "soundLevel": "mid", "autoCap": True},
+    "keyboard": {"scale": 1.0, "sound": False, "soundLevel": "mid", "autoCap": True, "suggest": True, "keyPop": True},
     # counts_per_detent: encoder bir tıkta kaç geçiş üretiyor (çoğu encoder 4, bazıları 2)
     "input": {"counts_per_detent": 4, "volume_step": 2, "acceleration": True, "reverse": False,
               "long_press_ms": 700, "standby_hold_ms": 3000},
