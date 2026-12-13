@@ -33,7 +33,8 @@ DEFAULTS = {
     # AUX girişleri (ana ekrandaki iki kutucuk): kullanıcının verdiği adlar (TV, Telefon...); boşsa "AUX 1" / "AUX 2"
     # icons: aux | tv | pc | mobile (frontend/icons/home/aux_*.svg); gain: giriş kazancı dB (−12…+24), agc: otomatik kazanç,
     # balance: −10 (sol) … +10 (sağ). Ses kartı (TLV320AIC3104) takılınca uygulanır.
-    "aux": {"names": ["", ""], "icons": ["aux", "aux"], "gain": [0.0, 0.0], "agc": [False, False], "balance": [0, 0]},
+    "aux": {"names": ["", ""], "icons": ["aux", "aux"], "gain": [0.0, 0.0], "agc": [False, False], "balance": [0, 0],
+            "layout": "play"},   # layout: play (çalıyor ekranı) | amp (hi-fi amfi)
     # güç butonu kilidi: GPIO'daki röle açıkken CM5 güç butonunun hattını keser (active_high: röle modülü
     # yüksek seviye tetiklemeli; düşük seviyeli modülde False)
     "relay": {"enabled": True, "gpio": 6, "active_high": True},
