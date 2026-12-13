@@ -304,7 +304,27 @@ class FmRadio:
         return {"present": self.present, "on": self.on, "freq": freq_of(self.chan), "rssi": self.rssi,
                 "stereo": self.stereo, "mono": bool(cfg.get("mono")), "rds": self.rds.public(), "busy": self.busy,
                 "scan_progress": round(self.scan_progress, 3), "stations": self.stations, "error": self.error,
-                "band": [BAND_LO, BAND_HI, STEP]}
+                "band": [BAND_LO, BAND_HI, STEP], "presets": cfg.get("presets") or []}
+
+    def list_items(self):
+        """Kumanda listesi: önce hafızalar, sonra hafızada olmayan taranmış istasyonlar (frekans sırasıyla)."""
+        out, seen = [], set()
+        for p in settings_store.get("fm").get("presets") or []:
+            f = round(float(p.get("freq", 0)), 1)
+            if f in seen:
+                continue
+            seen.add(f)
+            out.append({"freq": f, "name": p.get("name") or self._name_of(f), "preset": True})
+        for s in self.stations:
+            f = round(float(s.get("freq", 0)), 1)
+            if f not in seen:
+                seen.add(f)
+                out.append({"freq": f, "name": s.get("name") or "", "preset": False})
+        return out
+
+    def _name_of(self, freq):
+        s = next((x for x in self.stations if abs(x.get("freq", 0) - freq) < 0.05), None)
+        return (s or {}).get("name") or ""
 
     def _publish(self, force=True):
         now = time.monotonic()
@@ -375,6 +395,20 @@ class FmRadio:
     def step(self, delta):
         n = round((BAND_HI - BAND_LO) / STEP) + 1
         self.tune(freq_of((self.chan + int(delta)) % n))
+
+    def preset(self, delta):
+        """Sonraki / önceki hafıza (frekans sırasıyla); hafıza yoksa taranmış istasyonlar, o da yoksa 0,1 MHz adım."""
+        freqs = sorted({round(float(p.get("freq", 0)), 1) for p in settings_store.get("fm").get("presets") or []})
+        if not freqs:
+            freqs = sorted({round(float(s.get("freq", 0)), 1) for s in self.stations})
+        if not freqs:
+            return self.step(delta)
+        cur = freq_of(self.chan)
+        if delta > 0:
+            nxt = next((f for f in freqs if f > cur + 0.05), freqs[0])
+        else:
+            nxt = next((f for f in reversed(freqs) if f < cur - 0.05), freqs[-1])
+        self.tune(nxt)
 
     def seek(self, up):
         self._need()

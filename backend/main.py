@@ -6,6 +6,7 @@ Canlı durum (çalan şarkı, ses seviyesi) /ws WebSocket'inden anında gönderi
 import asyncio
 import signal
 import logging
+import re
 import os
 import socket
 import time
@@ -540,6 +541,8 @@ async def put_settings(section: str, values: dict):
         await webapps.apply_float()
     if section == "handset":
         _publish_remote()
+    if section == "fm":
+        hub.publish("fm", fm.state())                # hafızalar değişti: kumanda listesi / ileri-geri
     if section == "display":
         await display.apply("ayar")
     return saved
@@ -1029,7 +1032,8 @@ async def remote_firmware_upload(request: Request):
 
 @app.get("/api/remote/cover")
 async def remote_cover(kind: str, size: int = 104, file: str = "", id: str = ""):
-    """Kumanda (ESP32) icin kapak: kind=music&file=... (sarki kapagi) ya da kind=radio&id=... (istasyon logosu).
+    """Kumanda (ESP32) icin kapak: kind=music&file=... (sarki kapagi), kind=radio&id=... (istasyon logosu) ya da
+    kind=fm&id=<istasyon adi> (Web Radyo listesinden ada uyan logo).
     Yanit: size x size ham RGB565 (kumanda JPEG cozmez); resim yoksa 204."""
     size = max(16, min(320, size))
     data, fit = None, kind == "music"
@@ -1040,6 +1044,10 @@ async def remote_cover(kind: str, size: int = 104, file: str = "", id: str = "")
         st = next((x for x in load_stations() if x["id"] == id), None)
         if st and st.get("logo") and (LOGOS_DIR / st["logo"]).is_file():
             data = (LOGOS_DIR / st["logo"]).read_bytes()
+    elif kind == "fm" and id:                    # id: FM istasyon adı (RDS / hafıza) -> Web Radyo logosu
+        logo = _fm_logo(id)
+        if logo and (LOGOS_DIR / logo).is_file():
+            data = (LOGOS_DIR / logo).read_bytes()
     if not data:
         return Response(status_code=204)
     try:
@@ -1342,6 +1350,37 @@ def fm_state():
     return fm.state()
 
 
+@app.get("/api/fm/list")
+def fm_list():
+    """Kumanda (ESP32) FM listesi: hafızalar + taranmış istasyonlar."""
+    return {"stations": fm.list_items()}
+
+
+def _norm_station(s):
+    """FM adı ile Web Radyo adını eşleştirmek için (fmradio.js'deki norm ile aynı)."""
+    s = (s or "").lower().replace("İ", "i").replace("i̇", "i")
+    for a, b in (("ç", "c"), ("ğ", "g"), ("ı", "i"), ("ö", "o"), ("ş", "s"), ("ü", "u")):
+        s = s.replace(a, b)
+    s = re.sub(r"[^a-z0-9]", "", s)
+    s = re.sub(r"^(radyo|radio)", "", s)
+    return re.sub(r"(fm|radyo|radio)$", "", s)
+
+
+def _fm_logo(name):
+    """FM istasyon adına (RDS / hafıza) uyan Web Radyo logosu: ad aynı ya da en çok 1 harf farklı uzunlukta."""
+    n = _norm_station(name)
+    if len(n) < 3:
+        return None
+    best, bd = None, 99
+    for st in load_stations():
+        if not st.get("logo"):
+            continue
+        m = _norm_station(st.get("name"))
+        if m and (m.startswith(n) or n.startswith(m)) and abs(len(m) - len(n)) <= 1 and abs(len(m) - len(n)) < bd:
+            best, bd = st["logo"], abs(len(m) - len(n))
+    return best
+
+
 @app.post("/api/fm/{action}")
 async def fm_action(action: str, body: FmBody | None = None):
     b = body or FmBody()
@@ -1354,6 +1393,8 @@ async def fm_action(action: str, body: FmBody | None = None):
             await asyncio.to_thread(fm.step, b.delta)
         elif action == "seek":
             await asyncio.to_thread(fm.seek, b.up)
+        elif action == "preset":
+            await asyncio.to_thread(fm.preset, b.delta)
         elif action == "mono":
             await asyncio.to_thread(fm.set_mono, b.mono)
         elif action == "scan":
@@ -2304,6 +2345,7 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "notifications", "state": notifications.state()})
         queue.put_nowait({"type": "remote_status", "state": remote_state()})
         queue.put_nowait({"type": "hid_remote", "state": hid_remote.state()})
+        queue.put_nowait({"type": "fm", "state": fm.state()})
         while True:
             await socket.receive_text()   # istemciden gelen mesajları şimdilik yok say
     except WebSocketDisconnect:
