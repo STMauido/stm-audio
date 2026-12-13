@@ -72,21 +72,39 @@
       });
     }
 
-    // tuş balonu: basılan tuşun üstünde büyük harf (parmağın altında kalmasın)
-    var popTimer = null;
+    // tuş balonu (iPhone gibi): üstte geniş baş, tuşun üstüne inen sap, aralarda yumuşak boyun — tek parça şekil.
+    // Kenardaki tuşlarda baş ekrandan taşmasın diye yana kayar, sap tuşun üstünde kalır.
+    var popTimer = null, SVGNS = 'http://www.w3.org/2000/svg';
     function popShow(container, key, label) {
       clearTimeout(popTimer);
       var p = container.querySelector('.kb-pop');
-      if (!p) { p = document.createElement('div'); p.className = 'kb-pop'; container.appendChild(p); }
+      if (!p) {
+        p = document.createElement('div'); p.className = 'kb-pop';
+        var svg = document.createElementNS(SVGNS, 'svg'), path = document.createElementNS(SVGNS, 'path'), t = document.createElement('span');
+        svg.appendChild(path); p.appendChild(svg); p.appendChild(t); container.appendChild(p);
+      }
       var c = container.getBoundingClientRect(), k = key.getBoundingClientRect();
-      var w = Math.max(k.width * 1.5, k.width + 26), h = k.height * 2.2;
-      var left = Math.max(2, Math.min(c.width - w - 2, k.left - c.left + k.width / 2 - w / 2));
-      p.textContent = label;
-      p.style.left = left + 'px';
-      p.style.top = (k.bottom - c.top - h) + 'px';
-      p.style.width = w + 'px';
-      p.style.height = h + 'px';
-      p.style.paddingBottom = k.height + 'px';
+      var kw = k.width, kh = k.height;
+      var W = kw + Math.max(26, kw * 0.28), hh = Math.max(kh * 1.55, 60), neck = Math.max(14, kh * 0.55), H = hh + neck + kh;
+      var left = Math.max(2, Math.min(c.width - W - 2, k.left - c.left + kw / 2 - W / 2));
+      var x1 = Math.max(0, k.left - c.left - left), x2 = Math.min(W, x1 + kw);       // sapın kenarları (baş kutusuna göre)
+      var r = Math.min(14, hh / 3), rb = Math.min(8, kh / 4), ny = hh + neck, m = hh + neck * 0.5;
+      var d = 'M' + r + ',0H' + (W - r) + 'Q' + W + ',0 ' + W + ',' + r + 'V' + hh +
+        'C' + W + ',' + m + ' ' + x2 + ',' + m + ' ' + x2 + ',' + ny + 'V' + (H - rb) +
+        'Q' + x2 + ',' + H + ' ' + (x2 - rb) + ',' + H + 'H' + (x1 + rb) + 'Q' + x1 + ',' + H + ' ' + x1 + ',' + (H - rb) + 'V' + ny +
+        'C' + x1 + ',' + m + ' 0,' + m + ' 0,' + hh + 'V' + r + 'Q0,0 ' + r + ',0Z';
+      var svg = p.firstChild;
+      svg.setAttribute('viewBox', '-1 -1 ' + (W + 2) + ' ' + (H + 2));
+      svg.setAttribute('width', W + 2); svg.setAttribute('height', H + 2);
+      svg.firstChild.setAttribute('d', d);
+      var t = p.lastChild;
+      t.textContent = label;
+      t.style.height = hh + 'px';
+      t.style.fontSize = Math.round(hh * 0.62) + 'px';
+      p.style.left = (left - 1) + 'px';
+      p.style.top = (k.bottom - c.top - H - 1) + 'px';
+      p.style.width = (W + 2) + 'px';
+      p.style.height = (H + 2) + 'px';
       p.classList.add('show');
     }
     function popHide(container) {
