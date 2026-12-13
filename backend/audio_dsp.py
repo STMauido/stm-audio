@@ -101,6 +101,8 @@ pcm.mh_hdmi_vol {
 # ama ARKASINA plug üzerinden ses denetimi bağlanabiliyor; Bluetooth'ta plug'a biçim / hız açıkça verilmeli (vermeyince
 # ALSA arabellek ayarını çözemiyor: "snd_interval_empty"). Yol kurulunca sessizlikle sınanır; açılmazsa
 # EQ'suz yola dönülür (_after_route) — ses hiçbir zaman denetimsiz gitmez.
+BT_EQ_RETRY_S = 8               # Bluetooth'ta EQ'lu uygulama yolu açılamazsa bu kadar sonra yeniden dene
+BT_EQ_RETRIES = 4
 ASOUNDRC_BT_APPEQ = """pcm.mh_bt_volp {
     type plug
     slave { pcm "mh_bt_vol" format S16_LE rate 48000 channels 2 }
@@ -307,6 +309,8 @@ class AudioDSP:
             eng = ENGINES[self.engine]
             hdmi = self._hdmi_route()
             bt = self._bt_route() and not hdmi
+            if not bt:                                  # Bluetooth'tan çıkıldı: sonraki bağlanışta EQ'lu yol yeniden denensin
+                self._bt_app_eq_ok, self._bt_eq_tries = True, 0
             if hdmi:
                 text = ASOUNDRC_BASE % eng + ASOUNDRC_HDMI % hdmi + ASOUNDRC_DEFAULT % "mh_hdmi_vol"
             elif bt:
@@ -328,6 +332,13 @@ class AudioDSP:
         except OSError as e:
             log.warning("varsayılan ses yolu ayarlanamadı: %s", e)
 
+    async def _retry_bt_eq(self):
+        """Bluetooth'ta EQ'lu uygulama yolu açılamamıştı: biraz sonra yeniden dene (hâlâ Bluetooth ve EQ açıksa)."""
+        await asyncio.sleep(BT_EQ_RETRY_S)
+        if self._bt_route() and not self._hdmi_route() and self.active and not getattr(self, "_bt_app_eq_ok", True):
+            self._bt_app_eq_ok = True
+            self._route_default(self.active)
+
     async def _after_route(self, bt):
         """Yol değişti: Bluetooth'ta önce ses kontrolü radyo seviyesine çekilir, sonra açık uygulama pencerelerinin ses
         süreci yeniden başlatılır (çalan YouTube yeni yola sayfa yenilenmeden geçer)."""
@@ -338,10 +349,18 @@ class AudioDSP:
                 try:
                     await _run("aplay", "-q", "-D", "default", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-d", "1", "/dev/zero")
                     log.info("uygulama sesi: Bluetooth (ekolayzırlı)")
+                    self._bt_eq_tries = 0
                 except (RuntimeError, OSError, asyncio.TimeoutError) as e:
-                    log.warning("uygulama sesi ekolayzırlı yoldan açılamadı (%s): ekolayzırsız", str(e)[:120])
+                    # çoğunlukla hoparlör yeni bağlanıyor (BlueALSA aygıtı henüz yok): EQ'suz yola geç, birkaç kez sonra yeniden dene
+                    # (önceden tek başarısızlık EQ'yu backend yeniden başlayana kadar kapatıyordu)
+                    tries = getattr(self, "_bt_eq_tries", 0) + 1
+                    self._bt_eq_tries = tries
+                    log.warning("uygulama sesi ekolayzırlı yoldan açılamadı (%s): ekolayzırsız%s", str(e)[:120],
+                                f", {BT_EQ_RETRY_S} sn sonra yeniden denenecek ({tries}/{BT_EQ_RETRIES})" if tries <= BT_EQ_RETRIES else "")
                     self._bt_app_eq_ok = False
                     self._route_default(self.active)           # EQ'suz yolu yazar ve kendini yeniden çağırır
+                    if tries <= BT_EQ_RETRIES:
+                        asyncio.get_running_loop().create_task(self._retry_bt_eq())
                     return
         await asyncio.sleep(0.2)
         try:
