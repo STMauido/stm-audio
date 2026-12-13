@@ -803,21 +803,35 @@ FIELD_KEYBOARD_JS = r"""
   ];
   const BS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>';
   const SHIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8h-5v7H9v-7H4z"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-7 0-11-7-11-7a19 19 0 0 1 5.1-5.9M9.9 5.2A9.6 9.6 0 0 1 12 5c7 0 11 7 11 7a19 19 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>';
   const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   let host, root, osk, rowsEl, prevEl, mode = 'letters', shift = false, field = null, repeatT = null, repeatI = null;
   // Çerçeve içindeki alan (ör. Apple Music girişi: idmsa.apple.com iframe'i): klavye çerçeveye sıkışmasın diye ana sayfada açılır.
   // Çerçeve ana sayfaya postMessage ile haber verir (alan türü, ipucu, içerik — şifre noktalı); tuşlar yine CDP ile odaktaki alana yazılır.
   const IN_FRAME = window.top !== window;
   let childOpen = false, remote = null;
+  // şifre "göster" (göz düğmesi): yalnız önizleme kutusunda düz yazı; sayfadaki alan değişmez. Çerçevedeki alan için
+  // ana sayfa çerçevelere "reveal" der, çerçeve o sürece gerçek değeri de (pv) gönderir.
+  let reveal = false, revealReq = false, eyeEl = null;
+  function broadcast(w, msg, depth) {
+    for (let i = 0; i < w.length; i++) {
+      try { w[i].postMessage(msg, '*'); if (depth < 3) broadcast(w[i], msg, depth + 1); } catch (e) {}
+    }
+  }
   // öneriler + tuş balonu (kb-extras.js): geçmiş açılışta backend'den gelir, kaydedilen giriş "kbsave:" ile gider
   const KX = window.__kbx, SUGGEST = __SUGGEST__, KEYPOP = __KEYPOP__, HIST = __HIST__;
   let suggEl = null;
   function post(kind, f) {
     let v = '';
-    if (f) { v = (f.isContentEditable ? f.textContent : f.value) || ''; if (f.type === 'password') v = '•'.repeat(v.length); }
+    let pv;
+    if (f) {
+      v = (f.isContentEditable ? f.textContent : f.value) || '';
+      if (f.type === 'password') { if (revealReq) pv = v; v = '•'.repeat(v.length); }
+    }
     const ph = f ? (f.getAttribute('placeholder') || f.getAttribute('aria-label') || '') : '';
     const hint = f && KX ? KX.info(f).hint : '';
-    try { window.top.postMessage({ __mhkb: kind, type: f ? f.type : '', ph: ph, hint: hint, v: v }, '*'); } catch (e) {}
+    try { window.top.postMessage({ __mhkb: kind, type: f ? f.type : '', ph: ph, hint: hint, v: v, pv: pv }, '*'); } catch (e) {}
   }
 
   function editable(el) {
@@ -845,16 +859,19 @@ FIELD_KEYBOARD_JS = r"""
       '.p-btn{height:54px;padding:0 24px;border-radius:14px;border:1px solid var(--border);background:var(--panel-2);' +
       '  color:var(--text);font:600 19px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
       '.p-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}.p-btn svg{width:22px;height:22px}' +
+      '.p-btn.eye{padding:0 18px}.p-btn.eye svg{width:26px;height:26px}.p-btn.eye.on{color:var(--accent);border-color:var(--accent)}.p-btn[hidden]{display:none}' +
       '#osk .kb-key{height:calc(56px * var(--kb-scale));font-size:calc(22px * var(--kb-scale))}' +
       '#osk .kb-key.dim{font-size:calc(17px * var(--kb-scale))}' +
       '#osk .kb-key svg{width:calc(24px * var(--kb-scale));height:calc(24px * var(--kb-scale))}' +
       '</style><div id="osk"><div class="kb"><div class="p-row"><div class="p-box"></div><div class="kb-sugg"></div>' +
+      '<button class="p-btn eye" data-action="reveal" aria-label="Şifreyi göster" hidden>' + EYE + '</button>' +
       '<button class="p-btn go" data-action="enter">Tamam</button>' +
       '<button class="p-btn" data-action="close" aria-label="Kapat">' + DOWN + '</button></div><div class="kb-rows"></div></div></div>');
     osk = root.getElementById('osk');
     rowsEl = root.querySelector('.kb-rows');
     prevEl = root.querySelector('.p-box');
     suggEl = root.querySelector('.kb-sugg');
+    eyeEl = root.querySelector('.p-btn.eye');
     // dokunuşlar sayfaya geçmesin ve odak yazı alanında kalsın
     ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'pointerup'].forEach(ev =>
       osk.addEventListener(ev, (e) => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }));
@@ -895,8 +912,14 @@ FIELD_KEYBOARD_JS = r"""
   // üstteki önizleme: alanın içeriği (şifre noktalı)
   function preview() {
     if (!prevEl) return;
+    const pw = remote ? remote.type === 'password' : !!(document.activeElement && document.activeElement.type === 'password');
+    if (eyeEl) {
+      eyeEl.hidden = !pw;
+      eyeEl.classList.toggle('on', pw && reveal);
+      eyeEl.innerHTML = H(pw && reveal ? EYE_OFF : EYE);
+    }
     if (remote) {
-      prevEl.textContent = remote.v || remote.ph || __T('Yazın…');
+      prevEl.textContent = (reveal && remote.pv != null ? remote.pv : remote.v) || remote.ph || __T('Yazın…');
       prevEl.classList.toggle('empty', !remote.v);
       sugg({ type: remote.type || '', hint: remote.hint || '' }, remote.v);
       return;
@@ -904,7 +927,7 @@ FIELD_KEYBOARD_JS = r"""
     const f = document.activeElement;
     let v = f && editable(f) ? (f.isContentEditable ? f.textContent : f.value) || '' : '';
     sugg(f && editable(f) && KX ? KX.info(f) : null, v);
-    if (f && f.type === 'password') v = '•'.repeat(v.length);
+    if (f && f.type === 'password' && !reveal) v = '•'.repeat(v.length);
     const ph = f && (f.getAttribute('placeholder') || f.getAttribute('aria-label')) || __T('Yazın…');
     prevEl.textContent = v || ph;
     prevEl.classList.toggle('empty', !v);
@@ -925,6 +948,12 @@ FIELD_KEYBOARD_JS = r"""
     KX.addLocal(HIST, e);
     send('kbsave:' + JSON.stringify(e));
   }
+  function setReveal(on) {
+    if (on === reveal) return;
+    reveal = on;
+    if (!IN_FRAME) broadcast(window, { __mhkb: 'reveal', on: on }, 0);
+    preview();
+  }
   function stopRepeat() { clearTimeout(repeatT); clearInterval(repeatI); }
   function onPress(e) {
     const b = e.target.closest('[data-action]');
@@ -937,6 +966,7 @@ FIELD_KEYBOARD_JS = r"""
     else if (a === 'space') send('type: ');
     else if (a === 'backspace') { send('kb:Backspace'); repeatT = setTimeout(() => { repeatI = setInterval(() => send('kb:Backspace'), 70); }, 400); }
     else if (a === 'shift') { shift = !shift; layout(); }
+    else if (a === 'reveal') { setReveal(!reveal); }
     else if (a === 'symbols' || a === 'letters') { mode = a; layout(); }
     else if (a === 'enter') { remember(remote ? 'remote' : document.activeElement); send('kb:Enter'); }
     else if (a === 'close') { close(); if (document.activeElement) document.activeElement.blur(); return; }
@@ -945,6 +975,7 @@ FIELD_KEYBOARD_JS = r"""
   function open(f) {
     if (!build()) return;
     if (field && field !== f) remember(field);       // e-posta alanından şifre alanına geçerken e-posta kaydedilsin
+    if (field !== f) setReveal(false);
     field = f; mode = 'letters';
     // boş metin alanında ilk harf büyük (Ayarlar > Klavye > Otomatik Büyük Harf açıksa)
     shift = __AUTOCAP__ && f.type !== 'email' && f.type !== 'password' && !(f.value || '').length;
@@ -965,13 +996,20 @@ FIELD_KEYBOARD_JS = r"""
   function close() {
     remember(remote ? 'remote' : field);
     if (osk && osk.classList.contains('open')) { try { window.mediahub('mode:idle'); } catch (e) {} }
-    if (osk) osk.classList.remove('open'); field = null; remote = null; stopRepeat();
+    if (osk) osk.classList.remove('open'); field = null; remote = null; stopRepeat(); setReveal(false);
   }
+  if (IN_FRAME) window.addEventListener('message', (e) => {           // ana sayfa: şifreyi göster / gizle
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.__mhkb !== 'reveal' || e.source !== window.top) return;
+    revealReq = !!d.on;
+    const a = document.activeElement;
+    if (childOpen && editable(a)) post('val', a);
+  });
   if (!IN_FRAME) window.addEventListener('message', (e) => {
     const d = e.data;
     if (!d || typeof d !== 'object' || !d.__mhkb) return;
-    if (d.__mhkb === 'open') { if (remote && remote.type !== d.type) remember('remote'); remote = d; openRemote(); }
-    else if (d.__mhkb === 'val') { if (remote) { remote.v = d.v; preview(); } }
+    if (d.__mhkb === 'open') { if (remote && remote.type !== d.type) { remember('remote'); setReveal(false); } remote = d; openRemote(); }
+    else if (d.__mhkb === 'val') { if (remote) { remote.v = d.v; remote.pv = d.pv; preview(); } }
     else if (d.__mhkb === 'close') { if (remote) close(); }
   });
   document.addEventListener('focusin', (e) => {
