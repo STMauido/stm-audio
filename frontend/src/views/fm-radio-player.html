@@ -3,370 +3,320 @@
 <head>
 <meta charset="utf-8">
 <title>FM Radyo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
+    --good: #3FC58A;
     --bg: #0B0B0D;
-    --panel: #131316;
     --border: #3A3A42;
     --text: #F5F4F1;
     --text-2: #C9C9CE;
     --text-3: #8C8C93;
     --text-4: #55555C;
+    --vfd: #8FF7EA;
   }
   * { box-sizing: border-box; }
-  html, body {
-    margin: 0; height: 100%;
-    background: #000;
-    display: flex; align-items: center; justify-content: center;
+  html, body { margin: 0; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  button { font-family: inherit; }
+
+  .screen {
+    width: 1280px; height: 720px; flex: none; overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', system-ui, sans-serif;
   }
-.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
-button { font-family: inherit; }
-.screen {
-    width: 1280px;
-    height: 720px;
-    flex: none;
-    overflow: hidden;
-    position: relative;
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'IBM Plex Sans', system-ui, sans-serif;
-    display: flex;
-    flex-direction: column;
-    padding: 20px 40px 26px;
-    outline: 1px dashed rgba(255,255,255,.25);
-    outline-offset: -1px;
-  }
-.bg-ambient {
-    position: absolute; inset: -80px;
+  .bg-ambient {
+    position: absolute; inset: -80px; z-index: 0;
     background:
-      radial-gradient(circle at 30% 24%, rgba(var(--accent-rgb),.35), transparent 44%),
-      radial-gradient(circle at 76% 72%, rgba(200,90,60,.3), transparent 48%),
-      linear-gradient(160deg, #241d1a 0%, #191512 45%, #0e0d10 100%);
-    filter: blur(90px) saturate(1.2);
-    transform: scale(1.1);
-    z-index: 0;
+      radial-gradient(circle at 22% 30%, rgba(var(--accent-rgb),.28), transparent 42%),
+      radial-gradient(circle at 80% 80%, rgba(60,160,120,.16), transparent 46%),
+      linear-gradient(160deg, #17181d 0%, #121216 45%, #0b0a0c 100%);
+    filter: blur(90px) saturate(1.2); transform: scale(1.1); transition: opacity .4s ease;
   }
-.bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.75); z-index: 0; }
-.home-btn {
-    position: absolute; top: 24px; left: 24px; z-index: 20;
-    width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
-    background: rgba(255,255,255,.06); backdrop-filter: blur(6px);
-    color: var(--text); display: flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: background .15s ease, transform .1s ease;
+  .bg-logo { position: absolute; inset: -60px; z-index: 0; background-size: cover; background-position: center; filter: blur(70px) saturate(1.3);
+             opacity: 0; transition: opacity .6s ease; transform: scale(1.15); }
+  .bg-logo.on { opacity: .45; }
+  .bg-scrim { position: absolute; inset: 0; background: rgba(11,11,13,.55); z-index: 0; }
+  .screen[data-layout="vintage"] .bg-logo { opacity: 0; }
+  .screen[data-layout="vintage"] .bg-ambient { opacity: .35; }
+
+  /* ---- üst çubuk ---- */
+  .header { position: absolute; top: 22px; left: 24px; right: 40px; z-index: 20; display: flex; align-items: center; gap: 14px; }
+  .home-btn, .hbtn {
+    width: 56px; height: 56px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
   }
-.home-btn:hover { background: rgba(255,255,255,.12); }
-.home-btn:active { transform: scale(0.9); }
-.center { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; position: relative; z-index: 1; }
-.panel { display: flex; flex-direction: column; align-items: center; gap: 30px; width: 960px; }
-/* frequency readout */
-  .freq-block { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.rds-name { display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: var(--text-3); letter-spacing: .1em; text-transform: uppercase; height: 18px; }
-.rds-name .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.freq-display { display: flex; align-items: baseline; gap: 10px; font-family: 'Space Grotesk', sans-serif; }
-.freq-display .num { font-weight: 600; font-size: 96px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.freq-display .unit { font-size: 22px; color: var(--text-3); font-weight: 500; }
-.rds-text-wrap { width: 620px; height: 20px; overflow: hidden; position: relative; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.rds-text { position: absolute; white-space: nowrap; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: var(--text-2); animation: marquee 14s linear infinite; }
-@keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
-.status-row { display: flex; align-items: center; gap: 10px; }
-.chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px;
-    letter-spacing: .04em; color: var(--text-3); background: var(--panel);
+  .home-btn:active, .hbtn:active { transform: scale(0.9); background: rgba(255,255,255,.14); }
+  .hbtn.wide { width: auto; padding: 0 20px; gap: 10px; font-size: 17px; }
+  .h-title { margin: 0; flex: 1; font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 22px; color: var(--text-2); }
+  .seg { display: flex; padding: 4px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); gap: 4px; }
+  .seg button { width: 56px; height: 48px; border: none; border-radius: 12px; background: transparent; color: var(--text-3); cursor: pointer;
+                display: flex; align-items: center; justify-content: center; }
+  .seg button.active { background: var(--text); color: var(--bg); }
+
+  .lay { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+  .screen[data-layout="modern"] .lay.modern, .screen[data-layout="vintage"] .lay.vintage { opacity: 1; pointer-events: auto; }
+  .screen.absent .ctl-dis { opacity: .35; pointer-events: none; }
+
+  /* durum hapı (alıcı yok / arıyor / tarıyor) */
+  .note { height: 40px; display: inline-flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 999px; font-size: 16px; font-weight: 500;
+          background: rgba(var(--accent-rgb),.12); color: var(--accent); }
+  .note[hidden] { display: none; }
+  .note .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+
+  /* =================== MODERN =================== */
+  .hero { position: absolute; left: 64px; right: 64px; top: 116px; display: flex; align-items: center; gap: 40px; }
+  .logo {
+    width: 196px; height: 196px; border-radius: 46px; flex: none; overflow: hidden; position: relative;
+    background: linear-gradient(155deg, #2f9a68 0%, #17573a 100%); box-shadow: 0 24px 56px rgba(0,0,0,.55);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff;
   }
-.chip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.signal-bars { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
-.signal-bars span { width: 3px; background: var(--text-4); border-radius: 1px; }
-.signal-bars span:nth-child(1) { height: 30%; }
-.signal-bars span:nth-child(2) { height: 55%; }
-.signal-bars span:nth-child(3) { height: 75%; }
-.signal-bars span:nth-child(4) { height: 100%; }
-.signal-bars.strong span { background: var(--accent); }
-/* tuning ruler */
-  .ruler-wrap { width: 100%; padding-top: 6px; }
-.ruler {
-    position: relative; height: 54px; cursor: pointer;
-    border-top: 1px solid rgba(255,255,255,.22);
+  .logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+  .logo .lf { font: 700 30px 'Space Grotesk', sans-serif; letter-spacing: .06em; opacity: .9; }
+  .logo .lq { font: 600 44px 'Space Grotesk', sans-serif; line-height: 1; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .st-name { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 60px; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-sub { font-size: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt { height: 30px; font-size: 20px; color: var(--text-2); white-space: nowrap; overflow: hidden; position: relative;
+        -webkit-mask: linear-gradient(90deg, #000 0, #000 92%, transparent); mask: linear-gradient(90deg, #000 0, #000 92%, transparent); }
+  .rt span { display: inline-block; padding-right: 80px; }
+  .rt.run span { animation: fmMarquee var(--dur, 14s) linear infinite; }
+  @keyframes fmMarquee { 0%, 12% { transform: translateX(0); } 100% { transform: translateX(var(--shift, -50%)); } }
+  .chips { display: flex; gap: 10px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+  .chip { height: 40px; padding: 0 15px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); color: var(--text-4);
+          font: 500 15px 'IBM Plex Mono', monospace; display: inline-flex; align-items: center; gap: 8px; background: none; }
+  .chip.lit { color: var(--text); border-color: rgba(255,255,255,.3); }
+  .chip.st.lit { color: #ff6a5c; border-color: rgba(255,106,92,.45); }
+  .chip.rds.lit { color: var(--good); border-color: rgba(63,197,138,.45); }
+  button.chip { cursor: pointer; }
+  button.chip.on { color: var(--accent); border-color: var(--accent); }
+  .bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+  .bars i { width: 5px; border-radius: 2px; background: rgba(255,255,255,.18); display: block; }
+  .bars i:nth-child(1) { height: 5px; } .bars i:nth-child(2) { height: 8px; } .bars i:nth-child(3) { height: 11px; }
+  .bars i:nth-child(4) { height: 14px; } .bars i:nth-child(5) { height: 18px; }
+  .bars i.on { background: var(--text); }
+  .big-freq { flex: none; text-align: right; font-family: 'Space Grotesk', sans-serif; line-height: .9; }
+  .big-freq .v { font-size: 112px; font-weight: 500; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+  .big-freq .u { font: 500 18px 'IBM Plex Mono', monospace; color: var(--text-3); letter-spacing: .2em; margin-top: 6px; }
+
+  /* frekans cetveli: sürükleyerek ayar */
+  .ruler { position: absolute; left: 64px; right: 64px; top: 360px; height: 96px; touch-action: none; cursor: grab; }
+  .ruler svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .ruler .needle { position: absolute; top: -6px; bottom: 6px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent);
+                   box-shadow: 0 0 14px rgba(var(--accent-rgb),.9); transition: left .25s cubic-bezier(.2,.8,.3,1); pointer-events: none; }
+  .ruler.drag .needle { transition: none; }
+
+  .ctrls { position: absolute; left: 0; right: 0; top: 470px; display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .rbtn { width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: var(--text);
+          display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .rbtn:active { transform: scale(.92); background: rgba(255,255,255,.14); }
+  .rbtn.sm { width: 54px; height: 54px; color: var(--text-2); }
+  .play { width: 84px; height: 84px; border-radius: 50%; border: none; background: var(--text); color: var(--bg); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .play:active { transform: scale(.92); }
+  .rbtn.busy svg { animation: fmPulse 1s ease-in-out infinite; }
+  @keyframes fmPulse { 50% { opacity: .3; } }
+
+  /* hafızalar */
+  .presets { position: absolute; left: 40px; right: 40px; bottom: 22px; display: flex; gap: 10px; justify-content: center; overflow-x: auto; scrollbar-width: none; }
+  .presets::-webkit-scrollbar { display: none; }
+  .pre {
+    flex: none; width: 118px; padding: 10px 6px 9px; border-radius: 16px; border: 1px solid transparent; background: rgba(255,255,255,.05);
+    display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; user-select: none; color: var(--text);
   }
-.ruler-ticks { position: absolute; inset: 0; display: flex; }
-.tick { position: relative; flex: 1; border-left: 1px solid rgba(255,255,255,.16); }
-.tick::after {
-    content: attr(data-f); position: absolute; top: 10px; left: 4px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; color: var(--text-2);
+  .pre:active { transform: scale(.96); }
+  .pre.cur { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); }
+  .pre .pl { width: 50px; height: 50px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;
+             background: linear-gradient(155deg, #2f9a68, #17573a); font: 600 14px 'Space Grotesk', sans-serif; color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  .pre .pl img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+  .pre .pn { font-size: 14px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pre .pf { font: 500 12px 'IBM Plex Mono', monospace; color: var(--text-3); }
+  .pre.add { color: var(--text-3); border: 1px dashed rgba(255,255,255,.2); background: none; justify-content: center; }
+  .pre.add .pl { background: none; box-shadow: none; border: 1px dashed rgba(255,255,255,.25); color: var(--text-3); font-size: 28px; }
+
+  /* =================== VINTAGE TUNER =================== */
+  .dial {
+    position: absolute; left: 40px; right: 40px; top: 96px; height: 236px; border-radius: 18px; padding: 10px;
+    background: linear-gradient(180deg, #232120, #0d0c0b); box-shadow: 0 22px 50px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.1);
   }
-.needle {
-    position: absolute; top: -1px; bottom: 0; width: 2px; background: var(--accent);
-    box-shadow: 0 0 10px rgba(var(--accent-rgb),.7);
-    transform: translateX(-50%);
-    transition: left .25s ease;
+  .dial-glass { position: relative; width: 100%; height: 100%; border-radius: 11px; overflow: hidden; touch-action: none;
+    background: radial-gradient(ellipse 80% 120% at 50% 120%, #3b2a12 0%, #1d150b 45%, #0b0806 100%); }
+  .dial-glass svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dial-glass .gl { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 38%); pointer-events: none; }
+  .dial-glass .vn { position: absolute; top: 6px; bottom: 6px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff3b24;
+                    box-shadow: 0 0 10px rgba(255,59,36,.9), 0 0 2px #fff; transition: left .7s cubic-bezier(.25,.8,.3,1); pointer-events: none; }
+  .dial-glass.drag .vn { transition: none; }
+
+  .vrow { position: absolute; left: 40px; right: 40px; top: 352px; height: 200px; display: flex; gap: 26px; align-items: stretch; }
+  .smeter { width: 250px; flex: none; border-radius: 16px; padding: 8px; background: linear-gradient(180deg, #232120, #0d0c0b);
+            box-shadow: 0 14px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); position: relative; }
+  .smeter svg { width: 100%; height: 100%; display: block; border-radius: 10px; }
+  .lamps { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; justify-content: space-between; }
+  .lamp { display: flex; align-items: center; gap: 6px; font: 700 11px 'IBM Plex Mono', monospace; letter-spacing: .12em; color: rgba(255,210,150,.35); }
+  .lamp i { width: 10px; height: 10px; border-radius: 50%; background: #2a1c10; display: block; }
+  .lamp.on { color: #ffd59a; }
+  .lamp.on.st i { background: #ff3b24; box-shadow: 0 0 10px #ff3b24; }
+  .lamp.on.rd i { background: #44e08f; box-shadow: 0 0 10px #44e08f; }
+  .lamp.on.tu i { background: #ffb547; box-shadow: 0 0 10px #ffb547; }
+
+  .vfd { flex: 1; min-width: 0; border-radius: 16px; padding: 18px 24px; position: relative; overflow: hidden;
+         background: linear-gradient(180deg, #071311, #030807); box-shadow: inset 0 0 0 1px rgba(143,247,234,.12), inset 0 10px 30px rgba(0,0,0,.6), 0 14px 30px rgba(0,0,0,.5);
+         font-family: 'IBM Plex Mono', monospace; color: var(--vfd); text-shadow: 0 0 8px rgba(143,247,234,.55); display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .vfd .r1 { display: flex; align-items: baseline; gap: 14px; }
+  .vfd .fq { font-size: 64px; font-weight: 500; letter-spacing: 1px; line-height: 1; }
+  .vfd .mhz { font-size: 18px; opacity: .7; letter-spacing: .2em; }
+  .vfd .ps { margin-left: auto; font-size: 30px; font-weight: 600; letter-spacing: .08em; white-space: nowrap; }
+  .vfd .rt2 { font-size: 18px; opacity: .8; white-space: nowrap; overflow: hidden; height: 24px; }
+  .vfd .rt2 span { display: inline-block; padding-right: 80px; }
+  .vfd .rt2.run span { animation: fmMarquee var(--dur, 14s) linear infinite; }
+  .vfd .r3 { display: flex; gap: 18px; font-size: 14px; opacity: .55; letter-spacing: .12em; }
+  .vfd .off { opacity: .25; }
+
+  .tknob { width: 200px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; touch-action: none; user-select: none; }
+  .tknob svg { width: 176px; height: 176px; display: block; cursor: grab; }
+  .tknob .kl { font: 600 12px 'IBM Plex Mono', monospace; letter-spacing: .18em; color: var(--text-3); }
+
+  .vbtns { position: absolute; left: 40px; right: 40px; bottom: 24px; display: flex; gap: 12px; align-items: flex-end; }
+  .pb { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .pb button {
+    width: 86px; height: 58px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); cursor: pointer; color: var(--text-2);
+    background: linear-gradient(180deg, #2c2c31, #18181b); box-shadow: 0 6px 14px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.1);
+    display: flex; align-items: center; justify-content: center; font: 600 20px 'IBM Plex Mono', monospace;
   }
-.needle::before {
-    content: ""; position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
-    width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent;
-    border-top: 7px solid var(--accent);
+  .pb button:active { transform: translateY(2px); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .pb button i { position: absolute; }
+  .pb.cur button { color: #ffb547; text-shadow: 0 0 10px rgba(255,181,71,.7); }
+  .pb .kl { font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .1em; color: var(--text-3); max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+  .pb.on button { color: #ffb547; }
+  .vsp { flex: 1; }
+
+  /* istasyon listesi / tarama paneli */
+  .sheet-bg { position: absolute; inset: 0; z-index: 30; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+  .sheet {
+    position: absolute; left: 50%; bottom: 0; width: 1040px; margin-left: -520px; height: 560px; z-index: 31; padding: 14px 32px 24px;
+    border-radius: 28px 28px 0 0; background: rgba(22,22,26,.98); box-shadow: 0 -20px 60px rgba(0,0,0,.5);
+    transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.9,.3,1); display: flex; flex-direction: column;
   }
-/* controls */
-  .controls-row { display: flex; align-items: center; justify-content: center; gap: 28px; margin-top: 4px; }
-.icon-btn {
-    border-radius: 14px; border: none; background: transparent;
-    color: var(--text); display: flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: background .15s ease, transform .1s ease;
-  }
-.icon-btn:hover { background: #1C1C20; }
-.icon-btn:active { transform: scale(0.9); }
-.seek-btn { width: 60px; height: 60px; flex-direction: column; gap: 3px; }
-.seek-btn .seek-label { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 9px; letter-spacing: .1em; color: var(--text-3); }
-.step-btn { width: 46px; height: 46px; color: var(--text-3); }
-.step-btn:hover { color: var(--text); }
-.mute-btn {
-    width: 76px; height: 76px; border-radius: 50%; border: none;
-    background: transparent; color: var(--text); display: flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: transform .1s ease, filter .15s ease;
-  }
-.mute-btn:hover { filter: brightness(.85); }
-.mute-btn:active { transform: scale(0.92); }
-.mute-btn.muted { color: var(--text-4); }
-/* presets */
-  .presets-row { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
-.preset-chip {
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    width: 94px; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--border);
-    background: var(--panel); color: var(--text-2); cursor: pointer;
-    transition: background .15s ease, border-color .15s ease, transform .1s ease;
-  }
-.preset-chip:hover { background: #1A1A1D; }
-.preset-chip:active { transform: scale(.96); }
-.preset-chip.active { border-color: var(--accent); background: rgba(var(--accent-rgb),.1); }
-.preset-chip .p-num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10px; color: var(--text-4); letter-spacing: .08em; }
-.preset-chip.active .p-num { color: var(--accent); }
-.preset-chip .p-freq { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px; }
-.preset-chip .p-name { font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .screen.sheet-open .sheet-bg { opacity: 1; pointer-events: auto; }
+  .screen.sheet-open .sheet { transform: translateY(0); }
+  .sheet .grab { width: 60px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 0 auto 12px; flex: none; }
+  .sheet-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex: none; }
+  .sheet-title { flex: 1; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 26px; }
+  .sbtn { height: 50px; padding: 0 22px; border-radius: 25px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: var(--text);
+          font-size: 17px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+  .sbtn.pri { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  .prog { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 12px; flex: none; display: none; }
+  .prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+  .screen.scanning .prog { display: block; }
+  .slist { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; align-content: start; scrollbar-width: none; }
+  .srow { display: flex; align-items: center; gap: 14px; height: 70px; padding: 0 10px 0 12px; border-radius: 16px; cursor: pointer; }
+  .srow:active, .srow.cur { background: rgba(255,255,255,.08); }
+  .srow .pl { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center;
+              background: linear-gradient(155deg, #2f9a68, #17573a); font: 600 13px 'Space Grotesk', sans-serif; color: #fff; }
+  .srow .pl img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+  .srow .sx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .srow .sn { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .sf { font: 500 14px 'IBM Plex Mono', monospace; color: var(--text-3); }
+  .srow .star { width: 50px; height: 50px; border-radius: 50%; border: none; background: none; color: var(--text-4); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .srow .star.on { color: var(--accent); }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--text-3); font-size: 18px; padding: 60px 0; line-height: 1.6; }
 </style>
 </head>
 <body>
-<div class="screen">
-
+<div class="screen" id="screen" data-layout="modern">
   <div class="bg-ambient"></div>
+  <div class="bg-logo" id="bgLogo"></div>
   <div class="bg-scrim"></div>
 
-  <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
-  </button>
+  <div class="header">
+    <button class="home-btn" id="homeBtn" aria-label="Ana sayfa">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <h1 class="h-title">FM Radyo</h1>
+    <span class="note" id="note" hidden><span class="dot"></span><span id="noteText"></span></span>
+    <div class="seg" id="lookSeg">
+      <button data-look="modern" class="active" title="Modern görünüm">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="8" height="8" rx="2"/><path d="M14 6h7M14 10h5M3 16h18M3 20h12"/></svg>
+      </button>
+      <button data-look="vintage" title="Vintage tuner görünümü">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10v4M9 10v4M12 9v6M15 10v4M18 10v4"/></svg>
+      </button>
+    </div>
+    <button class="hbtn wide ctl-dis" id="listBtn">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      İstasyonlar
+    </button>
+  </div>
 
-  <div class="center">
-    <div class="panel">
-
-      <div class="freq-block">
-        <div class="rds-name"><span class="dot"></span><span id="rdsName">TRT FM</span></div>
-        <div class="freq-display">
-          <span class="num mono" id="freqNum">97.0</span>
-          <span class="unit">MHz</span>
-        </div>
-        <div class="rds-text-wrap">
-          <span class="rds-text" id="rdsText">ŞİMDİ ÇALIYOR — Gece Treni · Sıradaki: Haber Bülteni 18:00'de · TRT FM 97.0</span>
-        </div>
-      </div>
-
-      <div class="status-row">
-        <span class="chip on" id="stereoChip">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
-          STEREO
-        </span>
-        <span class="chip" id="rdsChip">RDS</span>
-        <span class="chip">
-          <span class="signal-bars strong" id="signalBars"><span></span><span></span><span></span><span></span></span>
-          <span id="signalLabel">Güçlü Sinyal</span>
-        </span>
-        <span class="chip mono" id="presetChip" style="display:none;">P3</span>
-      </div>
-
-      <div class="ruler-wrap">
-        <div class="ruler" id="ruler">
-          <div class="ruler-ticks" id="rulerTicks"></div>
-          <div class="needle" id="needle" style="left: 45.6%;"></div>
+  <!-- ===== Modern ===== -->
+  <div class="lay modern">
+    <div class="hero">
+      <div class="logo" id="logo"><span class="lf">FM</span><span class="lq" id="logoFreq">100.0</span></div>
+      <div class="info">
+        <div class="st-name no-i18n" id="stName">100.0 MHz</div>
+        <div class="st-sub" id="stSub">FM Radyo</div>
+        <div class="rt no-i18n" id="rt"><span></span></div>
+        <div class="chips">
+          <span class="chip" id="sigChip"><span class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i></span><span id="sigVal">—</span></span>
+          <span class="chip st" id="stChip">STEREO</span>
+          <span class="chip rds" id="rdsChip">RDS</span>
+          <button class="chip ctl-dis" id="monoChip">MONO</button>
         </div>
       </div>
+      <div class="big-freq"><div class="v no-i18n" id="bigFreq">100.0</div><div class="u">MHz</div></div>
+    </div>
 
-      <div class="controls-row">
-        <button class="icon-btn seek-btn" id="seekDown" aria-label="Aşağı ara">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM19 6l-9 6 9 6z"/></svg>
-          <span class="seek-label">SEEK</span>
-        </button>
-        <button class="icon-btn step-btn" id="stepDown" aria-label="0.1 MHz aşağı">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
+    <div class="ruler ctl-dis" id="ruler"><svg id="rulerSvg"></svg><div class="needle" id="rNeedle"></div></div>
 
-        <button class="mute-btn" id="muteBtn" aria-label="Sessize al">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" id="muteIcon"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
+    <div class="ctrls ctl-dis">
+      <button class="rbtn" id="seekDn" aria-label="Geri ara"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11 7v10l-7-5zM20 7v10l-7-5z"/></svg></button>
+      <button class="rbtn sm" id="stepDn" aria-label="−0,1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="play" id="playBtn" aria-label="Çal / durdur"></button>
+      <button class="rbtn sm" id="stepUp" aria-label="+0,1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="rbtn" id="seekUp" aria-label="İleri ara"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M13 7v10l7-5zM4 7v10l7-5z"/></svg></button>
+    </div>
 
-        <button class="icon-btn step-btn" id="stepUp" aria-label="0.1 MHz yukarı">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
-        </button>
-        <button class="icon-btn seek-btn" id="seekUp" aria-label="Yukarı ara">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM5 6l9 6-9 6z"/></svg>
-          <span class="seek-label">SEEK</span>
-        </button>
+    <div class="presets ctl-dis" id="presets"></div>
+  </div>
+
+  <!-- ===== Vintage tuner ===== -->
+  <div class="lay vintage">
+    <div class="dial ctl-dis"><div class="dial-glass" id="dial"><svg id="dialSvg"></svg><div class="vn" id="vNeedle"></div><div class="gl"></div></div></div>
+    <div class="vrow">
+      <div class="smeter"><svg id="sMeter" viewBox="0 0 234 184"></svg>
+        <div class="lamps"><span class="lamp tu" id="lTuned"><i></i>TUNED</span><span class="lamp st" id="lStereo"><i></i>STEREO</span><span class="lamp rd" id="lRds"><i></i>RDS</span></div>
       </div>
-
-      <div class="presets-row" id="presetsRow"></div>
-
+      <div class="vfd">
+        <div class="r1"><span class="fq no-i18n" id="vFreq">100.0</span><span class="mhz">MHz</span><span class="ps no-i18n" id="vPs"></span></div>
+        <div class="rt2 no-i18n" id="vRt"><span></span></div>
+        <div class="r3"><span id="vPty"></span><span id="vPi"></span><span id="vCt"></span><span id="vMono"></span></div>
+      </div>
+      <div class="tknob ctl-dis"><svg id="tKnob" viewBox="0 0 176 176"></svg><span class="kl">TUNING</span></div>
+    </div>
+    <div class="vbtns ctl-dis" id="vBtns">
+      <div id="vPresets" style="display:flex;gap:12px"></div>
+      <div class="vsp"></div>
+      <div class="pb"><button id="vSeekDn" aria-label="Geri ara">◀◀</button><span class="kl">SEEK</span></div>
+      <div class="pb"><button id="vSeekUp" aria-label="İleri ara">▶▶</button><span class="kl">SEEK</span></div>
+      <div class="pb" id="vMonoB"><button aria-label="Mono">ST/M</button><span class="kl">MONO</span></div>
+      <div class="pb" id="vPowB"><button aria-label="Güç"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></button><span class="kl">POWER</span></div>
     </div>
   </div>
 
+  <!-- istasyon listesi + tarama -->
+  <div class="sheet-bg" id="sheetBg"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <span class="sheet-title" id="sheetTitle">İstasyonlar</span>
+      <button class="sbtn" id="scanBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+        <span id="scanTxt">Bandı tara</span>
+      </button>
+      <button class="sbtn pri" id="sheetDone">Tamam</button>
+    </div>
+    <div class="prog"><i id="progBar"></i></div>
+    <div class="slist" id="slist"></div>
+  </div>
 </div>
-
 <script>
-
-  const MIN_F = 87.5, MAX_F = 108.0, STEP = 0.1;
-  let freq = 97.0;
-  let muted = false;
-  let seeking = false;
-
-  const presets = [
-    { num: 1, freq: 97.0, name: 'TRT FM' },
-    { num: 2, freq: 88.4, name: 'Best FM' },
-    { num: 3, freq: 90.8, name: 'Power FM' },
-    { num: 4, freq: 94.5, name: 'Kral FM' },
-    { num: 5, freq: 99.0, name: 'Joy FM' },
-    { num: 6, freq: 101.0, name: 'Virgin Radio' },
-    { num: 7, freq: 105.5, name: 'Metro FM' },
-    { num: 8, freq: 106.9, name: 'Number1' },
-  ];
-
-  const freqNum = document.getElementById('freqNum');
-  const rdsName = document.getElementById('rdsName');
-  const rdsText = document.getElementById('rdsText');
-  const rdsChip = document.getElementById('rdsChip');
-  const needle = document.getElementById('needle');
-  const ruler = document.getElementById('ruler');
-  const rulerTicks = document.getElementById('rulerTicks');
-  const presetChip = document.getElementById('presetChip');
-  const stereoChip = document.getElementById('stereoChip');
-  const signalBars = document.getElementById('signalBars');
-  const signalLabel = document.getElementById('signalLabel');
-
-  // build ruler ticks (every 1 MHz, labelled every 2)
-  for (let f = 88; f <= 108; f += 1) {
-    const tick = document.createElement('div');
-    tick.className = 'tick';
-    if (Math.round(f) % 2 === 0) tick.setAttribute('data-f', f.toFixed(0));
-    rulerTicks.appendChild(tick);
-  }
-
-  function pctFor(f) {
-    return ((f - MIN_F) / (MAX_F - MIN_F)) * 100;
-  }
-
-  function findPreset(f) {
-    return presets.find(p => Math.abs(p.freq - f) < 0.05);
-  }
-
-  function renderFreq() {
-    freqNum.textContent = freq.toFixed(1);
-    needle.style.left = pctFor(freq) + '%';
-
-    const preset = findPreset(freq);
-    if (preset) {
-      rdsName.textContent = preset.name;
-      rdsText.textContent = 'ŞİMDİ ÇALIYOR — ' + preset.name + ' · ' + freq.toFixed(1) + ' MHz yayında';
-      rdsChip.classList.add('on');
-      rdsChip.textContent = 'RDS';
-      presetChip.style.display = 'inline-flex';
-      presetChip.textContent = 'P' + preset.num;
-      stereoChip.style.display = 'inline-flex';
-      signalBars.classList.add('strong');
-      signalLabel.textContent = 'Güçlü Sinyal';
-    } else {
-      rdsName.textContent = 'RDS bekleniyor…';
-      rdsText.textContent = '';
-      rdsChip.classList.remove('on');
-      presetChip.style.display = 'none';
-      stereoChip.style.display = 'none';
-      signalBars.classList.remove('strong');
-      signalLabel.textContent = 'Zayıf Sinyal';
-    }
-
-    document.querySelectorAll('.preset-chip').forEach(chip => {
-      chip.classList.toggle('active', Math.abs(parseFloat(chip.dataset.freq) - freq) < 0.05);
-    });
-  }
-
-  function setFreq(f) {
-    freq = Math.min(MAX_F, Math.max(MIN_F, Math.round(f * 10) / 10));
-    renderFreq();
-  }
-
-  function seek(direction) {
-    if (seeking) return;
-    seeking = true;
-    rdsName.textContent = 'ARANIYOR…';
-    rdsText.textContent = '';
-    rdsChip.classList.remove('on');
-    stereoChip.style.display = 'none';
-    presetChip.style.display = 'none';
-
-    let f = freq;
-    const iv = setInterval(() => {
-      f = Math.round((f + direction * STEP) * 10) / 10;
-      if (f > MAX_F) f = MIN_F;
-      if (f < MIN_F) f = MAX_F;
-      freqNum.textContent = f.toFixed(1);
-      needle.style.left = pctFor(f) + '%';
-    }, 45);
-
-    setTimeout(() => {
-      clearInterval(iv);
-      seeking = false;
-      const landing = presets[Math.floor(Math.random() * presets.length)];
-      setFreq(landing.freq);
-    }, 650);
-  }
-
-  document.getElementById('seekUp').addEventListener('click', () => seek(1));
-  document.getElementById('seekDown').addEventListener('click', () => seek(-1));
-  document.getElementById('stepUp').addEventListener('click', () => setFreq(freq + STEP));
-  document.getElementById('stepDown').addEventListener('click', () => setFreq(freq - STEP));
-
-  ruler.addEventListener('click', (e) => {
-    const rect = ruler.getBoundingClientRect();
-    const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    setFreq(MIN_F + pct * (MAX_F - MIN_F));
-  });
-
-  const muteBtn = document.getElementById('muteBtn');
-  const muteIcon = document.getElementById('muteIcon');
-  muteBtn.addEventListener('click', () => {
-    muted = !muted;
-    muteBtn.classList.toggle('muted', muted);
-    muteIcon.innerHTML = muted
-      ? '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
-      : '<path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 6a9 9 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
-    muteBtn.setAttribute('aria-label', muted ? 'Sesi aç' : 'Sessize al');
-  });
-
-  // presets
-  const presetsRow = document.getElementById('presetsRow');
-  presets.forEach(p => {
-    const chip = document.createElement('button');
-    chip.className = 'preset-chip';
-    chip.dataset.freq = p.freq;
-    chip.innerHTML =
-      '<span class="p-num">P' + p.num + '</span>' +
-      '<span class="p-freq mono">' + p.freq.toFixed(1) + '</span>' +
-      '<span class="p-name">' + p.name + '</span>';
-    chip.addEventListener('click', () => setFreq(p.freq));
-    presetsRow.appendChild(chip);
-  });
-
-  renderFreq();
-
-  document.getElementById('homeBtn').addEventListener('click', () => {
-    window.location.href = 'home-screen.html';
-  });
+  // tasarım önizlemesi: gerçek mantık app/views/fmradio.js
 </script>
 </body>
 </html>

@@ -65,6 +65,7 @@ from recorder import Recorder, RecorderError
 from rec_editor import EditorError, RecEditor
 from kiosk_guard import KioskGuard
 from edge_gesture import EdgeGesture
+from fm_radio import fm
 import nightly_check
 from display import Display
 from tv_player import TvPlayer
@@ -119,7 +120,7 @@ async def lifespan(_app):
              asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
              asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run()),
              asyncio.create_task(cec.run()), asyncio.create_task(hid_remote.run()),
-             asyncio.create_task(edge_gesture.run())]
+             asyncio.create_task(edge_gesture.run()), asyncio.create_task(fm.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -1321,6 +1322,60 @@ async def disc_action(action: str, body: Optional[DiscDemoBody] = None):
     except ValueError as e:
         return _disc_err(e)
     return JSONResponse({"error": "Bilinmeyen işlem"}, status_code=404)
+
+
+# ---------------------------------------------------------------- FM radyo (backend/fm_radio.py, Si4703)
+class FmBody(BaseModel):
+    freq: float | None = None
+    up: bool = True
+    delta: int = 1
+    on: bool = True
+    mono: bool = False
+
+
+def _fm_err(e):
+    return JSONResponse({"error": str(e)}, status_code=409)
+
+
+@app.get("/api/fm")
+def fm_state():
+    return fm.state()
+
+
+@app.post("/api/fm/{action}")
+async def fm_action(action: str, body: FmBody | None = None):
+    b = body or FmBody()
+    try:
+        if action == "power":
+            await asyncio.to_thread(fm.power, b.on)
+        elif action == "tune" and b.freq is not None:
+            await asyncio.to_thread(fm.tune, b.freq)
+        elif action == "step":
+            await asyncio.to_thread(fm.step, b.delta)
+        elif action == "seek":
+            await asyncio.to_thread(fm.seek, b.up)
+        elif action == "mono":
+            await asyncio.to_thread(fm.set_mono, b.mono)
+        elif action == "scan":
+            if fm.busy:
+                return _fm_err("Alıcı meşgul")
+            asyncio.get_running_loop().run_in_executor(None, _fm_scan_safe)
+        elif action == "scan-stop":
+            fm.scan_cancel = True
+        elif action == "detect":
+            await asyncio.to_thread(fm.detect)
+        else:
+            return JSONResponse({"error": "Bilinmeyen işlem"}, status_code=404)
+    except (RuntimeError, OSError) as e:
+        return _fm_err(e)
+    return fm.state()
+
+
+def _fm_scan_safe():
+    try:
+        fm.scan()
+    except (RuntimeError, OSError) as e:
+        logging.getLogger("fm").warning("FM tarama hatası: %s", e)
 
 
 @app.get("/api/aux/status")
