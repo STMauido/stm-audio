@@ -59,6 +59,9 @@ WAVE_POINTS = 128             # dalga biçimi noktası (WINDOW'u tam bölmeli)
 F_LO, F_HI = 40.0, 16000.0
 DB_FLOOR = -90.0
 ACTIVE_TIMEOUT = 6            # sn: ekran bu süre "açığım" demezse hesaplama durur
+SOURCE_HOLD = 2.0             # sn: kaynak bu kadar veri göndermezse bitmiş sayılır. HLS yayınlarında MPD kopyası paketler halinde
+                              # gelir (aralar 0,8 sn'ye varıyor); 0,3 sn'lik eşik çubukları sık sık sıfırlıyordu (ritim bozuk görünüyordu).
+                              # Gösterilen nokta DAC'ın çaldığı yeri izler, o anın verisi tampondadır: kısa boşlukta kaynak düşmez.
 RESYNC_GAP = 0.25             # sn: bu kadar veri gelmezse akış yeniden başlamış sayılır (kare hizası sıfırlanır)
 REMAP_GAP = 3.0               # sn: bu kadar uzun kesintide DAC eşlemesi yeniden kurulur (MPD paketleri arası 0,4 sn'ye varabilir)
 # Zaman çizelgesi: MPD kopyayı düzenli değil ~250 ms'lik paketlerle gönderebiliyor; en son gelen pencereyi göstermek
@@ -310,7 +313,10 @@ class Levels:
     # ---------------------------------------------------------------- hesap
     def source(self):
         now = time.monotonic()
-        live = [k for k in FIFOS if now - self.last_data[k] < 0.3]
+        # taze veri var ya da kısa boşlukta tamponda henüz gösterilmemiş (DAC'ın çalacağı) ses kaldı. Duraklatınca gösterilen nokta
+        # yazma ucuna yetişir, kaynak hemen düşer (çubuklar son pencerede donup kalmaz).
+        live = [k for k in FIFOS if now - self.last_data[k] < 0.3 or (
+            now - self.last_data[k] < SOURCE_HOLD and self.play[k] is not None and self.written[k] - self.play[k] > 256)]
         if not live:
             return None
         return max(live, key=lambda k: self.last_data[k])
