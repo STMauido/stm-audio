@@ -137,12 +137,14 @@
     silk: {
     lines: 8,              // kurdele başına ince çizgi (4 kurdele; Pi'de kasarsa 6)
     points: 72, bands: 48,
-    attack: 0.35, decay: 0.07,
-    x0: 0.05, cy: 0.5,     // yatayda kenar boşluğu (oran), dalganın dikey ortası
-    height: 0.36,          // en büyük dalga yüksekliği (ekran yüksekliğinin oranı)
+    attack: 0.6, decay: 0.14,   // hızlı tepki: vuruşta hemen açılır, çabuk toplanır
+    x0: 0.04, cy: 0.5,     // yatayda kenar boşluğu (oran), dalganın dikey ortası
+    height: 0.44,          // en büyük dalga yüksekliği (ekran yüksekliğinin oranı)
     idle: 0.12,            // sessizken bile hafif dalgalanma
     spread: 2.4,           // çizgiler arası faz yayılımı (büyüdükçe yüzey daha geniş açılır)
-    speed: 0.7,            // akış hızı
+    fan: 0.42,             // çizgilerin dikeyde yelpaze gibi açılması (ses arttıkça, bas vuruşunda daha çok)
+    speed: 0.7,            // akış hızı (orta sesler hızlandırır)
+    bassKick: 1.1, midKick: 2.2, trebleRipple: 0.22,   // bas: boy + açılma, orta: akış hızı + vuruş, tiz: ince titreşim
     lineWidth: 0.55, lineAlpha: 0.55, glowWidth: 3.2, glowAlpha: 0.07, fillAlpha: 0.22,
     },
     abyss: {
@@ -1785,7 +1787,9 @@ class SilkSpectrum {
     const o = this.o = { ...VIZ.silk, ...opts };
     this.n = o.points;
     this.sm = new Smoother(o.bands, o.attack, o.decay);
-    this.spec = new Float32Array(this.n); this.t = 0; this.bass = 0;
+    this.spec = new Float32Array(this.n); this.t = 0; this.ph = 0; this.bass = 0;
+    // bas / orta / tiz: anlık enerji, yavaş ortalama ve vuruş (ortalamanın üstüne çıkış)
+    this.reg = [0, 1, 2].map(() => ({ e: 0, slow: 0, kick: 0 }));
     this.env = new Float32Array(this.n);
     for (let i = 0; i < this.n; i++) { const u = i / (this.n - 1); this.env[i] = Math.pow(Math.sin(Math.PI * u), 1.35); }
     this.resize();
@@ -1808,16 +1812,29 @@ class SilkSpectrum {
     this.t += dt;
     const v = this.sm.step(resample(bands, o.bands), dt), r = resample(v, n);
     let b = 0; for (let i = 0; i < 6; i++) b += v[i];
-    this.bass += (b / 6 - this.bass) * Math.min(1, dt * 6);
-    // yanlardaki noktalar komşularıyla yumuşatılır: dalga kırılmasın
+    this.bass += (b / 6 - this.bass) * Math.min(1, dt * 10);
+    const N = v.length, ranges = [[0, N * 0.16], [N * 0.22, N * 0.6], [N * 0.6, N]];
+    ranges.forEach((rg, k) => {
+      let s = 0, c = 0; for (let i = Math.floor(rg[0]); i < Math.ceil(rg[1]); i++) { s += v[i]; c++; }
+      const R = this.reg[k], e = c ? s / c : 0;
+      R.e = e; R.slow += (e - R.slow) * Math.min(1, dt * 1.5);
+      const hit = Math.max(0, e - R.slow) * 3;                 // ortalamanın üstüne çıkış: vuruş
+      R.kick = Math.max(hit, R.kick - dt * 3.5);              // vuruş hızla söner
+    });
+    const [lo, mid] = this.reg;
+    // akış: orta sesler ve vuruşları dalgayı hızlandırır (cıvıl cıvıl), sessizde yavaş süzülür
+    this.ph += dt * o.speed * (0.7 + mid.e * 1.6 + mid.kick * o.midKick);
+    this.fanNow = o.fan * (0.25 + lo.e * 0.9 + lo.kick * o.bassKick);
+    // yanlardaki noktalar komşularıyla hafifçe yumuşatılır: dalga kırılmasın, bölgeler ayrı oynasın
     for (let i = 0; i < n; i++) {
       let s = 0, w = 0;
-      for (let j = -4; j <= 4; j++) { const q = i + j; if (q < 0 || q >= n) continue; const ww = 5 - Math.abs(j); s += r[q] * ww; w += ww; }
+      for (let j = -2; j <= 2; j++) { const q = i + j; if (q < 0 || q >= n) continue; const ww = 3 - Math.abs(j); s += r[q] * ww; w += ww; }
       this.spec[i] = s / w;
     }
   }
   render() {
-    const g = this.g, W = this.W, H = this.H, S = this.S, o = this.o, n = this.n, t = this.t * o.speed;
+    const g = this.g, W = this.W, H = this.H, S = this.S, o = this.o, n = this.n, t = this.ph;
+    const lim = H * 0.47, hi = this.reg[2], rip = o.trebleRipple * (hi.e + hi.kick * 1.5), tt = this.t, fan = this.fanNow || 0;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'lighter';
     const dx = (this.x1 - this.x0) / (n - 1), amp = H * o.height, E = this.bass, sp = this.spec, env = this.env;
@@ -1837,9 +1854,13 @@ class SilkSpectrum {
       for (let j = 0; j < LG; j++) {
         const f = j / (LG - 1), ph = R.ph + f * R.spread + Math.sin(t * 0.23 + ri) * 0.4;
         const a1 = R.a1 * (0.75 + 0.25 * Math.sin(f * 2.4 + t * 0.5 + ri)), a2 = R.a2 * Math.cos(f * 1.9 - t * 0.35 + ri * 2);
+        const spreadY = (f - 0.5) * fan * amp * (0.8 + 0.4 * Math.sin(t * 0.7 + ri * 1.7));   // çizgiler yelpaze gibi açılır
         for (let i = 0; i < n; i++) {
-          const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.6)) * R.amp;
-          ys[i] = this.cy + h * (a1 * Math.sin(6.2832 * R.f1 * u + t * R.s1 + ph) + a2 * Math.sin(6.2832 * R.f2 * u - t * R.s2 + ph * 0.8));
+          const u = i / (n - 1), h = env[i] * amp * (o.idle + sp[i] * (1 + E * 0.9)) * R.amp;
+          // tiz: sağ tarafa doğru artan ince, hızlı titreşim
+          const tr = rip * u * Math.sin(6.2832 * (6 + ri) * u - tt * (9 + ri * 2) + f * 3);
+          const dy = env[i] * spreadY * (0.4 + sp[i]) + h * (a1 * Math.sin(6.2832 * R.f1 * u + t * R.s1 + ph) + a2 * Math.sin(6.2832 * R.f2 * u - t * R.s2 + ph * 0.8) + tr);
+          ys[i] = this.cy + lim * Math.tanh(dy / lim);          // kenara yaklaşınca yumuşak sınır: güçlü vuruşta ekrandan taşmaz
         }
         if (j === 0) first.set(ys);
         g.strokeStyle = this.grads[ri];
