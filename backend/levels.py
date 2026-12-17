@@ -75,7 +75,11 @@ JUMP = 0.5                    # sn: hedeften bu kadar uzaksa doğrudan atla (ak�
 LAT_HISTORY = 48              # kare (~1,2 sn): DAC gecikmesi paketlerle testere gibi oynar, kaymanın ortancası kullanılır
 REMAP_DROP = 0.25             # sn: kopya-DAC farkı en yüksek değerinden bu kadar düşerse yayına sessizlik eklenmiştir: yeniden eşle
 REMAP_FAR = 5.0               # sn: fark bundan büyükse (ne olursa olsun) yeniden eşle
-REMAP_SETTLE = 10.0           # sn: eşleme kurulduktan sonra sessizlik denetimi bu kadar bekler (açılışta akış düzensiz)
+REMAP_SETTLE = 10.0           # sn: eşleme kurulduktan sonra düşüş denetimi bu kadar bekler (açılışta akış düzensiz)
+REMAP_BEHIND = 0.3            # sn: kopya DAC'ın bu kadar gerisinde görünüyorsa eşleme bozuktur (kopya hiç geride kalmaz): yeniden eşle
+D_WINDOW = 120                # kare (~3 sn): kopya-DAC farkının üst zarfı bu pencereden alınır. HLS yayınlarında kopya paketler halinde
+                              # gelir, aradaki boşlukta fark geçici olarak düşer; ortanca bunu sessizlik sanıp eşlemeyi saatte onlarca
+                              # kez boşuna yeniliyordu (2026-12-17 09:00-10:00: 61 kez). Boşluklar üst zarfı düşürmez.
 
 
 def _log_mpd_silence():
@@ -267,7 +271,7 @@ class Levels:
             s = self.sync[kind]
             if self.resync[kind] or s is None or s["trig"] != trig or hw < s["hw"]:
                 s = self.sync[kind] = {"trig": trig, "base": deque(maxlen=LAT_HISTORY), "map": None, "hw": hw,
-                                       "d": deque(maxlen=LAT_HISTORY)}
+                                       "d": deque(maxlen=D_WINDOW)}
                 self.resync[kind] = False
             s["hw"] = hw
             if s["map"] is None:                                # akış başı: eşleme ilk ~1 sn'nin ortancası
@@ -284,19 +288,31 @@ class Levels:
                 # kopyaya gitmez, DAC sayacı kopyanın önüne geçer ve eşleme bozulur (2026-12-02: 40 dk'da 69 sn). Kopya
                 # normalde DAC'la aynı yerde ya da en çok MPD tamponu kadar (~1,5 sn) önde olur, hiç geride kalmaz: fark
                 # aniden düşerse sessizlik eklenmiştir. O an MPD tamponu boştur, iki akış hizalıdır: eşleme yeniden kurulur.
-                if now >= s.get("armed", 0):
-                    s["d"].append(est - raw)
-                d = float(np.median(s["d"])) if s["d"] else 0.0
-                if len(s["d"]) == LAT_HISTORY:
-                    s["dmax"] = max(s.get("dmax", d), d)
-                if len(s["d"]) == LAT_HISTORY and (d < s["dmax"] - REMAP_DROP * rate or abs(d) > REMAP_FAR * rate):
-                    log.info("spektrum: yayında sessizlik eklendi (fark %+.0f ms), DAC eşlemesi yeniden kuruluyor",
-                             d / rate * 1000)
-                    self.resync[kind] = True
-                    threading.Thread(target=_log_mpd_silence, daemon=True).start()
+                # Fark (kopya - DAC) yalnız ileri yönde oynar: paket boşluğunda kopya geç gelir, fark geçici düşer. Bu yüzden son ~3 sn'nin
+                # üst zarfı kullanılır. Yeniden eşleme: zarf en yüksek değerinden REMAP_DROP kadar düştüyse (sessizlik eklendi), kopya
+                # DAC'ın gerisinde görünüyorsa (eşleme bozuk; ör. sessizlik tam eşleme sonrası, denetim beklerken eklendi: 2026-12-17
+                # 14:07'de 1,6 sn kaydı, bir saat öyle kaldı) ya da fark çok büyükse.
+                s["d"].append(est - raw)
+                if len(s["d"]) == D_WINDOW:
+                    env = max(s["d"])
+                    armed = now >= s.get("armed", 0)
+                    if armed:
+                        s["dmax"] = max(s.get("dmax", env), env)
+                    why = None
+                    if env < -REMAP_BEHIND * rate:
+                        why = "kopya DAC'ın gerisinde"
+                    elif armed and env < s["dmax"] - REMAP_DROP * rate:
+                        why = "yayında sessizlik eklendi"
+                    elif abs(env) > REMAP_FAR * rate:
+                        why = "fark çok büyük"
+                    if why:
+                        log.info("spektrum: %s (fark %+.0f ms), DAC eşlemesi yeniden kuruluyor", why, env / rate * 1000)
+                        self.resync[kind] = True
+                        threading.Thread(target=_log_mpd_silence, daemon=True).start()
                 if now - s.get("logged", 0) > 600:              # tanı: iki saat arasındaki birikmiş fark (eski yöntemin hatası)
                     s["logged"] = now
-                    log.info("spektrum: kopya ile DAC arasındaki kayma %+.0f ms (düzeltildi)", (est - raw) / rate * 1000)
+                    log.info("spektrum: kopya ile DAC arasındaki kayma %+.0f ms (düzeltildi)",
+                             (max(s["d"]) if s["d"] else est - raw) / rate * 1000)
         raw -= now * rate
         hist = self.offsets[kind]
         if self.play[kind] is None or now - self.play_t[kind] > JUMP or abs(raw - self.offset[kind]) > JUMP * rate:
