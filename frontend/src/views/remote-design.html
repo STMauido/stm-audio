@@ -53,6 +53,11 @@
   .k svg { width: 24px; height: 24px; flex: none; pointer-events: none; }
   .k span { pointer-events: none; white-space: nowrap; }
   .stage:not(.prev) .k.hit { outline-color: #E85D75; }
+  .k.dpad span { position: absolute; display: flex; align-items: center; justify-content: center; }
+  .k.dpad .ok { left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; outline: 2px solid rgba(255,255,255,.95); }
+  .k.dpad .tap, .k.dpad.prs { box-shadow: 0 0 18px 8px rgba(0,177,252,.75); border-radius: 50%; }
+  .k.panel { border-radius: 14px; z-index: 0; } .k.panel.round { border-radius: 999px; } .k.panel.noline { outline: none; }
+  .k:not(.panel) { z-index: 1; }
   .k.sel { box-shadow: 0 0 0 5px rgba(var(--accent-rgb),.55); z-index: 2; }
   .k.tap { box-shadow: 0 0 22px 6px rgba(0,177,252,.8); }
   .hd { position: absolute; right: -15px; bottom: -15px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: nwse-resize; }
@@ -86,9 +91,12 @@
   .box { width: 1120px; max-height: 640px; border-radius: 22px; border: 1px solid var(--border); background: #151519; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; }
   .in { overflow-y: auto; display: grid; grid-template-columns: repeat(9, 1fr); gap: 9px; scrollbar-width: none; }
   .ic { height: 88px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; font-size: 13.5px; cursor: pointer; padding: 0 4px; }
-  .ic svg { width: 30px; height: 30px; } .ic:active, .tp:active { background: #34343C; }
+  .ic svg { width: 30px; height: 30px; } .ic:active, .tp:active, .ad:active { background: #34343C; }
   .in.t { grid-template-columns: repeat(5, 1fr); gap: 14px; }
   .tp { height: 350px; border-radius: 18px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 8px 18px; font-size: 18px; font-weight: 600; }
+  .in.a { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .ad { height: 250px; border-radius: 18px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 22px 20px; }
+  .ad .pic { position: relative; width: 150px; height: 120px; } .ad b { font-size: 20px; font-weight: 600; } .ad small { font-size: 15px; line-height: 1.35; color: var(--text-3); }
   .mini { position: relative; width: 180px; height: 270px; overflow: hidden; border-radius: 10px; } .mini .stage { left: 0; top: 0; transform: scale(.5625); pointer-events: none; }
 </style>
 </head>

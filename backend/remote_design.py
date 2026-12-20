@@ -23,6 +23,9 @@ log = logging.getLogger("remote_design")
 FILE = Path(__file__).resolve().parent.parent / "data" / "remote_layouts.json"
 W, H, TOP, BOTTOM = 320, 480, 64, 466          # kullanılabilir alan: y TOP..BOTTOM (altta sayfa noktaları)
 MIN_SIZE, MAX_KEYS, MAX_REMOTES = 28, 48, 12
+# tür (kind): "key" düğme; "dpad" yön tuşları (tek parça daire: 4 yön + OK, kodlar id + u/d/l/r/o ile saklanır);
+# "panel" yalnız zemin (kod göndermez, hep en altta çizilir)
+KINDS, DPAD_MIN, MAX_DPADS = ("key", "dpad", "panel"), 110, 4
 FONTS = (10, 12, 15, 20, 28)                   # kumandadaki yazı tipi boyları
 NOT_IN_FONT = re.compile(r"[^ -~öÖçÇşŞıİğĞüÜ]")  # kumandanın yazı tipinde olmayan karakterler
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -76,6 +79,11 @@ def _color(v, default):
     return v.lower() if isinstance(v, str) and COLOR.match(v) else default
 
 
+def dpad_px(w):
+    """Yön oklarının boyu (rdesign.js ve kumandadaki design_ui.cpp ile aynı hesap)."""
+    return max(20, min(48, w // 5))
+
+
 def clean(r):
     """Gelen tasarımı denetler: sınır dışı ölçüler içeri çekilir, tanınmayan alanlar atılır. Bozuksa ValueError."""
     if not isinstance(r, dict) or not ID.match(str(r.get("id") or "")):
@@ -92,14 +100,19 @@ def clean(r):
             raise ValueError("Geçersiz tuş kimliği")
         seen.add(kid)
         try:
+            kind = k.get("kind") if k.get("kind") in KINDS else "key"
             w, h = _int(k["w"], MIN_SIZE, W), _int(k["h"], MIN_SIZE, BOTTOM - TOP)
+            if kind == "dpad":
+                w = h = _int(k["w"], DPAD_MIN, W)
             x, y = _int(k["x"], 0, W - w), _int(k["y"], TOP, BOTTOM - h)
             font = int(k.get("font", 15))
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError("Geçersiz tuş ölçüsü") from None
-        icon = str(k.get("icon") or "")
-        keys.append({"id": kid, "x": x, "y": y, "w": w, "h": h, "shape": "round" if k.get("shape") == "round" else "rect",
-                     "icon": icon if ICON.match(icon) else "", "text": _text(k.get("text"), 16),
+        icon = str(k.get("icon") or "") if kind == "key" else ""
+        if kind == "dpad" and (len(kid) > 11 or sum(x["kind"] == "dpad" for x in keys) >= MAX_DPADS):
+            raise ValueError("En çok 4 yön tuşu eklenebilir")
+        keys.append({"id": kid, "kind": kind, "line": k.get("line") is not False, "x": x, "y": y, "w": w, "h": h, "shape": "round" if k.get("shape") == "round" else "rect",
+                     "icon": icon if ICON.match(icon) else "", "text": "" if kind == "panel" else _text(k.get("text"), 6 if kind == "dpad" else 16),
                      "font": font if font in FONTS else 15, "fg": _color(k.get("fg"), "#ffffff"), "bg": _color(k.get("bg"), ""),
                      "repeat": bool(k.get("repeat"))})
     return {"id": r["id"], "name": _text(r.get("name"), 18) or "Kumanda", "bg": _color(r.get("bg"), "#1a2238"), "keys": keys}
@@ -225,16 +238,17 @@ async def design_send(body: dict):
             return _err("Kumanda bulunamadı", 404)
         icons, given = {}, body.get("icons")
         for k in r["keys"]:
-            n = k["icon"]
-            if not n or n in icons:
-                continue
-            try:
-                raw = base64.b64decode(given[n], validate=True)
-            except (KeyError, TypeError, ValueError):
-                return _err("İkon resmi eksik")
-            if len(raw) != ICON_PX * ICON_PX:
-                return _err("İkon resmi geçersiz")
-            icons[n] = given[n]
+            px = dpad_px(k["w"])                # yön okları daireyle büyür: "up@28" = 28 x 28 resim
+            for n, size in ([(f"{d}@{px}", px) for d in ("up", "down", "left", "right")] if k["kind"] == "dpad" else [(k["icon"], ICON_PX)]):
+                if not n or n in icons:
+                    continue
+                try:
+                    raw = base64.b64decode(given[n], validate=True)
+                except (KeyError, TypeError, ValueError):
+                    return _err("İkon resmi eksik")
+                if len(raw) != size * size:
+                    return _err("İkon resmi geçersiz")
+                icons[n] = given[n]
         d = {"id": r["id"], "remote": r, "icon_px": ICON_PX, "icons": icons}
         d["ver"] = hashlib.sha1(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
         try:

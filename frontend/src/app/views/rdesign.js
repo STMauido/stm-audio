@@ -2,7 +2,7 @@
   // Ölçüler kumandanın pikselleri (320 x 480); ekranda 1,25 kat büyük gösterilir. Yalnız sayfa açıkken çalışır.
   // Hizalama: buton sürüklenirken önce diğer butonların kenar / ortasına ve sayfa ortasına (renkli kılavuz çizgi), yoksa ızgaraya oturur.
   const tr = (s, p) => window.T ? T(s, p) : s;
-  const W = 320, H = 480, TOP = 64, BOTTOM = 466, MIN = 28, MAXKEYS = 48, NEAR = 4;
+  const W = 320, H = 480, TOP = 64, BOTTOM = 466, MIN = 28, MAXKEYS = 48, NEAR = 4, DMIN = 110, MAXDPAD = 4;
   const P = {                                   // ikonlar: 24 x 24 çizgi yolları (kumanda için aynı yollardan resim üretilecek)
     power: ['Güç', 'M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0'], source: ['Kaynak', 'M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h11M10 8l4 4-4 4'],
     home: ['Ana sayfa', 'M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-6h4v6'], menu: ['Menü', 'M4 6h16M4 12h16M4 18h16'], back: ['Geri', 'M8 5L3 10l5 5M3 10h11a5 5 0 0 1 0 10h-3'],
@@ -26,6 +26,7 @@
   const BGS = ['', '#b3261e', '#e06c1f', '#c79a1b', '#2e8b57', '#1b8a9a', '#2d62c9', '#6a3fb5', '#505050'];
   const FGS = ['#ffffff', '#ffd54a', '#7fe8dc', '#ff8a80', '#9ec1ff', '#8c8c93'];
   const PAGES = ['#1a2238', '#15171a', '#000000', '#14302b', '#2c1a36', '#33201a'];
+  const PBGS = ['', '#232c47', '#2a2d33', '#0e1220', '#14302b', '#2c1a36', '#33201a', '#2d62c9', '#505050'];   // panel zeminleri
   const uid = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 
   // ---------------------------------------------------------------- şablonlar: [ikon, yazı, x, y, g, y, ek]
@@ -33,8 +34,8 @@
   const TPL = {
     'Boş Sayfa': [],
     'Televizyon': [['power', '', 20, 70, 80, 40, RED], ['source', '', 120, 70, 80, 40], ['mute', '', 220, 70, 80, 40], ['home', '', 20, 124, 80, 40], ['menu', '', 120, 124, 80, 40], ['list', '', 220, 124, 80, 40],
-      ['up', '', 130, 178, 60, 50, R], ['left', '', 60, 232, 60, 50, R], ['', 'OK', 130, 232, 60, 50, { bg: '#505050', shape: 'round' }], ['right', '', 200, 232, 60, 50, R], ['down', '', 130, 286, 60, 50, R],
-      ['back', '', 20, 178, 90, 40], ['exit', '', 210, 178, 90, 40], ['info', '', 20, 296, 90, 40], ['settings', '', 210, 296, 90, 40],
+      ['', 'OK', 90, 186, 140, 140, { kind: 'dpad', bg: '#232c47' }],
+      ['back', '', 20, 172, 70, 40], ['exit', '', 230, 172, 70, 40], ['info', '', 20, 300, 70, 40], ['settings', '', 230, 300, 70, 40],
       ['vol-up', '', 20, 350, 80, 46, R], ['vol-down', '', 20, 410, 80, 46, R], ['play-pause', '', 120, 350, 80, 46], ['keypad', '', 120, 410, 80, 46], ['', 'CH +', 220, 350, 80, 46, R], ['', 'CH -', 220, 410, 80, 46, R]],
     'Amfi': [['power', '', 20, 70, 80, 40, RED], ['light', '', 120, 70, 80, 40], ['mute', '', 220, 70, 80, 40], ['tv', 'TV', 20, 130, 80, 60], ['disc', 'CD', 120, 130, 80, 60], ['radio', 'TUNER', 220, 130, 80, 60, { font: 12 }],
       ['bluetooth', 'BT', 20, 206, 80, 60], ['usb', 'USB', 120, 206, 80, 60], ['source', 'AUX', 220, 206, 80, 60], ['', 'BAS +', 20, 290, 80, 46, R], ['', 'BAS -', 20, 350, 80, 46, R], ['', 'TİZ +', 220, 290, 80, 46, R], ['', 'TİZ -', 220, 350, 80, 46, R],
@@ -46,7 +47,7 @@
         ['menu', '', 20, 294, 80, 36], ['up', '', 120, 294, 80, 36, R], ['exit', '', 220, 294, 80, 36], ['left', '', 20, 338, 80, 36, R], ['', 'OK', 120, 338, 80, 36, { bg: '#505050' }], ['right', '', 220, 338, 80, 36, R],
         ['vol-up', '', 20, 382, 80, 36, R], ['down', '', 120, 382, 80, 36, R], ['', 'CH +', 220, 382, 80, 36, R], ['vol-down', '', 20, 426, 80, 36, R], ['info', '', 120, 426, 80, 36], ['', 'CH -', 220, 426, 80, 36, R]]),
   };
-  const mk = a => Object.assign({ id: uid(), icon: a[0], text: a[1], x: a[2], y: a[3], w: a[4], h: a[5], font: 15, shape: 'rect', fg: '#ffffff', bg: '', repeat: false }, a[6]);
+  const mk = a => Object.assign({ id: uid(), kind: 'key', line: true, icon: a[0], text: a[1], x: a[2], y: a[3], w: a[4], h: a[5], font: 15, shape: 'rect', fg: '#ffffff', bg: '', repeat: false }, a[6]);
 
   // ---------------------------------------------------------------- durum
   const stage = $('stage'), props = $('props'), sheet = $('sheet');
@@ -79,8 +80,26 @@
   // ---------------------------------------------------------------- çizim
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const overlapping = r => r.keys.filter(a => r.keys.some(b => a !== b && hits(a, b)));
+  // yön tuşları dairedir: köşesindeki boşluğa giren buton çakışmış sayılmaz. Panel zemindir, hiç çakışmaz.
+  const inRing = (d, o) => { const r = d.w / 2, cx = d.x + r, cy = d.y + r;
+    if (o.kind === 'dpad') return Math.hypot(cx - o.x - o.w / 2, cy - o.y - o.w / 2) < r + o.w / 2;
+    return Math.hypot(cx - clamp(cx, o.x, o.x + o.w), cy - clamp(cy, o.y, o.y + o.h)) < r; };
+  const clash = (a, b) => hits(a, b) && (a.kind === 'dpad' ? inRing(a, b) : b.kind === 'dpad' ? inRing(b, a) : true);
+  const overlapping = r => { const l = r.keys.filter(k => k.kind !== 'panel'); return l.filter(a => l.some(b => a !== b && clash(a, b))); };
+  const dpx = w => clamp(Math.floor(w / 5), 20, 48);        // ok boyu: remote_design.py dpad_px ve kumanda ile aynı
+  const DIRS = [['up', .5, .155], ['left', .155, .5], ['right', .845, .5], ['down', .5, .845]];
+  function dpadHtml(k) {
+    const s = dpx(k.w);
+    return DIRS.map(d => '<span data-d="' + d[0] + '" style="width:' + s + 'px;height:' + s + 'px;left:calc(' + d[1] * 100 + '% - ' + s / 2 + 'px);top:calc(' + d[2] * 100 + '% - ' + s / 2 + 'px)">' +
+      svg(d[0]).replace('<svg', '<svg style="width:100%;height:100%"') + '</span>').join('') + '<span class="ok" data-d="ok">' + esc(k.text) + '</span>';
+  }
   function keyHtml(k, bad) {
+    if (k.kind !== 'key') {
+      const on = k.id === sel && !prev;
+      return '<div class="k ' + k.kind + (k.kind === 'dpad' || k.shape === 'round' ? ' round' : '') + (k.kind === 'panel' && !k.line ? ' noline' : '') + (bad ? ' hit' : '') + (on ? ' sel' : '') + '" data-id="' + k.id +
+        '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
+        (k.kind === 'dpad' ? dpadHtml(k) : '') + (on ? '<i class="hd"></i>' : '') + '</div>';
+    }
     return '<div class="k' + (k.shape === 'round' ? ' round' : '') + (k.icon && k.text && k.h >= 44 ? ' col' : '') + (bad ? ' hit' : '') + (k.id === sel && !prev ? ' sel' : '') + '" data-id="' + k.id +
       '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
       svg(k.icon) + (k.text ? '<span>' + esc(k.text) + '</span>' : '') + (k.id === sel && !prev ? '<i class="hd"></i>' : '') + '</div>';
@@ -101,7 +120,7 @@
   function draw() {
     $('empty').hidden = !!cur; stage.hidden = !cur;
     if (cur) { stage.style.background = cur.bg; stage.classList.toggle('prev', prev); stage.innerHTML = stageHtml(cur, true); }
-    $('rlist').innerHTML = list.map(r => '<button class="ritem' + (r === cur ? ' on' : '') + '" data-id="' + r.id + '"><b class="no-i18n">' + esc(r.name) + '</b><small class="no-i18n">' + esc(tr('{n} buton', { n: r.keys.length })) + '</small></button>').join('');
+    $('rlist').innerHTML = list.map(r => '<button class="ritem' + (r === cur ? ' on' : '') + '" data-id="' + r.id + '"><b class="no-i18n">' + esc(r.name) + '</b><small class="no-i18n">' + esc(tr('{n} buton', { n: r.keys.filter(k => k.kind !== 'panel').length })) + '</small></button>').join('');
     $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
     $('addKey').disabled = !cur || cur.keys.length >= MAXKEYS || prev; $('prevBtn').disabled = !cur; $('prevBtn').classList.toggle('on', prev);
     $('gridBtn').textContent = grid ? tr('Izgara {n}', { n: grid }) : tr('Izgara Kapalı'); $('gridBtn').classList.toggle('on', !!grid);
@@ -118,15 +137,27 @@
     const warn = bad ? '<div class="note bad">' + esc(tr('{n} buton üst üste geliyor (kırmızı çerçeveli)', { n: bad })) + '</div>' : '';
     if (!cur) { props.innerHTML = '<div class="pt">' + tr('Nasıl çalışır?') + '</div><div class="note">' + tr('Yeni bir kumanda ekle, butonları parmağınla sürükle. Her değişiklik kendiliğinden kaydedilir.') + '</div>'; return; }
     if (prev) { props.innerHTML = '<div class="pt">' + tr('Ön İzleme') + '</div><div class="note">' + tr('Sayfa kumandada böyle görünecek. Butonlara dokunup basılı halini görebilirsin; kızılötesi kod gönderilmez.') + '</div>'; return; }
-    if (k) {
+    const tail = '<div class="r"><button class="b grow" id="pCenter">' + tr('Yatay Ortala') + '</button><button class="b grow" id="pCopy">' + tr('Çoğalt') + '</button><button class="b grow warn" id="pDel">' + tr('Sil') + '</button></div>';
+    const pos = () => rowH('Konum', stepper('x', k.x) + stepper('y', k.y));
+    if (k && k.kind === 'dpad') {
+      props.innerHTML = '<div class="pt">' + tr('Yön Tuşları') + '</div>' + warn +
+        rowH('Orta yazı', '<input type="text" id="pText" maxlength="6" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
+        rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) +
+        rowH('Zemin', swatches('bg', ['', '#232c47'].concat(BGS.slice(1, 8)), k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + rowH('Boyut', stepper('w', k.w)) + pos() +
+        '<div class="note">' + tr('Dört yön ve ortadaki tuş ayrı ayrı öğretilir. Yönler basılı tutulunca tekrarlar.') + '</div>' + tail;
+    } else if (k && k.kind === 'panel') {
+      props.innerHTML = '<div class="pt">' + tr('Panel') + '</div>' + warn + rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', PBGS, k.bg)) +
+        rowH('Çerçeve', seg('line', [['1', 'Açık'], ['0', 'Kapalı']], k.line ? '1' : '0')) + rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
+        '<div class="note">' + tr('Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.') + '</div>' + tail;
+    } else if (k) {
       props.innerHTML = '<div class="pt"><span>' + tr('Buton') + '</span><span class="note no-i18n">' + esc(k.text || (P[k.icon] ? tr(P[k.icon][0]) : '')) + '</span></div>' + warn +
         rowH('İkon', '<button class="b grow" id="pIcon">' + (svg(k.icon) || tr('İkon seç')) + '</button>' + (k.icon ? '<button class="b" id="pNoIcon">' + tr('Kaldır') + '</button>' : '')) +
         rowH('Yazı', '<input type="text" id="pText" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
         (k.text ? rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) : '') +
         rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', BGS, k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) +
-        rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + rowH('Konum', stepper('x', k.x) + stepper('y', k.y)) +
+        rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
         rowH('Basılı tutma', seg('repeat', [['0', 'Bir kez gönder'], ['1', 'Tekrarla']], k.repeat ? '1' : '0')) +
-        '<div class="r"><button class="b grow" id="pCenter">' + tr('Yatay Ortala') + '</button><button class="b grow" id="pCopy">' + tr('Çoğalt') + '</button><button class="b grow warn" id="pDel">' + tr('Sil') + '</button></div>';
+        tail;
     } else {
       props.innerHTML = '<div class="pt">' + tr('Sayfa') + '</div>' + warn +
         rowH('Ad', '<input type="text" id="pName" maxlength="18" autocomplete="off" spellcheck="false" value="' + esc(cur.name) + '">') + rowH('Arka plan', swatches('page', PAGES, cur.bg)) +
@@ -157,6 +188,12 @@
   stage.addEventListener('pointerdown', e => {
     if (!cur || e.button > 0 || drag) return;
     const el = e.target.closest('.k'), k = el && cur.keys.find(x => x.id === el.dataset.id);
+    if (prev && k && k.kind !== 'key') {        // yön tuşlarında yalnız basılan bölüm parlar; panel basılmaz
+      if (k.kind === 'panel') return;
+      const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5;
+      const d = Math.hypot(x, y) < .19 ? 'ok' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up', t = el.querySelector('[data-d="' + d + '"]');
+      t.classList.add('tap'); setTimeout(() => t.classList.remove('tap'), 260); return;
+    }
     if (prev) { if (el) { el.classList.add('tap'); setTimeout(() => el.classList.remove('tap'), 260); } return; }
     if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();     // klavye açıksa kapansın, yazı kaydolsun
     const size = !!e.target.closest('.hd');
@@ -175,7 +212,12 @@
       let w, h;
       [w, gx] = fit('x', k, o.w + dx, [o.x]); [h, gy] = fit('y', k, o.h + dy, [o.y]);
       k.w = clamp(w, MIN, W - k.x); k.h = clamp(h, MIN, BOTTOM - k.y);
-      if (k.w !== w) gx = null; if (k.h !== h) gy = null;
+      if (k.kind === 'dpad') {                   // daire kalsın: parmağın daha çok çektiği kenar belirler
+        if (dx >= dy) gy = null; else gx = null;
+        const s = clamp(dx >= dy ? w : h, DMIN, Math.min(W - k.x, BOTTOM - k.y));
+        if (s !== (dx >= dy ? w : h)) gx = gy = null;
+        k.w = k.h = s;
+      } else { if (k.w !== w) gx = null; if (k.h !== h) gy = null; }
     } else {
       let x, y;
       [x, gx] = fit('x', k, o.x + dx, [o.w / 2, o.w, 0]); [y, gy] = fit('y', k, o.y + dy, [o.h / 2, o.h, 0]);
@@ -183,6 +225,7 @@
       if (k.x !== x) gx = null; if (k.y !== y) gy = null;
     }
     const el = stage.querySelector('.k[data-id="' + k.id + '"]'), bad = overlapping(cur);
+    if (size && k.kind === 'dpad') { el.innerHTML = dpadHtml(k) + '<i class="hd"></i>'; }
     el.style.left = k.x + 'px'; el.style.top = k.y + 'px'; el.style.width = k.w + 'px'; el.style.height = k.h + 'px';
     stage.querySelectorAll('.k').forEach(n => n.classList.toggle('hit', bad.some(b => b.id === n.dataset.id)));
     const tipY = k.y > TOP + 22 ? k.y - 20 : k.y + k.h + 8;
@@ -201,7 +244,7 @@
   // ---------------------------------------------------------------- özellikler
   const numSize = { x: k => [0, W - k.w], y: k => [TOP, BOTTOM - k.h], w: k => [MIN, W - k.x], h: k => [MIN, BOTTOM - k.y] };
   function freeSpot(w, h) {                     // yeni buton: ilk boş yer, yoksa ortaya
-    for (let y = 70; y + h <= BOTTOM; y += 10) for (let x = 10; x + w <= W - 10; x += 10) { const t = { x: x - 5, y: y - 5, w: w + 10, h: h + 10 }; if (!cur.keys.some(k => hits(t, k))) return [x, y]; }
+    for (let y = 70; y + h <= BOTTOM; y += 10) for (let x = 10; x + w <= W - 10; x += 10) { const t = { x: x - 5, y: y - 5, w: w + 10, h: h + 10 }; if (!cur.keys.some(k => k.kind !== 'panel' && hits(t, k))) return [x, y]; }
     return [(W - w) / 2, 240];
   }
   props.addEventListener('click', e => {
@@ -226,8 +269,9 @@
     if (b.id === 'pNoIcon') return change(() => { k.icon = ''; });
     if (b.id === 'pCenter') return change(() => { k.x = Math.round((W - k.w) / 2); });
     if (b.id === 'pDel') return change(() => { cur.keys.splice(cur.keys.indexOf(k), 1); sel = null; });
-    if (b.id === 'pCopy') { if (cur.keys.length < MAXKEYS) change(() => { const s = freeSpot(k.w, k.h), n = Object.assign({}, k, { id: uid(), x: s[0], y: clamp(s[1], TOP, BOTTOM - k.h) }); cur.keys.push(n); sel = n.id; }); return; }
-    if (numSize[f]) return change(() => { const l = numSize[f](k), g = snap && grid ? grid : 1, d = +b.dataset.d; k[f] = clamp(d > 0 ? Math.floor(k[f] / g) * g + g : Math.ceil(k[f] / g) * g - g, l[0], l[1]); });
+    if (b.id === 'pCopy') { if (cur.keys.length < MAXKEYS && (k.kind !== 'dpad' || dpads() < MAXDPAD)) change(() => { const s = freeSpot(k.w, k.h), n = Object.assign({}, k, { id: uid(), x: s[0], y: clamp(s[1], TOP, BOTTOM - k.h) }); cur.keys.push(n); sel = n.id; }); return; }
+    if (numSize[f]) return change(() => { const l = k.kind === 'dpad' && f === 'w' ? [DMIN, Math.min(W - k.x, BOTTOM - k.y)] : numSize[f](k), g = snap && grid ? grid : 1, d = +b.dataset.d; k[f] = clamp(d > 0 ? Math.floor(k[f] / g) * g + g : Math.ceil(k[f] / g) * g - g, l[0], l[1]); if (k.kind === 'dpad') k.h = k.w; });
+    if (f === 'line') return change(() => { k.line = b.dataset.v === '1'; });
     if (f === 'font') return change(() => { k.font = +b.dataset.v; });
     if (f === 'repeat') return change(() => { k.repeat = b.dataset.v === '1'; });
     if (f) change(() => { k[f] = b.dataset.v; });
@@ -254,14 +298,14 @@
   // ---------------------------------------------------------------- kumandaya gönderme
   // İkonlar burada 24 x 24 saydamlık resmine çevrilir (kumandada SVG yok). Kumanda kapalıysa tasarım bekler, bağlanınca alır.
   let sent = {}, sentErr = '', poll = null;
-  function iconData(n) {
+  function iconData(n, px) {
     const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    c.width = c.height = 24;
+    c.width = c.height = px; g.scale(px / 24, px / 24);
     g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = g.lineJoin = 'round';
     g.stroke(new Path2D(P[n][1]));
-    const px = g.getImageData(0, 0, 24, 24).data;
+    const d = g.getImageData(0, 0, px, px).data;
     let s = '';
-    for (let i = 3; i < px.length; i += 4) s += String.fromCharCode(px[i]);
+    for (let i = 3; i < d.length; i += 4) s += String.fromCharCode(d[i]);
     return btoa(s);
   }
   function drawSent() {
@@ -283,14 +327,17 @@
     if (!cur) return;
     if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     const r = cur, icons = {}; sentErr = '';
-    r.keys.forEach(k => { if (P[k.icon]) icons[k.icon] = iconData(k.icon); });
+    r.keys.forEach(k => {
+      if (k.kind === 'dpad') DIRS.forEach(d => { icons[d[0] + '@' + dpx(k.w)] = iconData(d[0], dpx(k.w)); });
+      else if (P[k.icon]) icons[k.icon] = iconData(k.icon, 24);
+    });
     flush().then(() => { if (dirty === r) throw 0; return fetch('/api/remote-design-sent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, icons }) }); })
       .then(x => { if (!x.ok) throw 0; return x.json(); }).then(d => { sent = d; draw(); checkSent(30); }).catch(() => sendErr('Gönderilemedi'));
   });
 
   // ---------------------------------------------------------------- pencereler
   let onPick = null;
-  function openSheet(title, html, tpl, fn) { $('shTitle').textContent = tr(title); $('shIn').innerHTML = html; $('shIn').classList.toggle('t', tpl); $('shIn').scrollTop = 0; onPick = fn; sheet.hidden = false; }
+  function openSheet(title, html, tpl, fn) { $('shTitle').textContent = tr(title); $('shIn').innerHTML = html; $('shIn').classList.toggle('t', tpl === true); $('shIn').classList.toggle('a', tpl === 'a'); $('shIn').scrollTop = 0; onPick = fn; sheet.hidden = false; }
   function iconSheet() {
     openSheet('İkon Seç', Object.keys(P).map(n => '<button class="ic" data-v="' + n + '">' + svg(n) + '<span>' + tr(P[n][0]) + '</span></button>').join(''), false, v => change(() => { const k = key(); if (k) k.icon = v; }));
   }
@@ -311,7 +358,22 @@
   function pick(r) { flush(); cur = r || null; sel = null; hist = []; fut = []; prev = false; draw(); }
   $('rlist').addEventListener('click', e => { const b = e.target.closest('.ritem'); if (b && (!cur || b.dataset.id !== cur.id)) pick(list.find(r => r.id === b.dataset.id)); });
   $('addRemote').addEventListener('click', () => { if (loaded) tplSheet(); else load(); });
-  $('addKey').addEventListener('click', () => change(() => { const s = freeSpot(80, 40), k = mk(['', tr('Yeni'), s[0], s[1], 80, 40]); cur.keys.push(k); sel = k.id; }));
+  // eklenecek parça: buton / yön tuşları / panel
+  const ADD = {
+    key: ['Buton', 'Tek tuş: ikon, yazı ya da ikisi birden', () => ['', tr('Yeni'), 0, 0, 80, 40]],
+    dpad: ['Yön Tuşları', 'Yuvarlak, tek parça: dört yön ve ortada OK', () => ['', 'OK', 0, 0, 150, 150, { kind: 'dpad', bg: '#232c47' }]],
+    panel: ['Panel', 'Arkada duran zemin: butonları gruplar, kod göndermez', () => ['', '', 0, 0, 140, 140, { kind: 'panel', bg: '#232c47' }]],
+  };
+  const dpads = () => cur.keys.filter(k => k.kind === 'dpad').length;
+  function addPart(v) {
+    change(() => { const k = mk(ADD[v][2]()), s = freeSpot(k.w, k.h); k.x = Math.round(s[0]); k.y = clamp(s[1], TOP, BOTTOM - k.h); cur.keys.push(k); sel = k.id; });
+  }
+  $('addKey').addEventListener('click', () => {
+    const pic = { key: [['power', tr('Güç'), 20, 35, 110, 50]], dpad: [['', 'OK', 15, 0, 120, 120, { kind: 'dpad', bg: '#232c47' }]],
+      panel: [['', '', 10, 0, 130, 120, { kind: 'panel', bg: '#232c47' }], ['plus', '', 45, 12, 60, 40], ['minus', '', 45, 68, 60, 40]] };
+    openSheet('Ne eklensin?', Object.keys(ADD).filter(v => v !== 'dpad' || dpads() < MAXDPAD).map(v => '<button class="ad" data-v="' + v + '"><span class="pic no-i18n">' + pic[v].map(a => keyHtml(mk(a))).join('') + '</span><b>' +
+      tr(ADD[v][0]) + '</b><small>' + tr(ADD[v][1]) + '</small></button>').join(''), 'a', addPart);
+  });
   $('undo').addEventListener('click', () => step(hist, fut));
   $('redo').addEventListener('click', () => step(fut, hist));
   $('gridBtn').addEventListener('click', () => { grid = { 10: 20, 20: 5, 5: 0, 0: 10 }[grid]; draw(); });
@@ -322,7 +384,8 @@
     flush().then(() => fetch('/api/remote-designs')).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
       if (dirty) return;                        // kaydedilememiş değişiklik var: eldekini ezme
       const id = cur && cur.id;
-      list = d.remotes; loaded = true; saved('');
+      list = d.remotes; loaded = true;
+      list.forEach(r => r.keys.forEach(k => { k.kind = k.kind || 'key'; })); saved('');
       sentErr = ''; pick(list.find(r => r.id === id) || list[0]); checkSent(30);
     }).catch(() => saved('Tasarımlar alınamadı', true));
   }

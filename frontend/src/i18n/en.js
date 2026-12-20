@@ -1324,6 +1324,11 @@
   'Silmek için istasyona basılı tutun': 'Press and hold a station to delete', 'seçili': 'selected',
   'Emin misiniz? Tekrar dokunun': 'Sure? Tap again', 'istasyon silindi': 'stations deleted',
   // Kumanda Tasarımı
+  'Yön Tuşları': 'Direction Pad', 'Panel': 'Panel', 'Orta yazı': 'Centre text', 'Çerçeve': 'Outline', 'Ne eklensin?': 'What do you want to add?',
+  'Dört yön ve ortadaki tuş ayrı ayrı öğretilir. Yönler basılı tutulunca tekrarlar.': 'The four directions and the centre button are taught separately. Directions repeat while held.',
+  'Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.': 'A panel is only a background: it sends no code and stays behind the buttons. Place any buttons you like on it.',
+  'Tek tuş: ikon, yazı ya da ikisi birden': 'A single button: icon, text or both', 'Yuvarlak, tek parça: dört yön ve ortada OK': 'Round, one piece: four directions with OK in the centre',
+  'Arkada duran zemin: butonları gruplar, kod göndermez': 'A background that groups buttons and sends no code',
   '+ Buton Ekle': "+ Add Button",
   '+ Yeni Kumanda': "+ New Remote",
   'Altyazı': "Subtitles",
