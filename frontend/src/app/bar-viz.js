@@ -5,7 +5,7 @@
    böcekleri; meadow-spectrum.html), "ocean" (Okyanus: ufka akan dalga satırları, ay; ocean-spectrum.html) ve "rain-glass"
    (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) ve "drop-peak" (Düşen Peak:
    üstten inen çubuklar, çubuk geri çekilince ucundaki peak kopup düşer; drop-peak-spectrum.html) ve "silver" (Gümüş Çubuk:
-   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri), "terrain" (Yeşil Dağlar), "dotmatrix" (Nokta Matris) ve "abyss" (Derin Su) temaları (app/viz.js).
+   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri), "terrain" (Yeşil Dağlar: lacivert gece, yarı saydam zümrüt dağlar, ışıldayan noktalar), "dotmatrix" (Nokta Matris) ve "abyss" (Derin Su) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
    BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass' | 'drop-peak' | 'silver', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
@@ -118,13 +118,15 @@
     shade: 0.42,           // çubuğun alt kısmındaki koyu gölgenin boyu (çubuk boyunun oranı)
     },
     terrain: {
-    bands: 72, rows: 22,   // yatay çözünürlük / derinlik satırı (Pi'de kasarsa 14)
-    rowEvery: 3,           // kaç karede bir geçmiş arkaya kayar (büyük = yavaş akış)
-    height: 0.78, smooth: 3, sharp: 1.35,
-    attack: 0.5, decay: 0.09,
-    hue: 88, stars: 160, sparks: 140,
+    bands: 72, smooth: 2,
+    sharp: 1.6, contrast: 2.2, wide: 6,   // sivrilik: bandın çevresindeki (±wide) ortalamadan farkı büyütülür, tepeler ayrışır, vadiler derinleşir
+    height: 0.86,
+    attack: 0.5, decay: 0.10,
+    lag: [0, 0.07, 0.15],  // dağ katmanları: öndeki anlık, arkadakiler bu kadar (sn) geriden gelir
+    step: 0.030,           // her katmanın sağa kayması (genişliğin oranı)
+    echoes: 3,             // en arkadaki ince iz çizgileri
+    hue: 146, stars: 150, sparks: 90,
     dropBreak: 0.22,       // alttaki iki ışık bu açıklığı geçince (yarı genişliğin oranı) aradaki boyun kopar
-    shift: 0.12,           // arka satırlarda dağların yana kayma genliği (genişliğin oranı, en arkada)
     },
     dotmatrix: {
     cols: 44, rows: 30,    // sütun / sütun başına nokta (dikeyde sık: ekranı doldurur)
@@ -1437,20 +1439,44 @@ function loadWordmark() {
 }
 function layer(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 
-// Yeşil Dağlar (kaynak: terrain-spectrum.html): spektrum geçmişi arkaya akan yeşil dağ silsilesi + yıldız tozu.
-// Pi için: satır renkleri ve arka plan önbellekte; pahalı gölge yerine sırtta geniş, soluk ikinci çizgi.
+// Yeşil Dağlar: lacivert gece, yarı saydam zümrüt dağlar, beyaz parlayan sırtlar, ışıldayan yuvarlak noktalar.
+// Pi için: dağlar WebGL ile çizilir (her katman 320 sütunluk şerit; sırta uzaklık piksel başına hesaplanır), sonra 2D tuvale konur;
+// noktalar önceden çizilmiş parlak kareden basılır. WebGL yoksa sade 2D dolgu.
+const TERRAIN_VS = `attribute vec4 a; uniform vec2 R; varying float r, s;
+void main() { r = a.z; s = a.w; gl_Position = vec4(a.x / R.x * 2. - 1., 1. - a.y / R.y * 2., 0., 1.); }`;
+const TERRAIN_FS = `precision highp float; varying float r, s; uniform vec2 R; uniform float D, base, k, lw, echo; uniform vec3 c0, c1, c2, line, glow;
+void main() {
+  float y = R.y - gl_FragCoord.y, d = (y - r) * s, a = abs(d);
+  float ln = (1. - smoothstep(lw - .7, lw + .7, a)) * step(y, base + lw);
+  if (echo > 0.) { gl_FragColor = vec4(line, 1.) * ln * echo; return; }
+  float in_ = smoothstep(-.7, .7, d) * step(y, base);
+  float u = clamp((y - r) / max(base - r, 70. * D), 0., 1.);
+  vec3 c = mix(mix(c0, c1, smoothstep(0., .42, u)), c2, smoothstep(.42, 1., u));
+  float al = mix(.90, .68, smoothstep(0., .3, u)); al = mix(al, .93, smoothstep(.45, 1., u));
+  float w = .75 * exp(-d / (15. * D)) + .25 * exp(-d / (48. * D));
+  c = mix(c, vec3(.95, 1., .97), w * .85); al = max(al, w * .9);
+  vec4 o = vec4(c, 1.) * al * in_ * k;
+  float g = (1. - in_) * (.42 * exp(-a / (7. * D)) + .13 * exp(-a / (22. * D))) * exp(min(0., y - r) / (26. * D)) * k * step(y, base);
+  o += vec4(glow, 1.) * g;
+  gl_FragColor = mix(o, vec4(line, 1.), ln * mix(.75, 1., k));
+}`;
 class TerrainSpectrum {
   constructor(canvas, opts = {}) {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false });
     const o = this.o = { ...VIZ.terrain, ...opts }, n = this.n = o.bands;
     this.sm = new Smoother(n, o.attack, o.decay);
-    this.front = new Float32Array(n); this.tmp = new Float32Array(n);
-    this.hist = []; for (let r = 0; r < o.rows; r++) this.hist.push(new Float32Array(n));
-    this.shown = []; for (let r = 0; r < o.rows; r++) this.shown.push(new Float32Array(n));   // kaydırılmış (çizilen) satırlar
-    this.acc = 0; this.t = 0;
+    this.front = new Float32Array(n);
+    this.rows = o.lag.map(() => new Float32Array(n));
+    this.echo = []; for (let i = 0; i < o.echoes; i++) this.echo.push(new Float32Array(n));
+    this.t = 0; this.beat = 0; this.slow = 0;
     this.spread = 0; this.energy = 0; this.broken = false; this.sat = [];   // alttaki damla: açıklık (0..1), bas, boyun koptu mu, kopan ara damlacıklar
-    const rnd = mulberry32(21);
-    this.stars = []; for (let i = 0; i < o.stars; i++) this.stars.push({ x: rnd(), y: rnd(), s: rnd(), p: rnd() * 6.28, v: (rnd() - .5) * .0072 });
+    const rnd = mulberry32(21), C = []; for (let i = 0; i < 16; i++) C.push([rnd(), rnd() * .8]);
+    this.stars = [];
+    for (let i = 0; i < o.stars; i++) {                  // yarısı küme küme, yarısı dağınık; çoğu küçük, birkaçı iri
+      const c = i % 2 ? C[i % 16] : null, q = rnd();
+      this.stars.push({ x: c ? c[0] + (rnd() - .5) * .09 : rnd(), y: c ? c[1] + (rnd() - .5) * .10 : rnd() * .96, r: q < .72 ? 2.2 + rnd() * 2.2 : q < .95 ? 5 + rnd() * 3 : 9 + rnd() * 4,
+        p: rnd() * 6.28, w: .5 + rnd() * 1.6, v: (rnd() - .5) * .006, u: -.001 - rnd() * .005, k: rnd() < .12 ? 1 : 0, near: rnd() < .45 });
+    }
     this.sp = []; for (let i = 0; i < o.sparks; i++) this.sp.push({ a: 0, x: 0, y: 0, vx: 0, vy: 0, d: 0, s: 1 });
     this.spI = 0;
     this.resize();
@@ -1458,29 +1484,71 @@ class TerrainSpectrum {
   resize() {
     fitCanvas(this.c);
     const W = this.W = this.c.width, H = this.H = this.c.height, o = this.o, g = this.g; this.D = H / 720;
-    const b = this.bg = layer(W, H), bx = b.getContext('2d'), rg = bx.createRadialGradient(W * .45, H * .55, 0, W * .45, H * .55, W * .7);
-    rg.addColorStop(0, '#0b140a'); rg.addColorStop(1, '#020302'); bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
+    const b = this.bg = layer(W, H), bx = b.getContext('2d'), lg = bx.createLinearGradient(0, 0, W, H);
+    lg.addColorStop(0, '#1b1f5c'); lg.addColorStop(.35, '#0b2270'); lg.addColorStop(.7, '#0a1a5a'); lg.addColorStop(1, '#171544');
+    bx.fillStyle = lg; bx.fillRect(0, 0, W, H);
+    for (const [x, y, r, c] of [[.12, .12, .34, '92,84,160'], [.62, .10, .30, '70,80,170'], [.92, .40, .30, '74,56,140'], [.40, .55, .45, '16,70,170']]) {   // hafif bulut / mor ışık
+      const rg = bx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W); rg.addColorStop(0, `rgba(${c},.30)`); rg.addColorStop(1, `rgba(${c},0)`);
+      bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
+    }
     this.baseF = H * .95;
-    const horizon = H * .30, cx = W * .5;
-    this.rowsG = [];
-    for (let r = 0; r < o.rows; r++) {
-      const z = r / (o.rows - 1), sc = 1 - z * .38, yb = this.baseF + (horizon + H * .22 - this.baseF) * z;
-      const hh = H * o.height * sc, fade = 1 - z * .7, f = g.createLinearGradient(0, yb - hh, 0, yb);
-      // yukarıdan aşağı yeşilden siyaha: tepeler parlak yeşil, etek siyah
-      f.addColorStop(0, `hsl(${o.hue - 8},95%,${58 * fade + 8}%)`); f.addColorStop(.35, `hsl(${o.hue},85%,${36 * fade + 4}%)`);
-      f.addColorStop(.75, `hsl(${o.hue + 10},80%,${7 * fade + 2}%)`); f.addColorStop(1, '#000');
-      // arka satırlarda dağ şekli sola / sağa kaydırılır: sırtlar üst üste aynı hizada durmasın (ön satır yerinde)
-      const sh = Math.round(this.n * o.shift * z * Math.sin(r * 1.15));
-      this.rowsG.push({ yb, hh, sh, xs: cx - W * .46 * sc, xe: cx + W * .46 * sc, f,
-        line: `hsla(${o.hue - 15},100%,${80 * fade + 10}%,${r === 0 ? .95 : .12 + .18 * fade})`, glow: `hsla(${o.hue},100%,60%,${r === 0 ? .28 : .14})` });
+    this.x0 = W * .015; this.x1 = W * .925; this.hh = H * o.height;
+    const f = g.createLinearGradient(0, this.baseF - this.hh, 0, this.baseF);       // yalnız WebGL yoksa kullanılır
+    f.addColorStop(0, `hsla(${o.hue},75%,75%,.7)`); f.addColorStop(1, `hsla(${o.hue},85%,32%,.9)`); this.flat = f;
+    if (this.gc) { this.gc.width = W; this.gc.height = H; } else this.initGL(W, H);
+    const dot = (r, c0, c1) => { const l = layer(r * 2, r * 2), x = l.getContext('2d'), q = x.createRadialGradient(r, r, 0, r, r, r);
+      q.addColorStop(0, c0); q.addColorStop(.16, c0); q.addColorStop(.34, c1 + ',.60)'); q.addColorStop(.62, c1 + ',.16)'); q.addColorStop(1, c1 + ',0)');
+      x.fillStyle = q; x.fillRect(0, 0, r * 2, r * 2); return l; };
+    this.dots = [dot(32, '#e2ffe9', 'rgba(38,240,110'), dot(32, '#faffd0', 'rgba(170,240,70')];
+  }
+  initGL(W, H) {
+    const c = this.gc = layer(W, H), gl = this.gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+    if (!gl) return;
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; }, p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, TERRAIN_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, TERRAIN_FS)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('terrain:', gl.getProgramInfoLog(p)); this.gl = null; return; }
+    gl.useProgram(p);
+    this.u = {}; for (const k of ['R', 'D', 'base', 'k', 'lw', 'echo', 'c0', 'c1', 'c2', 'line', 'glow']) this.u[k] = gl.getUniformLocation(p, k);
+    this.cols = 320; this.vb = new Float32Array((this.cols + 1) * 8);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, this.vb.byteLength, gl.DYNAMIC_DRAW);
+    const l = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+  destroy() { const e = this.gl && this.gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); this.gl = null; }
+  mesh(row, dx, pad) {                                   // katmanın şeridi: sütun başına sırt yüksekliği (yumuşak eğri) ve eğim
+    const gl = this.gl, v = this.vb, n = this.n, N = this.cols, x0 = this.x0 + dx, w = this.x1 - this.x0, hh = this.hh, yb = this.baseF, st = (n - 1) / w;
+    for (let c = 0, q = 0; c <= N; c++, q += 8) {
+      const p = c / N * (n - 1), i = Math.min(n - 1, Math.round(p)), t = p - i, l = row[Math.max(0, i - 1)], m = row[i], h = row[Math.min(n - 1, i + 1)];
+      const y = yb - hh * (.5 * (.5 - t) * (.5 - t) * l + (.75 - t * t) * m + .5 * (.5 + t) * (.5 + t) * h);
+      const s = hh * st * ((.5 + t) * h - 2 * t * m - (.5 - t) * l), k = Math.sqrt(1 + s * s);
+      v[q] = v[q + 4] = x0 + w * c / N; v[q + 1] = y - pad * k; v[q + 5] = yb + 4; v[q + 2] = v[q + 6] = y; v[q + 3] = v[q + 7] = 1 / k;
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v); gl.drawArrays(gl.TRIANGLE_STRIP, 0, (N + 1) * 2);
+  }
+  mountains() {
+    const gl = this.gl, u = this.u, o = this.o, D = this.D, W = this.W, H = this.H, last = this.rows.length - 1;
+    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(u.R, W, H); gl.uniform1f(u.D, D); gl.uniform1f(u.base, this.baseF);
+    gl.uniform3f(u.line, .25, .78, .72); gl.uniform1f(u.lw, .8 * D); gl.uniform1f(u.k, 1);
+    for (let i = this.echo.length - 1; i >= 0; i--) { gl.uniform1f(u.echo, .5 - i * .13); this.mesh(this.echo[i], (last * o.step + (i + 1) * .008) * W, 4 * D); }
+    gl.uniform1f(u.echo, 0); gl.uniform3f(u.line, 1, 1, 1); gl.uniform3f(u.glow, .20, 1, .55);
+    for (let r = last; r >= 0; r--) {
+      gl.uniform1f(u.k, 1 - r * .22); gl.uniform1f(u.lw, (r ? 1.5 : 2.3) * D);
+      gl.uniform3f(u.c0, .70, .97, .80); gl.uniform3f(u.c1, .20 - r * .05, .84 - r * .06, .45 + r * .03); gl.uniform3f(u.c2, .04, .58 - r * .05, .30 + r * .05);
+      this.mesh(this.rows[r], r * o.step * W, 45 * D);
     }
   }
   shape(a) {
     const o = this.o, n = this.n, k = o.smooth, out = this.front;
     for (let i = 0; i < n; i++) {
-      let s = 0, w = 0;
-      for (let j = -k; j <= k; j++) { const q = i + j; if (q < 0 || q >= n) continue; const ww = k + 1 - Math.abs(j); s += a[q] * ww; w += ww; }
-      out[i] = Math.pow(s / w, o.sharp) * Math.sin(Math.PI * Math.min(1, Math.min(i, n - 1 - i) / (n * .12)) / 2);     // kenarlarda sıfıra in
+      let s = 0, w = 0, m = 0, c = 0;
+      for (let j = -o.wide; j <= o.wide; j++) {
+        const q = i + j; if (q < 0 || q >= n) continue;
+        m += a[q]; c++;
+        if (Math.abs(j) <= k) { const ww = k + 1 - Math.abs(j); s += a[q] * ww; w += ww; }
+      }
+      const v = s / w, d = clamp01(v + (v - m / c) * o.contrast);
+      out[i] = Math.pow(d, o.sharp) * Math.sin(Math.PI * Math.min(1, Math.min(i, n - 1 - i) / (n * .10)) / 2);     // kenarlarda sıfıra in
     }
   }
   update(bands, dt) {
@@ -1488,7 +1556,10 @@ class TerrainSpectrum {
     const a = this.sm.step(resample(bands, n), dt);
     this.shape(a);
     let e = 0, m = 0; for (let i = 0; i < n; i++) { m += a[i]; if (i < 8) e += a[i]; }
-    this.energy += (e / 8 - this.energy) * Math.min(1, dt * 6);
+    e /= 8;
+    this.energy += (e - this.energy) * Math.min(1, dt * 6);
+    this.slow += (e - this.slow) * Math.min(1, dt * 1.5);
+    this.beat = Math.max(this.beat * Math.pow(.90, k), clamp01((e - this.slow) * 3));      // bas vuruşu: noktalar parlar
     // alttaki damla: ses yükseldikçe iki ışık ortadan yanlara açılır (hızlı açılır, yavaş toplanır)
     const lv = Math.min(1, Math.pow(m / n * 1.6, 0.85));
     this.spread += (lv - this.spread) * Math.min(1, dt * (lv > this.spread ? 10 : 3));
@@ -1497,67 +1568,58 @@ class TerrainSpectrum {
     this.broken = br;
     for (const d of this.sat) { d.a -= dt * 1.6; d.r += dt * 0.6; }
     if (this.sat.length && this.sat[0].a <= 0) this.sat.shift();
-    this.acc += k;
-    if (this.acc >= o.rowEvery) { this.acc %= o.rowEvery; const old = this.hist.pop(); old.set(this.front); this.hist.unshift(old); }
-    else this.hist[0].set(this.front);
-    for (const s of this.stars) { s.x += s.v * dt; if (s.x < 0) s.x += 1; if (s.x > 1) s.x -= 1; }
-    const R0 = this.rowsG[0], f = this.front;
-    for (let i = 1; i < n - 1; i++) {
+    const f = this.front, follow = (row, src, lag) => { const q = lag ? 1 - Math.exp(-dt / lag) : 1; for (let i = 0; i < n; i++) row[i] += (src[i] - row[i]) * q; };
+    this.rows.forEach((row, r) => follow(row, f, o.lag[r]));
+    this.echo.forEach((row, r) => follow(row, r ? this.echo[r - 1] : this.rows[this.rows.length - 1], .07));
+    const go = (.6 + this.energy * 2.2) * dt;
+    for (const s of this.stars) { s.x += s.v * go; s.y += s.u * go; if (s.x < -.02) s.x += 1.04; if (s.x > 1.02) s.x -= 1.04; if (s.y < -.02) s.y += 1; }
+    for (let i = 1; i < n - 1; i++) {                    // yüksek tepelerden kopan ışıklar
       const v = f[i];
-      if (v > f[i - 1] && v >= f[i + 1] && v > .3 && Math.random() < v * .25 * k) {
+      if (v > f[i - 1] && v >= f[i + 1] && v > .3 && Math.random() < v * .10 * k) {
         const p = this.sp[this.spI]; this.spI = (this.spI + 1) % this.sp.length;
-        p.x = R0.xs + (R0.xe - R0.xs) * i / (n - 1); p.y = this.baseF - v * R0.hh; p.vx = (Math.random() - .5) * 1.2 * D; p.vy = -(.3 + Math.random() * 1.4 * v) * D;
-        p.a = 1; p.d = .006 + Math.random() * .01; p.s = (1 + Math.random() * 1.6) * D;
+        p.x = this.x0 + (this.x1 - this.x0) * i / (n - 1); p.y = this.baseF - v * this.hh; p.vx = (Math.random() - .5) * 1.4 * D; p.vy = -(.4 + Math.random() * 1.8 * v) * D;
+        p.a = 1; p.d = .008 + Math.random() * .010; p.s = (4 + Math.random() * 6) * D;
       }
     }
     for (const p of this.sp) { if (p.a <= 0) continue; p.x += p.vx * k; p.y += p.vy * k; p.vy *= .99; p.a -= p.d * k; }
   }
-  trace(row, G) {
-    const g = this.g, n = this.n, dx = (G.xe - G.xs) / (n - 1), Y = i => G.yb - row[i] * G.hh - 2 * this.D;
-    g.moveTo(G.xs, Y(0));
-    for (let i = 1; i < n - 1; i++) { const x = G.xs + dx * i; g.quadraticCurveTo(x, Y(i), x + dx / 2, (Y(i) + Y(i + 1)) / 2); }
-    g.lineTo(G.xe, Y(n - 1));
+  trace(row, dx) {                                       // sırt çizgisi (soldan sağa)
+    const g = this.g, n = this.n, x0 = this.x0 + dx, w = (this.x1 - this.x0) / (n - 1), yb = this.baseF, hh = this.hh;
+    g.moveTo(x0, yb - row[0] * hh);
+    for (let i = 1; i < n - 1; i++) g.quadraticCurveTo(x0 + w * i, yb - row[i] * hh, x0 + w * (i + .5), yb - (row[i] + row[i + 1]) / 2 * hh);
+    g.lineTo(this.x1 + dx, yb - row[n - 1] * hh);
+  }
+  drawStars(near) {
+    const g = this.g, W = this.W, H = this.H, D = this.D, B = this.beat;
+    for (const s of this.stars) {
+      if (s.near !== near) continue;
+      const tw = .5 + .5 * Math.sin(this.t * s.w + s.p), r = s.r * D * (1.9 + .5 * tw + B * .9);
+      g.globalAlpha = Math.min(1, .30 + .50 * tw + B * .5);
+      g.drawImage(this.dots[s.k], s.x * W - r, s.y * H - r, r * 2, r * 2);
+    }
   }
   render() {
-    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o;
+    const g = this.g, o = this.o;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(this.bg, 0, 0);
-    for (const s of this.stars) {
-      g.globalAlpha = (.35 + .65 * Math.abs(Math.sin(this.t * (.6 + s.s) + s.p))) * (.25 + s.s * .6);
-      g.fillStyle = s.s > .8 ? '#e9ffb0' : '#fff7d0'; const r = (.6 + s.s * 1.3) * D; g.fillRect(s.x * W, s.y * H, r, r);
-    }
+    this.drawStars(false);
     g.globalAlpha = 1;
-    const n = this.n;
-    for (let r = 0; r < o.rows; r++) {
-      const sh = this.rowsG[r].sh, src = this.hist[r], dst = this.shown[r];
-      for (let i = 0; i < n; i++) { const q = i - sh; dst[i] = q >= 0 && q < n ? src[q] : 0; }
+    if (this.gl && !this.gl.isContextLost()) { this.mountains(); g.drawImage(this.gc, 0, 0); }
+    else for (let r = this.rows.length - 1; r >= 0; r--) {
+      const dx = r * o.step * this.W;
+      g.globalAlpha = 1 - r * .25; g.fillStyle = this.flat; g.strokeStyle = '#fff'; g.lineWidth = (r ? 3 : 4.5) * this.D;
+      g.beginPath(); this.trace(this.rows[r], dx); g.stroke(); g.lineTo(this.x1 + dx, this.baseF); g.lineTo(this.x0 + dx, this.baseF); g.closePath(); g.fill();
     }
-    for (let r = o.rows - 1; r >= 0; r--) {
-      const G = this.rowsG[r], row = this.shown[r];
-      g.beginPath(); g.moveTo(G.xs, G.yb); g.lineTo(G.xs, G.yb - row[0] * G.hh); this.trace(row, G);
-      if (r === 0) g.lineTo(G.xe, G.yb);
-      else {                                   // arka satırlar yalnız öndeki sırta kadar boyanır: üst üste dolgu Pi'de en pahalı iş
-        const F = this.rowsG[r - 1], fr = this.shown[r - 1], dx = (F.xe - F.xs) / (this.n - 1);
-        g.lineTo(G.xe, G.yb); g.lineTo(F.xe, F.yb);
-        for (let i = this.n - 1; i >= 0; i--) g.lineTo(F.xs + dx * i, F.yb - fr[i] * F.hh + 9 * D);     // vadilerde boşluk kalmasın
-        g.lineTo(F.xs, F.yb); g.lineTo(G.xs, G.yb);
-      }
-      g.closePath(); g.fillStyle = G.f; g.fill();
-      g.beginPath(); this.trace(row, G);
-      if (r < 3) { g.strokeStyle = G.glow; g.lineWidth = 7 * D; g.stroke(); }
-      g.strokeStyle = G.line; g.lineWidth = (r === 0 ? 2.2 : 1.2) * D; g.stroke();
-    }
-    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#efffc0';
-    for (const p of this.sp) { if (p.a <= 0) continue; g.globalAlpha = p.a; g.fillRect(p.x, p.y, p.s, p.s); }
+    this.drawStars(true);
+    for (const p of this.sp) { if (p.a <= 0) continue; g.globalAlpha = p.a; g.drawImage(this.dots[0], p.x - p.s * 2, p.y - p.s * 2, p.s * 4, p.s * 4); }
     this.renderScan();
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
   renderScan() {                               // ekranın altındaki şerit: ortadan sese göre iki yana ayrılan su damlası gibi ışık
-    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o, R0 = this.rowsG[0], E = this.energy;
-    const y = (this.baseF + H) / 2, x0 = R0.xs, x1 = R0.xe, cx = (x0 + x1) / 2, half = (x1 - x0) / 2 - 30 * D;
+    const g = this.g, W = this.W, H = this.H, D = this.D, o = this.o, E = this.energy;
+    const y = (this.baseF + H) / 2, x0 = W * .04, x1 = W * .96, cx = W / 2, half = (x1 - x0) / 2 - 30 * D;
     const d = this.spread * half, xl = cx - d, xr = cx + d, ry = 4.5 * D, rx = 20 * D, hw = W * .09;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     g.fillStyle = `hsla(${o.hue},75%,32%,.8)`; g.fillRect(x0, y - 1.5 * D, x1 - x0, 3 * D);           // sönük ray
-    g.globalCompositeOperation = 'lighter';
     const glow = (x, a) => {                   // damlanın çevresindeki yeşil parlama
       const lg = g.createLinearGradient(x - hw, 0, x + hw, 0);
       lg.addColorStop(0, `hsla(${o.hue},100%,55%,0)`); lg.addColorStop(.5, `hsla(${o.hue - 10},100%,70%,${a})`); lg.addColorStop(1, `hsla(${o.hue},100%,55%,0)`);
@@ -1566,7 +1628,7 @@ class TerrainSpectrum {
     const ga = .5 + .5 * E;
     if (d < 4 * D) glow(cx, ga);
     else { glow(xl, ga); glow(xr, ga); }
-    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#f4ffd0';
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#effff5';
     const brk = o.dropBreak * half, k = Math.min(1, d / brk);
     if (k < 1) {                               // boyun: damlalar uzaklaştıkça ortası incelir, açıklık eşiği geçince kopar
       const neck = ry * Math.pow(1 - k, 1.6), lx = xl + rx * .5, rxx = xr - rx * .5;
@@ -1913,7 +1975,7 @@ class SilkSpectrum {
         s.getContext('2d').drawImage(c, 0, 0, s.width, s.height);
         return s.toDataURL('image/jpeg', 0.86);
       },
-      destroy: function () { alive = false; if (raf) cancelAnimationFrame(raf); raf = null; box.innerHTML = ''; },
+      destroy: function () { alive = false; if (raf) cancelAnimationFrame(raf); raf = null; if (viz.destroy) viz.destroy(); box.innerHTML = ''; },
     };
   }
   window.BarViz = { create: create };

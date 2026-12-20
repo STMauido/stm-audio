@@ -13,7 +13,7 @@
     '#view-spectrum .mode-tile.active .mode-swatch { box-shadow: 0 0 0 2px var(--spectrum); }';
   document.head.appendChild(style);
   __VIEW.querySelectorAll('.mode-tile').forEach(t => {
-    t.querySelector('.mode-swatch').style.background = "#000 url('/meters/thumbs/" + t.dataset.mode + ".jpg?v=2')";
+    t.querySelector('.mode-swatch').style.background = "#000 url('/meters/thumbs/" + t.dataset.mode + ".jpg?v=3')";
   });
   const specEnable = $('specEnable');
   const modeCard = $('modeCard');
