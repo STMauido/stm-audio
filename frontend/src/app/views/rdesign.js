@@ -53,6 +53,7 @@
   const stage = $('stage'), props = $('props'), sheet = $('sheet');
   let list = [], cur = null, sel = null, grid = 10, snap = true, prev = false, hist = [], fut = [], timer = null, dirty = null, sure = null, loaded = false;
   const bot = () => cur.height - FOOT;         // butonların inebileceği en alt nokta
+  let blocked = false;                          // sayfa daha kısalamadı: nedeni yazılır
   let scroll = 0;                               // uzun sayfada görünen yerin başı
   const key = () => cur && cur.keys.find(k => k.id === sel);
   const snapOf = () => JSON.stringify(cur);
@@ -71,7 +72,7 @@
   }
   function touch() { if (sent.id === cur.id) sent.current = false; if (dirty && dirty !== cur) flush(); dirty = cur; saved('Kaydediliyor…'); clearTimeout(timer); timer = setTimeout(flush, 500); }
   // değişiklik: önceki hal geri alma listesine girer
-  function change(fn) { const b = snapOf(); fn(); if (snapOf() === b) return; hist.push(b); if (hist.length > 60) hist.shift(); fut = []; touch(); draw(); }
+  function change(fn) { const b = snapOf(); fn(); if (snapOf() === b) return; blocked = false; hist.push(b); if (hist.length > 60) hist.shift(); fut = []; touch(); draw(); }
   function step(from, to) {
     if (!from.length) return;
     to.push(snapOf()); Object.assign(cur, JSON.parse(from.pop()));
@@ -203,6 +204,7 @@
     } else {
       props.innerHTML = '<div class="pt">' + tr('Sayfa') + '</div>' + warn +
         rowH('Ad', '<input type="text" id="pName" maxlength="18" autocomplete="off" spellcheck="false" value="' + esc(cur.name) + '">') + rowH('Arka plan', swatches('page', PAGES, cur.bg)) + rowH('Sayfa boyu', stepper('height', cur.height)) +
+        (blocked ? '<div class="note bad">' + tr('Daha kısalmıyor: en alttaki buton bir başkasının üstüne binecek. Önce butonlara yer aç.') + '</div>' : '') +
         '<div class="note">' + tr('Bir ekran 480. Sayfayı uzatırsan kumandada yukarı aşağı kaydırılır; burada sağdaki çubukla ya da boş yerden sürükleyerek gez.') + '</div>' +
         '<div class="note">' + tr('Butona dokun: özellikleri burada açılır. Sürükle: yerini değiştir. Köşesindeki noktadan çek: boyutunu değiştir.') + '</div>' +
         '<div class="note">' + tr('Hizala açıkken buton; ızgaraya, sayfanın ortasına ve diğer butonların kenarlarına oturur. Renkli çizgi neye hizalandığını gösterir.') + '</div>' +
@@ -330,10 +332,17 @@
       return;
     }
     if (f === 'page') return change(() => { cur.bg = b.dataset.v; });
-    if (f === 'height') {                       // en alttaki parçanın altına kadar kısalır
-      const low = cur.keys.reduce((m, o) => Math.max(m, o.y + o.h + FOOT), H);
-      change(() => { cur.height = clamp(cur.height + 5 * b.dataset.d, low, MAXH); });
-      if (b.dataset.d > 0) scrollTo(MAXH);      // eklenen yer görünsün
+    if (f === 'height') {                       // 5'in katları. Kısalırken en alttaki parça kenarla birlikte yukarı çıkar; başkasına binecekse durur
+      const up = b.dataset.d > 0, h = clamp(up ? Math.floor(cur.height / 5) * 5 + 5 : Math.ceil(cur.height / 5) * 5 - 5, H, MAXH), low = h - FOOT;
+      const moved = cur.keys.filter(o => o.y + o.h > low), was = overlapping(cur).length, old = moved.map(o => o.y);
+      moved.forEach(o => { o.y = low - o.h; });
+      const bad = overlapping(cur).length > was || moved.some(o => o.y < TOP);
+      const to = moved.map(o => o.y);
+      moved.forEach((o, n) => { o.y = old[n]; });         // değişiklik change() içinde yapılsın (geri alma)
+      blocked = bad;
+      if (bad) { drawProps(); return; }
+      change(() => { cur.height = h; moved.forEach((o, n) => { o.y = to[n]; }); });
+      if (up) scrollTo(MAXH);                   // eklenen yer görünsün
       return;
     }
     if (!k) return;
@@ -454,7 +463,7 @@
   });
 
   // ---------------------------------------------------------------- üst düğmeler, liste
-  function pick(r) { flush(); scroll = 0; if (r) r.height = r.height || H; cur = r || null; sel = null; hist = []; fut = []; prev = false; draw(); }
+  function pick(r) { flush(); scroll = 0; blocked = false; if (r) r.height = r.height || H; cur = r || null; sel = null; hist = []; fut = []; prev = false; draw(); }
   $('rlist').addEventListener('click', e => { const b = e.target.closest('.ritem'); if (b && (!cur || b.dataset.id !== cur.id)) pick(list.find(r => r.id === b.dataset.id)); });
   $('addRemote').addEventListener('click', () => { if (loaded) tplSheet(); else load(); });
   // eklenecek parça: buton / yön tuşları / panel

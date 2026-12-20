@@ -1324,6 +1324,7 @@
   'Silmek için istasyona basılı tutun': 'Press and hold a station to delete', 'seçili': 'selected',
   'Emin misiniz? Tekrar dokunun': 'Sure? Tap again', 'istasyon silindi': 'stations deleted',
   // Kumanda Tasarımı
+  'Daha kısalmıyor: en alttaki buton bir başkasının üstüne binecek. Önce butonlara yer aç.': 'Cannot get shorter: the lowest button would overlap another one. Make room first.',
   'Sayfa boyu': 'Page height', 'Bir ekran 480. Sayfayı uzatırsan kumandada yukarı aşağı kaydırılır; burada sağdaki çubukla ya da boş yerden sürükleyerek gez.': 'One screen is 480. A taller page scrolls up and down on the remote; here use the bar on the right or drag an empty spot.',
   'İkonlar': 'Icons', 'Ortadaki tuş': 'Centre button', 'Oklara dön': 'Reset arrows', 'İkonsuz': 'No icon', 'Ok': 'Arrow',
   'Yön Tuşları': 'Direction Pad', 'Panel': 'Panel', 'Orta yazı': 'Centre text', 'Çerçeve': 'Outline', 'Ne eklensin?': 'What do you want to add?',
