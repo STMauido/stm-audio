@@ -172,6 +172,26 @@
   const LCS = ['', '#ffffff', '#ffd54a', '#7fe8dc', '#ff8a80', '#9ec1ff', '#ff9d3c', '#4cd07d', '#8c8c93'];      // çerçeve: ilk seçenek çizgisiz
   const lineRow = k => rowH('Çerçeve', swatches('lc', LCS, k.line ? k.lc : ''));
   const rowH = (l, c) => '<div class="r"><label>' + tr(l) + '</label>' + c + '</div>';
+  // panelin içine buton: aynı paneldeki son butona benzer, yoksa panele göre boy seçilir; sıra sıra dizilir. Yer yoksa null.
+  const GAP = 8;
+  const inPanel = (p, k) => { const x = k.x + k.w / 2, y = k.y + k.h / 2; return x > p.x && x < p.x + p.w && y > p.y && y < p.y + p.h; };
+  const panelOf = k => cur.keys.filter(p => p.kind === 'panel' && inPanel(p, k)).sort((a, b) => a.w * a.h - b.w * b.h)[0];      // iç içeyse en küçüğü
+  function panelKey(p) {
+    if (cur.keys.length >= MAXKEYS) return null;
+    const pad = p.shape === 'round' ? 4 + Math.ceil(Math.min(p.w, p.h) * .147) : GAP, iw = p.w - 2 * pad, ih = p.h - 2 * pad;
+    const like = cur.keys.filter(k => k.kind === 'key' && panelOf(k) === p).pop(), two = Math.floor((iw - GAP) / 2);
+    const w = like ? like.w : iw >= 80 * 2 + GAP ? 80 : two >= 48 ? two : Math.min(80, iw), h = like ? like.h : Math.min(40, ih);
+    if (w < MIN || h < MIN || w > iw || h > ih) return null;
+    const free = (x, y) => { const t = { kind: 'key', x: x - 4, y: y - 4, w: w + 8, h: h + 8 }; return y >= TOP && y + h <= bot() && !cur.keys.some(k => k.kind !== 'panel' && clash(k, t)); };
+    const nx = Math.floor((iw + GAP) / (w + GAP)), ny = Math.floor((ih + GAP) / (h + GAP));
+    const x0 = p.x + Math.round((p.w - nx * (w + GAP) + GAP) / 2), y0 = p.y + Math.round((p.h - ny * (h + GAP) + GAP) / 2);
+    let at = null;
+    for (let r = 0; r < ny && !at; r++) for (let c = 0; c < nx && !at; c++) if (free(x0 + c * (w + GAP), y0 + r * (h + GAP))) at = [x0 + c * (w + GAP), y0 + r * (h + GAP)];
+    for (let y = p.y + pad; y + h <= p.y + p.h - pad && !at; y += 2) for (let x = p.x + pad; x + w <= p.x + p.w - pad && !at; x += 2) if (free(x, y)) at = [x, y];
+    if (!at) return null;
+    const look = like ? { shape: like.shape, font: like.font, fg: like.fg, bg: like.bg, line: like.line, lc: like.lc } : {};
+    return mk(['', tr('Yeni'), at[0], at[1], w, h, look]);
+  }
   function drawProps() {
     sure = null;
     const k = key(), bad = cur ? overlapping(cur).length : 0;
@@ -189,11 +209,15 @@
         rowH('Zemin', swatches('bg', ['', '#232c47'].concat(BGS.slice(1, 8)), k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + lineRow(k) + rowH('Boyut', stepper('w', k.w)) + pos() +
         '<div class="note">' + tr('Dört yön ve ortadaki tuş ayrı ayrı öğretilir. Yönler basılı tutulunca tekrarlar.') + '</div>' + tail;
     } else if (k && k.kind === 'panel') {
-      props.innerHTML = '<div class="pt">' + tr('Panel') + '</div>' + warn + rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', PBGS, k.bg)) +
+      const room = !!panelKey(k);
+      props.innerHTML = '<div class="pt">' + tr('Panel') + '</div>' + warn + '<button class="b main" id="pInto"' + (room ? '' : ' disabled') + '>' + tr('+ İçine Buton Ekle') + '</button>' +
+        (room ? '' : '<div class="note">' + tr('Panelde yeni butona yer yok: paneli büyüt ya da içindeki butonları küçült.') + '</div>') + rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', PBGS, k.bg)) +
         lineRow(k) + rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
         '<div class="note">' + tr('Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.') + '</div>' + tail;
     } else if (k) {
-      props.innerHTML = '<div class="pt"><span>' + tr('Buton') + '</span><span class="note no-i18n">' + esc(k.text || (P[k.icon] ? tr(P[k.icon][0]) : '')) + '</span></div>' + warn +
+      const pan = panelOf(k);                  // paneldeki buton: yanına bir tane daha
+      props.innerHTML = '<div class="pt"><span>' + tr('Buton') + '</span>' + (pan ? '<button class="b sm" id="pInto"' + (panelKey(pan) ? '' : ' disabled') + '>' + tr('+ Panele Ekle') + '</button>' :
+        '<span class="note no-i18n">' + esc(k.text || (P[k.icon] ? tr(P[k.icon][0]) : '')) + '</span>') + '</div>' + warn +
         rowH('İkon', '<button class="b grow" id="pIcon">' + (svg(k.icon) || tr('İkon seç')) + '</button>' + (k.icon ? '<button class="b" id="pNoIcon">' + tr('Kaldır') + '</button>' : '')) +
         rowH('Yazı', '<input type="text" id="pText" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
         (k.text ? rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) : '') +
@@ -351,6 +375,11 @@
     if (b.dataset.di) {                         // yön tuşunun bir bölümü; ilk seçenek: ok / ikonsuz
       const p = b.dataset.di, names = { u: 'Yukarı', l: 'Sol', o: 'Ortadaki tuş', r: 'Sağ', d: 'Aşağı' };
       return iconSheet(v => { const n = key(); if (n) n.icons = Object.assign({}, n.icons, { [p]: v }); }, names[p], p === 'o' ? 'İkonsuz' : 'Ok', dic({}, p));
+    }
+    if (b.id === 'pInto') {
+      const p = k.kind === 'panel' ? k : panelOf(k), n = p && panelKey(p);
+      if (n) { change(() => { cur.keys.push(n); sel = n.id; }); reveal(n); }
+      return;
     }
     if (b.id === 'pNoIcon') return change(() => { k.icon = ''; });
     if (b.id === 'pCenter') return change(() => { k.x = Math.round((W - k.w) / 2); });
