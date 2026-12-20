@@ -38,6 +38,12 @@
   .phone { position: absolute; left: 300px; top: 92px; width: 416px; height: 616px; border-radius: 26px; background: #1d1d22; border: 1px solid #35353d; }
   .stage { position: absolute; left: 7px; top: 7px; width: 320px; height: 480px; transform: scale(1.25); transform-origin: 0 0; overflow: hidden; border-radius: 12px; touch-action: none; }
   .stage * { touch-action: none; }
+  /* sayfa ekrandan uzunsa başlığın altında kayar (kumandadaki gibi) */
+  .clip { position: absolute; left: 0; right: 0; top: 60px; bottom: 0; overflow: hidden; }
+  .page { position: absolute; left: 0; top: -60px; width: 320px; }
+  .vsb { position: absolute; left: 719px; top: 100px; width: 22px; height: 600px; touch-action: none; cursor: pointer; }
+  .vsb::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: rgba(255,255,255,.1); }
+  .vsb i { position: absolute; left: 5px; width: 12px; border-radius: 6px; background: var(--accent); }
   .grid, .guides { position: absolute; inset: 0; pointer-events: none; }
   .stage.prev .grid, .stage.prev .guides, .stage.prev .hd, .stage.prev .off { display: none; }
   .off { position: absolute; left: 0; right: 0; pointer-events: none; background: rgba(0,0,0,.22); }
@@ -46,20 +52,20 @@
   .ttl { position: absolute; left: 15px; top: 34px; font: 700 20px/28px 'Noto Sans', 'IBM Plex Sans', sans-serif; color: #fff; pointer-events: none; white-space: nowrap; }
   .dots { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; gap: 6px; justify-content: center; pointer-events: none; }
   .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.3); } .dots i:nth-child(2) { background: #fff; }
-  .k { position: absolute; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; outline: 2px solid rgba(255,255,255,.95); color: #fff; overflow: visible;
+  .k { position: absolute; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; outline: 2px solid var(--lc, #fff); color: #fff; overflow: visible;
     font-family: 'Noto Sans', 'IBM Plex Sans', sans-serif; font-weight: 700; line-height: 1.05; cursor: pointer; }
   .k.col { flex-direction: column; gap: 1px; }
   .k.round { border-radius: 999px; }
   .k svg { width: 24px; height: 24px; flex: none; pointer-events: none; }
   .k span { pointer-events: none; white-space: nowrap; }
-  .stage:not(.prev) .k.hit { outline-color: #E85D75; }
+  .stage:not(.prev) .k.hit { --lc: #E85D75 !important; }
   .k.dpad span { position: absolute; display: flex; align-items: center; justify-content: center; }
-  .k.dpad .ok { left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; outline: 2px solid rgba(255,255,255,.95); }
+  .k.dpad .ok { left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; outline: 2px solid var(--lc, #fff); }
   .k.dpad .ok { flex-direction: column; gap: 0; }
   .b.sm { height: 32px; font-size: 15px; border-radius: 10px; margin: -3px 0; }
   .dic { flex: 1; display: flex; gap: 6px; } .dic .b { flex: 1; padding: 0; height: 46px; font-size: 15px; } .dic .b svg { width: 24px; height: 24px; } .dic .b.mid { border-radius: 50%; flex: none; width: 46px; }
   .k.dpad .tap, .k.dpad.prs { box-shadow: 0 0 18px 8px rgba(0,177,252,.75); border-radius: 50%; }
-  .k.panel { border-radius: 14px; z-index: 0; } .k.panel.round { border-radius: 999px; } .k.panel.noline { outline: none; }
+  .k.panel { border-radius: 14px; z-index: 0; } .k.panel.round { border-radius: 999px; }
   .k:not(.panel) { z-index: 1; }
   .k.sel { box-shadow: 0 0 0 5px rgba(var(--accent-rgb),.55); z-index: 2; }
   .k.tap { box-shadow: 0 0 22px 6px rgba(0,177,252,.8); }
@@ -77,12 +83,12 @@
   .r > label { width: 92px; flex: none; font-size: 16px; color: var(--text-3); }
   .r input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: #0E0E11; color: var(--text); font-size: 19px; font-weight: 500; }
   .r .b { padding: 0 14px; height: 46px; }
-  .seg { flex: 1; display: flex; gap: 6px; } .seg .b { flex: 1; padding: 0 4px; font-size: 16px; height: 46px; }
+  .seg { flex: 1; display: flex; gap: 6px; } .seg .b { flex: 1; padding: 0 4px; font-size: 16px; height: 41px; }
   .sw { flex: 1; display: flex; gap: 7px; flex-wrap: wrap; }
   .sw button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.22); cursor: pointer; padding: 0; }
   .sw button.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
   .sw button.none { background: linear-gradient(135deg, #17171B 46%, #E85D75 47% 53%, #17171B 54%); }
-  .st { flex: 1; display: flex; align-items: center; justify-content: space-between; height: 46px; border-radius: 12px; border: 1px solid var(--border); background: #0E0E11; overflow: hidden; }
+  .st { flex: 1; display: flex; align-items: center; justify-content: space-between; height: 41px; border-radius: 12px; border: 1px solid var(--border); background: #0E0E11; overflow: hidden; }
   .st button { width: 46px; height: 100%; border: none; background: var(--panel-2); color: var(--text); font-size: 24px; cursor: pointer; } .st button:active { background: #34343C; }
   .st span { font: 500 17px 'IBM Plex Mono', monospace; }
   .note { font-size: 15.5px; line-height: 1.45; color: var(--text-3); }
@@ -117,6 +123,7 @@
   </div>
   <div class="left"><div class="rlist" id="rlist"></div><div class="sst" id="sendSt"></div><button class="b main" id="send">Kumandaya Gönder</button><button class="b" id="addRemote">+ Yeni Kumanda</button></div>
   <div class="phone"><div class="stage" id="stage"></div><div class="empty" id="empty" hidden>Soldan "Yeni Kumanda" ile başla.<br>Boş sayfa ya da hazır şablon seçebilirsin.</div></div>
+  <div class="vsb" id="vsb" hidden><i></i></div>
   <div class="right" id="props"></div>
   <div class="sheet" id="sheet" hidden><div class="box"><div class="pt"><span id="shTitle"></span><button class="b" id="shClose">Vazgeç</button></div><div class="in" id="shIn"></div></div></div>
 </div>

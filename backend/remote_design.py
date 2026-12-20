@@ -21,7 +21,8 @@ import hub
 log = logging.getLogger("remote_design")
 
 FILE = Path(__file__).resolve().parent.parent / "data" / "remote_layouts.json"
-W, H, TOP, BOTTOM = 320, 480, 64, 466          # kullanılabilir alan: y TOP..BOTTOM (altta sayfa noktaları)
+W, H, TOP, FOOT = 320, 480, 64, 14             # kullanılabilir alan: y TOP .. sayfa boyu - FOOT (altta sayfa noktaları)
+MAX_H = 1440                                   # sayfa ekrandan uzun olabilir (3 ekran): kumandada dikey kaydırılır
 MIN_SIZE, MAX_KEYS, MAX_REMOTES = 28, 48, 12
 # tür (kind): "key" düğme; "dpad" yön tuşları (tek parça daire: 4 yön + OK, kodlar id + u/d/l/r/o ile saklanır);
 # "panel" yalnız zemin (kod göndermez, hep en altta çizilir)
@@ -101,7 +102,11 @@ def clean(r):
     """Gelen tasarımı denetler: sınır dışı ölçüler içeri çekilir, tanınmayan alanlar atılır. Bozuksa ValueError."""
     if not isinstance(r, dict) or not ID.match(str(r.get("id") or "")):
         raise ValueError("Geçersiz tasarım")
-    keys, seen = [], set()
+    try:
+        height = _int(r.get("height", H), H, MAX_H)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Geçersiz sayfa boyu") from None
+    keys, seen, bottom = [], set(), height - FOOT
     raw = r.get("keys")
     if not isinstance(raw, list) or len(raw) > MAX_KEYS:
         raise ValueError("Geçersiz tuş listesi")
@@ -114,10 +119,10 @@ def clean(r):
         seen.add(kid)
         try:
             kind = k.get("kind") if k.get("kind") in KINDS else "key"
-            w, h = _int(k["w"], MIN_SIZE, W), _int(k["h"], MIN_SIZE, BOTTOM - TOP)
+            w, h = _int(k["w"], MIN_SIZE, W), _int(k["h"], MIN_SIZE, bottom - TOP)
             if kind == "dpad":
                 w = h = _int(k["w"], DPAD_MIN, W)
-            x, y = _int(k["x"], 0, W - w), _int(k["y"], TOP, BOTTOM - h)
+            x, y = _int(k["x"], 0, W - w), _int(k["y"], TOP, bottom - h)
             font = int(k.get("font", 15))
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError("Geçersiz tuş ölçüsü") from None
@@ -126,11 +131,12 @@ def clean(r):
             raise ValueError("En çok 4 yön tuşu eklenebilir")
         given = k.get("icons") if kind == "dpad" and isinstance(k.get("icons"), dict) else {}
         icons = {p: given[p] for p in DPAD_ARROWS if isinstance(given.get(p), str) and ICON.match(given[p])}
-        keys.append({"id": kid, "kind": kind, "line": k.get("line") is not False, "x": x, "y": y, "w": w, "h": h, "shape": "round" if k.get("shape") == "round" else "rect",
+        keys.append({"id": kid, "kind": kind, "line": k.get("line") is not False, "lc": _color(k.get("lc"), "#ffffff"),
+                     "x": x, "y": y, "w": w, "h": h, "shape": "round" if k.get("shape") == "round" else "rect",
                      "icon": icon if ICON.match(icon) else "", "text": "" if kind == "panel" else _text(k.get("text"), 6 if kind == "dpad" else 16),
                      "font": font if font in FONTS else 15, "fg": _color(k.get("fg"), "#ffffff"), "bg": _color(k.get("bg"), ""),
                      "repeat": bool(k.get("repeat")), **({"icons": icons} if kind == "dpad" else {})})
-    return {"id": r["id"], "name": _text(r.get("name"), 18) or "Kumanda", "bg": _color(r.get("bg"), "#1a2238"), "keys": keys}
+    return {"id": r["id"], "name": _text(r.get("name"), 18) or "Kumanda", "bg": _color(r.get("bg"), "#1a2238"), "height": height, "keys": keys}
 
 
 router = APIRouter()

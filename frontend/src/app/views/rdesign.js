@@ -2,7 +2,7 @@
   // Ölçüler kumandanın pikselleri (320 x 480); ekranda 1,25 kat büyük gösterilir. Yalnız sayfa açıkken çalışır.
   // Hizalama: buton sürüklenirken önce diğer butonların kenar / ortasına ve sayfa ortasına (renkli kılavuz çizgi), yoksa ızgaraya oturur.
   const tr = (s, p) => window.T ? T(s, p) : s;
-  const W = 320, H = 480, TOP = 64, BOTTOM = 466, MIN = 28, MAXKEYS = 48, NEAR = 4, DMIN = 110, MAXDPAD = 4;
+  const W = 320, H = 480, MAXH = 1440, TOP = 64, FOOT = 14, MIN = 28, MAXKEYS = 48, NEAR = 4, DMIN = 110, MAXDPAD = 4;
   const P = {                                   // ikonlar: 24 x 24 çizgi yolları (kumanda için aynı yollardan resim üretilecek)
     power: ['Güç', 'M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0'], source: ['Kaynak', 'M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h11M10 8l4 4-4 4'],
     home: ['Ana sayfa', 'M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-6h4v6'], menu: ['Menü', 'M4 6h16M4 12h16M4 18h16'], back: ['Geri', 'M8 5L3 10l5 5M3 10h11a5 5 0 0 1 0 10h-3'],
@@ -47,11 +47,13 @@
         ['menu', '', 20, 294, 80, 36], ['up', '', 120, 294, 80, 36, R], ['exit', '', 220, 294, 80, 36], ['left', '', 20, 338, 80, 36, R], ['', 'OK', 120, 338, 80, 36, { bg: '#505050' }], ['right', '', 220, 338, 80, 36, R],
         ['vol-up', '', 20, 382, 80, 36, R], ['down', '', 120, 382, 80, 36, R], ['', 'CH +', 220, 382, 80, 36, R], ['vol-down', '', 20, 426, 80, 36, R], ['info', '', 120, 426, 80, 36], ['', 'CH -', 220, 426, 80, 36, R]]),
   };
-  const mk = a => Object.assign({ id: uid(), kind: 'key', line: true, icon: a[0], text: a[1], x: a[2], y: a[3], w: a[4], h: a[5], font: 15, shape: 'rect', fg: '#ffffff', bg: '', repeat: false }, a[6]);
+  const mk = a => Object.assign({ id: uid(), kind: 'key', line: true, lc: '#ffffff', icon: a[0], text: a[1], x: a[2], y: a[3], w: a[4], h: a[5], font: 15, shape: 'rect', fg: '#ffffff', bg: '', repeat: false }, a[6]);
 
   // ---------------------------------------------------------------- durum
   const stage = $('stage'), props = $('props'), sheet = $('sheet');
   let list = [], cur = null, sel = null, grid = 10, snap = true, prev = false, hist = [], fut = [], timer = null, dirty = null, sure = null, loaded = false;
+  const bot = () => cur.height - FOOT;         // butonların inebileceği en alt nokta
+  let scroll = 0;                               // uzun sayfada görünen yerin başı
   const key = () => cur && cur.keys.find(k => k.id === sel);
   const snapOf = () => JSON.stringify(cur);
 
@@ -96,15 +98,16 @@
     return DIRS.map(d => '<span data-d="' + d[0] + '" style="width:' + s + 'px;height:' + s + 'px;left:calc(' + d[1] * 100 + '% - ' + s / 2 + 'px);top:calc(' + d[2] * 100 + '% - ' + s / 2 + 'px)">' +
       svgAt(dic(k, d[3]), s) + '</span>').join('') + '<span class="ok" data-d="ok">' + svgAt(dic(k, 'o'), cpx(k)) + (k.text ? '<b>' + esc(k.text) + '</b>' : '') + '</span>';
   }
+  const lcss = k => '--lc:' + (k.line ? k.lc : 'transparent') + ';';
   function keyHtml(k, bad) {
     if (k.kind !== 'key') {
       const on = k.id === sel && !prev;
-      return '<div class="k ' + k.kind + (k.kind === 'dpad' || k.shape === 'round' ? ' round' : '') + (k.kind === 'panel' && !k.line ? ' noline' : '') + (bad ? ' hit' : '') + (on ? ' sel' : '') + '" data-id="' + k.id +
-        '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
+      return '<div class="k ' + k.kind + (k.kind === 'dpad' || k.shape === 'round' ? ' round' : '') + (bad ? ' hit' : '') + (on ? ' sel' : '') + '" data-id="' + k.id +
+        '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;' + lcss(k) + 'color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
         (k.kind === 'dpad' ? dpadHtml(k) : '') + (on ? '<i class="hd"></i>' : '') + '</div>';
     }
     return '<div class="k' + (k.shape === 'round' ? ' round' : '') + (k.icon && k.text && k.h >= 44 ? ' col' : '') + (bad ? ' hit' : '') + (k.id === sel && !prev ? ' sel' : '') + '" data-id="' + k.id +
-      '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
+      '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;' + lcss(k) + 'color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
       svg(k.icon) + (k.text ? '<span>' + esc(k.text) + '</span>' : '') + (k.id === sel && !prev ? '<i class="hd"></i>' : '') + '</div>';
   }
   // kılavuz ızgara: ince çizgiler, her 5 adımda bir belirgin çizgi, sayfanın orta çizgileri
@@ -116,23 +119,57 @@
   }
   function stageHtml(r, edit) {
     const bad = edit ? overlapping(r) : [];
-    return (edit && !prev ? gridCss() : '') + '<div class="sb no-i18n"><span>STM.audio</span><span>12:30</span></div><div class="ttl no-i18n">' + esc(r.name) + '</div><div class="lrn no-i18n">' + esc(tr('Öğret')) + '</div>' +
-      (edit ? '<div class="off" style="top:0;height:' + TOP + 'px"></div><div class="off" style="top:' + BOTTOM + 'px;bottom:0"></div>' : '') +
-      '<div class="no-i18n">' + r.keys.map(k => keyHtml(k, bad.indexOf(k) >= 0)).join('') + '</div><div class="dots"><i></i><i></i><i></i></div><div class="guides no-i18n"></div>';
+    const h = r.height || H;
+    return '<div class="clip"><div class="page" style="height:' + h + 'px;transform:translateY(' + (edit ? -scroll : 0) + 'px)">' + (edit && !prev ? gridCss() : '') +
+      (edit ? '<div class="off" style="top:' + (h - FOOT) + 'px;bottom:0"></div>' : '') +
+      '<div class="no-i18n">' + r.keys.map(k => keyHtml(k, bad.indexOf(k) >= 0)).join('') + '</div><div class="guides no-i18n"></div></div></div>' +
+      (edit ? '<div class="off" style="top:0;height:60px"></div>' : '') +
+      '<div class="sb no-i18n"><span>STM.audio</span><span>12:30</span></div><div class="ttl no-i18n">' + esc(r.name) + '</div><div class="lrn no-i18n">' + esc(tr('Öğret')) + '</div>' +
+      '<div class="dots"><i></i><i></i><i></i></div>';
   }
   function draw() {
     $('empty').hidden = !!cur; stage.hidden = !cur;
+    scroll = cur ? clamp(scroll, 0, cur.height - H) : 0;
     if (cur) { stage.style.background = cur.bg; stage.classList.toggle('prev', prev); stage.innerHTML = stageHtml(cur, true); }
     $('rlist').innerHTML = list.map(r => '<button class="ritem' + (r === cur ? ' on' : '') + '" data-id="' + r.id + '"><b class="no-i18n">' + esc(r.name) + '</b><small class="no-i18n">' + esc(tr('{n} buton', { n: r.keys.filter(k => k.kind !== 'panel').length })) + '</small></button>').join('');
     $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
     $('addKey').disabled = !cur || cur.keys.length >= MAXKEYS || prev; $('prevBtn').disabled = !cur; $('prevBtn').classList.toggle('on', prev);
     $('gridBtn').textContent = grid ? tr('Izgara {n}', { n: grid }) : tr('Izgara Kapalı'); $('gridBtn').classList.toggle('on', !!grid);
     $('snapBtn').textContent = tr('Hizala'); $('snapBtn').classList.toggle('on', snap);
-    drawProps(); drawSent();
+    drawProps(); drawSent(); drawBar();
   }
+  // uzun sayfa: sağdaki çubukla, boş yerden sürükleyerek ya da tekerlekle kayar
+  const vsb = $('vsb'), thumb = vsb.firstElementChild, BARH = 600;
+  function drawBar() {
+    vsb.hidden = !cur || cur.height <= H;
+    if (vsb.hidden) return;
+    const t = BARH * H / cur.height;
+    thumb.style.height = t + 'px'; thumb.style.top = (BARH - t) * scroll / (cur.height - H) + 'px';
+  }
+  function scrollTo(v) {
+    if (!cur) return;
+    scroll = Math.round(Math.max(0, Math.min(cur.height - H, v)));
+    const p = stage.querySelector('.page');
+    if (p) p.style.transform = 'translateY(' + -scroll + 'px)';
+    drawBar();
+  }
+  const reveal = k => { if (k.y - scroll < TOP) scrollTo(k.y - TOP - 10); else if (k.y + k.h - scroll > H - FOOT) scrollTo(k.y + k.h - H + FOOT + 10); };
+  let bar = null;
+  vsb.addEventListener('pointerdown', e => {
+    if (!cur) return;
+    const r = vsb.getBoundingClientRect(), t = thumb.getBoundingClientRect(), k = BARH / r.height;
+    if (e.clientY < t.top || e.clientY > t.bottom) scrollTo(((e.clientY - r.top) * k - t.height * k / 2) / (BARH - t.height * k) * (cur.height - H));
+    bar = { y: e.clientY, s: scroll, f: k * (cur.height - H) / (BARH - t.height * k) };
+    try { vsb.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  vsb.addEventListener('pointermove', e => { if (bar) scrollTo(bar.s + (e.clientY - bar.y) * bar.f); });
+  ['pointerup', 'pointercancel'].forEach(t => vsb.addEventListener(t, () => { bar = null; }));
+  stage.addEventListener('wheel', e => { e.preventDefault(); scrollTo(scroll + e.deltaY / 2); }, { passive: false });
   const swatches = (f, l, v) => '<div class="sw" data-f="' + f + '">' + l.map(c => '<button data-v="' + c + '" class="' + (c ? '' : 'none') + (c === v ? ' on' : '') + '"' + (c ? ' style="background:' + c + '"' : '') + '></button>').join('') + '</div>';
   const stepper = (f, v) => '<div class="st" data-f="' + f + '"><button data-d="-1">−</button><span class="no-i18n">' + v + '</span><button data-d="1">+</button></div>';
   const seg = (f, l, v) => '<div class="seg" data-f="' + f + '">' + l.map(x => '<button class="b' + (x[0] === v ? ' on' : '') + '" data-v="' + x[0] + '">' + tr(x[1]) + '</button>').join('') + '</div>';
+  const LCS = ['', '#ffffff', '#ffd54a', '#7fe8dc', '#ff8a80', '#9ec1ff', '#ff9d3c', '#4cd07d', '#8c8c93'];      // çerçeve: ilk seçenek çizgisiz
+  const lineRow = k => rowH('Çerçeve', swatches('lc', LCS, k.line ? k.lc : ''));
   const rowH = (l, c) => '<div class="r"><label>' + tr(l) + '</label>' + c + '</div>';
   function drawProps() {
     sure = null;
@@ -148,24 +185,25 @@
         rowH('İkonlar', '<div class="dic">' + ['u', 'l', 'o', 'r', 'd'].map(p => '<button class="b' + (p === 'o' ? ' mid' : '') + (k.icons && k.icons[p] ? ' on' : '') + '" data-di="' + p + '">' + (svg(dic(k, p)) || '+') + '</button>').join('') + '</div>') +
         rowH('Orta yazı', '<input type="text" id="pText" maxlength="6" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
         rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) +
-        rowH('Zemin', swatches('bg', ['', '#232c47'].concat(BGS.slice(1, 8)), k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + rowH('Boyut', stepper('w', k.w)) + pos() +
+        rowH('Zemin', swatches('bg', ['', '#232c47'].concat(BGS.slice(1, 8)), k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + lineRow(k) + rowH('Boyut', stepper('w', k.w)) + pos() +
         '<div class="note">' + tr('Dört yön ve ortadaki tuş ayrı ayrı öğretilir. Yönler basılı tutulunca tekrarlar.') + '</div>' + tail;
     } else if (k && k.kind === 'panel') {
       props.innerHTML = '<div class="pt">' + tr('Panel') + '</div>' + warn + rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', PBGS, k.bg)) +
-        rowH('Çerçeve', seg('line', [['1', 'Açık'], ['0', 'Kapalı']], k.line ? '1' : '0')) + rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
+        lineRow(k) + rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
         '<div class="note">' + tr('Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.') + '</div>' + tail;
     } else if (k) {
       props.innerHTML = '<div class="pt"><span>' + tr('Buton') + '</span><span class="note no-i18n">' + esc(k.text || (P[k.icon] ? tr(P[k.icon][0]) : '')) + '</span></div>' + warn +
         rowH('İkon', '<button class="b grow" id="pIcon">' + (svg(k.icon) || tr('İkon seç')) + '</button>' + (k.icon ? '<button class="b" id="pNoIcon">' + tr('Kaldır') + '</button>' : '')) +
         rowH('Yazı', '<input type="text" id="pText" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
         (k.text ? rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) : '') +
-        rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', BGS, k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) +
+        rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', BGS, k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + lineRow(k) +
         rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
         rowH('Basılı tutma', seg('repeat', [['0', 'Bir kez gönder'], ['1', 'Tekrarla']], k.repeat ? '1' : '0')) +
         tail;
     } else {
       props.innerHTML = '<div class="pt">' + tr('Sayfa') + '</div>' + warn +
-        rowH('Ad', '<input type="text" id="pName" maxlength="18" autocomplete="off" spellcheck="false" value="' + esc(cur.name) + '">') + rowH('Arka plan', swatches('page', PAGES, cur.bg)) +
+        rowH('Ad', '<input type="text" id="pName" maxlength="18" autocomplete="off" spellcheck="false" value="' + esc(cur.name) + '">') + rowH('Arka plan', swatches('page', PAGES, cur.bg)) + rowH('Sayfa boyu', stepper('height', cur.height)) +
+        '<div class="note">' + tr('Bir ekran 480. Sayfayı uzatırsan kumandada yukarı aşağı kaydırılır; burada sağdaki çubukla ya da boş yerden sürükleyerek gez.') + '</div>' +
         '<div class="note">' + tr('Butona dokun: özellikleri burada açılır. Sürükle: yerini değiştir. Köşesindeki noktadan çek: boyutunu değiştir.') + '</div>' +
         '<div class="note">' + tr('Hizala açıkken buton; ızgaraya, sayfanın ortasına ve diğer butonların kenarlarına oturur. Renkli çizgi neye hizalandığını gösterir.') + '</div>' +
         (sent.id === cur.id ? '<button class="b" id="pUnsend" style="margin-top:auto">' + tr('Kumandadan Kaldır') + '</button>' : '') +
@@ -176,7 +214,7 @@
   // ---------------------------------------------------------------- sürükleme, boyutlandırma ve kılavuz çizgiler
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function lines(axis, k) {                    // hizalanabilecek yerler: sayfa ortası + diğer butonların başı / ortası / sonu
-    const p = axis === 'x' ? ['x', 'w'] : ['y', 'h'], out = [axis === 'x' ? W / 2 : (TOP + BOTTOM) / 2];
+    const p = axis === 'x' ? ['x', 'w'] : ['y', 'h'], out = [axis === 'x' ? W / 2 : (TOP + bot()) / 2];
     cur.keys.forEach(o => { if (o !== k) out.push(o[p[0]], o[p[0]] + o[p[1]] / 2, o[p[0]] + o[p[1]]); });
     return out;
   }
@@ -189,10 +227,26 @@
     const g = grid || 1;
     return [Math.round((v + offs[offs.length - 1]) / g) * g - offs[offs.length - 1], null];
   }
-  let drag = null;
+  let drag = null, pan = null, edge = null;
+  function startPan(e) {
+    if (cur.height <= H) return;
+    pan = { id: e.pointerId, y: e.clientY, s: scroll, scale: stage.getBoundingClientRect().width / W };
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  // buton ekranın alt / üst kenarına sürüklenince sayfa kendiliğinden kayar
+  function edgeScroll(e) {
+    const r = stage.getBoundingClientRect(), y = (e.clientY - r.top) / drag.scale, d = y < 84 ? -7 : y > H - 30 ? 7 : 0;
+    clearInterval(edge); edge = null;
+    if (d && drag.moved && cur.height > H) edge = setInterval(() => {
+      const was = scroll;
+      if (drag) scrollTo(scroll + d);
+      if (!drag || scroll === was) { clearInterval(edge); edge = null; } else moveDrag(e);
+    }, 30);
+  }
   stage.addEventListener('pointerdown', e => {
     if (!cur || e.button > 0 || drag) return;
     const el = e.target.closest('.k'), k = el && cur.keys.find(x => x.id === el.dataset.id);
+    if (prev) startPan(e);
     if (prev && k && k.kind !== 'key') {        // yön tuşlarında yalnız basılan bölüm parlar; panel basılmaz
       if (k.kind === 'panel') return;
       const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5;
@@ -203,30 +257,35 @@
     if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();     // klavye açıksa kapansın, yazı kaydolsun
     const size = !!e.target.closest('.hd');
     if ((k ? k.id : null) !== sel) { sel = k ? k.id : null; draw(); }
-    if (!k) return;
-    drag = { k, size, id: e.pointerId, sx: e.clientX, sy: e.clientY, o: { x: k.x, y: k.y, w: k.w, h: k.h }, before: snapOf(), moved: false, scale: stage.getBoundingClientRect().width / W };
+    if (!k) return startPan(e);
+    drag = { s0: scroll, k, size, id: e.pointerId, sx: e.clientX, sy: e.clientY, o: { x: k.x, y: k.y, w: k.w, h: k.h }, before: snapOf(), moved: false, scale: stage.getBoundingClientRect().width / W };
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
   });
   stage.addEventListener('pointermove', e => {
+    if (pan && e.pointerId === pan.id) { scrollTo(pan.s - (e.clientY - pan.y) / pan.scale); return; }
     if (!drag || e.pointerId !== drag.id) return;
-    const { k, o, size, scale } = drag, dx = (e.clientX - drag.sx) / scale, dy = (e.clientY - drag.sy) / scale;
+    moveDrag(e);
+    edgeScroll(e);
+  });
+  function moveDrag(e) {
+    const { k, o, size, scale } = drag, dx = (e.clientX - drag.sx) / scale, dy = (e.clientY - drag.sy) / scale + scroll - drag.s0;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;                // küçük titreme: yalnız seçim
     drag.moved = true;
     let gx, gy;
     if (size) {
       let w, h;
       [w, gx] = fit('x', k, o.w + dx, [o.x]); [h, gy] = fit('y', k, o.h + dy, [o.y]);
-      k.w = clamp(w, MIN, W - k.x); k.h = clamp(h, MIN, BOTTOM - k.y);
+      k.w = clamp(w, MIN, W - k.x); k.h = clamp(h, MIN, bot() - k.y);
       if (k.kind === 'dpad') {                   // daire kalsın: parmağın daha çok çektiği kenar belirler
         if (dx >= dy) gy = null; else gx = null;
-        const s = clamp(dx >= dy ? w : h, DMIN, Math.min(W - k.x, BOTTOM - k.y));
+        const s = clamp(dx >= dy ? w : h, DMIN, Math.min(W - k.x, bot() - k.y));
         if (s !== (dx >= dy ? w : h)) gx = gy = null;
         k.w = k.h = s;
       } else { if (k.w !== w) gx = null; if (k.h !== h) gy = null; }
     } else {
       let x, y;
       [x, gx] = fit('x', k, o.x + dx, [o.w / 2, o.w, 0]); [y, gy] = fit('y', k, o.y + dy, [o.h / 2, o.h, 0]);
-      k.x = clamp(x, 0, W - k.w); k.y = clamp(y, TOP, BOTTOM - k.h);
+      k.x = clamp(x, 0, W - k.w); k.y = clamp(y, TOP, bot() - k.h);
       if (k.x !== x) gx = null; if (k.y !== y) gy = null;
     }
     const el = stage.querySelector('.k[data-id="' + k.id + '"]'), bad = overlapping(cur);
@@ -236,8 +295,10 @@
     const tipY = k.y > TOP + 22 ? k.y - 20 : k.y + k.h + 8;
     stage.querySelector('.guides').innerHTML = (gx != null ? '<i class="gl v" style="left:' + gx + 'px"></i>' : '') + (gy != null ? '<i class="gl h" style="top:' + gy + 'px"></i>' : '') +
       '<div class="tip" style="left:' + clamp(k.x, 2, W - 70) + 'px;top:' + tipY + 'px">' + (size ? k.w + ' × ' + k.h : k.x + ', ' + k.y) + '</div>';
-  });
+  }
   function drop(e) {
+    if (pan && e.pointerId === pan.id) pan = null;
+    clearInterval(edge); edge = null;
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null;
     if (d.moved && snapOf() !== d.before) { hist.push(d.before); if (hist.length > 60) hist.shift(); fut = []; touch(); }
@@ -247,10 +308,10 @@
   stage.addEventListener('pointercancel', drop);
 
   // ---------------------------------------------------------------- özellikler
-  const numSize = { x: k => [0, W - k.w], y: k => [TOP, BOTTOM - k.h], w: k => [MIN, W - k.x], h: k => [MIN, BOTTOM - k.y] };
+  const numSize = { x: k => [0, W - k.w], y: k => [TOP, bot() - k.h], w: k => [MIN, W - k.x], h: k => [MIN, bot() - k.y] };
   function freeSpot(w, h) {                     // yeni buton: ilk boş yer, yoksa ortaya
-    for (let y = 70; y + h <= BOTTOM; y += 10) for (let x = 10; x + w <= W - 10; x += 10) { const t = { x: x - 5, y: y - 5, w: w + 10, h: h + 10 }; if (!cur.keys.some(k => k.kind !== 'panel' && hits(t, k))) return [x, y]; }
-    return [(W - w) / 2, 240];
+    const look = (y0, y1) => { for (let y = y0; y + h <= y1; y += 10) for (let x = 10; x + w <= W - 10; x += 10) { const t = { x: x - 5, y: y - 5, w: w + 10, h: h + 10 }; if (!cur.keys.some(k => k.kind !== 'panel' && hits(t, k))) return [x, y]; } };
+    return look(Math.ceil(scroll / 10) * 10 + 70, scroll + H - FOOT) || look(70, bot()) || [(W - w) / 2, scroll + 240];
   }
   props.addEventListener('click', e => {
     const b = e.target.closest('button'), k = key();
@@ -269,6 +330,12 @@
       return;
     }
     if (f === 'page') return change(() => { cur.bg = b.dataset.v; });
+    if (f === 'height') {                       // en alttaki parçanın altına kadar kısalır
+      const low = cur.keys.reduce((m, o) => Math.max(m, o.y + o.h + FOOT), H);
+      change(() => { cur.height = clamp(cur.height + 40 * b.dataset.d, low, MAXH); });
+      if (b.dataset.d > 0) scrollTo(MAXH);      // eklenen yer görünsün
+      return;
+    }
     if (!k) return;
     if (b.id === 'pIcon') return iconSheet(v => { const n = key(); if (n) n.icon = v; });
     if (b.id === 'pArrows') return change(() => { k.icons = {}; });
@@ -279,9 +346,9 @@
     if (b.id === 'pNoIcon') return change(() => { k.icon = ''; });
     if (b.id === 'pCenter') return change(() => { k.x = Math.round((W - k.w) / 2); });
     if (b.id === 'pDel') return change(() => { cur.keys.splice(cur.keys.indexOf(k), 1); sel = null; });
-    if (b.id === 'pCopy') { if (cur.keys.length < MAXKEYS && (k.kind !== 'dpad' || dpads() < MAXDPAD)) change(() => { const s = freeSpot(k.w, k.h), n = Object.assign({}, k, { id: uid(), x: s[0], y: clamp(s[1], TOP, BOTTOM - k.h) }); cur.keys.push(n); sel = n.id; }); return; }
-    if (numSize[f]) return change(() => { const l = k.kind === 'dpad' && f === 'w' ? [DMIN, Math.min(W - k.x, BOTTOM - k.y)] : numSize[f](k), g = snap && grid ? grid : 1, d = +b.dataset.d; k[f] = clamp(d > 0 ? Math.floor(k[f] / g) * g + g : Math.ceil(k[f] / g) * g - g, l[0], l[1]); if (k.kind === 'dpad') k.h = k.w; });
-    if (f === 'line') return change(() => { k.line = b.dataset.v === '1'; });
+    if (b.id === 'pCopy') { if (cur.keys.length < MAXKEYS && (k.kind !== 'dpad' || dpads() < MAXDPAD)) change(() => { const s = freeSpot(k.w, k.h), n = Object.assign({}, k, { id: uid(), x: s[0], y: clamp(s[1], TOP, bot() - k.h) }); cur.keys.push(n); sel = n.id; }); reveal(key()); return; }
+    if (numSize[f]) return change(() => { const l = k.kind === 'dpad' && f === 'w' ? [DMIN, Math.min(W - k.x, bot() - k.y)] : numSize[f](k), g = snap && grid ? grid : 1, d = +b.dataset.d; k[f] = clamp(d > 0 ? Math.floor(k[f] / g) * g + g : Math.ceil(k[f] / g) * g - g, l[0], l[1]); if (k.kind === 'dpad') k.h = k.w; });
+    if (f === 'lc') return change(() => { k.line = !!b.dataset.v; if (k.line) k.lc = b.dataset.v; });
     if (f === 'font') return change(() => { k.font = +b.dataset.v; });
     if (f === 'repeat') return change(() => { k.repeat = b.dataset.v === '1'; });
     if (f) change(() => { k[f] = b.dataset.v; });
@@ -365,7 +432,7 @@
   });
 
   // ---------------------------------------------------------------- üst düğmeler, liste
-  function pick(r) { flush(); cur = r || null; sel = null; hist = []; fut = []; prev = false; draw(); }
+  function pick(r) { flush(); scroll = 0; if (r) r.height = r.height || H; cur = r || null; sel = null; hist = []; fut = []; prev = false; draw(); }
   $('rlist').addEventListener('click', e => { const b = e.target.closest('.ritem'); if (b && (!cur || b.dataset.id !== cur.id)) pick(list.find(r => r.id === b.dataset.id)); });
   $('addRemote').addEventListener('click', () => { if (loaded) tplSheet(); else load(); });
   // eklenecek parça: buton / yön tuşları / panel
@@ -376,7 +443,8 @@
   };
   const dpads = () => cur.keys.filter(k => k.kind === 'dpad').length;
   function addPart(v) {
-    change(() => { const k = mk(ADD[v][2]()), s = freeSpot(k.w, k.h); k.x = Math.round(s[0]); k.y = clamp(s[1], TOP, BOTTOM - k.h); cur.keys.push(k); sel = k.id; });
+    change(() => { const k = mk(ADD[v][2]()), s = freeSpot(k.w, k.h); k.x = Math.round(s[0]); k.y = clamp(s[1], TOP, bot() - k.h); cur.keys.push(k); sel = k.id; });
+    reveal(key());
   }
   $('addKey').addEventListener('click', () => {
     const pic = { key: [['power', tr('Güç'), 20, 35, 110, 50]], dpad: [['', 'OK', 15, 0, 120, 120, { kind: 'dpad', bg: '#232c47' }]],
@@ -395,7 +463,8 @@
       if (dirty) return;                        // kaydedilememiş değişiklik var: eldekini ezme
       const id = cur && cur.id;
       list = d.remotes; loaded = true;
-      list.forEach(r => r.keys.forEach(k => { k.kind = k.kind || 'key'; })); saved('');
+      list.forEach(r => r.keys.forEach(k => { k.kind = k.kind || 'key'; if (k.line === undefined) k.line = true; k.lc = k.lc || '#ffffff'; }));
+      list.forEach(r => { r.height = r.height || H; }); saved('');
       sentErr = ''; pick(list.find(r => r.id === id) || list[0]); checkSent(30);
     }).catch(() => saved('Tasarımlar alınamadı', true));
   }
