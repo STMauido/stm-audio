@@ -5,7 +5,7 @@
    böcekleri; meadow-spectrum.html), "ocean" (Okyanus: ufka akan dalga satırları, ay; ocean-spectrum.html) ve "rain-glass"
    (Yağmurlu Cam: buğulu camın ardında ışıklar, cama vuran damlalar; rain-glass-spectrum.html) ve "drop-peak" (Düşen Peak:
    üstten inen çubuklar, çubuk geri çekilince ucundaki peak kopup düşer; drop-peak-spectrum.html) ve "silver" (Gümüş Çubuk:
-   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri), "terrain" (Yeşil Dağlar: lacivert gece, yarı saydam zümrüt dağlar, ışıldayan noktalar), "dotmatrix" (Nokta Matris) ve "abyss" (Derin Su) temaları (app/viz.js).
+   geniş, açık mavi-beyaz çubuklar, altları koyulaşan gölge, üstte süzülüp yavaşça inen tepe çizgileri), "terrain" (Yeşil Dağlar: siyah zemin, yarı saydam zümrüt dağlar, ışıldayan noktalar), "dotmatrix" (Nokta Matris) ve "abyss" (Derin Su) temaları (app/viz.js).
    Ses arka uçtan gelir (Live 'levels': 64 bant). Çizim sınıfları kaynak dosyalardan olduğu gibi alındı.
    BarViz.create(kutu, 'green' | 'blue' | 'dolphin' | 'meadow' | 'ocean' | 'rain-glass' | 'drop-peak' | 'silver', {sens, scale}) -> {feed(levels), step(now), snapshot(w, h), destroy()} */
 (function () {
@@ -1439,7 +1439,7 @@ function loadWordmark() {
 }
 function layer(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 
-// Yeşil Dağlar: lacivert gece, yarı saydam zümrüt dağlar, beyaz parlayan sırtlar, ışıldayan yuvarlak noktalar.
+// Yeşil Dağlar: siyah zemin (kullanıcı isteği: lacivert çok parlaktı), yarı saydam zümrüt dağlar, beyaz parlayan sırtlar, ışıldayan yuvarlak noktalar.
 // Pi için: dağlar WebGL ile çizilir (her katman 320 sütunluk şerit; sırta uzaklık piksel başına hesaplanır), sonra 2D tuvale konur;
 // noktalar önceden çizilmiş parlak kareden basılır. WebGL yoksa sade 2D dolgu.
 const TERRAIN_VS = `attribute vec4 a; uniform vec2 R; varying float r, s;
@@ -1484,13 +1484,6 @@ class TerrainSpectrum {
   resize() {
     fitCanvas(this.c);
     const W = this.W = this.c.width, H = this.H = this.c.height, o = this.o, g = this.g; this.D = H / 720;
-    const b = this.bg = layer(W, H), bx = b.getContext('2d'), lg = bx.createLinearGradient(0, 0, W, H);
-    lg.addColorStop(0, '#1b1f5c'); lg.addColorStop(.35, '#0b2270'); lg.addColorStop(.7, '#0a1a5a'); lg.addColorStop(1, '#171544');
-    bx.fillStyle = lg; bx.fillRect(0, 0, W, H);
-    for (const [x, y, r, c] of [[.12, .12, .34, '92,84,160'], [.62, .10, .30, '70,80,170'], [.92, .40, .30, '74,56,140'], [.40, .55, .45, '16,70,170']]) {   // hafif bulut / mor ışık
-      const rg = bx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W); rg.addColorStop(0, `rgba(${c},.30)`); rg.addColorStop(1, `rgba(${c},0)`);
-      bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
-    }
     this.baseF = H * .95;
     this.x0 = W * .015; this.x1 = W * .925; this.hh = H * o.height;
     const f = g.createLinearGradient(0, this.baseF - this.hh, 0, this.baseF);       // yalnız WebGL yoksa kullanılır
@@ -1600,7 +1593,7 @@ class TerrainSpectrum {
   }
   render() {
     const g = this.g, o = this.o;
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(this.bg, 0, 0);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, this.W, this.H);
     this.drawStars(false);
     g.globalAlpha = 1;
     if (this.gl && !this.gl.isContextLost()) { this.mountains(); g.drawImage(this.gc, 0, 0); }

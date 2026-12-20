@@ -521,7 +521,7 @@
     pickIdx = Math.max(0, ORDER.indexOf(cfg.mode));
     strip.innerHTML = ORDER.map(function (m) {
       return '<div class="vz-card' + (m === cfg.mode ? ' current' : '') + '" data-mode="' + m + '">' +
-        '<div class="th" style="background-image:url(\'/meters/thumbs/' + m + '.jpg?v=2\')"></div>' +
+        '<div class="th" style="background-image:url(\'/meters/thumbs/' + m + '.jpg?v=4\')"></div>' +
         '<div class="nm">' + (MODE_NAMES[m] || m) + '</div></div>';
     }).join('');
     dots.innerHTML = ORDER.map(function () { return '<i></i>'; }).join('');

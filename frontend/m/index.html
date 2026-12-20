@@ -2326,7 +2326,7 @@
     var isIce = String(c.mode).indexOf('ice-') === 0, off = c.enabled === false ? ' dim' : '';
     var h = card('Görselleştirici', rowT('Spektrumu Etkinleştir', 'Kapalıyken hiçbir zaman devreye girmez', sw('spectrum', 'enabled', c.enabled !== false)) +
       '<div class="themes' + off + '" data-sec="spectrum" data-key="mode">' + MODES.map(function (m) {
-        return '<button class="theme' + (m[0] === c.mode ? ' on' : '') + '" data-val="' + m[0] + '"><i style="background-image:url(/meters/thumbs/' + m[0] + '.jpg?v=2)"></i><span>' + esc(T(m[1])) + '</span></button>'; }).join('') + '</div>', '', 'wide');
+        return '<button class="theme' + (m[0] === c.mode ? ' on' : '') + '" data-val="' + m[0] + '"><i style="background-image:url(/meters/thumbs/' + m[0] + '.jpg?v=4)"></i><span>' + esc(T(m[1])) + '</span></button>'; }).join('') + '</div>', '', 'wide');
     h += card('Zamanlama', chipsT('spectrum', 'when', c.when, [['idle', 'Boşta kaldığında'], ['always', 'Çalma başlar başlamaz'], ['standby', 'Bekleme ekranı yerine']], 'Ne Zaman Devreye Girsin') +
       chipsT('spectrum', 'delay_s', c.delay_s, [[15, '15 sn'], [30, '30 sn'], [60, '1 dk'], [300, '5 dk'], [600, '10 dk']], 'Etkinleşme Süresi') +
       rowT('Ses seviyesine tepki', 'Ses açıldıkça çubuklar hafifçe uzar; sessizde söner', sw('spectrum', 'volume_follow', c.volume_follow !== false)));
