@@ -1325,7 +1325,10 @@
   'Emin misiniz? Tekrar dokunun': 'Sure? Tap again', 'istasyon silindi': 'stations deleted',
   // Kumanda Tasarımı
   '+ İçine Buton Ekle': '+ Add Button Inside', '+ Panele Ekle': '+ Add to Panel',
-  'Panelde yeni butona yer yok: paneli büyüt ya da içindeki butonları küçült.': 'No room for another button in this panel: enlarge the panel or make its buttons smaller.',
+  'Panelde yeni butona yer yok: paneli yukarı taşı ya da sayfayı uzat.': 'No room for another button in this panel: move the panel up or make the page taller.',
+  'Orta ikon': 'Centre icon', 'Paneli Seç': 'Select Panel',
+  'İçindeki butonlar panelin ölçüsüne göre kendiliğinden dizilir; paneli taşıyınca birlikte gelir.': 'The buttons inside arrange themselves to fit the panel and move along with it.',
+  'Yeri ve boyu panelden gelir. Sırasını değiştirmek için panelin içinde sürükle, ayırmak için dışına bırak.': 'Its place and size come from the panel. Drag it within the panel to change the order, or drop it outside to detach it.',
   'Daha kısalmıyor: en alttaki buton bir başkasının üstüne binecek. Önce butonlara yer aç.': 'Cannot get shorter: the lowest button would overlap another one. Make room first.',
   'Sayfa boyu': 'Page height', 'Bir ekran 480. Sayfayı uzatırsan kumandada yukarı aşağı kaydırılır; burada sağdaki çubukla ya da boş yerden sürükleyerek gez.': 'One screen is 480. A taller page scrolls up and down on the remote; here use the bar on the right or drag an empty spot.',
   'İkonlar': 'Icons', 'Ortadaki tuş': 'Centre button', 'Oklara dön': 'Reset arrows', 'İkonsuz': 'No icon', 'Ok': 'Arrow',

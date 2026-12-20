@@ -126,7 +126,7 @@ def clean(r):
             font = int(k.get("font", 15))
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError("Geçersiz tuş ölçüsü") from None
-        icon = str(k.get("icon") or "") if kind == "key" else ""
+        icon = str(k.get("icon") or "") if kind != "dpad" else ""      # panelde: ortasında duran ikon
         if kind == "dpad" and (len(kid) > 11 or sum(x["kind"] == "dpad" for x in keys) >= MAX_DPADS):
             raise ValueError("En çok 4 yön tuşu eklenebilir")
         given = k.get("icons") if kind == "dpad" and isinstance(k.get("icons"), dict) else {}
@@ -135,7 +135,12 @@ def clean(r):
                      "x": x, "y": y, "w": w, "h": h, "shape": "round" if k.get("shape") == "round" else "rect",
                      "icon": icon if ICON.match(icon) else "", "text": "" if kind == "panel" else _text(k.get("text"), 6 if kind == "dpad" else 16),
                      "font": font if font in FONTS else 15, "fg": _color(k.get("fg"), "#ffffff"), "bg": _color(k.get("bg"), ""),
-                     "repeat": bool(k.get("repeat")), **({"icons": icons} if kind == "dpad" else {})})
+                     "repeat": bool(k.get("repeat")), **({"icons": icons} if kind == "dpad" else {}),
+                     **({"in": str(k["in"])} if kind == "key" and k.get("in") else {})})
+    panels = {k["id"] for k in keys if k["kind"] == "panel"}
+    for k in keys:                              # "in": butonu kendi dizen panel (yerleşimi sayfa hesaplar)
+        if k.get("in") not in panels:
+            k.pop("in", None)
     return {"id": r["id"], "name": _text(r.get("name"), 18) or "Kumanda", "bg": _color(r.get("bg"), "#1a2238"), "height": height, "keys": keys}
 
 

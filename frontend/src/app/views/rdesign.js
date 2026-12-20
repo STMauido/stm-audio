@@ -72,7 +72,7 @@
   }
   function touch() { if (sent.id === cur.id) sent.current = false; if (dirty && dirty !== cur) flush(); dirty = cur; saved('Kaydediliyor…'); clearTimeout(timer); timer = setTimeout(flush, 500); }
   // değişiklik: önceki hal geri alma listesine girer
-  function change(fn) { const b = snapOf(); fn(); if (snapOf() === b) return; blocked = false; hist.push(b); if (hist.length > 60) hist.shift(); fut = []; touch(); draw(); }
+  function change(fn) { const b = snapOf(); fn(); arrangeAll(); if (snapOf() === b) return; blocked = false; hist.push(b); if (hist.length > 60) hist.shift(); fut = []; touch(); draw(); }
   function step(from, to) {
     if (!from.length) return;
     to.push(snapOf()); Object.assign(cur, JSON.parse(from.pop()));
@@ -105,11 +105,11 @@
       const on = k.id === sel && !prev;
       return '<div class="k ' + k.kind + (k.kind === 'dpad' || k.shape === 'round' ? ' round' : '') + (bad ? ' hit' : '') + (on ? ' sel' : '') + '" data-id="' + k.id +
         '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;' + lcss(k) + 'color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
-        (k.kind === 'dpad' ? dpadHtml(k) : '') + (on ? '<i class="hd"></i>' : '') + '</div>';
+        (k.kind === 'dpad' ? dpadHtml(k) : svg(k.icon)) + (on ? '<i class="hd"></i>' : '') + '</div>';
     }
     return '<div class="k' + (k.shape === 'round' ? ' round' : '') + (k.icon && k.text && k.h >= 44 ? ' col' : '') + (bad ? ' hit' : '') + (k.id === sel && !prev ? ' sel' : '') + '" data-id="' + k.id +
       '" style="left:' + k.x + 'px;top:' + k.y + 'px;width:' + k.w + 'px;height:' + k.h + 'px;' + lcss(k) + 'color:' + k.fg + ';font-size:' + k.font + 'px;' + (k.bg ? 'background:' + k.bg : '') + '">' +
-      svg(k.icon) + (k.text ? '<span>' + esc(k.text) + '</span>' : '') + (k.id === sel && !prev ? '<i class="hd"></i>' : '') + '</div>';
+      svg(k.icon) + (k.text ? '<span>' + esc(k.text) + '</span>' : '') + (k.id === sel && !prev && !k.in ? '<i class="hd"></i>' : '') + '</div>';
   }
   // kılavuz ızgara: ince çizgiler, her 5 adımda bir belirgin çizgi, sayfanın orta çizgileri
   function gridCss() {
@@ -172,25 +172,58 @@
   const LCS = ['', '#ffffff', '#ffd54a', '#7fe8dc', '#ff8a80', '#9ec1ff', '#ff9d3c', '#4cd07d', '#8c8c93'];      // çerçeve: ilk seçenek çizgisiz
   const lineRow = k => rowH('Çerçeve', swatches('lc', LCS, k.line ? k.lc : ''));
   const rowH = (l, c) => '<div class="r"><label>' + tr(l) + '</label>' + c + '</div>';
-  // panelin içine buton: aynı paneldeki son butona benzer, yoksa panele göre boy seçilir; sıra sıra dizilir. Yer yoksa null.
-  const GAP = 8;
+  // ---- panelin kendi dizilimi: "in" alanı panelin kimliği olan butonlar panel genişliğinde alt alta durur; ilki üstte, sonuncusu altta,
+  // panelin ikonu tam ortada. Boy ve aralıklar panelin ölçüsünden hesaplanır; sığmazsa panel büyür.
+  const GAP = 8, KMAX = 56, PICO = 24;
   const inPanel = (p, k) => { const x = k.x + k.w / 2, y = k.y + k.h / 2; return x > p.x && x < p.x + p.w && y > p.y && y < p.y + p.h; };
   const panelOf = k => cur.keys.filter(p => p.kind === 'panel' && inPanel(p, k)).sort((a, b) => a.w * a.h - b.w * b.h)[0];      // iç içeyse en küçüğü
-  function panelKey(p) {
-    if (cur.keys.length >= MAXKEYS) return null;
-    const pad = p.shape === 'round' ? 4 + Math.ceil(Math.min(p.w, p.h) * .147) : GAP, iw = p.w - 2 * pad, ih = p.h - 2 * pad;
-    const like = cur.keys.filter(k => k.kind === 'key' && panelOf(k) === p).pop(), two = Math.floor((iw - GAP) / 2);
-    const w = like ? like.w : iw >= 80 * 2 + GAP ? 80 : two >= 48 ? two : Math.min(80, iw), h = like ? like.h : Math.min(40, ih);
-    if (w < MIN || h < MIN || w > iw || h > ih) return null;
-    const free = (x, y) => { const t = { kind: 'key', x: x - 4, y: y - 4, w: w + 8, h: h + 8 }; return y >= TOP && y + h <= bot() && !cur.keys.some(k => k.kind !== 'panel' && clash(k, t)); };
-    const nx = Math.floor((iw + GAP) / (w + GAP)), ny = Math.floor((ih + GAP) / (h + GAP));
-    const x0 = p.x + Math.round((p.w - nx * (w + GAP) + GAP) / 2), y0 = p.y + Math.round((p.h - ny * (h + GAP) + GAP) / 2);
-    let at = null;
-    for (let r = 0; r < ny && !at; r++) for (let c = 0; c < nx && !at; c++) if (free(x0 + c * (w + GAP), y0 + r * (h + GAP))) at = [x0 + c * (w + GAP), y0 + r * (h + GAP)];
-    for (let y = p.y + pad; y + h <= p.y + p.h - pad && !at; y += 2) for (let x = p.x + pad; x + w <= p.x + p.w - pad && !at; x += 2) if (free(x, y)) at = [x, y];
-    if (!at) return null;
-    const look = like ? { shape: like.shape, font: like.font, fg: like.fg, bg: like.bg, line: like.line, lc: like.lc } : {};
-    return mk(['', tr('Yeni'), at[0], at[1], w, h, look]);
+  const members = p => cur.keys.filter(k => k.in === p.id);
+  const home = k => k.kind === 'key' && (cur.keys.find(p => p.id === k.in) || panelOf(k));
+  function stack(p, w, h, n, allRound) {       // dönüş: { pad, w, h, ys } ya da sığmıyorsa null
+    const ico = p.icon ? PICO : 0, m = Math.ceil(n / 2), N = ico ? 2 * m : Math.max(2, n);      // N: yer sayısı; tek sayıda buton varsa biri boş kalır
+    const calc = (pad, max) => {
+      const iw = w - 2 * pad, ih = h - 2 * pad;
+      let bh = Math.min(max || KMAX, Math.floor(ico ? (ih - ico - N * GAP) / N : (ih - (N - 1) * GAP) / N));
+      if (n === 1 && !ico && bh < MIN) bh = Math.min(KMAX, ih);
+      if (iw < MIN || bh < MIN) return null;
+      const g = ico ? (ih - ico - N * bh) / N : (ih - N * bh) / (N - 1), ys = [];
+      for (let i = 0; i < n; i++) { const s = i < m ? i : N - n + i; ys.push(Math.round(pad + s * (bh + g) + (ico && i >= m ? ico + g : 0))); }
+      return { pad, w: iw, h: bh, ys };
+    };
+    if (p.shape !== 'round') return calc(GAP);
+    const c = allRound && calc(GAP, w - 2 * GAP);          // yuvarlak panelde yuvarlak butonlar: uçlara tam oturur
+    return c && c.h >= c.w ? c : calc(4 + Math.ceil(Math.min(w, h) * .147));
+  }
+  function room(p, n, allRound) {              // [w, h, dizilim]: panelin yetecek en küçük büyümesi
+    for (let w = p.w; w <= W - p.x; w += 2) for (let h = p.h; h <= bot() - p.y; h++) { const s = stack(p, w, h, n, allRound); if (s) return [w, h, s]; }
+    return null;
+  }
+  function arrange(p) {
+    const l = members(p);
+    if (!l.length) return;
+    const r = room(p, l.length, l.every(k => k.shape === 'round'));
+    if (!r) return;
+    p.w = r[0]; p.h = r[1];
+    l.forEach((k, i) => { k.x = p.x + r[2].pad; k.w = r[2].w; k.y = p.y + r[2].ys[i]; k.h = r[2].h; });
+  }
+  const arrangeAll = () => { cur.keys.forEach(k => { if (k.kind === 'panel') arrange(k); }); };
+  // panele girecekler: elle üstüne konmuş butonlar da ilk eklemede sıraya katılır
+  const joiners = p => members(p).length ? [] : cur.keys.filter(k => k.kind === 'key' && !k.in && panelOf(k) === p).sort((a, b) => a.y - b.y || a.x - b.x);
+  function canAdd(p) {
+    const l = members(p).concat(joiners(p));
+    return cur.keys.length < MAXKEYS && !!room(p, l.length + 1, p.shape === 'round' && l.every(k => k.shape === 'round'));
+  }
+  function addInto(p, src) {                   // src: çoğaltılan buton; yoksa son butonun görünümüyle yenisi
+    if (!canAdd(p)) return;
+    change(() => {
+      joiners(p).forEach(k => { k.in = p.id; cur.keys.splice(cur.keys.indexOf(k), 1); cur.keys.push(k); });
+      const like = src || members(p).pop(), n = mk(['', tr('Yeni'), p.x, p.y, 80, 40]);
+      if (like) ['shape', 'font', 'fg', 'bg', 'line', 'lc'].forEach(f => { n[f] = like[f]; }); else if (p.shape === 'round') n.shape = 'round';
+      if (src) ['icon', 'text', 'repeat'].forEach(f => { n[f] = src[f]; });
+      n.in = p.id;
+      cur.keys.splice(src ? cur.keys.indexOf(src) + 1 : cur.keys.length, 0, n); sel = n.id;
+    });
+    reveal(key());
   }
   function drawProps() {
     sure = null;
@@ -198,7 +231,7 @@
     const warn = bad ? '<div class="note bad">' + esc(tr('{n} buton üst üste geliyor (kırmızı çerçeveli)', { n: bad })) + '</div>' : '';
     if (!cur) { props.innerHTML = '<div class="pt">' + tr('Nasıl çalışır?') + '</div><div class="note">' + tr('Yeni bir kumanda ekle, butonları parmağınla sürükle. Her değişiklik kendiliğinden kaydedilir.') + '</div>'; return; }
     if (prev) { props.innerHTML = '<div class="pt">' + tr('Ön İzleme') + '</div><div class="note">' + tr('Sayfa kumandada böyle görünecek. Butonlara dokunup basılı halini görebilirsin; kızılötesi kod gönderilmez.') + '</div>'; return; }
-    const tail = '<div class="r"><button class="b grow" id="pCenter">' + tr('Yatay Ortala') + '</button><button class="b grow" id="pCopy">' + tr('Çoğalt') + '</button><button class="b grow warn" id="pDel">' + tr('Sil') + '</button></div>';
+    const tail = '<div class="r">' + (k && k.in ? '<button class="b grow" id="pPanel">' + tr('Paneli Seç') : '<button class="b grow" id="pCenter">' + tr('Yatay Ortala')) + '</button><button class="b grow" id="pCopy">' + tr('Çoğalt') + '</button><button class="b grow warn" id="pDel">' + tr('Sil') + '</button></div>';
     const pos = () => rowH('Konum', stepper('x', k.x) + stepper('y', k.y));
     if (k && k.kind === 'dpad') {
       const own = Object.keys(k.icons || {}).some(p => k.icons[p]);
@@ -209,20 +242,22 @@
         rowH('Zemin', swatches('bg', ['', '#232c47'].concat(BGS.slice(1, 8)), k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + lineRow(k) + rowH('Boyut', stepper('w', k.w)) + pos() +
         '<div class="note">' + tr('Dört yön ve ortadaki tuş ayrı ayrı öğretilir. Yönler basılı tutulunca tekrarlar.') + '</div>' + tail;
     } else if (k && k.kind === 'panel') {
-      const room = !!panelKey(k);
-      props.innerHTML = '<div class="pt">' + tr('Panel') + '</div>' + warn + '<button class="b main" id="pInto"' + (room ? '' : ' disabled') + '>' + tr('+ İçine Buton Ekle') + '</button>' +
-        (room ? '' : '<div class="note">' + tr('Panelde yeni butona yer yok: paneli büyüt ya da içindeki butonları küçült.') + '</div>') + rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', PBGS, k.bg)) +
+      const ok = canAdd(k), own = members(k).length;
+      props.innerHTML = '<div class="pt">' + tr('Panel') + '</div>' + warn + '<button class="b main" id="pInto"' + (ok ? '' : ' disabled') + '>' + tr('+ İçine Buton Ekle') + '</button>' +
+        (ok ? '' : '<div class="note">' + tr('Panelde yeni butona yer yok: paneli yukarı taşı ya da sayfayı uzat.') + '</div>') +
+        rowH('Orta ikon', '<button class="b grow" id="pIcon">' + (svg(k.icon) || tr('İkon seç')) + '</button>' + (k.icon ? '<button class="b" id="pNoIcon">' + tr('Kaldır') + '</button>' : '')) +
+        (k.icon ? rowH('Renk', swatches('fg', FGS, k.fg)) : '') + rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', PBGS, k.bg)) +
         lineRow(k) + rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
-        '<div class="note">' + tr('Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.') + '</div>' + tail;
+        '<div class="note">' + tr(own ? 'İçindeki butonlar panelin ölçüsüne göre kendiliğinden dizilir; paneli taşıyınca birlikte gelir.' : 'Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.') + '</div>' + tail;
     } else if (k) {
-      const pan = panelOf(k);                  // paneldeki buton: yanına bir tane daha
-      props.innerHTML = '<div class="pt"><span>' + tr('Buton') + '</span>' + (pan ? '<button class="b sm" id="pInto"' + (panelKey(pan) ? '' : ' disabled') + '>' + tr('+ Panele Ekle') + '</button>' :
+      const pan = home(k);                     // paneldeki buton: altına bir tane daha
+      props.innerHTML = '<div class="pt"><span>' + tr('Buton') + '</span>' + (pan ? '<button class="b sm" id="pInto"' + (canAdd(pan) ? '' : ' disabled') + '>' + tr('+ Panele Ekle') + '</button>' :
         '<span class="note no-i18n">' + esc(k.text || (P[k.icon] ? tr(P[k.icon][0]) : '')) + '</span>') + '</div>' + warn +
         rowH('İkon', '<button class="b grow" id="pIcon">' + (svg(k.icon) || tr('İkon seç')) + '</button>' + (k.icon ? '<button class="b" id="pNoIcon">' + tr('Kaldır') + '</button>' : '')) +
         rowH('Yazı', '<input type="text" id="pText" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
         (k.text ? rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) : '') +
         rowH('Şekil', seg('shape', [['rect', 'Köşeli'], ['round', 'Yuvarlak']], k.shape)) + rowH('Zemin', swatches('bg', BGS, k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + lineRow(k) +
-        rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos() +
+        (k.in ? '<div class="note">' + tr('Yeri ve boyu panelden gelir. Sırasını değiştirmek için panelin içinde sürükle, ayırmak için dışına bırak.') + '</div>' : rowH('Boyut', stepper('w', k.w) + stepper('h', k.h)) + pos()) +
         rowH('Basılı tutma', seg('repeat', [['0', 'Bir kez gönder'], ['1', 'Tekrarla']], k.repeat ? '1' : '0')) +
         tail;
     } else {
@@ -241,7 +276,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function lines(axis, k) {                    // hizalanabilecek yerler: sayfa ortası + diğer butonların başı / ortası / sonu
     const p = axis === 'x' ? ['x', 'w'] : ['y', 'h'], out = [axis === 'x' ? W / 2 : (TOP + bot()) / 2];
-    cur.keys.forEach(o => { if (o !== k) out.push(o[p[0]], o[p[0]] + o[p[1]] / 2, o[p[0]] + o[p[1]]); });
+    cur.keys.forEach(o => { if (o !== k && o.in !== k.id) out.push(o[p[0]], o[p[0]] + o[p[1]] / 2, o[p[0]] + o[p[1]]); });
     return out;
   }
   // v: istenen değer; offs: butonun hizaya gelebilecek noktaları (başı, ortası, sonu). Dönüş: [değer, kılavuz | null]
@@ -314,7 +349,9 @@
       k.x = clamp(x, 0, W - k.w); k.y = clamp(y, TOP, bot() - k.h);
       if (k.x !== x) gx = null; if (k.y !== y) gy = null;
     }
-    const el = stage.querySelector('.k[data-id="' + k.id + '"]'), bad = overlapping(cur);
+    const el = stage.querySelector('.k[data-id="' + k.id + '"]'), mine = k.kind === 'panel' ? members(k) : [];
+    if (mine.length) { arrange(k); mine.forEach(o => { const n = stage.querySelector('.k[data-id="' + o.id + '"]').style; n.left = o.x + 'px'; n.top = o.y + 'px'; n.width = o.w + 'px'; n.height = o.h + 'px'; }); }
+    const bad = overlapping(cur);
     if (size && k.kind === 'dpad') { el.innerHTML = dpadHtml(k) + '<i class="hd"></i>'; }
     el.style.left = k.x + 'px'; el.style.top = k.y + 'px'; el.style.width = k.w + 'px'; el.style.height = k.h + 'px';
     stage.querySelectorAll('.k').forEach(n => n.classList.toggle('hit', bad.some(b => b.id === n.dataset.id)));
@@ -327,6 +364,12 @@
     clearInterval(edge); edge = null;
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null;
+    if (d.moved && d.k.kind === 'key') {        // panele bırakıldı: sırasına girer; dışına bırakıldı: ayrılır
+      const p = panelOf(d.k), was = d.k.in;
+      d.k.in = p && (was === p.id || (members(p).length && room(p, members(p).length + 1, false))) ? p.id : undefined;
+      if (d.k.in) { const l = members(p).sort((a, b) => a.y + a.h / 2 - b.y - b.h / 2); cur.keys = cur.keys.filter(k => k.in !== p.id).concat(l); }
+    }
+    if (d.moved) arrangeAll();
     if (d.moved && snapOf() !== d.before) { hist.push(d.before); if (hist.length > 60) hist.shift(); fut = []; touch(); }
     if (d.moved) draw();
   }
@@ -337,7 +380,7 @@
   const numSize = { x: k => [0, W - k.w], y: k => [TOP, bot() - k.h], w: k => [MIN, W - k.x], h: k => [MIN, bot() - k.y] };
   function freeSpot(w, h) {                     // yeni buton: ilk boş yer, yoksa ortaya
     const look = (y0, y1) => { for (let y = y0; y + h <= y1; y += 10) for (let x = 10; x + w <= W - 10; x += 10) { const t = { x: x - 5, y: y - 5, w: w + 10, h: h + 10 }; if (!cur.keys.some(k => k.kind !== 'panel' && hits(t, k))) return [x, y]; } };
-    return look(Math.ceil(scroll / 10) * 10 + 70, scroll + H - FOOT) || look(70, bot()) || [(W - w) / 2, scroll + 240];
+    return look(Math.ceil(scroll / 10) * 10 + 70, scroll + H - FOOT) || look(70, bot()) || [Math.round((W - w) / 2), scroll + 240];
   }
   props.addEventListener('click', e => {
     const b = e.target.closest('button'), k = key();
@@ -358,11 +401,11 @@
     if (f === 'page') return change(() => { cur.bg = b.dataset.v; });
     if (f === 'height') {                       // 5'in katları. Kısalırken en alttaki parça kenarla birlikte yukarı çıkar; başkasına binecekse durur
       const up = b.dataset.d > 0, h = clamp(up ? Math.floor(cur.height / 5) * 5 + 5 : Math.ceil(cur.height / 5) * 5 - 5, H, MAXH), low = h - FOOT;
-      const moved = cur.keys.filter(o => o.y + o.h > low), was = overlapping(cur).length, old = moved.map(o => o.y);
-      moved.forEach(o => { o.y = low - o.h; });
+      const moved = cur.keys.filter(o => !o.in && o.y + o.h > low), was = overlapping(cur).length, all = cur.keys.map(o => o.y);      // paneldekiler panelle gider
+      moved.forEach(o => { const d = low - o.h - o.y; o.y += d; members(o).forEach(n => { n.y += d; }); });
       const bad = overlapping(cur).length > was || moved.some(o => o.y < TOP);
       const to = moved.map(o => o.y);
-      moved.forEach((o, n) => { o.y = old[n]; });         // değişiklik change() içinde yapılsın (geri alma)
+      cur.keys.forEach((o, n) => { o.y = all[n]; });         // değişiklik change() içinde yapılsın (geri alma)
       blocked = bad;
       if (bad) { drawProps(); return; }
       change(() => { cur.height = h; moved.forEach((o, n) => { o.y = to[n]; }); });
@@ -377,19 +420,21 @@
       return iconSheet(v => { const n = key(); if (n) n.icons = Object.assign({}, n.icons, { [p]: v }); }, names[p], p === 'o' ? 'İkonsuz' : 'Ok', dic({}, p));
     }
     if (b.id === 'pInto') {
-      const p = k.kind === 'panel' ? k : panelOf(k), n = p && panelKey(p);
-      if (n) { change(() => { cur.keys.push(n); sel = n.id; }); reveal(n); }
+      const p = k.kind === 'panel' ? k : home(k);
+      if (p) addInto(p);
       return;
     }
+    if (b.id === 'pPanel') { sel = k.in; return draw(); }
     if (b.id === 'pNoIcon') return change(() => { k.icon = ''; });
     if (b.id === 'pCenter') return change(() => { k.x = Math.round((W - k.w) / 2); });
-    if (b.id === 'pDel') return change(() => { cur.keys.splice(cur.keys.indexOf(k), 1); sel = null; });
-    if (b.id === 'pCopy') { if (cur.keys.length < MAXKEYS && (k.kind !== 'dpad' || dpads() < MAXDPAD)) change(() => { const s = freeSpot(k.w, k.h), n = Object.assign({}, k, { id: uid(), x: s[0], y: clamp(s[1], TOP, bot() - k.h) }); cur.keys.push(n); sel = n.id; }); reveal(key()); return; }
+    if (b.id === 'pDel') return change(() => { members(k).forEach(o => { delete o.in; }); cur.keys.splice(cur.keys.indexOf(k), 1); sel = null; });
+    if (b.id === 'pCopy' && k.in) return addInto(home(k), k);
+    if (b.id === 'pCopy') { const inside = members(k); if (cur.keys.length + inside.length < MAXKEYS && (k.kind !== 'dpad' || dpads() < MAXDPAD)) change(() => { const s = freeSpot(k.w, k.h), n = Object.assign({}, k, { id: uid(), x: s[0], y: clamp(s[1], TOP, bot() - k.h) }); cur.keys.push(n); inside.forEach(o => cur.keys.push(Object.assign({}, o, { id: uid(), in: n.id }))); sel = n.id; }); reveal(key()); return; }
     if (numSize[f]) return change(() => { const l = k.kind === 'dpad' && f === 'w' ? [DMIN, Math.min(W - k.x, bot() - k.y)] : numSize[f](k), g = snap && grid ? grid : 1, d = +b.dataset.d; k[f] = clamp(d > 0 ? Math.floor(k[f] / g) * g + g : Math.ceil(k[f] / g) * g - g, l[0], l[1]); if (k.kind === 'dpad') k.h = k.w; });
     if (f === 'lc') return change(() => { k.line = !!b.dataset.v; if (k.line) k.lc = b.dataset.v; });
     if (f === 'font') return change(() => { k.font = +b.dataset.v; });
     if (f === 'repeat') return change(() => { k.repeat = b.dataset.v === '1'; });
-    if (f) change(() => { k[f] = b.dataset.v; });
+    if (f) change(() => { k[f] = b.dataset.v; if (f === 'shape') members(k).forEach(o => { o.shape = k.shape; }); });
   });
   // + / − basılı tutulunca ilerler, tuttukça hızlanır; bütün basış tek bir geri alma adımıdır
   let hold = null;
