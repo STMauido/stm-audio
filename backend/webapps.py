@@ -594,6 +594,14 @@ async def _send_key(cdp, name):
         await cdp("Input.dispatchKeyEvent", {"type": "char", "text": "\r", "key": "Enter"})
 
 
+async def _set_text(cdp, text):
+    """Klavye geçmişinden seçilen yazı: odaktaki alanın içeriğinin yerine geçer (tümünü seç + yaz)."""
+    for t in ("rawKeyDown", "keyUp"):
+        await cdp("Input.dispatchKeyEvent", {"type": t, "key": "a", "code": "KeyA", "modifiers": 2, "windowsVirtualKeyCode": 65,
+                                             **({"commands": ["selectAll"]} if t == "rawKeyDown" else {})})
+    await cdp("Input.insertText", {"text": text})
+
+
 def _css_js(css):
     """Uygulama sayfasına kalıcı stil (sayfa geçişlerinde de; head hazır olunca eklenir)."""
     return ("(() => { const add = () => { if (!document.head) return setTimeout(add, 50); "
@@ -608,8 +616,15 @@ def _keyboard_js():
     except OSError as e:
         log.warning("klavye tasarımı okunamadı: %s", e)
         return ""
-    scale = settings_store.get("keyboard").get("scale", 1.0)
-    return KEYBOARD_JS.replace("__CSS__", json.dumps(css)).replace("__SCALE__", json.dumps(scale))
+    try:
+        extras = KB_EXTRAS_JS.read_text()
+    except OSError:
+        extras = ""
+    kb = settings_store.get("keyboard")
+    suggest = bool(kb.get("suggest", True))
+    return extras + (KEYBOARD_JS.replace("__CSS__", json.dumps(css)).replace("__SCALE__", json.dumps(kb.get("scale", 1.0)))
+                     .replace("__SUGGEST__", json.dumps(suggest))
+                     .replace("__HIST__", json.dumps(kb_history.items() if suggest else [], ensure_ascii=False)))
 
 
 # Arama: sağ üstte 🔍 düğmesi ya da YouTube'un arama ekranı açılınca klavyemiz çıkar;
@@ -640,6 +655,9 @@ KEYBOARD_JS = r"""
   };
   let host = null, root = null, osk = null, rowsEl = null, textEl = null;
   let text = '', mode = 'letters', shift = false, isOpen = false, dismissedHash = null;
+  // önceki aramalar (kb-extras.js): "Geçmiş" düğmesi listeyi tuşların yerine açar; yeni arama "kbsave:" ile kaydedilir
+  const KX = window.__kbx, SUGGEST = __SUGGEST__, HIST = __HIST__, SEARCH = { type: 'search', hint: '' };
+  let histBtn = null;
 
   function build() {
     if (host && host.isConnected) return true;
@@ -663,13 +681,14 @@ KEYBOARD_JS = r"""
       '.q-btn{height:58px;padding:0 26px;border-radius:14px;border:1px solid var(--border);background:var(--panel-2);' +
       '  color:var(--text);font:600 20px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
       '.q-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}' +
-      '.q-btn svg{width:22px;height:22px}' +
+      '.q-btn svg{width:22px;height:22px}.q-btn[hidden]{display:none}.q-btn.on{background:var(--accent);border-color:var(--accent);color:#1a1020}' +
       '#osk .kb-key{height:calc(58px * var(--kb-scale));font-size:calc(22px * var(--kb-scale))}' +
       '#osk .kb-key.dim{font-size:calc(17px * var(--kb-scale))}' +
       '#osk .kb-key svg{width:calc(24px * var(--kb-scale));height:calc(24px * var(--kb-scale))}' +
       '</style>' +
       '<div id="osk"><div class="kb">' +
       '<div class="q-row"><div class="q-box">' + ICONS.search + '<span class="q-text"></span><span class="q-caret"></span></div>' +
+      '<button class="q-btn hist" data-action="hist" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></svg>' + __T('Geçmiş') + '</button>' +
       '<button class="q-btn" data-action="clear">Temizle</button>' +
       '<button class="q-btn go" data-action="enter">' + ICONS.search + 'Ara</button>' +
       '<button class="q-btn" data-action="close" aria-label="Kapat">' + ICONS.down + '</button></div>' +
@@ -677,6 +696,7 @@ KEYBOARD_JS = r"""
     osk = root.getElementById('osk');
     rowsEl = root.querySelector('.kb-rows');
     textEl = root.querySelector('.q-text');
+    histBtn = root.querySelector('.q-btn.hist');
     // dokunuşlar YouTube'a geçmesin; tuşlar pointerdown ile anında çalışır
     ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'pointerup'].forEach(ev =>
       osk.addEventListener(ev, (e) => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }));
@@ -717,6 +737,16 @@ KEYBOARD_JS = r"""
   function render() {
     textEl.textContent = text || "YouTube'da ara";
     textEl.classList.toggle('empty', !text);
+    histBtn.hidden = !KX || !SUGGEST || !KX.histItems(SEARCH, HIST).length;
+    histBtn.classList.toggle('on', !!KX && KX.histShown(rowsEl));
+  }
+  function toggleHist() {
+    if (KX.histShown(rowsEl)) { layout(); render(); return; }
+    KX.histShow(rowsEl, KX.histItems(SEARCH, HIST), (v) => {
+      try { window.mediahub('tick'); } catch (err) {}
+      text = v; shift = false; layout(); render();
+    });
+    render();
   }
 
   let repeatTimer = null, repeatInterval = null;
@@ -733,6 +763,7 @@ KEYBOARD_JS = r"""
     else if (a === 'space') { if (text && !text.endsWith(' ')) text += ' '; }
     else if (a === 'backspace') { backspace(); repeatTimer = setTimeout(() => { repeatInterval = setInterval(backspace, 60); }, 380); }
     else if (a === 'clear') text = '';
+    else if (a === 'hist') { toggleHist(); return; }
     else if (a === 'shift') { shift = !shift; layout(); }
     else if (a === 'symbols' || a === 'letters') { mode = a; layout(); }
     else if (a === 'enter') { search(); return; }
@@ -763,6 +794,8 @@ KEYBOARD_JS = r"""
     const q = text.trim();
     close();
     if (!q) return;
+    const e = KX && SUGGEST ? KX.entry(SEARCH, q) : null;
+    if (e) { KX.addLocal(HIST, e); try { window.mediahub('kbsave:' + JSON.stringify(e)); } catch (err) {} }
     dismissedHash = '#/search?q=' + encodeURIComponent(q);
     location.hash = dismissedHash;
   }
@@ -864,7 +897,7 @@ FIELD_KEYBOARD_JS = r"""
   }
   // öneriler + tuş balonu (kb-extras.js): geçmiş açılışta backend'den gelir, kaydedilen giriş "kbsave:" ile gider
   const KX = window.__kbx, SUGGEST = __SUGGEST__, KEYPOP = __KEYPOP__, HIST = __HIST__;
-  let suggEl = null;
+  let suggEl = null, histBtn = null;
   function post(kind, f) {
     let v = '';
     let pv;
@@ -903,10 +936,12 @@ FIELD_KEYBOARD_JS = r"""
       '  color:var(--text);font:600 19px "IBM Plex Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}' +
       '.p-btn.go{background:var(--accent);border-color:var(--accent);color:#1a1020}.p-btn svg{width:22px;height:22px}' +
       '.p-btn.eye{padding:0 18px}.p-btn.eye svg{width:26px;height:26px}.p-btn.eye.on{color:var(--accent);border-color:var(--accent)}.p-btn[hidden]{display:none}' +
+      '.p-btn.hist{padding:0 18px}.p-btn.hist.on{background:var(--accent);border-color:var(--accent);color:#1a1020}' +
       '#osk .kb-key{height:calc(56px * var(--kb-scale));font-size:calc(22px * var(--kb-scale))}' +
       '#osk .kb-key.dim{font-size:calc(17px * var(--kb-scale))}' +
       '#osk .kb-key svg{width:calc(24px * var(--kb-scale));height:calc(24px * var(--kb-scale))}' +
       '</style><div id="osk"><div class="kb"><div class="p-row"><div class="p-box"></div><div class="kb-sugg"></div>' +
+      '<button class="p-btn hist" data-action="hist" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></svg>' + __T('Geçmiş') + '</button>' +
       '<button class="p-btn eye" data-action="reveal" aria-label="Şifreyi göster" hidden>' + EYE + '</button>' +
       '<button class="p-btn go" data-action="enter">Tamam</button>' +
       '<button class="p-btn" data-action="close" aria-label="Kapat">' + DOWN + '</button></div><div class="kb-rows"></div></div></div>');
@@ -915,6 +950,7 @@ FIELD_KEYBOARD_JS = r"""
     prevEl = root.querySelector('.p-box');
     suggEl = root.querySelector('.kb-sugg');
     eyeEl = root.querySelector('.p-btn.eye');
+    histBtn = root.querySelector('.p-btn.hist');
     // dokunuşlar sayfaya geçmesin ve odak yazı alanında kalsın
     ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'pointerup'].forEach(ev =>
       osk.addEventListener(ev, (e) => { e.stopPropagation(); if (ev !== 'touchstart') e.preventDefault(); }));
@@ -978,6 +1014,21 @@ FIELD_KEYBOARD_JS = r"""
   function sugg(info, v) {
     if (!suggEl || !KX) return;
     KX.renderChips(suggEl, info && SUGGEST ? KX.suggest(info, v, HIST) : []);
+    histBtn.hidden = !histList(info).length;
+    histBtn.classList.toggle('on', KX.histShown(rowsEl));
+  }
+  // "Geçmiş" düğmesi: önceki yazılar tuşların yerine liste olarak açılır; seçilen, alandaki yazının yerine geçer ("kbset:")
+  function histList(info) { return KX && SUGGEST && info ? KX.histItems(info, HIST) : []; }
+  function toggleHist() {
+    if (KX.histShown(rowsEl)) { layout(); return; }
+    const f = document.activeElement;
+    const info = remote ? { type: remote.type || '', hint: remote.hint || '' } : (f && editable(f) ? KX.info(f) : null);
+    KX.histShow(rowsEl, histList(info), (v) => {
+      try { window.mediahub('tick'); } catch (err) {}
+      send('kbset:' + v);
+      shift = false; layout();
+      setTimeout(preview, 160);
+    });
   }
   // alandan çıkarken / Tamam'da: e-posta ya da arama ise öneri geçmişine (şifre asla)
   function remember(f) {
@@ -1005,6 +1056,7 @@ FIELD_KEYBOARD_JS = r"""
     const a = b.dataset.action;
     try { window.mediahub('tick'); } catch (err) {}
     if (a === 'char') { if (KX && KEYPOP) KX.popShow(osk, b, b.dataset.char); send('type:' + b.dataset.char); if (shift) { shift = false; layout(); } }
+    else if (a === 'hist') toggleHist();
     else if (a === 'sugg') { send('type:' + (b.dataset.add || '')); }
     else if (a === 'space') send('type: ');
     else if (a === 'backspace') { send('kb:Backspace'); repeatT = setTimeout(() => { repeatI = setInterval(() => send('kb:Backspace'), 70); }, 400); }
@@ -1998,6 +2050,8 @@ class WebApps:
                             await cdp("Input.insertText", {"text": p[5:]})
                         elif p.startswith("kb:"):
                             await _send_key(cdp, p[3:])
+                        elif p.startswith("kbset:"):
+                            await _set_text(cdp, p[6:])
                         elif p.startswith("kbsave:"):
                             _kb_save(p[7:])
                         elif p == "popup:close":
@@ -2173,6 +2227,8 @@ class WebApps:
             await self._cdp("Input.insertText", {"text": payload[5:]})
         elif payload.startswith("kb:"):
             await _send_key(self._cdp, payload[3:])
+        elif payload.startswith("kbset:"):
+            await _set_text(self._cdp, payload[6:])
         elif payload.startswith("key:"):
             parts = payload.split(":")
             steps = int(parts[2]) if len(parts) > 2 else 1

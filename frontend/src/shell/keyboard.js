@@ -25,6 +25,7 @@
       ['.',',','?','!',"'",'§','±','÷'],
     ];
     var ICONS = {
+      history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></svg>',
       shift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 8h-5v7H9v-7H4z"/></svg>',
       backspace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6M12 9l6 6"/></svg>',
       enter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>',
@@ -39,12 +40,14 @@
     var osk = document.createElement('div');
     osk.id = 'osk';
     osk.innerHTML =
-      '<div class="kb"><div class="kb-top-row"><span class="kb-lang">TR</span><div class="kb-sugg"></div>' +
+      '<div class="kb"><div class="kb-top-row"><span class="kb-lang">TR</span>' +
+      '<button class="kb-hbtn" hidden>' + ICONS.history + '<span>Geçmiş</span></button><div class="kb-sugg"></div>' +
       '<button class="kb-dismiss" data-action="close" aria-label="Klavyeyi kapat">' + ICONS.down + '</button></div>' +
       '<div class="kb-rows"></div></div>';
     document.body.appendChild(osk);
     var rowsEl = osk.querySelector('.kb-rows');
     var suggEl = osk.querySelector('.kb-sugg');
+    var histBtn = osk.querySelector('.kb-hbtn');
 
     // Klavyeye dokunmak yazı alanının odağını kaçırmasın
     osk.addEventListener('pointerdown', function (e) { e.preventDefault(); });
@@ -70,6 +73,7 @@
 
     function build() {
       rowsEl.innerHTML = '';
+      histBtn.classList.remove('on');
       var upper = shiftOn || autoShift;
       if (mode === 'letters') {
         rowsEl.appendChild(row(NUMBERS_ROW.map(function (n) { return key(n, 'char', '', n); })));
@@ -102,7 +106,28 @@
     function refreshSugg() {
       if (!KX) return;
       KX.renderChips(suggEl, field && settings.suggest ? KX.suggest(KX.info(field), field.value, hist) : []);
+      histBtn.hidden = !histList().length;
     }
+    // "Geçmiş" düğmesi: önceki yazılar liste olarak tuşların yerine açılır; seçilen, alandaki yazının yerine geçer
+    function histList() {
+      if (!KX || !field || !settings.suggest || /decimal|numeric|tel/.test(field.inputMode || '')) return [];
+      return KX.histItems(KX.info(field), hist);
+    }
+    histBtn.addEventListener('click', function () {
+      if (!field) return;
+      feedback();
+      if (KX.histShown(rowsEl)) { build(); return; }
+      KX.histShow(rowsEl, histList(), function (v) {
+        if (!field) return;
+        feedback();
+        field.value = field.maxLength > 0 ? v.slice(0, field.maxLength) : v;
+        try { field.selectionStart = field.selectionEnd = field.value.length; } catch (err) { /* email vb. */ }
+        build();
+        fireInput();
+        updateAutoShift();
+      });
+      histBtn.classList.add('on');
+    });
     function remember(f) {
       if (!KX || !f || !settings.suggest) return;
       var e = KX.entry(KX.info(f), f.value);

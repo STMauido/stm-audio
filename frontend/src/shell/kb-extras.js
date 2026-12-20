@@ -72,6 +72,39 @@
       });
     }
 
+    // geçmiş listesi ("Geçmiş" düğmesi): e-posta alanında e-postalar, arama alanında aramalar, düz alanda hepsi; şifre ve
+    // sayı alanlarında boş
+    function histItems(i, hist) {
+      var k = kind(i);
+      if (k === 'secret' || i.type === 'number' || i.type === 'tel') return [];
+      var t = k === 'email' ? 'e' : (k === 'search' ? 's' : '');
+      return (hist || []).filter(function (h) { return h && h.v && (!t || h.t === t); }).map(function (h) { return h.v; });
+    }
+    function histShown(rows) { return !!rows.querySelector('.kb-hist'); }
+    // tuşların yerine aynı yükseklikte kaydırılabilir liste. Seçim parmak kalkınca olur: kaydırırken yanlış satır seçilmesin.
+    function histShow(rows, items, pick) {
+      var box = document.createElement('div'), hit = null, x = 0, y = 0;
+      box.className = 'kb-hist';
+      box.style.height = rows.offsetHeight + 'px';
+      items.forEach(function (v) {
+        var b = document.createElement('button');
+        b.className = 'kb-hi';
+        b.textContent = v;
+        box.appendChild(b);
+      });
+      function drop() { if (hit) hit.classList.remove('pressed'); hit = null; }
+      box.addEventListener('pointerdown', function (e) {
+        drop();
+        hit = e.target.closest('.kb-hi'); x = e.clientX; y = e.clientY;
+        if (hit) hit.classList.add('pressed');
+      });
+      box.addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - x) > 12 || Math.abs(e.clientY - y) > 12) drop(); });
+      box.addEventListener('pointercancel', drop);
+      box.addEventListener('pointerleave', drop);
+      box.addEventListener('pointerup', function () { var b = hit; drop(); if (b) pick(b.textContent); });
+      rows.replaceChildren(box);
+    }
+
     // tuş balonu (iPhone gibi): üstte geniş baş, tuşun üstüne inen sap, aralarda yumuşak boyun — tek parça şekil.
     // Kenardaki tuşlarda baş ekrandan taşmasın diye yana kayar, sap tuşun üstünde kalır.
     var popTimer = null, SVGNS = 'http://www.w3.org/2000/svg';
@@ -116,5 +149,6 @@
     }
 
     window.__kbx = { info: info, kind: kind, suggest: suggest, entry: entry, addLocal: addLocal, renderChips: renderChips,
+      histItems: histItems, histShown: histShown, histShow: histShow,
       popShow: popShow, popHide: popHide };
   })();
