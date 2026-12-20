@@ -1392,5 +1392,7 @@
   'İleri sar': "Fast forward",
   'Soldan "Yeni Kumanda" ile başla.': "Start with \"New Remote\" on the left.",
   'Boş sayfa ya da hazır şablon seçebilirsin.': "You can choose a blank page or a template.",
-  'Kendi kumanda sayfanı çiz: butonlar, ikonlar, yazılar ve dizilim. Tasarımlar şimdilik bu cihazda saklanır, kumandanın ekranında henüz görünmez.': "Draw your own remote page: buttons, icons, text and layout. For now designs are stored on this device and do not appear on the remote's screen yet.",
+  "Kendi kumanda sayfanı çiz: butonlar, ikonlar, yazılar ve dizilim. Hazır olunca Kumandaya Gönder'e dokun; kumandada yeni bir sayfa olarak açılır.": "Draw your own remote page: buttons, icons, text and layout. When it is ready tap Send to Remote; it opens as a new page on the remote.",
+  'Kumandaya Gönder': 'Send to Remote', 'Kumandadan Kaldır': 'Remove from Remote', 'Öğret': 'Teach', 'Değişti: yeniden gönder': 'Changed: send again', 'Kumandada': 'On the remote',
+  'Gönderildi, kumandanın alması bekleniyor': 'Sent, waiting for the remote to receive it', 'Gönderilemedi': 'Could not send', 'Kaldırılamadı': 'Could not remove',
 };

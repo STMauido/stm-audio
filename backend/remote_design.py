@@ -4,6 +4,8 @@ Sistemin geri kalanından bağımsızdır: arka planda iş çalıştırmaz, yaln
 Ölçüler kumandanın ekranına göre (320 x 480). Üstte TOP kadar yer durum çubuğu ve kumanda adına ayrılır.
 Her tuşun kimliği (id) sabittir: öğretilen IR kodu bu kimlikle eşleşecek, tuş taşınsa da kodu kaybolmaz.
 """
+import base64
+import hashlib
 import json
 import logging
 import re
@@ -13,6 +15,8 @@ from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
+
+import hub
 
 log = logging.getLogger("remote_design")
 
@@ -24,6 +28,12 @@ NOT_IN_FONT = re.compile(r"[^ -~öÖçÇşŞıİğĞüÜ]")  # kumandanın yazı
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 ID = re.compile(r"^[a-z0-9]{4,12}$")
 ICON = re.compile(r"^[a-z0-9-]{1,24}$")
+
+# Kumandaya gönderilen tasarım (tek sayfa): kumanda bağlanınca / haber gelince buradan alır, sonra kendi hafızasından çalışır.
+# İkonlar ekranda hazır resme çevrilip tasarımla gider (ICON_PX x ICON_PX, piksel başına 1 bayt saydamlık).
+SENT = FILE.with_name("remote_sent.json")
+ICON_PX = 24
+_delivered = ""                                # kumandanın bildirdiği sürüm (POST /api/remote/status "design")
 
 _lock = threading.Lock()
 _items = None
@@ -146,7 +156,7 @@ def design_save(rid: str, body: dict):
 
 
 @router.delete("/api/remote-designs/{rid}")
-def design_delete(rid: str):
+async def design_delete(rid: str):
     with _lock:
         items = _load()
         left = [r for r in items if r["id"] != rid]
@@ -158,4 +168,87 @@ def design_delete(rid: str):
             log.warning("kumanda tasarımı silinemedi: %s", e)
             return _err("Kaydedilemedi", 500)
         items[:] = left
+        if _sent().get("id") == rid:            # silinen tasarım kumandadan da kalksın (öğretilen kodlar kumandada kalır)
+            _write_sent({"ver": "-", "id": "", "remote": None})
+            hub.publish("remote_design", {"ver": "-"})
         return {"ok": True}
+
+
+# ------------------------------------------------------------------ kumandaya gönderme
+def _sent():
+    try:
+        d = json.loads(SENT.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) and isinstance(d.get("ver"), str) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_sent(d):
+    tmp = SENT.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(SENT)
+
+
+def delivered(ver):
+    """Kumanda, üzerindeki tasarımın sürümünü durum bildirimiyle söyler ("" = tasarım yok / eski yazılım)."""
+    global _delivered
+    _delivered = ver if isinstance(ver, str) else ""
+
+
+def _state():
+    d = _sent()
+    ver, rid = d.get("ver", ""), d.get("id", "")
+    now = next((r for r in _load() if r["id"] == rid), None)
+    return {"id": rid, "ver": ver, "on_remote": bool(rid) and ver == _delivered, "current": bool(now) and now == d.get("remote")}
+
+
+@router.get("/api/remote-design-sent")
+async def design_sent_state():
+    with _lock:
+        return _state()
+
+
+@router.get("/api/remote-design-sent/data")
+async def design_sent_data(have: str = ""):
+    """Kumanda çağırır. Hiç tasarım gönderilmediyse de "same": kumandadaki olduğu gibi kalır."""
+    d = _sent()
+    if not d or d["ver"] == have or (d["ver"] == "-" and not have):
+        return {"ver": have, "same": True}
+    return d
+
+
+@router.post("/api/remote-design-sent")
+async def design_send(body: dict):
+    with _lock:
+        r = next((x for x in _load() if x["id"] == body.get("id")), None)
+        if r is None:
+            return _err("Kumanda bulunamadı", 404)
+        icons, given = {}, body.get("icons")
+        for k in r["keys"]:
+            n = k["icon"]
+            if not n or n in icons:
+                continue
+            try:
+                raw = base64.b64decode(given[n], validate=True)
+            except (KeyError, TypeError, ValueError):
+                return _err("İkon resmi eksik")
+            if len(raw) != ICON_PX * ICON_PX:
+                return _err("İkon resmi geçersiz")
+            icons[n] = given[n]
+        d = {"id": r["id"], "remote": r, "icon_px": ICON_PX, "icons": icons}
+        d["ver"] = hashlib.sha1(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
+        try:
+            _write_sent(d)
+        except OSError as e:
+            log.warning("gönderilecek tasarım yazılamadı: %s", e)
+            return _err("Kaydedilemedi", 500)
+        hub.publish("remote_design", {"ver": d["ver"]})
+        return _state()
+
+
+@router.delete("/api/remote-design-sent")
+async def design_unsend():
+    with _lock:
+        _write_sent({"ver": "-", "id": "", "remote": None})
+        hub.publish("remote_design", {"ver": "-"})
+        return _state()

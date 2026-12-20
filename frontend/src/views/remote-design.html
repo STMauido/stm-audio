@@ -31,6 +31,9 @@
   .ritem b { display: block; font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ritem small { font-size: 14px; color: var(--text-3); }
   .ritem.on { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.4); color: var(--text); }
+  .sst { font-size: 14.5px; line-height: 1.35; color: var(--text-3); text-align: center; } .sst.ok { color: #2ec4b6; } .sst.bad { color: #E85D75; }
+  .lrn { position: absolute; right: 14px; top: 34px; width: 70px; height: 26px; border-radius: 13px; border: 1px solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center;
+    font: 700 12px 'Noto Sans', 'IBM Plex Sans', sans-serif; color: rgba(255,255,255,.75); pointer-events: none; }
   /* orta: kumandanın ekranı (320 x 480, 1,25 kat) */
   .phone { position: absolute; left: 300px; top: 92px; width: 416px; height: 616px; border-radius: 26px; background: #1d1d22; border: 1px solid #35353d; }
   .stage { position: absolute; left: 7px; top: 7px; width: 320px; height: 480px; transform: scale(1.25); transform-origin: 0 0; overflow: hidden; border-radius: 12px; touch-action: none; }
@@ -101,7 +104,7 @@
     <button class="b" id="prevBtn">Ön İzleme</button>
     <button class="b main" id="addKey">+ Buton Ekle</button>
   </div>
-  <div class="left"><div class="rlist" id="rlist"></div><button class="b" id="addRemote">+ Yeni Kumanda</button></div>
+  <div class="left"><div class="rlist" id="rlist"></div><div class="sst" id="sendSt"></div><button class="b main" id="send">Kumandaya Gönder</button><button class="b" id="addRemote">+ Yeni Kumanda</button></div>
   <div class="phone"><div class="stage" id="stage"></div><div class="empty" id="empty" hidden>Soldan "Yeni Kumanda" ile başla.<br>Boş sayfa ya da hazır şablon seçebilirsin.</div></div>
   <div class="right" id="props"></div>
   <div class="sheet" id="sheet" hidden><div class="box"><div class="pt"><span id="shTitle"></span><button class="b" id="shClose">Vazgeç</button></div><div class="in" id="shIn"></div></div></div>

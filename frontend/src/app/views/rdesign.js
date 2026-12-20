@@ -66,7 +66,7 @@
       .catch(() => { if (!dirty && list.indexOf(r) >= 0) dirty = r; saved('Kaydedilemedi', true); });
     return chain;
   }
-  function touch() { if (dirty && dirty !== cur) flush(); dirty = cur; saved('Kaydediliyor…'); clearTimeout(timer); timer = setTimeout(flush, 500); }
+  function touch() { if (sent.id === cur.id) sent.current = false; if (dirty && dirty !== cur) flush(); dirty = cur; saved('Kaydediliyor…'); clearTimeout(timer); timer = setTimeout(flush, 500); }
   // değişiklik: önceki hal geri alma listesine girer
   function change(fn) { const b = snapOf(); fn(); if (snapOf() === b) return; hist.push(b); if (hist.length > 60) hist.shift(); fut = []; touch(); draw(); }
   function step(from, to) {
@@ -94,7 +94,7 @@
   }
   function stageHtml(r, edit) {
     const bad = edit ? overlapping(r) : [];
-    return (edit && !prev ? gridCss() : '') + '<div class="sb no-i18n"><span>STM.audio</span><span>12:30</span></div><div class="ttl no-i18n">' + esc(r.name) + '</div>' +
+    return (edit && !prev ? gridCss() : '') + '<div class="sb no-i18n"><span>STM.audio</span><span>12:30</span></div><div class="ttl no-i18n">' + esc(r.name) + '</div><div class="lrn no-i18n">' + esc(tr('Öğret')) + '</div>' +
       (edit ? '<div class="off" style="top:0;height:' + TOP + 'px"></div><div class="off" style="top:' + BOTTOM + 'px;bottom:0"></div>' : '') +
       '<div class="no-i18n">' + r.keys.map(k => keyHtml(k, bad.indexOf(k) >= 0)).join('') + '</div><div class="dots"><i></i><i></i><i></i></div><div class="guides no-i18n"></div>';
   }
@@ -106,7 +106,7 @@
     $('addKey').disabled = !cur || cur.keys.length >= MAXKEYS || prev; $('prevBtn').disabled = !cur; $('prevBtn').classList.toggle('on', prev);
     $('gridBtn').textContent = grid ? tr('Izgara {n}', { n: grid }) : tr('Izgara Kapalı'); $('gridBtn').classList.toggle('on', !!grid);
     $('snapBtn').textContent = tr('Hizala'); $('snapBtn').classList.toggle('on', snap);
-    drawProps();
+    drawProps(); drawSent();
   }
   const swatches = (f, l, v) => '<div class="sw" data-f="' + f + '">' + l.map(c => '<button data-v="' + c + '" class="' + (c ? '' : 'none') + (c === v ? ' on' : '') + '"' + (c ? ' style="background:' + c + '"' : '') + '></button>').join('') + '</div>';
   const stepper = (f, v) => '<div class="st" data-f="' + f + '"><button data-d="-1">−</button><span class="no-i18n">' + v + '</span><button data-d="1">+</button></div>';
@@ -132,7 +132,8 @@
         rowH('Ad', '<input type="text" id="pName" maxlength="18" autocomplete="off" spellcheck="false" value="' + esc(cur.name) + '">') + rowH('Arka plan', swatches('page', PAGES, cur.bg)) +
         '<div class="note">' + tr('Butona dokun: özellikleri burada açılır. Sürükle: yerini değiştir. Köşesindeki noktadan çek: boyutunu değiştir.') + '</div>' +
         '<div class="note">' + tr('Hizala açıkken buton; ızgaraya, sayfanın ortasına ve diğer butonların kenarlarına oturur. Renkli çizgi neye hizalandığını gösterir.') + '</div>' +
-        '<button class="b warn" id="pDelR" style="margin-top:auto">' + tr('Kumandayı Sil') + '</button>';
+        (sent.id === cur.id ? '<button class="b" id="pUnsend" style="margin-top:auto">' + tr('Kumandadan Kaldır') + '</button>' : '') +
+        '<button class="b warn" id="pDelR"' + (sent.id === cur.id ? '' : ' style="margin-top:auto"') + '>' + tr('Kumandayı Sil') + '</button>';
     }
   }
 
@@ -215,6 +216,10 @@
       chain = chain.then(() => fetch('/api/remote-designs/' + r.id, { method: 'DELETE' })).then(x => { if (!x.ok) throw 0; list = list.filter(y => y !== r); if (cur === r) pick(list[0]); else draw(); saved(''); }).catch(() => saved('Kaydedilemedi', true));
       return;
     }
+    if (b.id === 'pUnsend') {
+      fetch('/api/remote-design-sent', { method: 'DELETE' }).then(x => { if (!x.ok) throw 0; return x.json(); }).then(d => { sent = d; draw(); }).catch(() => sendErr('Kaldırılamadı'));
+      return;
+    }
     if (f === 'page') return change(() => { cur.bg = b.dataset.v; });
     if (!k) return;
     if (b.id === 'pIcon') return iconSheet();
@@ -244,6 +249,43 @@
     if (t.k) t.k.text = t.k.text.trim(); else t.r.name = t.r.name.trim() || tr('Kumanda');
     if (t.r === cur && snapOf() !== t.before) { hist.push(t.before); fut = []; touch(); }
     setTimeout(() => { if (!drag && !typing) draw(); }, 0);
+  });
+
+  // ---------------------------------------------------------------- kumandaya gönderme
+  // İkonlar burada 24 x 24 saydamlık resmine çevrilir (kumandada SVG yok). Kumanda kapalıysa tasarım bekler, bağlanınca alır.
+  let sent = {}, sentErr = '', poll = null;
+  function iconData(n) {
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    c.width = c.height = 24;
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = g.lineJoin = 'round';
+    g.stroke(new Path2D(P[n][1]));
+    const px = g.getImageData(0, 0, 24, 24).data;
+    let s = '';
+    for (let i = 3; i < px.length; i += 4) s += String.fromCharCode(px[i]);
+    return btoa(s);
+  }
+  function drawSent() {
+    const s = $('sendSt'), mine = cur && sent.id === cur.id;
+    const t = sentErr || (!mine ? '' : !sent.current ? 'Değişti: yeniden gönder' : sent.on_remote ? 'Kumandada' : 'Gönderildi, kumandanın alması bekleniyor');
+    s.textContent = t ? tr(t) : ''; s.hidden = !t;
+    s.className = 'sst' + (sentErr ? ' bad' : mine && sent.current && sent.on_remote ? ' ok' : '');
+    $('send').disabled = !cur || !cur.keys.length;
+  }
+  function sendErr(t) { sentErr = t; drawSent(); }
+  function checkSent(n) {                       // n: daha kaç kez bakılacak (2 sn arayla, yalnız sayfa açıkken)
+    clearTimeout(poll);
+    return fetch('/api/remote-design-sent').then(r => r.ok ? r.json() : sent).then(d => {
+      const was = sent.id; sent = d; if (was !== d.id && !drag && !typing) draw(); else drawSent();
+      if (n > 1 && d.id && !d.on_remote && __VIEW.classList.contains('active')) poll = setTimeout(() => checkSent(n - 1), 2000);
+    }).catch(() => {});
+  }
+  $('send').addEventListener('click', () => {
+    if (!cur) return;
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
+    const r = cur, icons = {}; sentErr = '';
+    r.keys.forEach(k => { if (P[k.icon]) icons[k.icon] = iconData(k.icon); });
+    flush().then(() => { if (dirty === r) throw 0; return fetch('/api/remote-design-sent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, icons }) }); })
+      .then(x => { if (!x.ok) throw 0; return x.json(); }).then(d => { sent = d; draw(); checkSent(30); }).catch(() => sendErr('Gönderilemedi'));
   });
 
   // ---------------------------------------------------------------- pencereler
@@ -281,7 +323,7 @@
       if (dirty) return;                        // kaydedilememiş değişiklik var: eldekini ezme
       const id = cur && cur.id;
       list = d.remotes; loaded = true; saved('');
-      pick(list.find(r => r.id === id) || list[0]);
+      sentErr = ''; pick(list.find(r => r.id === id) || list[0]); checkSent(30);
     }).catch(() => saved('Tasarımlar alınamadı', true));
   }
   window.__viewShowCallbacks.rdesign = load;

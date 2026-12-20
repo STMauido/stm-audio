@@ -2276,6 +2276,7 @@ class RemoteStatusBody(BaseModel):
     full: bool = False
     rssi: Optional[int] = None  # Wi-Fi sinyali (dBm)
     fw: str = ""
+    design: str = ""            # üzerindeki Kumanda Tasarımı sürümü (remote_design.py)
 
 
 @app.post("/api/remote/status")
@@ -2286,6 +2287,7 @@ async def remote_status_set(request: Request, body: RemoteStatusBody):
         return JSONResponse({"error": "Eşleştirme gerekli", "pair": True}, status_code=401)
     _esp_tokens.add(token)
     _remote_status[token] = body.model_dump()
+    remote_design.delivered(body.design)
     pct = body.battery
     if 0 <= pct <= 10 and not body.charging and token not in _remote_low:
         _remote_low.add(token)
