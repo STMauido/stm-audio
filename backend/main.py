@@ -2307,6 +2307,20 @@ def remote_handset():
     return remote_state()
 
 
+VIZ_BANDS = 20                       # ESP32: src/net/hub_client.h HUB_VIZ_BANDS ile aynı olmalı
+
+
+def viz_packet(bands):
+    """Bant seviyelerini kumandaya küçük paket yapar: "V" + bant başına 2 onaltılık hane (0-255)."""
+    n = len(bands)
+    out = []
+    for i in range(VIZ_BANDS):
+        part = bands[i * n // VIZ_BANDS:max(i * n // VIZ_BANDS + 1, (i + 1) * n // VIZ_BANDS)] if n else [0]
+        v = 0.6 * max(part) + 0.4 * sum(part) / len(part)
+        out.append("%02x" % max(0, min(255, round(v * 255))))
+    return "V" + "".join(out)
+
+
 @app.websocket("/ws")
 async def ws(socket: WebSocket):
     """Bağlanan ekrana canlı olayları gönderir: radyo durumu, ses seviyesi, encoder/buton."""
@@ -2326,12 +2340,20 @@ async def ws(socket: WebSocket):
         _esp_tokens.add(token)
         _remote_link(token, True)
 
+    viz = {"until": 0.0, "at": 0.0}                    # küçük istemci "viz" yazınca 5 sn boyunca sıkıştırılmış seviyeler gider
+
     async def sender():
         while True:
             msg = await queue.get()
             if remote_client and not pairing.valid(token):
                 await socket.close(code=4401)           # cihaz ayarlardan kaldırıldı: bağlantıyı kes
                 return
+            if msg.get("type") == "levels" and "levels" not in only and only:     # kumandanın spektrum ekran koruyucusu
+                now = time.monotonic()
+                if now < viz["until"] and now - viz["at"] >= 0.035:
+                    viz["at"] = now
+                    await socket.send_text(viz_packet(msg["state"].get("bands") or []))
+                continue
             if only and msg.get("type") not in only:
                 continue
             await socket.send_json(msg)
@@ -2354,7 +2376,12 @@ async def ws(socket: WebSocket):
         queue.put_nowait({"type": "hid_remote", "state": hid_remote.state()})
         queue.put_nowait({"type": "fm", "state": fm.state()})
         while True:
-            await socket.receive_text()   # istemciden gelen mesajları şimdilik yok say
+            text = await socket.receive_text()
+            if text == "viz" and only:     # ESP32 kumanda: spektrum ekran koruyucusu açık (3 sn'de bir yineler)
+                viz["until"] = time.monotonic() + 5
+                levels.keepalive()
+            elif text == "viz0":
+                viz["until"] = 0.0
     except WebSocketDisconnect:
         pass
     finally:
