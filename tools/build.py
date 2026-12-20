@@ -54,6 +54,7 @@ VIEWS = [
     ("dlna", "dlna-settings.html"),
     ("receditor", "rec-editor.html"),
     ("signal", "signal-path.html"),
+    ("rdesign", "remote-design.html"),
 ]
 FILE_TO_VIEW = {f: v for v, f in VIEWS}
 

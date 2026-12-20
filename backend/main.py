@@ -59,6 +59,7 @@ from spconnect import SpotifyConnect
 import station_dir
 import hls_proxy
 import kb_history
+import remote_design
 import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
@@ -213,6 +214,7 @@ videos.bt = bluetooth
 videos.webapps = webapps
 screen.videos = videos
 app = FastAPI(title="CM5 Media Hub", lifespan=lifespan)
+app.include_router(remote_design.router)     # /api/remote-designs: ekrandan çizilen kumanda sayfaları
 app.include_router(dlna_router(dlna))     # /dlna/*: ağdaki DLNA kumandaları (eşleşme istemez)
 
 

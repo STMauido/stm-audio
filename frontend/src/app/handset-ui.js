@@ -8,6 +8,8 @@
   var st = null;
   var css = document.createElement('style');
   css.textContent =
+    '.rd-open { margin-top: 16px; height: 54px; padding: 0 28px; border-radius: 14px; border: 1px solid rgba(var(--accent-rgb),.45); background: rgba(var(--accent-rgb),.12);' +
+    '  color: var(--text); font: 600 18px "IBM Plex Sans", sans-serif; cursor: pointer; } .rd-open:active { transform: scale(.97); }' +
     '.hs-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }' +
     '.hs-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.04); }' +
     '.hs-item .dot { width: 10px; height: 10px; border-radius: 50%; background: #6b7380; flex: none; }' +
@@ -34,6 +36,7 @@
     if (st) st.control = e.target.checked;
     fetch('/api/settings/handset', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ control: e.target.checked }) }).catch(function () {});
   });
+  page.querySelector('#rdOpen').addEventListener('click', function () { showView('rdesign'); });      // app/views/rdesign.js
   function load() { fetch('/api/remote/handset').then(function (r) { return r.json(); }).then(function (d) { st = d; render(); }).catch(function () {}); }
   document.addEventListener('settings-page', function (e) { if (e.detail === 'handset') load(); });
   if (window.Live) Live.on('remote_status', function (d) { st = d; render(); });
