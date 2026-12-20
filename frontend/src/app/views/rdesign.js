@@ -332,7 +332,7 @@
     if (f === 'page') return change(() => { cur.bg = b.dataset.v; });
     if (f === 'height') {                       // en alttaki parçanın altına kadar kısalır
       const low = cur.keys.reduce((m, o) => Math.max(m, o.y + o.h + FOOT), H);
-      change(() => { cur.height = clamp(cur.height + 40 * b.dataset.d, low, MAXH); });
+      change(() => { cur.height = clamp(cur.height + 5 * b.dataset.d, low, MAXH); });
       if (b.dataset.d > 0) scrollTo(MAXH);      // eklenen yer görünsün
       return;
     }
@@ -353,6 +353,28 @@
     if (f === 'repeat') return change(() => { k.repeat = b.dataset.v === '1'; });
     if (f) change(() => { k[f] = b.dataset.v; });
   });
+  // + / − basılı tutulunca ilerler, tuttukça hızlanır; bütün basış tek bir geri alma adımıdır
+  let hold = null;
+  function holdEnd() {
+    if (!hold) return;
+    const h = hold; hold = null;
+    clearTimeout(h.t); clearInterval(h.t);
+    if (h.n && cur === h.r && snapOf() !== h.before) { hist = h.hist.concat(h.before); draw(); }
+  }
+  props.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.st button');
+    holdEnd();
+    if (!b || !cur) return;
+    const q = '[data-f="' + b.parentElement.dataset.f + '"] [data-d="' + b.dataset.d + '"]', h = hold = { n: 0, r: cur, before: snapOf(), hist: hist.slice() };
+    h.t = setTimeout(() => {
+      try { props.setPointerCapture(e.pointerId); } catch (err) {}      // düğme her adımda yeniden çizilir: parmağı panel izlesin
+      h.t = setInterval(() => {
+        h.n++;
+        for (let i = Math.min(4, 1 + Math.floor(h.n / 15)); i > 0; i--) { const x = props.querySelector(q); if (x) x.click(); }
+      }, 80);
+    }, 400);
+  });
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, holdEnd));
   // yazı / ad: yazarken sayfada hemen görünür, bitince (klavye kapanınca) tek bir geri alma adımı olur
   let typing = null;
   props.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') typing = { before: snapOf(), k: key(), r: cur }; });
