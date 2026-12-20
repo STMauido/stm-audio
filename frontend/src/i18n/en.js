@@ -1324,6 +1324,7 @@
   'Silmek için istasyona basılı tutun': 'Press and hold a station to delete', 'seçili': 'selected',
   'Emin misiniz? Tekrar dokunun': 'Sure? Tap again', 'istasyon silindi': 'stations deleted',
   // Kumanda Tasarımı
+  'İkonlar': 'Icons', 'Ortadaki tuş': 'Centre button', 'Oklara dön': 'Reset arrows', 'İkonsuz': 'No icon', 'Ok': 'Arrow',
   'Yön Tuşları': 'Direction Pad', 'Panel': 'Panel', 'Orta yazı': 'Centre text', 'Çerçeve': 'Outline', 'Ne eklensin?': 'What do you want to add?',
   'Dört yön ve ortadaki tuş ayrı ayrı öğretilir. Yönler basılı tutulunca tekrarlar.': 'The four directions and the centre button are taught separately. Directions repeat while held.',
   'Panel yalnız zemindir: kod göndermez, butonların arkasında durur. Üstüne istediğin butonları koyabilirsin.': 'A panel is only a background: it sends no code and stays behind the buttons. Place any buttons you like on it.',

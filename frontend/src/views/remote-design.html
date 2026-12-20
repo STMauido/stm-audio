@@ -55,6 +55,9 @@
   .stage:not(.prev) .k.hit { outline-color: #E85D75; }
   .k.dpad span { position: absolute; display: flex; align-items: center; justify-content: center; }
   .k.dpad .ok { left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; outline: 2px solid rgba(255,255,255,.95); }
+  .k.dpad .ok { flex-direction: column; gap: 0; }
+  .b.sm { height: 32px; font-size: 15px; border-radius: 10px; margin: -3px 0; }
+  .dic { flex: 1; display: flex; gap: 6px; } .dic .b { flex: 1; padding: 0; height: 46px; font-size: 15px; } .dic .b svg { width: 24px; height: 24px; } .dic .b.mid { border-radius: 50%; flex: none; width: 46px; }
   .k.dpad .tap, .k.dpad.prs { box-shadow: 0 0 18px 8px rgba(0,177,252,.75); border-radius: 50%; }
   .k.panel { border-radius: 14px; z-index: 0; } .k.panel.round { border-radius: 999px; } .k.panel.noline { outline: none; }
   .k:not(.panel) { z-index: 1; }

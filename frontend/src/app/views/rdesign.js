@@ -87,11 +87,14 @@
   const clash = (a, b) => hits(a, b) && (a.kind === 'dpad' ? inRing(a, b) : b.kind === 'dpad' ? inRing(b, a) : true);
   const overlapping = r => { const l = r.keys.filter(k => k.kind !== 'panel'); return l.filter(a => l.some(b => a !== b && clash(a, b))); };
   const dpx = w => clamp(Math.floor(w / 5), 20, 48);        // ok boyu: remote_design.py dpad_px ve kumanda ile aynı
-  const DIRS = [['up', .5, .155], ['left', .155, .5], ['right', .845, .5], ['down', .5, .845]];
+  const DIRS = [['up', .5, .155, 'u'], ['left', .155, .5, 'l'], ['right', .845, .5, 'r'], ['down', .5, .845, 'd']];
+  const dic = (k, p) => (k.icons && P[k.icons[p]] ? k.icons[p] : '') || { u: 'up', l: 'left', r: 'right', d: 'down', o: '' }[p];   // seçilmediyse ok
+  const cpx = k => k.text ? Math.max(16, Math.floor(dpx(k.w) * 2 / 3)) : dpx(k.w);       // ortadaki ikon: yazı da varsa küçük
+  const svgAt = (n, s) => svg(n).replace('<svg', '<svg style="width:' + s + 'px;height:' + s + 'px"');
   function dpadHtml(k) {
     const s = dpx(k.w);
     return DIRS.map(d => '<span data-d="' + d[0] + '" style="width:' + s + 'px;height:' + s + 'px;left:calc(' + d[1] * 100 + '% - ' + s / 2 + 'px);top:calc(' + d[2] * 100 + '% - ' + s / 2 + 'px)">' +
-      svg(d[0]).replace('<svg', '<svg style="width:100%;height:100%"') + '</span>').join('') + '<span class="ok" data-d="ok">' + esc(k.text) + '</span>';
+      svgAt(dic(k, d[3]), s) + '</span>').join('') + '<span class="ok" data-d="ok">' + svgAt(dic(k, 'o'), cpx(k)) + (k.text ? '<b>' + esc(k.text) + '</b>' : '') + '</span>';
   }
   function keyHtml(k, bad) {
     if (k.kind !== 'key') {
@@ -140,7 +143,9 @@
     const tail = '<div class="r"><button class="b grow" id="pCenter">' + tr('Yatay Ortala') + '</button><button class="b grow" id="pCopy">' + tr('Çoğalt') + '</button><button class="b grow warn" id="pDel">' + tr('Sil') + '</button></div>';
     const pos = () => rowH('Konum', stepper('x', k.x) + stepper('y', k.y));
     if (k && k.kind === 'dpad') {
-      props.innerHTML = '<div class="pt">' + tr('Yön Tuşları') + '</div>' + warn +
+      const own = Object.keys(k.icons || {}).some(p => k.icons[p]);
+      props.innerHTML = '<div class="pt"><span>' + tr('Yön Tuşları') + '</span>' + (own ? '<button class="b sm" id="pArrows">' + tr('Oklara dön') + '</button>' : '') + '</div>' + warn +
+        rowH('İkonlar', '<div class="dic">' + ['u', 'l', 'o', 'r', 'd'].map(p => '<button class="b' + (p === 'o' ? ' mid' : '') + (k.icons && k.icons[p] ? ' on' : '') + '" data-di="' + p + '">' + (svg(dic(k, p)) || '+') + '</button>').join('') + '</div>') +
         rowH('Orta yazı', '<input type="text" id="pText" maxlength="6" autocomplete="off" spellcheck="false" autocapitalize="off" value="' + esc(k.text) + '">') +
         rowH('Yazı boyu', seg('font', [[10, '10'], [12, '12'], [15, '15'], [20, '20'], [28, '28']], k.font)) +
         rowH('Zemin', swatches('bg', ['', '#232c47'].concat(BGS.slice(1, 8)), k.bg)) + rowH('Renk', swatches('fg', FGS, k.fg)) + rowH('Boyut', stepper('w', k.w)) + pos() +
@@ -265,7 +270,12 @@
     }
     if (f === 'page') return change(() => { cur.bg = b.dataset.v; });
     if (!k) return;
-    if (b.id === 'pIcon') return iconSheet();
+    if (b.id === 'pIcon') return iconSheet(v => { const n = key(); if (n) n.icon = v; });
+    if (b.id === 'pArrows') return change(() => { k.icons = {}; });
+    if (b.dataset.di) {                         // yön tuşunun bir bölümü; ilk seçenek: ok / ikonsuz
+      const p = b.dataset.di, names = { u: 'Yukarı', l: 'Sol', o: 'Ortadaki tuş', r: 'Sağ', d: 'Aşağı' };
+      return iconSheet(v => { const n = key(); if (n) n.icons = Object.assign({}, n.icons, { [p]: v }); }, names[p], p === 'o' ? 'İkonsuz' : 'Ok', dic({}, p));
+    }
     if (b.id === 'pNoIcon') return change(() => { k.icon = ''; });
     if (b.id === 'pCenter') return change(() => { k.x = Math.round((W - k.w) / 2); });
     if (b.id === 'pDel') return change(() => { cur.keys.splice(cur.keys.indexOf(k), 1); sel = null; });
@@ -328,7 +338,7 @@
     if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     const r = cur, icons = {}; sentErr = '';
     r.keys.forEach(k => {
-      if (k.kind === 'dpad') DIRS.forEach(d => { icons[d[0] + '@' + dpx(k.w)] = iconData(d[0], dpx(k.w)); });
+      if (k.kind === 'dpad') ['u', 'l', 'r', 'd', 'o'].forEach(p => { const n = dic(k, p), s = p === 'o' ? cpx(k) : dpx(k.w); if (n) icons[n + '@' + s] = iconData(n, s); });
       else if (P[k.icon]) icons[k.icon] = iconData(k.icon, 24);
     });
     flush().then(() => { if (dirty === r) throw 0; return fetch('/api/remote-design-sent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, icons }) }); })
@@ -338,8 +348,8 @@
   // ---------------------------------------------------------------- pencereler
   let onPick = null;
   function openSheet(title, html, tpl, fn) { $('shTitle').textContent = tr(title); $('shIn').innerHTML = html; $('shIn').classList.toggle('t', tpl === true); $('shIn').classList.toggle('a', tpl === 'a'); $('shIn').scrollTop = 0; onPick = fn; sheet.hidden = false; }
-  function iconSheet() {
-    openSheet('İkon Seç', Object.keys(P).map(n => '<button class="ic" data-v="' + n + '">' + svg(n) + '<span>' + tr(P[n][0]) + '</span></button>').join(''), false, v => change(() => { const k = key(); if (k) k.icon = v; }));
+  function iconSheet(set, part, none, noneIcon) {
+    openSheet(part ? tr('İkon Seç') + ' · ' + tr(part) : 'İkon Seç', (none ? '<button class="ic" data-v="">' + (svg(noneIcon) || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14" stroke-dasharray="2 4"/></svg>') + '<span>' + tr(none) + '</span></button>' : '') + Object.keys(P).map(n => '<button class="ic" data-v="' + n + '">' + svg(n) + '<span>' + tr(P[n][0]) + '</span></button>').join(''), false, v => change(() => set(v)));
   }
   function tplSheet() {
     openSheet('Yeni Kumanda', Object.keys(TPL).map(n => '<button class="tp" data-v="' + n + '"><span class="mini"><div class="stage prev" style="background:#1a2238">' +

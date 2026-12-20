@@ -84,6 +84,19 @@ def dpad_px(w):
     return max(20, min(48, w // 5))
 
 
+DPAD_ARROWS = {"u": "up", "l": "left", "r": "right", "d": "down", "o": ""}     # seçilmemişse: ok; ortada ikon yok
+
+
+def dpad_icons(k):
+    """Yön tuşu parçasının ikonları: [(ad, boy)]. Ortada yazı da varsa ikon küçülür (üstte ikon, altta yazı)."""
+    px, out = dpad_px(k["w"]), []
+    for part, arrow in DPAD_ARROWS.items():
+        name = k["icons"].get(part) or arrow
+        if name:
+            out.append((name, max(16, px * 2 // 3) if part == "o" and k["text"] else px))
+    return out
+
+
 def clean(r):
     """Gelen tasarımı denetler: sınır dışı ölçüler içeri çekilir, tanınmayan alanlar atılır. Bozuksa ValueError."""
     if not isinstance(r, dict) or not ID.match(str(r.get("id") or "")):
@@ -111,10 +124,12 @@ def clean(r):
         icon = str(k.get("icon") or "") if kind == "key" else ""
         if kind == "dpad" and (len(kid) > 11 or sum(x["kind"] == "dpad" for x in keys) >= MAX_DPADS):
             raise ValueError("En çok 4 yön tuşu eklenebilir")
+        given = k.get("icons") if kind == "dpad" and isinstance(k.get("icons"), dict) else {}
+        icons = {p: given[p] for p in DPAD_ARROWS if isinstance(given.get(p), str) and ICON.match(given[p])}
         keys.append({"id": kid, "kind": kind, "line": k.get("line") is not False, "x": x, "y": y, "w": w, "h": h, "shape": "round" if k.get("shape") == "round" else "rect",
                      "icon": icon if ICON.match(icon) else "", "text": "" if kind == "panel" else _text(k.get("text"), 6 if kind == "dpad" else 16),
                      "font": font if font in FONTS else 15, "fg": _color(k.get("fg"), "#ffffff"), "bg": _color(k.get("bg"), ""),
-                     "repeat": bool(k.get("repeat"))})
+                     "repeat": bool(k.get("repeat")), **({"icons": icons} if kind == "dpad" else {})})
     return {"id": r["id"], "name": _text(r.get("name"), 18) or "Kumanda", "bg": _color(r.get("bg"), "#1a2238"), "keys": keys}
 
 
@@ -212,7 +227,11 @@ def _state():
     d = _sent()
     ver, rid = d.get("ver", ""), d.get("id", "")
     now = next((r for r in _load() if r["id"] == rid), None)
-    return {"id": rid, "ver": ver, "on_remote": bool(rid) and ver == _delivered, "current": bool(now) and now == d.get("remote")}
+    try:
+        was = clean(d.get("remote"))            # eski sürümde gönderilmişse yeni alanlar eklenip karşılaştırılır
+    except ValueError:
+        was = None
+    return {"id": rid, "ver": ver, "on_remote": bool(rid) and ver == _delivered, "current": bool(now) and now == was}
 
 
 @router.get("/api/remote-design-sent")
@@ -238,8 +257,8 @@ async def design_send(body: dict):
             return _err("Kumanda bulunamadı", 404)
         icons, given = {}, body.get("icons")
         for k in r["keys"]:
-            px = dpad_px(k["w"])                # yön okları daireyle büyür: "up@28" = 28 x 28 resim
-            for n, size in ([(f"{d}@{px}", px) for d in ("up", "down", "left", "right")] if k["kind"] == "dpad" else [(k["icon"], ICON_PX)]):
+            # yön tuşu ikonları daireyle büyür: "up@28" = 28 x 28 resim
+            for n, size in ([(f"{i}@{px}", px) for i, px in dpad_icons(k)] if k["kind"] == "dpad" else [(k["icon"], ICON_PX)]):
                 if not n or n in icons:
                     continue
                 try:
