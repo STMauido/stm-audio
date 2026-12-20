@@ -184,6 +184,61 @@
   .empty { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; color: var(--text-3); font-size: 22px; }
   .screen.idle .song, .screen.idle .path, .screen.idle .lvl, .screen.idle .details, .screen.idle .bottom { display: none; }
   .screen.idle .empty { display: flex; }
+
+  /* ---- kırpılma uyarısı: EQ artışı ön kazançtan büyük */
+  .knob .warn { position: absolute; right: -9px; top: -9px; width: 28px; height: 28px; border-radius: 50%; display: none; place-items: center;
+    background: var(--hot); color: #fff; font: 700 18px 'Space Grotesk', sans-serif; border: 3px solid #0c0d0e; }
+  .node.clipr .knob .warn { display: grid; }
+  .pop-h .warn { display: none !important; }
+
+  /* ---- sayfalar: Yol / Bugün */
+  .tabs { display: flex; padding: 4px; gap: 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .tabs button { height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: transparent; color: var(--text-3); font-size: 17px; cursor: pointer; }
+  .tabs button.on { background: rgba(255,255,255,.13); color: var(--text); }
+  .p2 { display: none; position: absolute; left: 40px; right: 40px; top: 238px; height: 358px; z-index: 2; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+  .screen.pg2 .p2 { display: grid; animation: p2in .25s ease; }
+  @keyframes p2in { from { opacity: 0; transform: translateX(40px); } }
+  .screen.pg2 .path, .screen.pg2 .lvl, .screen.pg2 .details, .screen.pg2 .det-btn, .screen.pg2 .empty { display: none; }
+  .screen.idle.pg2 .p2 { top: 130px; }
+  .p2 > div { border-radius: 20px; background: var(--card); border: 1px solid var(--line); padding: 20px 24px; min-width: 0; overflow: hidden; }
+  .p2-h { font: 600 13px 'IBM Plex Sans', sans-serif; letter-spacing: .18em; color: var(--text-3); }
+  .td-top { display: flex; align-items: flex-end; gap: 44px; margin-top: 10px; }
+  .td-big { font: 600 50px/1 'Space Grotesk', sans-serif; white-space: nowrap; }
+  .td-l { font-size: 15px; color: var(--text-3); margin-top: 6px; }
+  .td-n { font: 600 34px/1 'Space Grotesk', sans-serif; }
+  .td-bar { display: flex; gap: 3px; height: 18px; margin-top: 30px; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,.06); }
+  .td-bar i { display: block; height: 100%; min-width: 4px; }
+  .td-leg { display: flex; gap: 26px; margin-top: 12px; font-size: 16px; color: var(--text-2); white-space: nowrap; }
+  .td-leg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 8px; }
+  .td-leg b { font: 500 16px 'IBM Plex Mono', monospace; color: var(--text); margin-left: 6px; }
+  .td-row { display: flex; gap: 14px; margin-top: 22px; font-size: 17px; color: var(--text-2); white-space: nowrap; }
+  .td-row .k { color: var(--text-3); flex: none; width: 150px; }
+  .td-row .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ti { display: flex; justify-content: space-between; gap: 18px; padding: 8px 0; font-size: 17px; border-bottom: 1px solid rgba(255,255,255,.06); white-space: nowrap; }
+  .ti:last-child { border-bottom: 0; }
+  .ti .k { color: var(--text-3); flex: none; }
+  .ti .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #tiRows { margin-top: 8px; }
+
+  /* ---- büyük eğri (İşleme durağı) */
+  .cv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 1160px; padding: 22px 28px; border-radius: 24px;
+    background: linear-gradient(170deg, #1a2026, #0f1317); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+  .cv-h { display: flex; align-items: center; gap: 26px; }
+  .cv-t { font: 600 26px 'Space Grotesk', sans-serif; flex: 1; }
+  .cv-l { font-size: 16px; color: var(--text-2); display: flex; align-items: center; gap: 9px; }
+  .cv-l i { width: 22px; height: 4px; border-radius: 2px; }
+  .cv-l.off { opacity: .35; }
+  .cv svg.big { display: block; width: 1104px; height: 330px; margin-top: 14px; }
+  .big .g { stroke: rgba(255,255,255,.07); } .big .z { stroke: rgba(255,255,255,.28); }
+  .big text { font: 13px 'IBM Plex Mono', monospace; fill: var(--text-3); }
+  .big path { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  .big .lim { stroke: var(--hot); stroke-width: 2; stroke-dasharray: 8 6; }
+  .big .limt { fill: #FF8A80; }
+  .cv-s { display: flex; align-items: center; gap: 34px; margin-top: 12px; }
+  .cv-s .k { font-size: 15px; color: var(--text-3); } .cv-s .v { font: 600 26px 'Space Grotesk', sans-serif; margin-top: 2px; white-space: nowrap; }
+  .cv-s .msg { flex: 1; font-size: 16px; line-height: 1.4; color: var(--text-2); }
+  .cv .pop-b button { white-space: nowrap; } .cv .pop-b button.pri { flex: 1.5; }
+  .cv.bad #cvOver { color: var(--hot); } .cv.ok #cvOver { color: var(--pure); }
 </style>
 </head>
 <body>
@@ -195,6 +250,7 @@
     <div class="page-title">Ses Yolu</div>
     <div class="src-chip" id="srcChip">—</div>
     <div class="h-gap"></div>
+    <div class="tabs" id="tabs"><button class="on">Yol</button><button>Bugün</button></div>
     <button class="det-btn" id="detBtn"><span>Ayrıntılar</span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
     </button>
@@ -226,7 +282,7 @@
         <div class="health" id="cHealth"><i></i><span id="cHealthT"></span></div>
       </div>
       <div class="node" id="nProc">
-        <div class="knob"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v10M19 18v2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/></svg></div>
+        <div class="knob"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v10M19 18v2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/></svg><span class="warn no-i18n">!</span></div>
         <div class="n-h">İŞLEME</div>
         <div class="n-main" id="cProc"></div>
         <div class="tags" id="cProcSubs"></div>
@@ -270,6 +326,22 @@
     <div class="d next" id="nextRow"><div class="d-h">SIRADAKİ</div><div class="d-v no-i18n" id="nextTitle">—</div></div>
   </div>
 
+  <div class="p2">
+    <div>
+      <div class="p2-h">BUGÜN DİNLENEN</div>
+      <div class="td-top">
+        <div><div class="td-big no-i18n" id="tdTime">—</div><div class="td-l">toplam süre</div></div>
+        <div><div class="td-n no-i18n" id="tdTracks">0</div><div class="td-l">şarkı</div></div>
+        <div><div class="td-n no-i18n" id="tdRadio">—</div><div class="td-l">radyo</div></div>
+      </div>
+      <div class="td-bar" id="tdBar"></div>
+      <div class="td-leg" id="tdLeg"></div>
+      <div class="td-row"><span class="k">Kaynaklar</span><span class="v" id="tdSrc">—</span></div>
+      <div class="td-row"><span class="k">En yüksek kalite</span><span class="v no-i18n" id="tdBest">—</span></div>
+    </div>
+    <div><div class="p2-h" id="tiH">ŞARKI BİLGİSİ</div><div id="tiRows"></div></div>
+  </div>
+
   <div class="bottom">
     <div class="prog"><i id="progFill"></i></div>
     <div class="trans">
@@ -286,6 +358,24 @@
       <div class="pop-h"><div class="knob" id="popIco"></div><div class="pop-t" id="popT"></div></div>
       <div class="pop-d" id="popD"></div>
       <div class="pop-b" id="popB"></div>
+    </div>
+  </div>
+
+  <div class="pop-bg" id="cvBg">
+    <div class="cv" id="cv">
+      <div class="cv-h"><div class="cv-t">Ses nasıl değişiyor</div>
+        <div class="cv-l" id="lgEq"><i style="background:#5AA9FF"></i><span>Grafik EQ</span></div>
+        <div class="cv-l" id="lgPeq"><i style="background:#C58BFF"></i><span id="lgPeqT">Parametrik EQ</span></div>
+        <div class="cv-l" id="lgTot"><i style="background:#F0A847"></i><span>Toplam</span></div>
+      </div>
+      <svg class="big" id="cvSvg" viewBox="0 0 1104 330"></svg>
+      <div class="cv-s">
+        <div><div class="k">En yüksek artış</div><div class="v no-i18n" id="cvMax">—</div></div>
+        <div><div class="k">Ön kazanç</div><div class="v no-i18n" id="cvPre">—</div></div>
+        <div><div class="k">Kalan pay</div><div class="v no-i18n" id="cvOver">—</div></div>
+        <div class="msg" id="cvMsg"></div>
+      </div>
+      <div class="pop-b"><button id="cvFix"></button><button id="cvEq">Grafik EQ</button><button id="cvPeq">Parametrik EQ</button><button id="cvX">Kapat</button></div>
     </div>
   </div>
 

@@ -3,7 +3,7 @@
   // gidiyor mu (Müzik Çalar için backend/music.py _audio_path hesaplar; diğer kaynaklarda burada EQ / çıkıştan çıkarılır).
   // Veri: Live 'music' / 'radio' / 'bt' / 'airplay' / 'spconnect' / 'levels' + 4 sn'de bir /api/audio ve /api/room.
   const scr = $('screen');
-  let music = null, radio = null, bt = null, airplay = null, spc = null, audio = null, room = null, nextTitle = null, nextKey = null;
+  let music = null, radio = null, bt = null, airplay = null, spc = null, audio = null, room = null, dacHw = null, nextTitle = null, nextKey = null;
   let mode = 'detail';
   try { if (localStorage.getItem('signalMode') === 'simple') mode = 'simple'; } catch (e) { /* varsayılan: ayrıntılı */ }
 
@@ -93,25 +93,132 @@
     const den = Math.pow(a[0] + a[1] * c1 + a[2] * c2, 2) + Math.pow(a[1] * s1 + a[2] * s2, 2);
     return 10 * Math.log10(Math.max(1e-12, num / den));
   }
-  let curveKey = null;
-  function drawCurve(eqOn, peqOn, roomOn) {
-    const fl = [];
-    if (eqOn) (audio.eq.bands || []).forEach((g, k) => fl.push(['peak', 31.25 * Math.pow(2, k), g, 1.41]));
-    if (peqOn) (audio.peq.bands || []).forEach(b => fl.push([b.type, b.f, b.gain, b.q]));
-    if (roomOn) (room.applied_bands || []).forEach(b => fl.push(['peak', b.f, b.gain, b.q]));
-    const key = JSON.stringify(fl);
-    $('eqCurve').classList.toggle('on', fl.length > 0);
+  // Grafik ve parametrik bölümler ayrı. Oda düzeltmesi parametrik bantlara yazılır (backend/room.py apply): kullanıcı bantları
+  // sonradan değiştirdiyse düzeltme artık etkili değildir, "uygulandı" kaydına değil gerçek bantlara bakılır.
+  function roomLive() {
+    if (!(room && room.applied && audio && audio.peq && audio.peq.enabled)) return false;
+    const want = (room.applied_bands || []).filter(b => Math.abs(b.gain) >= 0.01), have = audio.peq.bands || [];
+    return want.length > 0 && want.every((b, i) => have[i] && Math.abs(have[i].f - b.f) < 1 && Math.abs(have[i].gain - b.gain) < 0.06);
+  }
+  const eqSecs = () => audio && audio.eq && audio.eq.enabled ? (audio.eq.bands || []).map((g, k) => ['peak', 31.25 * Math.pow(2, k), g, 1.41]) : [];
+  const peqSecs = () => audio && audio.peq && audio.peq.enabled ? (audio.peq.bands || []).map(b => [b.type, b.f, b.gain, b.q]) : [];
+  const N = 241, freqAt = i => 20 * Math.pow(1000, i / (N - 1));
+  const respond = fl => Array.from({ length: N }, (_, i) => fl.reduce((d, q) => d + biquadDb(q[0], q[1], q[2], q[3], freqAt(i)), 0));
+  let curveKey = null, cur = { eq: [], peq: [], tot: [], max: 0, maxF: 0 };
+  function drawCurve() {
+    const e = eqSecs(), p = peqSecs(), key = JSON.stringify([e, p]);
+    $('eqCurve').classList.toggle('on', e.length + p.length > 0);
     if (key === curveKey) return;
     curveKey = key;
-    const N = 72, ys = [];
-    for (let i = 0; i < N; i++) {
-      const f = 20 * Math.pow(1000, i / (N - 1));
-      ys.push(fl.reduce((d, q) => d + biquadDb(q[0], q[1], q[2], q[3], f), 0));
-    }
-    const lim = Math.max(6, Math.ceil(Math.max(...ys.map(Math.abs)) / 3) * 3);    // ölçek: en az ±6 dB
-    const pts = ys.map((d, i) => (i / (N - 1) * 220).toFixed(1) + ' ' + (26 - d / lim * 22).toFixed(1));
+    cur = { eq: respond(e), peq: respond(p) };
+    cur.tot = cur.eq.map((v, i) => v + cur.peq[i]);
+    cur.max = Math.max(0, ...cur.tot);
+    cur.maxF = freqAt(cur.tot.indexOf(Math.max(...cur.tot)));
+    const lim = Math.max(6, Math.ceil(Math.max(...cur.tot.map(Math.abs)) / 3) * 3);    // ölçek: en az ±6 dB
+    const pts = cur.tot.map((d, i) => (i / (N - 1) * 220).toFixed(1) + ' ' + (26 - d / lim * 22).toFixed(1));
     $('eqPath').setAttribute('d', 'M' + pts.join(' L'));
     $('eqFill').setAttribute('d', 'M0 26 L' + pts.join(' L') + ' L220 26 Z');
+  }
+  // kalan pay = ön kazanç kısması - en yüksek artış; eksiyse tam seviyeye dayanan müzik o frekansta kırpılabilir
+  const preampDb = () => audio && audio.eq ? +audio.eq.preamp_db || 0 : 0;
+  const headroom = () => -preampDb() - cur.max;
+
+  // ---------------------------------------------------------------- büyük eğri
+  const sgn = (v, n) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(n == null ? 1 : n);
+  let preBefore = null;                    // otomatiğe geçmeden önceki elle ön kazanç ("Geri al" için)
+  function drawBig() {
+    const eqOn = eqSecs().length > 0, peqOn = peqSecs().length > 0, pre = preampDb(), room_ = headroom();
+    const W = 1104, H = 330, L = 46, B = 26, top = Math.max(6, Math.ceil(Math.max(cur.max, -pre) / 6) * 6);
+    const low = Math.min(-6, Math.floor(Math.min(...cur.tot, ...cur.eq, ...cur.peq) / 6) * 6);
+    const X = i => L + i / (N - 1) * (W - L), Y = d => 10 + (top - d) / (top - low) * (H - B - 14);
+    const xf = f => X(Math.log10(f / 20) / 3 * (N - 1));
+    const line = (ys, c, w) => '<path d="M' + ys.map((d, i) => X(i).toFixed(1) + ' ' + Y(d).toFixed(1)).join(' L') + '" style="stroke:' + c + ';stroke-width:' + w + '"/>';
+    let h = '<defs><clipPath id="sgOver"><rect x="0" y="0" width="' + W + '" height="' + Y(-pre).toFixed(1) + '"/></clipPath></defs>';
+    for (let d = low; d <= top; d += 6) h += '<line class="' + (d ? 'g' : 'z') + '" x1="' + L + '" x2="' + W + '" y1="' + Y(d) + '" y2="' + Y(d) + '"/><text x="' + (L - 8) + '" y="' + (Y(d) + 4) + '" text-anchor="end">' + sgn(d, 0) + '</text>';
+    [[20, '20'], [50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k'], [20000, '20k']].forEach(([f, t], k, all) => {
+      h += '<line class="g" x1="' + xf(f) + '" x2="' + xf(f) + '" y1="10" y2="' + (H - B) + '"/><text x="' + xf(f) + '" y="' + (H - 6) + '" text-anchor="' + (k === all.length - 1 ? 'end' : 'middle') + '">' + t + '</text>';
+    });
+    const area = 'M' + X(0) + ' ' + Y(0) + ' L' + cur.tot.map((d, i) => X(i).toFixed(1) + ' ' + Y(d).toFixed(1)).join(' L') + ' L' + X(N - 1) + ' ' + Y(0) + ' Z';
+    h += '<path d="' + area + '" style="fill:rgba(240,168,71,.13);stroke:none"/>';
+    if (room_ < -0.05) h += '<path d="' + area + '" clip-path="url(#sgOver)" style="fill:rgba(255,90,79,.5);stroke:none"/>';
+    if (eqOn) h += line(cur.eq, '#5AA9FF', 2);
+    if (peqOn) h += line(cur.peq, '#C58BFF', 2);
+    h += line(cur.tot, '#F0A847', 3.5);
+    h += '<line class="lim" x1="' + L + '" x2="' + W + '" y1="' + Y(-pre) + '" y2="' + Y(-pre) + '"/><text class="limt" x="' + (L + 8) + '" y="' + (Y(-pre) + 18) + '">' + esc(T('güvenli sınır')) + '</text>';
+    $('cvSvg').innerHTML = h;
+    $('lgEq').classList.toggle('off', !eqOn); $('lgPeq').classList.toggle('off', !peqOn);
+    set('lgPeqT', T(roomLive() ? 'Oda düzeltmesi' : 'Parametrik EQ'));
+    const bad = room_ < -0.05, auto = audio && audio.eq && audio.eq.preamp_auto;
+    $('cv').className = 'cv ' + (bad ? 'bad' : 'ok');
+    set('cvMax', sgn(cur.max) + ' dB' + (cur.max > 0.05 ? ' · ' + (cur.maxF >= 1000 ? (cur.maxF / 1000).toFixed(1) + ' kHz' : Math.round(cur.maxF) + ' Hz') : ''));
+    set('cvPre', sgn(pre) + ' dB'); set('cvOver', sgn(room_) + ' dB');
+    const safe = Math.ceil(cur.max * 4) / 4 + 1;                        // audio_dsp.effective_preamp ile aynı hesap
+    set('cvMsg', bad ? T('Yüksek sesli bölümlerde ses kırpılabilir. Otomatik ön kazanç bunu önler; ses kısılır, farkı ses düğmesinden açabilirsiniz:') + ' ' + sgn(-(safe + pre)) + ' dB'
+      : eqOn || peqOn ? T('Ekolayzır sesi sınırın üstüne çıkarmıyor.') : T('Ekolayzır kapalı, ses değiştirilmiyor.'));
+    const fix = $('cvFix');
+    fix.style.display = (bad && !auto) || (auto && preBefore != null) ? '' : 'none';
+    fix.className = auto ? '' : 'pri';
+    fix.textContent = auto ? T('Geri al') + ' (' + sgn(preBefore || 0) + ' dB)' : T('Otomatik ön kazanç') + ' (' + sgn(-safe) + ' dB)';
+  }
+  function openCurve() { drawCurve(); drawBig(); $('cvBg').classList.add('on'); }
+  function closeCurve() { $('cvBg').classList.remove('on'); }
+  $('cvFix').addEventListener('click', () => {
+    const toAuto = !audio.eq.preamp_auto, body = toAuto ? { preamp_auto: true } : { preamp_auto: false, preamp_db: preBefore };
+    const prev = audio.eq.preamp_manual;
+    fetch('/api/audio/eq', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(a => { audio = a; preBefore = toAuto ? prev : null; render(); drawBig(); })
+      .catch(() => set('cvMsg', T('Ayar değiştirilemedi.')));
+  });
+  $('cvX').addEventListener('click', closeCurve);
+  $('cvBg').addEventListener('click', e => { if (e.target === $('cvBg')) closeCurve(); });
+  $('cvEq').addEventListener('click', () => { closeCurve(); audioPage('eq')(); });
+  $('cvPeq').addEventListener('click', () => { closeCurve(); audioPage('peq')(); });
+
+  // ---------------------------------------------------------------- ikinci sayfa: bugünkü dinleme + şarkı bilgisi
+  let page = 1, today = null, info = null;
+  function setPage(n) {
+    page = n;
+    scr.classList.toggle('pg2', n === 2);
+    [...$('tabs').children].forEach((b, i) => b.classList.toggle('on', i === n - 1));
+    if (n === 2) { loadPage2(); renderPage2(); }
+  }
+  [...$('tabs').children].forEach((b, i) => b.addEventListener('click', () => setPage(i + 1)));
+  PageSwipe(scr, { next: () => setPage(2), prev: () => setPage(1), ignore: '.pop-bg',
+    enabled: () => !$('popBg').classList.contains('on') && !$('cvBg').classList.contains('on') });
+  function loadPage2() {
+    const get = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+    Promise.all([get('/api/listening/today'), get('/api/music/track-info')]).then(([d, i]) => { today = d; info = i; renderPage2(); });
+  }
+  const dur = s => { const m = Math.floor((s || 0) / 60), h = Math.floor(m / 60); return h ? h + ' ' + T('sa') + ' ' + (m % 60) + ' ' + T('dk') : m + ' ' + T('dk'); };
+  const QUAL = [['hires', 'Hi-Res', '#39D3A8'], ['cd', 'CD kalitesi', '#5AA9FF'], ['lossy', 'Sıkıştırılmış', '#F0A847']];
+  const SRC = { radio: 'Web Radyo', music: 'Müzik Çalar', bt: 'Bluetooth', spotify: 'Spotify Connect', airplay: 'AirPlay' };
+  function renderPage2() {
+    if (page !== 2) return;
+    const d = today || { seconds: 0, tracks: 0, sources: {}, quality: {}, best: null }, q = d.quality, all = d.seconds || 1;
+    set('tdTime', dur(d.seconds)); set('tdTracks', String(d.tracks)); set('tdRadio', dur(d.sources.radio));
+    $('tdBar').innerHTML = QUAL.filter(x => q[x[0]] > 0).map(x => '<i style="flex:' + (q[x[0]] / all).toFixed(4) + ' 0 0;background:' + x[2] + '"></i>').join('');
+    $('tdLeg').innerHTML = QUAL.map(x => '<span><i style="background:' + x[2] + '"></i>' + esc(T(x[1])) + '<b>%' + Math.round((q[x[0]] || 0) / all * 100) + '</b></span>').join('');
+    set('tdSrc', Object.entries(d.sources).sort((a, b) => b[1] - a[1]).map(([k, v]) => T(SRC[k] || k) + ' ' + dur(v)).join('  ·  ') || '—');
+    const b = d.best;
+    set('tdBest', b ? [b.q === 'lossy' ? (b.kbps ? b.kbps + ' kbps' : null) : (b.bits || '') + '-bit / ' + khz(b.rate), b.fmt, b.title].filter(Boolean).join(' · ') : '—');
+
+    const c = current();
+    if (!c) { set('tiH', T('ŞARKI BİLGİSİ')); $('tiRows').innerHTML = '<div class="ti"><span class="k">' + esc(T('Şu an çalan bir şey yok')) + '</span></div>'; return; }
+    let rows;
+    if (c.kind === 'music') {
+      const t = info && info.file === c.file ? info : {}, raw = c.rate && c.dur ? c.rate * (/^\d+$/.test(c.bits) ? +c.bits : 16) * (c.ch || 2) * c.dur / 8 : 0;
+      rows = [['Albüm', c.album], ['Albüm sanatçısı', t.album_artist], ['Yıl', t.year], ['Müzik türü', t.genre], ['Besteci', t.composer],
+        ['Parça no', t.track ? t.track + (t.disc ? ' · CD ' + t.disc : '') : null],
+        ['Sıkıştırma', raw && c.size ? T('ham sesin') + ' %' + Math.round(c.size / raw * 100) : null]];
+    } else {
+      const st = c.kind === 'radio' ? radio.station || {} : {};
+      rows = [[c.kind === 'radio' ? 'İstasyon' : 'Albüm', c.album], ['Müzik türü', st.genre], ['Biçim', c.fmt + (c.hls && c.fmt !== 'HLS' ? ' · HLS' : '')],
+        ['Bit hızı', c.bitrate ? Math.round(c.bitrate / 1000) + ' kbps' : null], ['Örnekleme', khz(c.rate)],
+        ['Bağlı', c.kind === 'radio' && rh.up ? dur((Date.now() - rh.since) / 1000) : null], ['Giriş', c.kind === 'radio' ? null : c.input]];
+    }
+    set('tiH', T(c.kind === 'radio' ? 'YAYIN BİLGİSİ' : 'ŞARKI BİLGİSİ'));
+    $('tiRows').innerHTML = rows.filter(r => r[1]).slice(0, 7).map(r => '<div class="ti"><span class="k">' + esc(T(r[0])) + '</span><span class="v no-i18n">' + esc(r[1]) + '</span></div>').join('');
   }
 
   // ---------------------------------------------------------------- radyo yayın sağlığı: bağlı kalınan süre ve kopmalar (istasyon başına).
@@ -192,7 +299,7 @@
     const c = current();
     scr.classList.toggle('idle', !c);
     set('srcChip', c ? T(c.label) : '—');
-    if (!c) return;
+    if (!c) { renderPage2(); return; }
     set('tTitle', c.title || '—'); set('tArtist', c.artist || '');
     set('tAlbum', c.album ? (c.artist ? '  ·  ' : '') + c.album : '');
     setArt(c.art);
@@ -208,22 +315,26 @@
 
     // işleme durumu (/api/audio)
     const eqOn = !!(audio && audio.eq && audio.eq.enabled), peqOn = !!(audio && audio.peq && audio.peq.enabled);
-    const roomOn = !!(room && room.applied), outCur = audio && audio.output ? audio.output.current : 'dac';
-    const toBt = outCur === 'bt', anyDsp = eqOn || peqOn || roomOn;
+    const roomOn = roomLive(), outCur = audio && audio.output ? audio.output.current : 'dac';
+    const toBt = outCur === 'bt', anyDsp = eqOn || peqOn;
     const rg = c.kind === 'music' ? !!c.rg : false;
+
+    // DAC'ın gerçek hızı (hw_params); Bluetooth çıkışında ya da DAC kapalıyken bilinmez
+    const dacRate = toBt ? null : (dacHw && dacHw.rate) || (c.kind === 'music' ? c.dacRate : null), conv = !!(dacRate && c.rate && dacRate !== c.rate);
 
     // BitPerfect: müzikte backend söyler; diğerlerinde EQ / çıkıştan
     let bp, why;
     if (c.kind === 'music') { bp = !!c.bp; why = c.bpWhy; }
     else if (toBt) { bp = false; why = 'Bluetooth hoparlöre sıkıştırılarak gidiyor'; }
     else if (anyDsp) { bp = false; why = 'Ekolayzır / oda düzeltmesi açık'; }
+    else if (conv) { bp = false; why = 'Örnekleme hızı dönüştürülüyor'; }
     else { bp = true; why = null; }
     scr.classList.toggle('proc', !bp);
     set('vText', T(bp ? 'Saf sinyal' : 'İşlenmiş sinyal'));
     set('vWhy', bp ? T(c.lossy ? 'Çözülen ses DAC\'a değiştirilmeden gidiyor' : 'Ses DAC\'a bit bit aynen gidiyor') : why ? T(why) : '');
 
     // zincir: kaynak
-    set('cSrc', c.hls ? c.fmt + ' · HLS' : c.fmt);
+    set('cSrc', c.hls && c.fmt !== 'HLS' ? c.fmt + ' · HLS' : c.fmt);
     set('cSrcS1', khz(c.rate) || '');
     set('cSrcS2', bitTxt(c.bits) || '');
     paintHealth(c);
@@ -234,14 +345,13 @@
     const pre = audio && audio.eq ? audio.eq.preamp_db : null;
     const subs = [['EQ', eqOn], ['PEQ', peqOn], [T('Oda'), roomOn], ['RG', rg]];
     $('cProcSubs').innerHTML = subs.map(s => '<span class="tag' + (s[1] ? ' on' : '') + '">' + esc(s[0]) + '</span>').join('');
-    if (eqOn && pre) set('cProc', T('İşleniyor') + ' ' + (pre > 0 ? '+' : '') + pre + ' dB');     // ön kazanç başlığın yanında
-    drawCurve(eqOn, peqOn, roomOn);
-    $('nProc').className = 'node' + (anyDsp || rg ? ' act' : ' skip');
+    if (anyDsp && pre) set('cProc', T('İşleniyor') + ' ' + (pre > 0 ? '+' : '') + pre + ' dB');     // ön kazanç başlığın yanında
+    drawCurve();
+    $('nProc').className = 'node' + (anyDsp || rg ? ' act' : ' skip') + (anyDsp && headroom() < -0.05 ? ' clipr' : '');
     // çıkış
-    const dacRate = c.kind === 'music' ? c.dacRate : null, outRate = dacRate || c.rate;
     set('cOut', toBt ? T('Bluetooth') : 'PCM');
-    set('cOutS1', khz(outRate) || '');
-    set('cOutS2', dacRate && c.rate && dacRate !== c.rate ? T('hız dönüşümü') : T('dönüşüm yok'));
+    set('cOutS1', conv ? khz(c.rate).replace(' kHz', '') + ' → ' + khz(dacRate) : khz(dacRate || c.rate) || '');
+    set('cOutS2', conv ? T('hız dönüşümü') : dacRate ? T('giriş = çıkış') : '');
     // port
     set('cPort', toBt ? T('Hoparlör') : 'DAC Pro');
     set('cPortS1', toBt ? ((audio.output.speaker && (audio.output.speaker.name || audio.output.speaker.address)) || T('Bluetooth hoparlör')) : T('analog çıkış'));
@@ -256,6 +366,7 @@
     // sıradaki
     $('nextRow').style.display = c.kind === 'music' ? '' : 'none';
     if (c.kind === 'music') loadNext(c);
+    renderPage2();
     tick();
   }
   function tick() {
@@ -290,11 +401,13 @@
     Promise.all([
       fetch('/api/audio').then(r => r.json()).catch(() => null),
       fetch('/api/room').then(r => r.json()).catch(() => null),
-    ]).then(([a, r]) => { if (a) audio = a; if (r) room = r; render(); });
+      fetch('/api/audio/path').then(r => r.ok ? r.json() : null).catch(() => null),
+    ]).then(([a, r, h]) => { if (a) audio = a; if (r) room = r; dacHw = h; render(); });
+    if (page === 2) loadPage2();
     fetch('/api/viz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"on":true}' }).catch(() => {});   // seviyeler gelsin
   }
   setInterval(() => { if (__VIEW.classList.contains('active')) poll(); }, 4000);
-  window.__viewShowCallbacks.signal = () => { closePop(); poll(); render(); };
+  window.__viewShowCallbacks.signal = () => { closePop(); closeCurve(); setPage(1); poll(); render(); };
 
   // ---------------------------------------------------------------- canlı durum
   Live.on('music', s => { music = s; if (__VIEW.classList.contains('active')) render(); });
@@ -316,7 +429,7 @@
   $('prevBtn').addEventListener('click', () => transport('prev'));
   $('nextBtn').addEventListener('click', () => transport('next'));
   $('playBtn').addEventListener('click', () => transport('toggle'));
-  $('homeBtn').addEventListener('click', () => { closePop(); showView('home'); });
+  $('homeBtn').addEventListener('click', () => { closePop(); closeCurve(); showView('home'); });
 
   // ---------------------------------------------------------------- durağa dokununca: kısa açıklama + ilgili ayara kısayol
   const srcView = c => c.kind === 'music' ? 'music' : c.kind === 'radio' ? 'webradio' : c.kind === 'bt' ? 'btmedia' : null;
@@ -332,9 +445,6 @@
       const v = srcView(c);
       return { t: 'Kaynak', d, b: v ? [[T('Kaynağa git'), () => showView(v), true]] : [] };
     }
-    if (id === 'nProc') return { t: 'İşleme',
-      d: T('Ekolayzır, parametrik EQ, oda düzeltmesi ve ReplayGain sesi değiştirir; eğri, açık olanların toplam etkisini gösterir. Hepsi kapalıyken ses DAC\'a dokunulmadan gider.'),
-      b: [[T('Grafik EQ'), audioPage('eq'), true], [T('Parametrik EQ'), audioPage('peq')]] };
     if (id === 'nOut') return { t: 'Çıkış',
       d: T('Ses, DAC\'ın anladığı PCM biçimine çevrilir. Kaynak ile çıkış hızı aynıysa hız dönüşümü yapılmaz. DAC filtresi, sesin analog dalgaya çevrilirken nasıl yumuşatılacağını seçer.'),
       b: [[T('DAC ayarları'), audioPage('dac'), true]] };
@@ -344,6 +454,7 @@
   let popNode = null;
   function closePop() { $('popBg').classList.remove('on'); if (popNode) popNode.classList.remove('sel'); popNode = null; }
   __VIEW.querySelectorAll('.node').forEach(n => n.addEventListener('click', () => {
+    if (n.id === 'nProc' && audio) return openCurve();
     const p = popFor(n.id);
     if (!p) return;
     closePop();

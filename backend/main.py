@@ -63,6 +63,7 @@ import remote_design
 import wallpapers as wallpapers_mod
 from playback import Playback
 from radio_history import RadioHistory
+from listening import Listening, dac_params, track_info
 from recorder import Recorder, RecorderError
 from rec_editor import EditorError, RecEditor
 from kiosk_guard import KioskGuard
@@ -122,7 +123,8 @@ async def lifespan(_app):
              asyncio.create_task(backup.auto_loop()), asyncio.create_task(nightly_check.loop()),
              asyncio.create_task(display.loop()), asyncio.create_task(netwatch.run()),
              asyncio.create_task(cec.run()), asyncio.create_task(hid_remote.run()),
-             asyncio.create_task(edge_gesture.run()), asyncio.create_task(fm.run())]
+             asyncio.create_task(edge_gesture.run()), asyncio.create_task(fm.run()),
+             asyncio.create_task(listening.run())]
     wallpapers_mod.ensure_dir()                 # ~/Pictures/Arka Planlar (kullanıcının kendi resimleri)
     await asyncio.to_thread(ui_sound.prepare)   # tuş sesi (ogg -> wav, ilk açılışta bir kez)
     relay.set(not standby.active)               # açılış: güç butonu kilitli (bekleme ekranında değilsek)
@@ -191,6 +193,7 @@ music = MusicPlayer(radio, storage)
 dlna = Dlna(radio, music)
 playback = Playback(music)
 radio_history = RadioHistory(radio)
+listening = Listening(radio, bluetooth, airplay, spconnect)   # Ses Yolu > Bugün
 recorder = Recorder(radio, storage)
 webapps.recorder = recorder
 rec_editor = RecEditor(radio, music, storage)
@@ -2386,6 +2389,23 @@ def _audio_error(e):
 @app.get("/api/audio")
 async def audio_state():
     return await audio.state()
+
+
+@app.get("/api/audio/path")
+def audio_path():
+    """DAC'ın şu anki gerçek hızı ve biçimi (Ses Yolu: giriş = çıkış hızı mı)."""
+    return dac_params()
+
+
+@app.get("/api/listening/today")
+async def listening_today():
+    return listening.today()
+
+
+@app.get("/api/music/track-info")
+async def music_track_info():
+    """Çalan dosyanın tür / yıl / besteci gibi etiketleri."""
+    return track_info(radio)
 
 
 @app.put("/api/audio/eq")
