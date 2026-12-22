@@ -803,6 +803,9 @@
     '#view-music .la-cover { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #1d1d23; display: grid; place-items: center; color: var(--text-4); border: 2px solid transparent; }' +
     '#view-music .la-cover svg { width: 40%; height: 40%; } #view-music .la-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }' +
     '#view-music .lib-album.active .la-cover { border-color: var(--accent); }' +
+    '#view-music .hires-badge { position: absolute; right: 7px; bottom: 7px; width: 23%; max-width: 44px; aspect-ratio: 1; z-index: 1; border-radius: 3px;' +
+    '  background: url(/icons/hires-audio.svg) center / contain no-repeat; box-shadow: 0 2px 8px rgba(0,0,0,.55); pointer-events: none; }' +
+    '#view-music .hires-badge.row { position: static; width: 30px; flex: none; margin-left: 4px; box-shadow: none; }' +
     '#view-music .lib-album b { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#view-music .lib-album small { font-size: 14px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -3px; }' +
     '#view-music .lib-head { display: flex; align-items: center; gap: 14px; padding: 2px 0 8px; }' +
@@ -847,7 +850,7 @@
   function thumb(file) { return '/api/music/thumb?file=' + encodeURIComponent(file); }
   function albumCard(a) {
     return '<div class="lib-album' + (st && st.folder === a.key ? ' active' : '') + '" data-key="' + esc(a.key) + '"><div class="la-cover">' + NOTE_ICON +
-      '<img loading="lazy" alt="" src="' + thumb(a.cover) + '" onerror="this.remove()"></div><b class="no-i18n">' + esc(a.name) + '</b>' +
+      '<img loading="lazy" alt="" src="' + thumb(a.cover) + '" onerror="this.remove()">' + (a.hires ? '<i class="hires-badge" title="Hi-Res Audio"></i>' : '') + '</div><b class="no-i18n">' + esc(a.name) + '</b>' +
       '<small class="no-i18n">' + esc([libArtist ? '' : a.artist, a.year].filter(Boolean).join(' · ') || T('{n} şarkı', { n: a.songs })) + '</small></div>';
   }
   function renderLib() {
@@ -889,7 +892,7 @@
     if (a.albums.length) h += '<div class="folder-source-label">' + esc(T('Albümler')) + '</div><div class="lib-grid">' + a.albums.map(albumCard).join('') + '</div>';
     if (a.singles.length) h += '<div class="folder-source-label">' + esc(T('Şarkılar')) + '</div>' + a.singles.map(sg =>
       '<div class="folder-row' + (st && st.song && st.song.file === sg.file ? ' active' : '') + '" data-single="' + esc(sg.file) + '">' + NOTE_ICON.replace('<svg ', '<svg class="fr-icon" ') +
-      '<span class="fr-name no-i18n">' + esc(sg.title + (a.set && sg.artist ? ' — ' + sg.artist : '')) + '</span><span class="fr-count">' + fmt(sg.duration) + '</span></div>').join('');
+      '<span class="fr-name no-i18n">' + esc(sg.title + (a.set && sg.artist ? ' — ' + sg.artist : '')) + '</span>' + (sg.hires ? '<i class="hires-badge row"></i>' : '') + '<span class="fr-count">' + fmt(sg.duration) + '</span></div>').join('');
     folderListEl.innerHTML = h;
   }
   function openArtist(name) {

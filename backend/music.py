@@ -122,6 +122,21 @@ def _title_from_file(path):
     return base.replace("_", " ")
 
 
+HIRES_EXT = {"flac", "wav", "aiff", "aif", "alac", "ape", "wv", "dsf", "dff"}
+
+
+def _hires(s):
+    """Hi-Res: kayıpsız dosya ve CD'den yüksek (48 kHz üstü ya da 24 bit ve üzeri) ya da DSD. MPD kütüphanedeki
+    her şarkının biçimini tutar ("Format: 96000:24:2", DSD'de "dsd64:2"). MP3 / AAC hiçbir zaman Hi-Res sayılmaz."""
+    if os.path.splitext(s.get("file", ""))[1].lstrip(".").lower() not in HIRES_EXT:
+        return False
+    fmt = str(s.get("format") or "")
+    if fmt.startswith("dsd"):
+        return True
+    rate, bits = (fmt + "::").split(":")[:2]
+    return (rate.isdigit() and int(rate) > 48000) or bits in ("24", "32", "f")
+
+
 def _song(s):
     f = s.get("file", "")
     title = s.get("title")
@@ -138,6 +153,7 @@ def _song(s):
         "album": s.get("album") or "",
         "duration": _float(s.get("duration") or s.get("time")),
         "format": os.path.splitext(f)[1].lstrip(".").upper(),
+        "hires": _hires(s),
     }
 
 
@@ -681,7 +697,8 @@ class MusicPlayer:
 
     def _album_out(self, key, al):
         return {"key": ALB_PREFIX + key[0] + ALB_SEP + key[1], "name": al["name"], "artist": al["artist"], "year": al["year"],
-                "songs": len(al["files"]), "cover": al["files"][0]["file"]}
+                "songs": len(al["files"]), "cover": al["files"][0]["file"],
+                "hires": sum(map(_hires, al["files"])) * 2 > len(al["files"])}      # şarkıların yarısından çoğu
 
     async def artists(self):
         lib = await self._index()
